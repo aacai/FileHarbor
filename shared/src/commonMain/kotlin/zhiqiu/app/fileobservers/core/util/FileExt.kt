@@ -1,0 +1,89 @@
+package zhiqiu.app.fileobservers.core.util
+
+import java.text.DecimalFormat
+
+private val units = arrayOf("B", "KB", "MB", "GB", "TB")
+private val formatter = DecimalFormat("#.##")
+
+fun Long.formatFileSize(): String {
+    if (this <= 0) return "0 B"
+    var size = this.toDouble()
+    var unitIndex = 0
+    while (size >= 1024 && unitIndex < units.lastIndex) {
+        size /= 1024.0
+        unitIndex++
+    }
+    return "${formatter.format(size)} ${units[unitIndex]}"
+}
+
+private val EDITABLE_EXTENSIONS = setOf(
+    "txt", "log", "conf", "cfg", "ini", "properties", "toml", "env",
+    "kt", "kts", "java", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx",
+    "html", "htm", "css", "scss", "less", "xml", "json", "yaml", "yml",
+    "md", "markdown", "sql", "sh", "bash", "zsh", "bat", "ps1",
+    "c", "h", "cpp", "cc", "cxx", "hpp", "go", "rs", "rb", "php",
+    "swift", "dart", "scala", "groovy", "gradle", "lua", "pl", "pm",
+    "r", "diff", "patch", "csv", "tsv", "gitignore", "dockerfile",
+    "cmake", "makefile", "vue", "svelte"
+)
+
+private val EDITABLE_MIME_PREFIXES = setOf("text/")
+
+private val EDITABLE_MIME_TYPES = setOf(
+    "application/json",
+    "application/javascript",
+    "application/xml",
+    "application/x-yaml",
+    "application/x-shellscript",
+    "application/x-python",
+    "application/x-java-source",
+    "application/x-httpd-php",
+    "application/toml",
+    "application/x-latex",
+    "application/x-ruby",
+    "application/x-perl",
+    "application/x-lua"
+)
+
+private val AUDIO_EXTENSIONS = setOf(
+    "mp3", "wav", "ogg", "flac", "aac", "m4a", "wma", "opus", "mid", "midi",
+    "amr", "3gp", "oga", "mka", "aiff", "ape", "alac"
+)
+
+private val AUDIO_MIME_PREFIXES = setOf("audio/")
+
+private val IMAGE_EXTENSIONS = setOf(
+    "jpg", "jpeg", "png", "gif", "bmp", "webp", "svg", "ico",
+    "tiff", "tif", "avif", "heic", "heif"
+)
+
+private val IMAGE_MIME_PREFIXES = setOf("image/")
+
+fun isImageFile(mimeType: String, fileName: String): Boolean {
+    if (mimeType.isNotEmpty() && IMAGE_MIME_PREFIXES.any { mimeType.startsWith(it) }) return true
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in IMAGE_EXTENSIONS
+}
+
+fun isAudioFile(mimeType: String, fileName: String): Boolean {
+    if (mimeType.isNotEmpty() && AUDIO_MIME_PREFIXES.any { mimeType.startsWith(it) }) return true
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in AUDIO_EXTENSIONS
+}
+
+fun isEditableTextFile(mimeType: String, fileName: String): Boolean {
+    if (mimeType in EDITABLE_MIME_PREFIXES) return true
+    if (mimeType in EDITABLE_MIME_TYPES) return true
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    if (ext in EDITABLE_EXTENSIONS) return true
+    val nameLower = fileName.lowercase()
+    if (nameLower == "makefile" || nameLower == "dockerfile" || nameLower == "cmakelists.txt") return true
+    return false
+}
+
+private val SO_EXTENSIONS = setOf("so", "o", "ko")
+
+fun isSoFile(fileName: String): Boolean {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in SO_EXTENSIONS
+}

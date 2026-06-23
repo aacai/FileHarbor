@@ -1,0 +1,197 @@
+package zhiqiu.app.fileobservers.ui.screen.dexviewer
+
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.dex_parse_error
+import fileobserverskm.shared.generated.resources.dex_parsing
+import org.jetbrains.compose.resources.stringResource
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import zhiqiu.app.fileobservers.core.util.DexClassInfo
+import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorScreen
+
+data class DexViewerScreen(
+    val dexFiles: List<String>
+) : Screen {
+
+    override val key = uniqueScreenKey
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        DexViewerScreenContent(
+            dexFiles = dexFiles,
+            onBack = { navigator.pop() },
+            onOpenSmaliCode = { dexPath, className ->
+                navigator.push(SmaliEditorScreen(dexPath = dexPath, className = className))
+            }
+        )
+    }
+}
+
+@Composable
+fun DexViewerScreenContent(
+    dexFiles: List<String>,
+    onBack: () -> Unit,
+    onOpenSmaliCode: (dexPath: String, className: String) -> Unit = { _, _ -> },
+    viewModel: DexViewerViewModel = remember { DexViewerViewModel() }
+) {
+    val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(dexFiles) {
+        if (dexFiles.isNotEmpty() && viewModel.state.value.packageTree == null) {
+            viewModel.setDexFiles(dexFiles)
+            viewModel.startParsing()
+        }
+    }
+
+    if (state.isSelectionMode) {    }
+
+    Scaffold(
+        topBar = {
+            DexTopBar(
+                onBack = if (state.isSelectionMode) {
+                    { viewModel.exitSelectionMode() }
+                } else {
+                    onBack
+                },
+                onSave = { viewModel.saveDecompiled() }
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                DexTabBar(
+                    currentTab = state.currentTab,
+                    onTabSelected = { viewModel.setTab(it) }
+                )
+
+                when (state.currentTab) {
+                    DexTab.BROWSE -> DexBrowseContent(
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        packageTree = state.packageTree,
+                        isSelectionMode = state.isSelectionMode,
+                        selectedClassNames = state.selectedClassNames,
+                        onClassSelected = { cls ->
+                            val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
+                            val className = cls.fullName.ifBlank { cls.name }
+                            onOpenSmaliCode(dexPath, className)
+                        },
+                        onClassLongClicked = { cls ->
+                            viewModel.enterSelectionMode(cls)
+                        },
+                        onClassSelectionToggled = { cls ->
+                            viewModel.toggleClassSelection(cls)
+                        }
+                    )
+                    DexTab.RECENT -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Recent", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    DexTab.SEARCH -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Search", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+
+            if (state.isSelectionMode) {
+                DexSelectionActionBar(
+                    selectedCount = state.selectedClassNames.size,
+                    onClose = { viewModel.exitSelectionMode() },
+                    onDelete = { viewModel.deleteSelectedClasses() },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DexBrowseContent(
+    isLoading: Boolean,
+    error: String?,
+    packageTree: DexPackageNode?,
+    isSelectionMode: Boolean,
+    selectedClassNames: Set<String>,
+    onClassSelected: (DexClassInfo) -> Unit,
+    onClassLongClicked: (DexClassInfo) -> Unit,
+    onClassSelectionToggled: (DexClassInfo) -> Unit
+) {
+    when {
+        isLoading -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(stringResource(Res.string.dex_parsing), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        error != null -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(Res.string.dex_parse_error, error),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
+        packageTree != null -> {
+            PackageTreeView(
+                node = packageTree,
+                isSelectionMode = isSelectionMode,
+                selectedClassNames = selectedClassNames,
+                onClassSelected = onClassSelected,
+                onClassLongClicked = onClassLongClicked,
+                onClassSelectionToggled = onClassSelectionToggled
+            )
+        }
+    }
+}

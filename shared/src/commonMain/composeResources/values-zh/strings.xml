@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FileObservers</string>
+
+    <!-- Common -->
+    <string name="close">关闭</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确认</string>
+    <string name="delete">删除</string>
+    <string name="rename">重命名</string>
+    <string name="copy">复制</string>
+    <string name="move">移动</string>
+    <string name="details">详情</string>
+    <string name="refresh">刷新</string>
+    <string name="search">搜索</string>
+    <string name="sort">排序</string>
+    <string name="menu">菜单</string>
+    <string name="loading">加载中…</string>
+    <string name="empty_dir">空文件夹</string>
+
+    <!-- TopBar -->
+    <string name="file_manager">文件管理器</string>
+    <string name="search_files">搜索文件…</string>
+    <string name="parent_dir">上级目录</string>
+    <string name="close_search">关闭搜索</string>
+
+    <!-- Sort -->
+    <string name="sort_by_name">名称</string>
+    <string name="sort_by_size">大小</string>
+    <string name="sort_by_time">时间</string>
+
+    <!-- BottomBar -->
+    <string name="multi_select">多选</string>
+    <string name="selected_count">已选择 %1$d 项</string>
+    <string name="select_all">全选</string>
+    <string name="deselect_all">取消全选</string>
+
+    <!-- Sidebar -->
+    <string name="internal_storage">内部存储</string>
+    <string name="sd_card">SD 卡 (%1$s)</string>
+    <string name="home">主页</string>
+    <string name="settings">设置</string>
+    <string name="dark_mode">深色模式</string>
+    <string name="light_mode">浅色模式</string>
+
+    <!-- File actions -->
+    <string name="delete_confirm">删除 %1$s？</string>
+    <string name="delete_selected_confirm">删除选中的 %1$d 项？</string>
+    <string name="delete_selected_size">总大小：%1$s</string>
+    <string name="rename_title">重命名</string>
+    <string name="file_detail_path">路径：%1$s</string>
+    <string name="file_detail_type">类型：%1$s</string>
+    <string name="file_detail_size">大小：%1$s</string>
+    <string name="file_detail_modified">修改时间：%1$s</string>
+    <string name="file_detail_permission">权限：读 %1$s / 写 %2$s / 执行 %3$s</string>
+    <string name="permission_allowed">允许</string>
+    <string name="permission_denied">拒绝</string>
+    <string name="type_folder">文件夹</string>
+    <string name="type_unknown">未知</string>
+
+    <!-- Archive -->
+    <string name="archive_compress">压缩</string>
+    <string name="archive_extract">解压</string>
+    <string name="archive_preview">预览</string>
+    <string name="archive_output_name">压缩包名称</string>
+    <string name="archive_format">格式</string>
+    <string name="archive_method">压缩方式</string>
+    <string name="archive_compression_level">压缩等级</string>
+    <string name="archive_method_store">仅存储 (STORE)</string>
+    <string name="archive_use_password">使用密码</string>
+    <string name="archive_password">密码</string>
+    <string name="archive_password_optional">密码（可选）</string>
+    <string name="archive_split">分卷压缩</string>
+    <string name="archive_split_size_mb">分卷大小 (MB)</string>
+    <string name="archive_progress">进度：%1$d%%</string>
+    <string name="archive_unsaved_title">未保存的更改</string>
+    <string name="archive_unsaved_message">压缩包已修改，退出前是否保存？</string>
+    <string name="archive_save_exit">保存并退出</string>
+    <string name="archive_discard_exit">放弃</string>
+    <string name="archive_saving">正在保存压缩包…</string>
+    <string name="archive_save_success">压缩包已保存</string>
+    <string name="archive_save_failed">保存失败：%1$s</string>
+    <string name="archive_signing_apk">正在签名 APK…</string>
+    <string name="archive_apk_signed">APK 签名成功</string>
+    <string name="archive_apk_sign_failed">APK 签名失败：%1$s</string>
+    <string name="archive_entry_deleted">已从压缩包中删除</string>
+    <string name="archive_create_backup">创建原始文件备份</string>
+
+    <string name="batch_rename">批量重命名</string>
+    <string name="batch_rename_hint">{S}=名称  {Index}=序号  {P}=扩展名</string>
+    <string name="batch_rename_preview">预览：</string>
+    <string name="batch_rename_more">…还有 %1$d 项</string>
+
+    <!-- Error -->
+    <string name="error_invalid_path">路径无效或不是目录</string>
+    <string name="error_no_permission">无权限访问该目录</string>
+    <string name="error_read_failed">读取失败：%1$s</string>
+    <string name="error_delete_failed">删除 %1$s 失败：%2$s</string>
+    <string name="error_delete_batch">%1$d 项删除失败：%2$s</string>
+    <string name="error_file_not_found">文件不存在</string>
+    <string name="error_permission_denied">权限被拒绝</string>
+    <string name="error_unknown">未知错误</string>
+
+    <!-- Permission -->
+    <string name="permission_required">需要存储权限</string>
+    <string name="permission_desc">此应用需要存储访问权限来管理您的文件</string>
+    <string name="grant_permission">授予权限</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_language_follow_system">跟随系统</string>
+    <string name="settings_language_chinese">简体中文</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_dark_mode">深色模式</string>
+    <string name="settings_dark_mode_follow_system">跟随系统</string>
+    <string name="settings_dark_mode_light">浅色</string>
+    <string name="settings_dark_mode_dark">深色</string>
+    <string name="settings_restart_hint">语言更改将在重启应用后生效</string>
+    <string name="settings_file_browser">文件浏览器</string>
+    <string name="settings_show_hidden_files">显示隐藏文件</string>
+    <string name="settings_show_hidden_files_summary">显示以点开头的文件和文件夹</string>
+    <string name="settings_decompiler">反编译器</string>
+    <string name="settings_default_decompiler">默认反编译器</string>
+
+    <!-- APK Info -->
+    <string name="apk_version">版本</string>
+    <string name="apk_size">大小</string>
+    <string name="apk_target_sdk">目标 SDK</string>
+    <string name="apk_min_sdk">最低 SDK</string>
+    <string name="apk_package">包名</string>
+    <string name="apk_install_path">安装路径</string>
+    <string name="apk_data_path">数据路径</string>
+    <string name="apk_features">特性</string>
+    <string name="apk_view">查看</string>
+    <string name="apk_install">安装</string>
+    <string name="apk_open_failed">无法打开 APK</string>
+    <string name="apk_signature_status">签名状态</string>
+    <string name="apk_signature_signed">已签名</string>
+    <string name="apk_signature_unsigned">未签名</string>
+    <string name="apk_sign_title">APK 签名</string>
+    <string name="apk_sign_desc">使用调试密钥库签名 APK，生成新的签名文件</string>
+    <string name="apk_sign_action">签名</string>
+    <string name="apk_sign_version_hint">选择签名方案版本（至少选一个）：</string>
+    <string name="apk_sign_v1">V1 方案 (JAR 签名)</string>
+    <string name="apk_sign_v2">V2 方案 (APK 签名方案 v2)</string>
+    <string name="apk_sign_v3">V3 方案 (APK 签名方案 v3)</string>
+    <string name="apk_unsigned_warning">此 APK 未签名，需要先签名才能安装。</string>
+    <string name="apk_unsigned_install_anyway">仍然安装（可能失败）</string>
+    <string name="apk_signing">正在签名 APK…</string>
+    <string name="keystore_label">密钥库</string>
+    <string name="keystore_select">选择密钥库</string>
+    <string name="keystore_debug_default">调试（默认）</string>
+    <string name="keystore_none_hint">尚未导入自定义密钥库</string>
+    <string name="keystore_import">导入</string>
+    <string name="keystore_create">创建</string>
+    <string name="keystore_delete">删除</string>
+    <string name="keystore_delete_confirm">删除密钥库\"%1$s\"？</string>
+    <string name="keystore_name">名称</string>
+    <string name="keystore_alias">密钥别名</string>
+    <string name="keystore_store_password">密钥库密码</string>
+    <string name="keystore_key_password">密钥密码</string>
+    <string name="keystore_import_failed">导入失败：密码或别名错误</string>
+    <string name="keystore_type_jks">JKS 密钥库</string>
+    <string name="keystore_type_pk8_pem">PK8 + PEM</string>
+    <string name="keystore_pk8_file">私钥 (.pk8)</string>
+    <string name="keystore_pem_file">证书 (.pem)</string>
+    <string name="keystore_pk8_pem_import">导入 PK8+PEM</string>
+    <string name="keystore_pk8_pem_hint">选择平台签名密钥对</string>
+    <string name="keystore_pk8_pem_invalid">无效的 pk8 或 pem 文件</string>
+    <string name="keystore_pk8_select">选择 .pk8 文件</string>
+    <string name="keystore_pem_select">选择 .pem 文件</string>
+
+    <!-- Text Editor -->
+    <string name="editor_unsaved_changes">未保存的更改</string>
+    <string name="editor_unsaved_message">文件有未保存的更改，离开前是否保存？</string>
+    <string name="editor_save_exit">保存并退出</string>
+    <string name="editor_saved">已保存</string>
+    <string name="editor_save_failed">保存失败：%1$s</string>
+    <string name="editor_read_failed">读取失败：%1$s</string>
+    <string name="editor_find_replace">查找与替换</string>
+    <string name="editor_go_to_line">跳转到行</string>
+    <string name="editor_toggle_comment">切换注释</string>
+    <string name="editor_read_only_on">只读：开</string>
+    <string name="editor_read_only_off">只读：关</string>
+    <string name="editor_word_wrap_on">自动换行：开</string>
+    <string name="editor_word_wrap_off">自动换行：关</string>
+    <string name="editor_font_size">字体大小：%1$dsp</string>
+    <string name="editor_font_family">字体</string>
+    <string name="editor_tab_size">Tab 大小：%1$d</string>
+    <string name="editor_chars">%1$d 个字符</string>
+    <string name="editor_read_only">只读</string>
+    <string name="editor_back">返回</string>
+    <string name="editor_undo">撤销</string>
+    <string name="editor_redo">重做</string>
+    <string name="editor_save">保存</string>
+    <string name="editor_more">更多</string>
+    <string name="editor_search_hint">查找</string>
+    <string name="editor_replace_hint">替换</string>
+    <string name="editor_no_results">无结果</string>
+    <string name="editor_match_case">区分大小写</string>
+    <string name="editor_whole_word">全字匹配</string>
+    <string name="editor_regex">使用正则表达式</string>
+    <string name="editor_option_on">%1$s：开</string>
+    <string name="editor_option_off">%1$s：关</string>
+
+    <!-- DEX Viewer -->
+    <string name="dex_action_title">DEX 文件操作</string>
+    <string name="dex_action_viewer">查看器</string>
+    <string name="dex_action_viewer_desc">查看 DEX 文件中的类和方法</string>
+    <string name="dex_action_convert_jar">转换为 JAR</string>
+    <string name="dex_action_convert_jar_desc">将 DEX 转换为 JAR 格式</string>
+    <string name="dex_select_title">选择 DEX 文件</string>
+    <string name="dex_select_found">在此目录中找到 %1$d 个 DEX 文件</string>
+    <string name="dex_select_parse">解析</string>
+    <string name="dex_validate_error_title">解析失败</string>
+    <string name="dex_viewer_title">DEX 查看器</string>
+    <string name="arsc_viewer_title">ARSC 查看器</string>
+    <string name="dex_parsing">正在解析 DEX 文件…</string>
+    <string name="dex_parse_error">错误：%1$s</string>
+    <string name="dex_decompiling">正在反编译…</string>
+    <string name="dex_decompile_error">反编译失败</string>
+    <string name="dex_converting">正在转换 DEX → JAR…</string>
+    <string name="dex_convert_success">已转换：%1$s</string>
+    <string name="dex_convert_failed">转换失败：%1$s</string>
+    <string name="decoding_resource">解码中</string>
+    <string name="decoding_resource_desc">正在解析资源文件…</string>
+    <string name="ok">确定</string>
+
+    <!-- DEX Merge -->
+    <string name="dex_action_merge">DEX 合并</string>
+    <string name="dex_merge_title">DEX 合并</string>
+    <string name="dex_merge_select">选择要合并的 DEX 文件</string>
+    <string name="dex_merge_replace">替换源文件</string>
+    <string name="dex_merge_new_file">创建新文件</string>
+    <string name="dex_merge_output_name">输出文件名</string>
+    <string name="dex_merge_merging">正在合并 DEX 文件…</string>
+    <string name="dex_merge_success">已合并 %1$d 个 DEX 文件 → %2$s</string>
+    <string name="dex_merge_failed">合并失败：%1$s</string>
+    <string name="dex_merge_no_selection">请至少选择 2 个 DEX 文件</string>
+    <string name="dex_merge_apk">DEX 合并</string>
+    <string name="dex_merge_desc">将多个小 DEX 文件合并为一个</string>
+    <string name="dex_select_mode">选择</string>
+    <string name="dex_delete">删除</string>
+    <string name="dex_selected_count">已选择 %1$d 项</string>
+    <string name="dex_close_selection">关闭选择</string>
+    <string name="dex_delete_selected">删除选中</string>
+    <string name="smali_unsaved_title">未保存的更改</string>
+    <string name="smali_unsaved_message">Smali 代码已修改，退出前是否保存？</string>
+    <string name="smali_save_exit">保存并退出</string>
+    <string name="smali_discard_exit">放弃</string>
+
+    <!-- Translate -->
+    <string name="translate_title">翻译</string>
+    <string name="translate_source">源语言</string>
+    <string name="translate_target">目标语言</string>
+    <string name="translate_input_hint">输入要翻译的文本</string>
+    <string name="translate_action">翻译</string>
+    <string name="translate_result">结果</string>
+    <string name="translate_selected_text">翻译</string>
+    <string name="split_camel_case">驼峰</string>
+    <string name="split_snake_case">下划线</string>
+    <string name="split_result">拆分结果</string>
+    <string name="copied_to_clipboard">已复制</string>
+
+    <!-- 控制流混淆 -->
+    <string name="cfg_obfuscate_title">控制流混淆</string>
+    <string name="cfg_obfuscate_action">混淆</string>
+    <string name="cfg_obfuscate_depth_label">混淆深度</string>
+    <string name="cfg_obfuscate_depth_light">轻度</string>
+    <string name="cfg_obfuscate_depth_medium">中度</string>
+    <string name="cfg_obfuscate_depth_heavy">重度</string>
+    <string name="cfg_obfuscate_depth_light_desc">仅插入不透明谓词，代码体积增加最小</string>
+    <string name="cfg_obfuscate_depth_medium_desc">不透明谓词 + 基本块拆分，中等保护强度</string>
+    <string name="cfg_obfuscate_depth_heavy_desc">完整控制流平坦化（switch-dispatcher），最强保护</string>
+    <string name="cfg_obfuscate_select_classes">选择目标包/类</string>
+    <string name="cfg_obfuscate_selected_count">已选择 %1$d 个</string>
+    <string name="cfg_obfuscate_search_hint">搜索类/包</string>
+    <string name="cfg_obfuscate_no_classes">未找到类</string>
+    <string name="cfg_obfuscate_proguard_rules">ProGuard 保留规则</string>
+    <string name="cfg_obfuscate_rules_count">%1$d 条规则</string>
+    <string name="cfg_obfuscate_reset_rules">重置</string>
+    <string name="cfg_obfuscate_rules_placeholder">在此输入 ProGuard 保留规则…</string>
+    <string name="cfg_obfuscate_rules_hint">匹配保留规则的类将被排除在混淆之外（显示锁定图标）</string>
+    <string name="cfg_obfuscate_kept">已保留</string>
+    <string name="cfg_obfuscate_kept_count">%1$d 个已保留</string>
+    <string name="cfg_obfuscate_result_title">混淆结果</string>
+    <string name="cfg_obfuscate_result_summary">已混淆 %1$d / %2$d 个方法</string>
+    <string name="cfg_obfuscate_result_skipped">跳过：%1$d 个方法（抽象/本地/空方法）</string>
+    <string name="cfg_obfuscate_result_errors">错误：%1$d 个</string>
+    <string name="cfg_obfuscate_processing">正在混淆…</string>
+    <string name="cfg_obfuscate_processing_title">控制流混淆</string>
+    <string name="cfg_obfuscate_cancel">取消</string>
+    <string name="cfg_obfuscate_cancel_confirm_title">取消混淆？</string>
+    <string name="cfg_obfuscate_cancel_confirm_msg">混淆正在进行中，现在取消可能导致输出的 DEX 不完整。确定要取消吗？</string>
+    <string name="cfg_obfuscate_current_class">当前类</string>
+    <string name="cfg_obfuscate_dex_file">DEX: %1$s</string>
+    <string name="cfg_obfuscate_dex_progress">DEX %1$d / %2$d</string>
+    <string name="cfg_obfuscate_phase_loading">正在加载 DEX 文件…</string>
+    <string name="cfg_obfuscate_phase_disassembling">正在反汇编字节码…</string>
+    <string name="cfg_obfuscate_phase_transforming">正在应用控制流混淆…</string>
+    <string name="cfg_obfuscate_phase_writing">正在写入 smali…</string>
+    <string name="cfg_obfuscate_phase_assembling">正在汇编 DEX…</string>
+    <string name="cfg_obfuscate_phase_completed">已完成</string>
+    <string name="cfg_obfuscate_apk">控制流混淆</string>
+    <string name="cfg_obfuscate_apk_desc">混淆 DEX 控制流以对抗逆向分析</string>
+    <string name="cfg_obfuscate_dex">控制流混淆</string>
+    <string name="cfg_obfuscate_dex_desc">对 DEX 字节码应用控制流混淆</string>
+    <string name="cfg_obfuscate_success">混淆完成：%1$s</string>
+    <string name="cfg_obfuscate_failed">混淆失败：%1$s</string>
+</resources>

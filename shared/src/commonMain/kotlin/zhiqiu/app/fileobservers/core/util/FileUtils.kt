@@ -1,0 +1,136 @@
+package zhiqiu.app.fileobservers.core.util
+
+import zhiqiu.app.fileobservers.getDefaultStoragePath
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+
+object FileUtils {
+
+    fun scanDirectory(dir: File): List<FileInfo> {
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        return dir.listFiles()?.map { file ->
+            FileInfo(
+                name = file.name,
+                path = file.absolutePath,
+                size = if (file.isDirectory) 0L else file.length(),
+                lastModified = file.lastModified(),
+                isDirectory = file.isDirectory,
+                mimeType = resolveMimeType(file)
+            )
+        } ?: emptyList()
+    }
+
+    fun resolveMimeType(file: File): String {
+        if (file.isDirectory) return "inode/directory"
+        val extension = file.extension.lowercase()
+        return MIME_TYPE_MAP[extension] ?: "application/octet-stream"
+    }
+
+    fun sortFiles(files: List<FileInfo>, field: SortField, order: SortOrder): List<FileInfo> {
+        val fieldComparator = when (field) {
+            SortField.NAME -> compareBy<FileInfo> { it.name }
+            SortField.SIZE -> compareBy { it.size }
+            SortField.LAST_MODIFIED -> compareBy { it.lastModified }
+        }
+        val comparator = compareBy<FileInfo> { !it.isDirectory }
+            .then(fieldComparator.let { if (order == SortOrder.DESCENDING) it.reversed() else it })
+        return files.sortedWith(comparator)
+    }
+
+    fun getExternalStoragePath(): String = getDefaultStoragePath()
+
+    fun copyFile(source: File, destDir: File): File {
+        val dest = File(destDir, source.name)
+        if (source.isDirectory) {
+            dest.mkdirs()
+            source.listFiles()?.forEach { child ->
+                copyFile(child, dest)
+            }
+        } else {
+            FileInputStream(source).use { fis ->
+                FileOutputStream(dest).use { fos ->
+                    fis.channel.transferTo(0, source.length(), fos.channel)
+                }
+            }
+        }
+        return dest
+    }
+
+    fun moveFile(source: File, destDir: File): File {
+        val dest = File(destDir, source.name)
+        if (source.renameTo(dest)) return dest
+        val copied = copyFile(source, destDir)
+        deleteRecursively(source)
+        return copied
+    }
+
+    private fun deleteRecursively(file: File) {
+        if (file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
+        file.delete()
+    }
+
+    private val MIME_TYPE_MAP = mapOf(
+        "txt" to "text/plain",
+        "html" to "text/html",
+        "htm" to "text/html",
+        "css" to "text/css",
+        "js" to "application/javascript",
+        "json" to "application/json",
+        "xml" to "application/xml",
+        "pdf" to "application/pdf",
+        "zip" to "application/zip",
+        "gz" to "application/gzip",
+        "tar" to "application/x-tar",
+        "7z" to "application/x-7z-compressed",
+        "rar" to "application/x-rar-compressed",
+        "jar" to "application/java-archive",
+        "apk" to "application/vnd.android.package-archive",
+        "dex" to "application/x-dex",
+        "so" to "application/x-sharedlib",
+        "png" to "image/png",
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "gif" to "image/gif",
+        "bmp" to "image/bmp",
+        "webp" to "image/webp",
+        "svg" to "image/svg+xml",
+        "ico" to "image/x-icon",
+        "mp3" to "audio/mpeg",
+        "wav" to "audio/wav",
+        "ogg" to "audio/ogg",
+        "flac" to "audio/flac",
+        "aac" to "audio/aac",
+        "mp4" to "video/mp4",
+        "avi" to "video/x-msvideo",
+        "mkv" to "video/x-matroska",
+        "kt" to "text/x-kotlin",
+        "java" to "text/x-java-source",
+        "py" to "text/x-python",
+        "c" to "text/x-c",
+        "cpp" to "text/x-c++",
+        "h" to "text/x-c",
+        "sh" to "application/x-shellscript",
+        "md" to "text/markdown",
+        "yml" to "application/x-yaml",
+        "yaml" to "application/x-yaml",
+        "toml" to "application/toml",
+        "properties" to "text/x-java-properties",
+        "smali" to "text/x-smali",
+        "arsc" to "application/x-arsc"
+    )
+}
+
+enum class SortField {
+    NAME, SIZE, LAST_MODIFIED
+}
+
+enum class SortOrder {
+    ASCENDING, DESCENDING
+}
+
+data class SortConfig(
+    val field: SortField = SortField.NAME,
+    val order: SortOrder = SortOrder.ASCENDING
+)

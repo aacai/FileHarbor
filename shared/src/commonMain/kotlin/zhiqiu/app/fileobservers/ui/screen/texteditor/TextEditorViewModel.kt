@@ -1,0 +1,398 @@
+package zhiqiu.app.fileobservers.ui.screen.texteditor
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+data class CursorInfo(
+    val line: Int = 1,
+    val column: Int = 1,
+    val lineCount: Int = 1,
+    val charCount: Int = 0,
+    val languageName: String = "Plain Text"
+)
+
+sealed class EditorError {
+    data class ReadFailed(val message: String) : EditorError()
+}
+
+data class TextEditorState(
+    val filePath: String = "",
+    val fileName: String = "",
+    val isLoading: Boolean = true,
+    val isModified: Boolean = false,
+    val isDarkTheme: Boolean = false,
+    val isReadOnly: Boolean = false,
+    val isWordWrap: Boolean = false,
+    val fontSize: Int = 14,
+    val tabSize: Int = 4,
+    val error: EditorError? = null,
+    val isEditorReady: Boolean = false,
+    val isContentPushed: Boolean = false,
+    val cursorInfo: CursorInfo = CursorInfo(),
+    val encoding: String = "UTF-8",
+    val currentLanguage: String = "Plain Text",
+    val searchQuery: String = "",
+    val replaceQuery: String = "",
+    val isSearchOpen: Boolean = false,
+    val isReplaceExpanded: Boolean = false,
+    val searchMatchCount: Int = 0,
+    val searchCurrentIndex: Int = 0,
+    val isCaseSensitive: Boolean = false,
+    val isWholeWord: Boolean = false,
+    val isRegex: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false
+)
+
+interface EditorJsBridge {
+    fun onEditorReady()
+    fun onContentChanged()
+    fun onContentReverted()
+    fun onHistoryChanged(canUndo: Boolean, canRedo: Boolean)
+    fun onSaveRequest()
+    fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String)
+    fun onSearchResult(count: Int, currentIndex: Int)
+    fun onTranslateRequest(selectedText: String)
+}
+
+class TextEditorViewModel(
+    initialFilePath: String = ""
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(TextEditorState(filePath = initialFilePath))
+    val state: StateFlow<TextEditorState> = _state.asStateFlow()
+
+    private val _events = MutableSharedFlow<EditorEvent>(extraBufferCapacity = 5)
+    val events: SharedFlow<EditorEvent> = _events.asSharedFlow()
+
+    private val _translateRequest = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val translateRequest: SharedFlow<String> = _translateRequest.asSharedFlow()
+
+    internal var originalContent: String = ""
+        private set
+
+    private var retryCount = 0
+    private val maxRetries = 5
+
+    internal var jsExecutor: ((String) -> Unit)? = null
+    internal var jsEvaluator: ((String, (String?) -> Unit) -> Unit)? = null
+
+    val bridge = object : EditorJsBridge {
+        override fun onEditorReady() {
+            _state.value = _state.value.copy(isEditorReady = true)
+            pushContentIfReady()
+        }
+
+        override fun onContentChanged() {
+            _state.value = _state.value.copy(isModified = true)
+        }
+
+        override fun onContentReverted() {
+            _state.value = _state.value.copy(isModified = false)
+        }
+
+        override fun onHistoryChanged(canUndo: Boolean, canRedo: Boolean) {
+            _state.value = _state.value.copy(canUndo = canUndo, canRedo = canRedo)
+        }
+
+        override fun onSaveRequest() {
+            saveFile()
+        }
+
+        override fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String) {
+            _state.value = _state.value.copy(
+                cursorInfo = CursorInfo(line, column, lineCount, charCount, languageName),
+                currentLanguage = languageName
+            )
+            checkAndRetryContentPush()
+        }
+
+        override fun onSearchResult(count: Int, currentIndex: Int) {
+            _state.value = _state.value.copy(
+                searchMatchCount = count,
+                searchCurrentIndex = currentIndex
+            )
+        }
+
+        override fun onTranslateRequest(selectedText: String) {
+            _translateRequest.tryEmit(selectedText)
+        }
+    }
+
+    sealed class EditorEvent {
+        data class ShowSnackbar(val message: String) : EditorEvent()
+        data class NavigateBack(val saved: Boolean) : EditorEvent()
+    }
+
+    init {
+        if (initialFilePath.isNotBlank()) {
+            loadFile(initialFilePath)
+        }
+    }
+
+    fun loadFile(path: String) {
+        if (_state.value.filePath == path && !_state.value.isLoading) return
+
+        retryCount = 0
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                filePath = path,
+                fileName = File(path).name,
+                isLoading = true,
+                isContentPushed = false,
+                isReadOnly = false
+            )
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    File(path).readText(Charsets.UTF_8)
+                }
+            }
+            result.onSuccess { content ->
+                originalContent = content
+                _state.value = _state.value.copy(isLoading = false, error = null)
+                pushContentIfReady()
+            }.onFailure { e ->
+                _state.value = _state.value.copy(isLoading = false, error = EditorError.ReadFailed(e.message ?: ""))
+            }
+        }
+    }
+
+    fun loadContent(content: String, title: String, readOnly: Boolean) {
+        originalContent = content
+        retryCount = 0
+        _state.value = _state.value.copy(
+            filePath = "",
+            fileName = title,
+            isLoading = false,
+            isReadOnly = readOnly,
+            isContentPushed = false,
+            error = null
+        )
+        pushContentIfReady()
+    }
+
+    private fun pushContentIfReady() {
+        val s = _state.value
+        if (s.isEditorReady && !s.isLoading && !s.isContentPushed && (s.filePath.isNotBlank() || s.fileName.isNotBlank())) {
+            pushContentToWebView()
+        }
+    }
+
+    fun pushContentToWebView() {
+        val s = _state.value
+        if (s.isContentPushed) return
+
+        val contentJson = Gson().toJson(mapOf("c" to originalContent))
+        val escaped = contentJson.replace("\\", "\\\\").replace("'", "\\'")
+        val js = buildString {
+            append("editorSetContent('$escaped');")
+            append("editorSetLanguage('${getFileExtension()}');")
+            append("editorSetTheme(${s.isDarkTheme});")
+            append("editorSetFontSize(${s.fontSize});")
+            append("editorSetTabSize(${s.tabSize});")
+            append("editorSetLineWrapping(${s.isWordWrap});")
+            if (s.isReadOnly) append("editorSetReadOnly(true);")
+        }
+        postJs(js)
+        _state.value = _state.value.copy(isContentPushed = true)
+    }
+
+    private fun checkAndRetryContentPush() {
+        val s = _state.value
+        if (originalContent.isNotEmpty() && s.isEditorReady && s.cursorInfo.charCount == 0 && retryCount < maxRetries) {
+            retryCount++
+            _state.value = _state.value.copy(isContentPushed = false)
+            pushContentIfReady()
+        }
+    }
+
+    fun onWebViewReady() {
+        retryCount = 0
+        _state.value = _state.value.copy(isEditorReady = false, isContentPushed = false)
+    }
+
+    fun getCurrentContent(callback: (String?) -> Unit) {
+        evaluateJavascript("editorGetContent()") { result ->
+            val content = result?.trim()?.removeSurrounding("\"")
+                ?.replace("\\n", "\n")
+                ?.replace("\\t", "\t")
+                ?.replace("\\r", "\r")
+                ?.replace("\\\\", "\\")
+            callback(content)
+        }
+    }
+
+    fun saveFile() {
+        val path = _state.value.filePath
+        if (path.isBlank()) return
+
+        getCurrentContent { content ->
+            if (content == null) {
+                _events.tryEmit(EditorEvent.ShowSnackbar("Save failed: cannot read content"))
+                return@getCurrentContent
+            }
+
+            viewModelScope.launch {
+                val saveResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        File(path).writeText(content, Charsets.UTF_8)
+                    }
+                }
+                saveResult.onSuccess {
+                    originalContent = content
+                    _state.value = _state.value.copy(isModified = false)
+                    _events.tryEmit(EditorEvent.ShowSnackbar("Saved"))
+                }.onFailure { e ->
+                    _events.tryEmit(EditorEvent.ShowSnackbar("Save failed: ${e.message}"))
+                }
+            }
+        }
+    }
+
+    fun setDarkTheme(isDark: Boolean) {
+        _state.value = _state.value.copy(isDarkTheme = isDark)
+        if (_state.value.isEditorReady) {
+            postJs("editorSetTheme($isDark)")
+        }
+    }
+
+    fun toggleReadOnly() {
+        val newValue = !_state.value.isReadOnly
+        _state.value = _state.value.copy(isReadOnly = newValue)
+        postJs("editorSetReadOnly($newValue)")
+    }
+
+    fun toggleWordWrap() {
+        val newValue = !_state.value.isWordWrap
+        _state.value = _state.value.copy(isWordWrap = newValue)
+        postJs("editorSetLineWrapping($newValue)")
+    }
+
+    fun setFontSize(size: Int) {
+        _state.value = _state.value.copy(fontSize = size.coerceIn(8, 32))
+        postJs("editorSetFontSize(${_state.value.fontSize})")
+    }
+
+    fun setTabSize(size: Int) {
+        _state.value = _state.value.copy(tabSize = size)
+        postJs("editorSetTabSize($size)")
+    }
+
+    fun undo() { postJs("editorUndo()") }
+    fun redo() { postJs("editorRedo()") }
+
+    fun openSearch() {
+        _state.value = _state.value.copy(isSearchOpen = true, isReplaceExpanded = false)
+        if (_state.value.searchQuery.isNotBlank()) {
+            performSearch()
+        }
+    }
+
+    fun closeSearch() {
+        _state.value = _state.value.copy(
+            isSearchOpen = false,
+            isReplaceExpanded = false,
+            searchQuery = "",
+            replaceQuery = "",
+            searchMatchCount = 0,
+            searchCurrentIndex = 0
+        )
+        postJs("editorCloseSearch()")
+    }
+
+    fun toggleReplace() {
+        _state.value = _state.value.copy(isReplaceExpanded = !_state.value.isReplaceExpanded)
+    }
+
+    fun toggleCaseSensitive() {
+        _state.value = _state.value.copy(isCaseSensitive = !_state.value.isCaseSensitive)
+        performSearch()
+    }
+
+    fun toggleRegex() {
+        _state.value = _state.value.copy(isRegex = !_state.value.isRegex)
+        performSearch()
+    }
+
+    fun toggleWholeWord() {
+        _state.value = _state.value.copy(isWholeWord = !_state.value.isWholeWord)
+        performSearch()
+    }
+
+    fun updateSearchQuery(query: String) {
+        _state.value = _state.value.copy(searchQuery = query)
+        performSearch()
+    }
+
+    fun updateReplaceQuery(query: String) {
+        _state.value = _state.value.copy(replaceQuery = query)
+    }
+
+    fun performSearch() {
+        val query = _state.value.searchQuery
+        if (query.isBlank()) {
+            _state.value = _state.value.copy(searchMatchCount = 0, searchCurrentIndex = 0)
+            postJs("editorClearSearch()")
+            return
+        }
+        val escaped = query.replace("\\", "\\\\").replace("'", "\\'")
+        val s = _state.value
+        postJs("editorPerformSearch('$escaped', ${s.isCaseSensitive}, ${s.isRegex}, ${s.isWholeWord})")
+    }
+
+    fun findNext() { postJs("editorFindNext()") }
+    fun findPrev() { postJs("editorFindPrev()") }
+
+    fun replaceNext() {
+        val query = _state.value.replaceQuery
+        val escaped = query.replace("\\", "\\\\").replace("'", "\\'")
+        postJs("editorReplaceNext('$escaped')")
+    }
+
+    fun replaceAll() {
+        val query = _state.value.replaceQuery
+        val escaped = query.replace("\\", "\\\\").replace("'", "\\'")
+        postJs("editorReplaceAll('$escaped')")
+    }
+
+    fun setLanguage(ext: String) {
+        postJs("editorSetLanguage('$ext')")
+    }
+
+    fun jumpToLine() { postJs("editorJumpToLine()") }
+    fun toggleComment() { postJs("editorToggleComment()") }
+
+    fun saveAndExit() {
+        saveFile()
+        _events.tryEmit(EditorEvent.NavigateBack(saved = true))
+    }
+
+    fun discardAndExit() {
+        _events.tryEmit(EditorEvent.NavigateBack(saved = false))
+    }
+
+    internal fun getFileExtension(): String {
+        val name = _state.value.fileName
+        val lastDot = name.lastIndexOf('.')
+        return if (lastDot > 0) name.substring(lastDot + 1).lowercase() else ""
+    }
+
+    private fun postJs(js: String) {
+        jsExecutor?.invoke(js)
+    }
+
+    private fun evaluateJavascript(js: String, callback: (String?) -> Unit) {
+        jsEvaluator?.invoke(js, callback) ?: callback(null)
+    }
+}

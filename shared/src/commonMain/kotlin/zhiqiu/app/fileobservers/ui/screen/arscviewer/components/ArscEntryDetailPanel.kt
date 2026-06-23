@@ -1,0 +1,615 @@
+package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscDetailSubTab
+import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscEntry
+import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscType
+
+@Composable
+fun ArscDetailPanel(
+    selectedType: ArscType?,
+    selectedTypePkgId: Int,
+    selectedEntry: ArscEntry?,
+    isEditing: Boolean,
+    editingValue: String,
+    isModified: Boolean,
+    detailSubTab: ArscDetailSubTab,
+    typeInfoXml: String,
+    typeContentXml: String,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onEditValueChange: (String) -> Unit,
+    onCommitEdit: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onUndo: () -> Unit,
+    onDetailSubTabChanged: (ArscDetailSubTab) -> Unit,
+    onPreviewFile: (String) -> Unit,
+    previewContent: String?,
+    previewFilePath: String?,
+    previewLoading: Boolean,
+    onDismissPreview: () -> Unit
+) {
+    if (previewContent != null || previewLoading) {
+        FilePreviewDialog(
+            filePath = previewFilePath,
+            content = previewContent,
+            loading = previewLoading,
+            onDismiss = onDismissPreview
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        when {
+            selectedType != null -> {
+                TypeDetailHeader(
+                    type = selectedType,
+                    pkgId = selectedTypePkgId,
+                    onBack = onBack
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ArscDetailSubTab.entries.forEach { subTab ->
+                        FilterChip(
+                            selected = detailSubTab == subTab,
+                            onClick = { onDetailSubTabChanged(subTab) },
+                            label = { Text(subTab.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                InteractiveXmlCodeView(
+                    type = selectedType,
+                    subTab = detailSubTab,
+                    onPreviewFile = onPreviewFile
+                )
+            }
+            selectedEntry != null -> {
+                EntryDetailContent(
+                    entry = selectedEntry,
+                    isEditing = isEditing,
+                    editingValue = editingValue,
+                    isModified = isModified,
+                    onBack = onBack,
+                    onEdit = onEdit,
+                    onEditValueChange = onEditValueChange,
+                    onCommitEdit = onCommitEdit,
+                    onCancelEdit = onCancelEdit,
+                    onUndo = onUndo
+                )
+            }
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Select a type or entry",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypeDetailHeader(
+    type: ArscType,
+    pkgId: Int,
+    onBack: () -> Unit
+) {
+    Surface(
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = type.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Package 0x${Integer.toHexString(pkgId)} · ${type.entries.size} entries",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InteractiveXmlCodeView(
+    type: ArscType,
+    subTab: ArscDetailSubTab,
+    onPreviewFile: (String) -> Unit
+) {
+    val clipboardManager = LocalClipboardManager.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .horizontalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = "<?xml version='1.0' encoding='utf-8' ?>",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+
+        if (subTab == ArscDetailSubTab.TYPE_INFO) {
+            Text(
+                text = "<type id=\"0x${Integer.toHexString(type.id)}\">",
+                style = xmlTextStyle(),
+                fontFamily = FontFamily.Monospace
+            )
+            for (entry in type.entries) {
+                TypeInfoEntryLine(
+                    entry = entry,
+                    onCopyId = { id ->
+                        clipboardManager.setText(AnnotatedString(id))
+                    }
+                )
+            }
+            Text(
+                text = "</type>",
+                style = xmlTextStyle(),
+                fontFamily = FontFamily.Monospace
+            )
+        } else {
+            Text(
+                text = "<resources>",
+                style = xmlTextStyle(),
+                fontFamily = FontFamily.Monospace
+            )
+            for (entry in type.entries) {
+                ContentEntryLine(
+                    entry = entry,
+                    tagName = type.name,
+                    onCopyId = { id ->
+                        clipboardManager.setText(AnnotatedString(id))
+                    },
+                    onPreviewFile = onPreviewFile
+                )
+            }
+            Text(
+                text = "</resources>",
+                style = xmlTextStyle(),
+                fontFamily = FontFamily.Monospace
+            )
+        }
+    }
+}
+
+@Composable
+private fun TypeInfoEntryLine(
+    entry: ArscEntry,
+    onCopyId: (String) -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Row(modifier = Modifier.padding(vertical = 1.dp)) {
+        Text(
+            text = "    <entry id=\"",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = "0x${Integer.toHexString(entry.resourceId)}",
+            style = xmlTextStyle().copy(color = MaterialTheme.colorScheme.tertiary),
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = "\" name=\"",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+        Box {
+            Text(
+                text = entry.name,
+                style = xmlTextStyle().copy(
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline
+                ),
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .clickable { showMenu = true }
+            )
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Copy ID: 0x${Integer.toHexString(entry.resourceId)}") },
+                    onClick = {
+                        showMenu = false
+                        onCopyId("0x${Integer.toHexString(entry.resourceId)}")
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.height(16.dp)
+                        )
+                    }
+                )
+            }
+        }
+        Text(
+            text = "\" />",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+@Composable
+private fun ContentEntryLine(
+    entry: ArscEntry,
+    tagName: String,
+    onCopyId: (String) -> Unit,
+    onPreviewFile: (String) -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val isPathValue = isFilePath(entry.value)
+
+    Row(modifier = Modifier.padding(vertical = 1.dp)) {
+        Text(
+            text = "    <$tagName name=\"",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+        Box {
+            Text(
+                text = entry.name,
+                style = xmlTextStyle().copy(
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline
+                ),
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .clickable { showMenu = true }
+            )
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Copy ID: 0x${Integer.toHexString(entry.resourceId)}") },
+                    onClick = {
+                        showMenu = false
+                        onCopyId("0x${Integer.toHexString(entry.resourceId)}")
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.height(16.dp)
+                        )
+                    }
+                )
+                if (isPathValue) {
+                    DropdownMenuItem(
+                        text = { Text("Preview: ${entry.value}") },
+                        onClick = {
+                            showMenu = false
+                            onPreviewFile(entry.value)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.height(16.dp)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        Text(
+            text = "\">",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = escapeXml(entry.value),
+            style = xmlTextStyle().copy(
+                color = if (isPathValue) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = "</$tagName>",
+            style = xmlTextStyle(),
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+@Composable
+private fun xmlTextStyle(): TextStyle {
+    return TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+private fun isFilePath(value: String): Boolean {
+    if (value.startsWith("res/")) return true
+    val pathExtensions = listOf(".xml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".9.png", ".mp4", ".mp3", ".ogg", ".wav", ".otf", ".ttf", ".json")
+    return pathExtensions.any { value.endsWith(it, ignoreCase = true) } && value.contains("/")
+}
+
+private fun escapeXml(input: String): String {
+    return input
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+}
+
+@Composable
+private fun FilePreviewDialog(
+    filePath: String?,
+    content: String?,
+    loading: Boolean,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = filePath ?: "Preview",
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 2
+            )
+        },
+        text = {
+            if (loading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                SelectionContainer {
+                    Text(
+                        text = content ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(400.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+private fun EntryDetailContent(
+    entry: ArscEntry,
+    isEditing: Boolean,
+    editingValue: String,
+    isModified: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onEditValueChange: (String) -> Unit,
+    onCommitEdit: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onUndo: () -> Unit
+) {
+    Surface(
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "0x${Integer.toHexString(entry.resourceId)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (isModified) {
+                FilledTonalIconButton(
+                    onClick = onUndo,
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = "Undo",
+                        modifier = Modifier.height(16.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            FilledTonalButton(
+                onClick = onEdit,
+                enabled = !isEditing,
+                modifier = Modifier.height(32.dp)
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Edit",
+                    modifier = Modifier.height(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Edit", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        DetailRow("Name", entry.name)
+        DetailRow("Resource ID", "0x${Integer.toHexString(entry.resourceId)}")
+        DetailRow("Index", "${entry.index}")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (isEditing) {
+            Text(
+                text = "Value",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = editingValue,
+                    onValueChange = onEditValueChange,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onCommitEdit() })
+                )
+                TextButton(onClick = onCommitEdit) {
+                    Text("OK")
+                }
+                TextButton(onClick = onCancelEdit) {
+                    Text("Cancel")
+                }
+            }
+        } else {
+            SelectionContainer {
+                Text(
+                    text = entry.value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (entry.isModified) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(80.dp)
+        )
+        SelectionContainer {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+    }
+}

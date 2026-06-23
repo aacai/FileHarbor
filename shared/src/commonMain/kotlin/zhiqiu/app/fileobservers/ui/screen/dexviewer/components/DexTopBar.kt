@@ -1,0 +1,41 @@
+package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.dex_viewer_title
+import org.jetbrains.compose.resources.stringResource
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DexTopBar(
+    onBack: () -> Unit,
+    onSave: () -> Unit
+) {
+    TopAppBar(
+        title = { Text(stringResource(Res.string.dex_viewer_title)) },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+        },
+        actions = {
+            IconButton(onClick = onSave) {
+                Icon(Icons.Default.SaveAlt, contentDescription = "Save")
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    )
+}

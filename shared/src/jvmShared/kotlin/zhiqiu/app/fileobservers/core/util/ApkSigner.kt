@@ -1,0 +1,156 @@
+package zhiqiu.app.fileobservers.core.util
+
+import com.android.apksig.ApkSigner as AndroidApkSigner
+import com.android.apksig.ApkSigner.SignerConfig
+import com.android.apksig.ApkVerifier
+import zhiqiu.app.fileobservers.data.KeystoreInfo
+import zhiqiu.app.fileobservers.data.KeystoreType
+import java.io.File
+import java.io.FileInputStream
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+
+actual object ApkSigner {
+
+    private const val DEFAULT_PK8_BASE64 = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDWkxkE3sYLJLHtx2Lg2dglPj7NbOsd4v8GjKjovKjNa9N4bqcKp2zmDrsPmTVZ/9k+d6lD5+g9S2S45P6i0+ZW8eJnqBu/sjC1eMIEQ75Mchi4RvUhFYbwOKFOicK+OH+Ovs+PysPaHuMwyeqT0KfD3ErzUCINUAgHMuCAlxfuagUzWeamlOwss/KEoKRmyHqU2DsxCTpnNy4vZBLAbm1C8VgY3/4DgcwM1ETabN3DuCRYGUgBsyVkE0+/3pjJKHdI2/VnalQNgVTIu8oHueJHVTMRxGua92/e7MyOaefIotCOeCYglD+Zcn08BP5ymR2Z35uuOKCyF3+jHVtq/ukfAgEDAoIBAQCPDLtYlIQHbcvz2kHrO+VuKX8znfIT7KoEXcXwfcXeR+JQScSxxPNECdIKZiORVTt++nDX7/Ao3O3QmKnB4pmPS+xFGr0qdssjpdatgn7doWXQL04WDln1exY0W9cpev+0fzUKhy08FJd12/G34G/X6DH3isFeNVqvd0BVug/0RXWihnmONcUztAJ25E5YNqHadWSt+vU4pJOpvxDyE6ZXrBIpHBvlaZf8atJ7maf8iXfSZUzrqnx1O5zaTGRnGo7o/UdrfuLDfpVXnXBEHm+rk6QTq2ZKyZj6JZQ/K1LB+cXqZO9KG8oBSecXohQBeJYIDEikB9xHdsvelr1MoYR7AoGBAOrAmRccm5UnjAe/npdFGIVXkXaep7Ur9rqT4NaoSMSnDRim6Kii2lNoZ2szvvKYuxRNmvi1u60iRvQsLM10duqyG+FKdx+S5632ALWTKvdH97l3VYcRCrDYAyMYdotYavF8bcT9QKgYHoWHb18KLL27A4afIXmrVXCnWXp1e2GbAoGBAOn+9xk0qK83mecSq5edXgJ1lq2NaRVmSZYc5KKtCC8YYiQ0TSuIiRSpzJ3tR28wLtxO5lvqd72R8vBMPzS6CbY5RCj7tOBVW8bPTuwOYUN+AAN87csZvlmPsUsXMmBNQTYycvo0Keh/ZR0RIoFmN37SyagZC1ybj90t4cUCkUDNAoGBAJyAZg9oZ7jFCAUqabouEFjlC6RpxSNypHxileRwMIMaCLsZ8HBskYzwRPIif0xl0g2JEfsj0nNsL01yyIj4T0chZ+uG+hUMmnP5Vc5iHKTapSZPjloLXHXlV2y6+bI68fZS89io1cVlaa5aSj9cHdPSAlm/a6ZyOPXE5lGjp5ZnAoGBAJv/T2YjGx96ZpoMcmUTlAGjuckI8Lju27lomGxzWsoQQW14M3JbBg3GiGlI2kogHz2J7ufxpSkL90rdf3h8Bnl7gsX9I0A459nfifK0QNepVVeonodmfuZfy4dkzEAzgM7MTKbNcUWqQ2i2FwDuz6nh28VmB5MSX+jJQS4BtiszAoGAYyqt2RrdpGLZlaZyYlsFzalGIfTpWXPuj5ot63Ghwawb0xoN1qKJdYcbanvrblVhtKEsYKOkae96d1grNcf4Vbm3bMrPwHdIRf6pRS+x46mMBfuap1JoGcXESY4NwdsbpYo71PuBgykeNHaO2nq0BYcm/RyNFHuJZd+PFfOevDc="
+
+    private const val DEFAULT_PEM_BASE64 = "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVxRENDQTVDZ0F3SUJBZ0lKQUpOdXJMNEg4Z0hmTUEwR0NTcUdTSWIzRFFFQkJRVUFNSUdVTVFzd0NRWUQKVlFRR0V3SlZVekVUTUJFR0ExVUVDQk1LUTJGc2FXWnZjbTVwWVRFV01CUUdBMVVFQnhNTlRXOTFiblJoYVc0ZwpWbWxsZHpFUU1BNEdBMVVFQ2hNSFFXNWtjbTlwWkRFUU1BNEdBMVVFQ3hNSFFXNWtjbTlwWkRFUU1BNEdBMVVFCkF4TUhRVzVrY205cFpERWlNQ0FHQ1NxR1NJYjNEUUVKQVJZVFlXNWtjbTlwWkVCaGJtUnliMmxrTG1OdmJUQWUKRncwd09EQXlNamt3TVRNek5EWmFGdzB6TlRBM01UY3dNVE16TkRaYU1JR1VNUXN3Q1FZRFZRUUdFd0pWVXpFVApNQkVHQTFVRUNCTUtRMkZzYVdadmNtNXBZVEVXTUJRR0ExVUVCeE1OVFc5MWJuUmhhVzRnVm1sbGR6RVFNQTRHCkExVUVDaE1IUVc1a2NtOXBaREVRTUE0R0ExVUVDeE1IUVc1a2NtOXBaREVRTUE0R0ExVUVBeE1IUVc1a2NtOXAKWkRFaU1DQUdDU3FHU0liM0RRRUpBUllUWVc1a2NtOXBaRUJoYm1SeWIybGtMbU52YlRDQ0FTQXdEUVlKS29aSQpodmNOQVFFQkJRQURnZ0VOQURDQ0FRZ0NnZ0VCQU5hVEdRVGV4Z3Nrc2UzSFl1RFoyQ1UrUHMxczZ4M2kvd2FNCnFPaThxTTFyMDNodXB3cW5iT1lPdXcrWk5Wbi8yVDUzcVVQbjZEMUxaTGprL3FMVDVsYng0bWVvRzcreU1MVjQKd2dSRHZreHlHTGhHOVNFVmh2QTRvVTZKd3I0NGY0Nit6NC9LdzlvZTR6REo2cFBRcDhQY1N2TlFJZzFRQ0FjeQo0SUNYRis1cUJUTlo1cWFVN0N5ejhvU2dwR2JJZXBUWU96RUpPbWMzTGk5a0VzQnViVUx4V0JqZi9nT0J6QXpVClJOcHMzY080SkZnWlNBR3pKV1FUVDcvZW1Na29kMGpiOVdkcVZBMkJWTWk3eWdlNTRrZFZNeEhFYTVyM2I5N3MKekk1cDU4aWkwSTU0SmlDVVA1bHlmVHdFL25LWkhabmZtNjQ0b0xJWGY2TWRXMnIrNlI4Q0FRT2pnZnd3Z2ZrdwpIUVlEVlIwT0JCWUVGRWhaQUZZOUp5eEdyaEdHQmFSMEdhd0p5b3dSTUlISkJnTlZIU01FZ2NFd2diNkFGRWhaCkFGWTlKeXhHcmhHR0JhUjBHYXdKeW93Um9ZR2FwSUdYTUlHVU1Rc3dDUVlEVlFRR0V3SlZVekVUTUJFR0ExVUUKQ0JNS1EyRnNhV1p2Y201cFlURVdNQlFHQTFVRUJ4TU5UVzkxYm5SaGFXNGdWbWxsZHpFUU1BNEdBMVVFQ2hNSApRVzVrY205cFpERVFNQTRHQTFVRUN4TUhRVzVrY205cFpERVFNQTRHQTFVRUF4TUhRVzVrY205cFpERWlNQ0FHCkNTcUdTSWIzRFFFSkFSWVRZVzVrY205cFpFQmhibVJ5YjJsa0xtTnZiWUlKQUpOdXJMNEg4Z0hmTUF3R0ExVWQKRXdRRk1BTUJBZjh3RFFZSktvWklodmNOQVFFRkJRQURnZ0VCQUhxdmxvenJVTVJCQlZFWTBOcXJyd0ZiaW5aYQpKNmNWb3NLMFR5SVVGZi9hemdNSldyK2tMZmNIQ0hKc0lHbmx3MjdkcmdRQXZpbEZMQWhMd242Mm9YNnNuYjRZCkxDQk9zVk1SOUZYWUpMWlcyK1RjSWtDUkxYV0cvb2lWSFFHby9yV3VXa0pnVTEzNE5ERUZKQ0pHakRiaUxDcGUKK1pUV0hkY3dhdVRKOXBVYm84RXZIUmtVM2NZZkdtTGFMZmduOWdQK3BXQTdMRlFOdlh3Qm5EYTZzcHBDY2NFWAozMUk4MjhYemdYcEo0TyttREwxL2RCZCtlazhaUFVQMElnZHlabTVNVFlQaHZWcUdDSHp6VHkzc0llSkZ5bXdyCnNCYm1nMk9BVU5MRU1PNm53bW9jU2ROMkNsaXJmeHFDekpPTFNERTRReVM5QkFINkVoWTZVRmNPYUUwPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg=="
+
+    actual fun isApkSigned(apkPath: String): Boolean {
+        return runCatching {
+            val apkFile = File(apkPath)
+            if (!apkFile.exists()) return false
+            val verifier = ApkVerifier.Builder(apkFile).build()
+            val result = verifier.verify()
+            result.isVerified
+        }.getOrDefault(false)
+    }
+
+    actual fun signApk(
+        inputApk: String,
+        outputApk: String,
+        keystoreInfo: KeystoreInfo?,
+        v1SigningEnabled: Boolean,
+        v2SigningEnabled: Boolean,
+        v3SigningEnabled: Boolean
+    ) {
+        val input = File(inputApk)
+        val output = File(outputApk)
+        val signerConfig = if (keystoreInfo != null && keystoreInfo.type == KeystoreType.PK8_PEM) {
+            createPk8PemSignerConfig(keystoreInfo)
+        } else if (keystoreInfo != null) {
+            createJksSignerConfig(keystoreInfo)
+        } else {
+            createDefaultSignerConfig()
+        }
+
+        val builder = AndroidApkSigner.Builder(listOf(signerConfig))
+            .setInputApk(input)
+            .setOutputApk(output)
+            .setV1SigningEnabled(v1SigningEnabled)
+            .setV2SigningEnabled(v2SigningEnabled)
+            .setV3SigningEnabled(v3SigningEnabled)
+            .setMinSdkVersion(21)
+
+        builder.build().sign()
+    }
+
+    actual fun importKeystore(
+        sourcePath: String,
+        id: String,
+        name: String,
+        alias: String,
+        storePassword: String,
+        keyPassword: String
+    ): KeystoreInfo? {
+        return runCatching {
+            val sourceFile = File(sourcePath)
+            val keyStore = KeyStore.getInstance("JKS")
+            keyStore.load(FileInputStream(sourceFile), storePassword.toCharArray())
+            val entry = keyStore.getEntry(alias, KeyStore.PasswordProtection(keyPassword.toCharArray()))
+            if (entry is KeyStore.PrivateKeyEntry) {
+                KeystoreInfo(
+                    id = id,
+                    name = name,
+                    filePath = sourceFile.absolutePath,
+                    alias = alias,
+                    storePassword = storePassword,
+                    keyPassword = keyPassword,
+                    type = KeystoreType.JKS
+                )
+            } else null
+        }.getOrNull()
+    }
+
+    private fun createDebugSignerConfig(): SignerConfig {
+        val keyStore = KeyStore.getInstance("JKS")
+        val debugKs = createDebugKeystore()
+        keyStore.load(FileInputStream(debugKs), "android".toCharArray())
+        val entry = keyStore.getEntry("androiddebugkey", KeyStore.PasswordProtection("android".toCharArray()))
+        val privateKey = (entry as KeyStore.PrivateKeyEntry).privateKey
+        val cert = entry.certificate as X509Certificate
+        return SignerConfig.Builder("debug", privateKey, listOf(cert)).build()
+    }
+
+    private fun createDefaultSignerConfig(): SignerConfig {
+        val keyBytes = java.util.Base64.getDecoder().decode(DEFAULT_PK8_BASE64)
+        val privateKey = java.security.KeyFactory.getInstance("RSA")
+            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(keyBytes))
+        val certBytes = java.util.Base64.getDecoder().decode(DEFAULT_PEM_BASE64)
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(certBytes.inputStream()) as X509Certificate
+
+        return SignerConfig.Builder("testkey", privateKey, listOf(cert)).build()
+    }
+
+    private fun createJksSignerConfig(info: KeystoreInfo): SignerConfig {
+        val keyStore = KeyStore.getInstance("JKS")
+        val ksFile = File(info.filePath)
+        keyStore.load(FileInputStream(ksFile), info.storePassword.toCharArray())
+        val entry = keyStore.getEntry(info.alias, KeyStore.PasswordProtection(info.keyPassword.toCharArray()))
+        val privateKey = (entry as KeyStore.PrivateKeyEntry).privateKey
+        val cert = entry.certificate as X509Certificate
+        return SignerConfig.Builder(info.alias, privateKey, listOf(cert)).build()
+    }
+
+    private fun createPk8PemSignerConfig(info: KeystoreInfo): SignerConfig {
+        val pk8File = File(info.filePath)
+        val pemFile = File(info.filePath.removeSuffix(".pk8") + ".pem")
+        val keyBytes = pk8File.readBytes()
+        val privateKey = java.security.KeyFactory.getInstance("RSA")
+            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(keyBytes))
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(pemFile.inputStream()) as X509Certificate
+        return SignerConfig.Builder(info.alias, privateKey, listOf(cert)).build()
+    }
+
+    private fun createDebugKeystore(): File {
+        val debugKs = File(System.getProperty("user.home"), ".android/debug.keystore")
+        if (!debugKs.exists()) {
+            debugKs.parentFile?.mkdirs()
+            val cmd = listOf(
+                "keytool", "-genkeypair", "-v",
+                "-keystore", debugKs.absolutePath,
+                "-storepass", "android",
+                "-alias", "androiddebugkey",
+                "-keypass", "android",
+                "-keyalg", "RSA",
+                "-keysize", "2048",
+                "-validity", "10000",
+                "-dname", "CN=Android Debug,O=Android,C=US"
+            )
+            ProcessBuilder(cmd).start().waitFor()
+        }
+        return debugKs
+    }
+
+    fun copyKeystoreToInternal(sourcePath: String, id: String): String {
+        val sourceFile = File(sourcePath)
+        val destDir = File(System.getProperty("user.home"), ".fileobservers/keystores")
+        destDir.mkdirs()
+        val destFile = File(destDir, "$id.jks")
+        sourceFile.copyTo(destFile, overwrite = true)
+        return destFile.absolutePath
+    }
+}

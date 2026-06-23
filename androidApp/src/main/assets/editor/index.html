@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+html.dark,html.dark body{background:#282a36}
+html.light,html.light body{background:#fff}
+</style>
+<link rel="stylesheet" href="libs/codemirror.min.css">
+<link rel="stylesheet" href="libs/dracula.min.css">
+<link rel="stylesheet" href="libs/dialog.min.css">
+<link rel="stylesheet" href="libs/foldgutter.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body.light{background:#fff}
+body.dark{background:#282a36}
+.CodeMirror{height:100%!important;font-size:14px;line-height:1.5;font-family:system-ui,monospace}
+.dark .CodeMirror{background:#282a36;color:#f8f8f2}
+.dark .CodeMirror-gutters{background:#282a36;border-right-color:#44475a}
+.dark .CodeMirror-linenumber{color:#6272a4}
+.dark .CodeMirror-scrollbar-filler,.dark .CodeMirror-gutter-filler{background:#282a36}
+.cm-searching{background-color:rgba(255,200,0,0.4)!important}
+.dark .cm-searching{background-color:rgba(100,150,255,0.4)!important}
+#loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;color:#888}
+#scrollbar-track{position:fixed;right:0;top:0;bottom:0;width:14px;z-index:1000;pointer-events:none}
+#scrollbar-thumb{position:absolute;right:2px;width:8px;border-radius:4px;background:rgba(128,128,128,0.4);min-height:30px;pointer-events:auto;transition:background 0.15s}
+#scrollbar-thumb:hover,#scrollbar-thumb.dragging{background:rgba(128,128,128,0.7)}
+.dark #scrollbar-thumb{background:rgba(200,200,200,0.3)}
+.dark #scrollbar-thumb:hover,.dark #scrollbar-thumb.dragging{background:rgba(200,200,200,0.6)}
+#selection-toolbar{position:absolute;display:none;z-index:1001;background:var(--st-bg,#fff);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.18);padding:0;white-space:nowrap;overflow:hidden}
+.dark #selection-toolbar{--st-bg:#3c3c3c}
+#selection-toolbar button{border:none;background:none;padding:8px 17px;font-size:18px;cursor:pointer;color:var(--st-fg,#333);font-family:sans-serif}
+.dark #selection-toolbar button{--st-fg:#eee}
+#selection-toolbar button:hover{background:rgba(0,0,0,0.06)}
+.dark #selection-toolbar button:hover{background:rgba(255,255,255,0.1)}
+</style>
+</head>
+<body class="light">
+<script>
+if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    document.body.className = 'dark';
+}
+</script>
+<div id="loading">Loading editor...</div>
+<textarea id="editor"></textarea>
+<div id="scrollbar-track"><div id="scrollbar-thumb"></div></div>
+<div id="selection-toolbar"><button id="st-translate">Translate</button></div>
+
+<script src="libs/codemirror.min.js"></script>
+<script>
+var NativeBridge = window.NativeBridge || {
+    _call: function(methodName, params) {
+        if (window.kmpJsBridge && window.kmpJsBridge.callNative) {
+            window.kmpJsBridge.callNative(methodName, JSON.stringify(params));
+        }
+    },
+    onEditorReady: function() { this._call('onEditorReady', {}); },
+    onContentChanged: function() { this._call('onContentChanged', {}); },
+    onContentReverted: function() { this._call('onContentReverted', {}); },
+    onHistoryChanged: function(canUndo, canRedo) { this._call('onHistoryChanged', {canUndo: canUndo, canRedo: canRedo}); },
+    onSaveRequest: function() { this._call('onSaveRequest', {}); },
+    onCursorInfo: function(line, column, lineCount, charCount, languageName) { this._call('onCursorInfo', {line: line, column: column, lineCount: lineCount, charCount: charCount, languageName: languageName}); },
+    onSearchResult: function(count, currentIndex) { this._call('onSearchResult', {count: count, currentIndex: currentIndex}); },
+    onTranslateRequest: function(selectedText) { this._call('onTranslateRequest', {selectedText: decodeURIComponent(selectedText)}); }
+};
+</script>
+<script src="libs/mode-xml.min.js"></script>
+<script src="libs/mode-javascript.min.js"></script>
+<script src="libs/mode-css.min.js"></script>
+<script src="libs/mode-htmlmixed.min.js"></script>
+<script src="libs/mode-clike.min.js"></script>
+<script src="libs/mode-python.min.js"></script>
+<script src="libs/mode-markdown.min.js"></script>
+<script src="libs/mode-sql.min.js"></script>
+<script src="libs/mode-shell.min.js"></script>
+<script src="libs/mode-go.min.js"></script>
+<script src="libs/addon-simple-mode.min.js"></script>
+<script src="libs/mode-rust.min.js"></script>
+<script src="libs/mode-ruby.min.js"></script>
+<script src="libs/mode-php.min.js"></script>
+<script src="libs/mode-yaml.min.js"></script>
+<script src="libs/mode-diff.min.js"></script>
+<script src="libs/addon-matchbrackets.min.js"></script>
+<script src="libs/addon-closebrackets.min.js"></script>
+<script src="libs/addon-active-line.min.js"></script>
+<script src="libs/addon-search.min.js"></script>
+<script src="libs/addon-searchcursor.min.js"></script>
+<script src="libs/addon-jump-to-line.min.js"></script>
+<script src="libs/addon-dialog.min.js"></script>
+<script src="libs/addon-foldcode.min.js"></script>
+<script src="libs/addon-foldgutter.min.js"></script>
+<script src="libs/addon-brace-fold.min.js"></script>
+<script src="libs/addon-comment-fold.min.js"></script>
+<script src="libs/addon-indent-fold.min.js"></script>
+<script src="libs/addon-comment.min.js"></script>
+<script src="libs/mode-properties.min.js"></script>
+<script src="libs/mode-lua.min.js"></script>
+<script src="libs/mode-swift.min.js"></script>
+
+<script>
+// Smali syntax mode for CodeMirror (no addon dependency)
+CodeMirror.defineMode("smali", function() {
+    var keywords = new RegExp("^\\.(class|super|implements|field|method|end\\s+method|end\\s+class|source|registers|locals|parameter|annotation|end\\s+annotation|line|prologue|epilogue|catch|catchall|packed-switch|sparse-switch|array-data|end\\s+packed-switch|end\\s+sparse-switch|end\\s+array-data|subannotation|end\\s+subannotation|local|restart|experimental)$");
+    var accessFlags = new RegExp("^(public|private|protected|static|final|synchronized|volatile|bridge|varargs|native|interface|abstract|strictfp|synthetic|constructor|declared-synchronized|enum)$");
+    var annotationScope = new RegExp("^(build|runtime|system)$");
+
+    return {
+        token: function(stream) {
+            if (stream.eatSpace()) return null;
+            if (stream.match(/^#.*$/, false)) { stream.skipToEnd(); return "comment"; }
+            if (stream.peek() === ".") {
+                var word = stream.next() + (stream.match(/^[a-zA-Z\-]+(\s+[a-zA-Z\-]+)?/) || [""])[0];
+                if (keywords.test(word)) return "keyword";
+                return "keyword";
+            }
+            if (stream.match(/^"/)) {
+                while (!stream.eol()) { var ch = stream.next(); if (ch === '"' && stream.peek() !== '"') break; }
+                return "string";
+            }
+            if (stream.match(/^L[\w/$]+;/)) return "type";
+            if (stream.match(/^[vp]\d+/)) return "variable-2";
+            if (stream.match(/^0x[0-9a-fA-F]+/)) return "number";
+            if (stream.match(/^-?[0-9]+/)) return "number";
+            var word = (stream.match(/^[a-zA-Z_][\w\-\/]*/) || [""])[0];
+            if (word) {
+                if (accessFlags.test(word)) return "attribute";
+                if (annotationScope.test(word)) return "attribute";
+                if (/^(invoke|move|return|const|iget|iput|sget|sput|aget|aput|new|check|if|goto|add|sub|mul|div|rem|and|or|xor|shl|shr|ushr|neg|not|int|long|float|double|cmp|throw|monitor|nop|array|cast|instance|filled|execute)/.test(word)) return "atom";
+                return null;
+            }
+            stream.next();
+            return null;
+        }
+    };
+});
+</script>
+
+<script>
+var editor = null;
+var isModified = false;
+var origContent = '';
+var isSettingContent = false;
+
+var MODE_MAP = {
+    'js':'javascript','mjs':'javascript','cjs':'javascript','jsx':'javascript',
+    'ts':'javascript','tsx':'javascript',
+    'json':'{"name":"javascript","json":true}',
+    'html':'htmlmixed','htm':'htmlmixed','vue':'htmlmixed','svelte':'htmlmixed',
+    'css':'css','scss':'css','less':'css',
+    'xml':'xml','xsl':'xml','svg':'xml',
+    'java':'text/x-java','kt':'text/x-java','kts':'text/x-java',
+    'c':'text/x-csrc','h':'text/x-csrc',
+    'cpp':'text/x-c++src','cc':'text/x-c++src','cxx':'text/x-c++src','hpp':'text/x-c++src',
+    'cs':'text/x-csharp',
+    'swift':'text/x-swift','dart':'text/x-csrc',
+    'scala':'text/x-scala',
+    'gradle':'text/x-groovy','groovy':'text/x-groovy',
+    'py':'python','pyw':'python',
+    'md':'markdown','markdown':'markdown',
+    'sql':'sql',
+    'sh':'shell','bash':'shell','zsh':'shell','bat':'shell',
+    'go':'go',
+    'rs':'rust',
+    'rb':'ruby',
+    'php':'php',
+    'yaml':'yaml','yml':'yaml',
+    'toml':'text/x-ini','env':'text/x-ini',
+    'diff':'diff','patch':'diff',
+    'lua':'lua',
+    'pl':'perl','pm':'perl',
+    'r':'r',
+    'smali':'smali',
+    'ini':'text/x-ini','cfg':'text/x-ini','conf':'text/x-ini','properties':'text/x-properties',
+    'log':'text/plain','txt':'text/plain','csv':'text/plain','tsv':'text/plain'
+};
+
+var MODE_NAMES = {
+    'text/plain':'Plain Text','javascript':'JavaScript','htmlmixed':'HTML',
+    'css':'CSS','xml':'XML','text/x-java':'Java/Kotlin','text/x-csrc':'C',
+    'text/x-c++src':'C++','python':'Python','markdown':'Markdown',
+    'sql':'SQL','shell':'Shell','go':'Go','rust':'Rust','ruby':'Ruby',
+    'php':'PHP','yaml':'YAML','diff':'Diff','text/x-csharp':'C#',
+    'text/x-scala':'Scala','text/x-groovy':'Groovy',
+    'smali':'Smali','properties':'INI','text/x-ini':'INI','text/x-properties':'Properties',
+    'lua':'Lua','text/x-swift':'Swift'
+};
+
+function getMode(ext) {
+    return MODE_MAP[ext] || 'text/plain';
+}
+
+function getModeName(modeStr) {
+    if (MODE_NAMES[modeStr]) return MODE_NAMES[modeStr];
+    if (modeStr.startsWith('{')) {
+        try { var obj = JSON.parse(modeStr); return MODE_NAMES[obj.name] || obj.name; } catch(e) {}
+    }
+    return modeStr;
+}
+
+function initEditor() {
+    try {
+        document.getElementById('loading').style.display = 'none';
+
+        editor = CodeMirror.fromTextArea(document.getElementById('editor'), {
+            lineNumbers: true,
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            styleActiveLine: true,
+            foldGutter: true,
+            gutters: ['CodeMirror-linenumbers','CodeMirror-foldgutter'],
+            tabSize: 4,
+            indentUnit: 4,
+            indentWithTabs: false,
+            lineWrapping: false,
+            mode: 'text/plain',
+            indentOnPaste: true,
+            extraKeys: {
+                'Ctrl-S': function() { NativeBridge.onSaveRequest(); },
+                'Cmd-S': function() { NativeBridge.onSaveRequest(); },
+                'Ctrl-F': function(cm) { CodeMirror.commands.find(cm); },
+                'Ctrl-H': function(cm) { CodeMirror.commands.replace(cm); },
+                'Ctrl-G': function(cm) { CodeMirror.commands.jumpToLine(cm); }
+            }
+        });
+
+        editor.on('change', function() {
+            if (isSettingContent) return;
+            if (!isModified && editor.getValue() !== origContent) {
+                isModified = true;
+                NativeBridge.onContentChanged();
+            } else if (isModified && editor.getValue() === origContent) {
+                isModified = false;
+                NativeBridge.onContentReverted();
+            }
+            notifyCursorInfo();
+            notifyHistoryState();
+        });
+
+        editor.on('cursorActivity', function() {
+            notifyCursorInfo();
+        });
+
+        initScrollbar();
+
+        initSelectionToolbar();
+
+        NativeBridge.onEditorReady();
+
+        if (typeof ResizeObserver !== 'undefined') {
+            var cmEl = document.querySelector('.CodeMirror');
+            if (cmEl) {
+                new ResizeObserver(function() { editor.refresh(); }).observe(cmEl);
+            }
+        }
+
+        setTimeout(function() { editor.refresh(); }, 100);
+        setTimeout(function() { editor.refresh(); }, 300);
+    } catch(e) {
+        document.getElementById('loading').textContent = 'Editor init error: ' + e.message;
+        setTimeout(initEditor, 500);
+    }
+}
+
+function notifyCursorInfo() {
+    var cursor = editor.getCursor();
+    var charCount = editor.getValue().length;
+    var lineCount = editor.lineCount();
+    var mode = editor.getOption('mode');
+    var modeName = getModeName(typeof mode === 'string' ? mode : (mode.name || 'text/plain'));
+    NativeBridge.onCursorInfo(cursor.line + 1, cursor.ch + 1, lineCount, charCount, modeName);
+}
+
+function notifyHistoryState() {
+    if (!editor) return;
+    var hs = editor.historySize();
+    NativeBridge.onHistoryChanged(hs.undo > 0, hs.redo > 0);
+}
+
+function editorSetContent(jsonStr) {
+    var data = JSON.parse(jsonStr);
+    if (!editor) return;
+    isSettingContent = true;
+    editor.setValue(data.c || '');
+    isSettingContent = false;
+    origContent = editor.getValue();
+    isModified = false;
+    editor.clearHistory();
+    notifyHistoryState();
+    setTimeout(function() { editor.refresh(); }, 0);
+    setTimeout(function() { editor.refresh(); }, 100);
+    setTimeout(function() { editor.refresh(); }, 300);
+    setTimeout(function() { initScrollbar(); }, 400);
+}
+
+function editorGetContent() {
+    return editor ? editor.getValue() : '';
+}
+
+function editorSetLanguage(ext) {
+    if (!editor) return;
+    var mode = getMode(ext);
+    if (typeof mode === 'string' && mode.startsWith('{')) {
+        editor.setOption('mode', JSON.parse(mode));
+    } else {
+        editor.setOption('mode', mode);
+    }
+    notifyCursorInfo();
+}
+
+function editorSetTheme(isDark) {
+    if (!editor) return;
+    if (isDark) {
+        document.documentElement.className = 'dark';
+        document.body.className = 'dark';
+        editor.setOption('theme', 'dracula');
+    } else {
+        document.documentElement.className = 'light';
+        document.body.className = 'light';
+        editor.setOption('theme', 'default');
+    }
+}
+
+function editorIsModified() {
+    return isModified;
+}
+
+function editorSetFontSize(size) {
+    if (!editor) return;
+    document.querySelector('.CodeMirror').style.fontSize = size + 'px';
+    editor.refresh();
+}
+
+function editorSetReadOnly(ro) {
+    if (!editor) return;
+    editor.setOption('readOnly', ro);
+}
+
+function editorSetLineWrapping(wrap) {
+    if (!editor) return;
+    editor.setOption('lineWrapping', wrap);
+}
+
+function editorSetTabSize(size) {
+    if (!editor) return;
+    editor.setOption('tabSize', size);
+    editor.setOption('indentUnit', size);
+}
+
+function editorUndo() {
+    if (editor) editor.undo();
+}
+
+function editorRedo() {
+    if (editor) editor.redo();
+}
+
+function editorCanUndo() {
+    return editor ? editor.historySize().undo > 0 : false;
+}
+
+function editorCanRedo() {
+    return editor ? editor.historySize().redo > 0 : false;
+}
+
+function editorOpenSearch() {
+    if (editor) CodeMirror.commands.find(editor);
+}
+
+function editorOpenReplace() {
+    if (editor) CodeMirror.commands.replace(editor);
+}
+
+function clearSearchOverlay() {
+    if (!editor) return;
+    if (editor.state.search && editor.state.search.overlay) {
+        editor.removeOverlay(editor.state.search.overlay);
+    }
+    editor.state.search = {query: null, overlay: null};
+    editor.getAllMarks().forEach(function(m) {
+        if (m.className === 'cm-searching') m.clear();
+    });
+}
+
+function editorCloseSearch() {
+    if (!editor) return;
+    clearSearchOverlay();
+    editor.focus();
+}
+
+function editorPerformSearch(query, caseSensitive, useRegex, wholeWord) {
+    if (!editor) return;
+    if (!query) {
+        clearSearchOverlay();
+        NativeBridge.onSearchResult(0, 0);
+        return;
+    }
+    clearSearchOverlay();
+    caseSensitive = !!caseSensitive;
+    useRegex = !!useRegex;
+    wholeWord = !!wholeWord;
+    var searchQuery;
+    try {
+        if (useRegex) {
+            searchQuery = wholeWord ? new RegExp('\\b' + query + '\\b', caseSensitive ? '' : 'i') : new RegExp(query, caseSensitive ? '' : 'i');
+        } else {
+            if (wholeWord) {
+                searchQuery = new RegExp('\\b' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', caseSensitive ? '' : 'i');
+            } else {
+                searchQuery = caseSensitive ? query : new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            }
+        }
+    } catch (e) {
+        NativeBridge.onSearchResult(0, 0);
+        return;
+    }
+    var cursor = editor.getSearchCursor(searchQuery, null, {caseFold: !caseSensitive});
+    var count = 0;
+    var firstPos = null;
+    while (cursor.findNext()) {
+        count++;
+        if (!firstPos) firstPos = cursor.from();
+    }
+    if (count > 0) {
+        var overlay = searchOverlay(searchQuery, caseSensitive);
+        editor.addOverlay(overlay);
+        editor.state.search = {query: searchQuery, overlay: overlay, rawQuery: query, caseSensitive: caseSensitive, useRegex: useRegex, wholeWord: wholeWord};
+        var sc = editor.getSearchCursor(searchQuery, null, {caseFold: !caseSensitive});
+        if (sc.findNext()) {
+            editor.setSelection(sc.from(), sc.to());
+            editor.scrollIntoView({from: sc.from(), to: sc.to()}, 50);
+        }
+        NativeBridge.onSearchResult(count, 1);
+    } else {
+        NativeBridge.onSearchResult(0, 0);
+    }
+}
+
+function searchOverlay(searchQuery, caseSensitive) {
+    var isRegex = searchQuery instanceof RegExp;
+    var q = isRegex ? searchQuery.source : searchQuery.toLowerCase();
+    var qlen = q.length;
+    var flags = isRegex ? (searchQuery.ignoreCase ? 'i' : '') : '';
+    return {
+        token: function(stream) {
+            if (qlen === 0) { stream.skipToEnd(); return null; }
+            var start = stream.pos;
+            var lineText = stream.string;
+            if (isRegex) {
+                var re = new RegExp(q, flags);
+                re.lastIndex = start;
+                var m = re.exec(lineText);
+                if (m && m.index === start) {
+                    stream.pos = start + m[0].length;
+                    return 'searching';
+                }
+                if (m && m.index > start) {
+                    stream.pos = m.index;
+                    return null;
+                }
+                stream.skipToEnd();
+                return null;
+            }
+            var lower = caseSensitive ? lineText : lineText.toLowerCase();
+            var idx = lower.indexOf(q, start);
+            if (idx === start) {
+                stream.pos = start + qlen;
+                return 'searching';
+            }
+            if (idx > start) {
+                stream.pos = idx;
+                return null;
+            }
+            stream.skipToEnd();
+            return null;
+        }
+    };
+}
+
+function editorClearSearch() {
+    clearSearchOverlay();
+}
+
+function editorFindNext() {
+    if (!editor) return;
+    var searchState = editor.state.search;
+    var query = searchState ? searchState.query : null;
+    if (!query) return;
+    var caseFold = searchState.caseSensitive ? false : true;
+    var cur = editor.getCursor();
+    var sc = editor.getSearchCursor(query, cur, {caseFold: caseFold});
+    if (!sc.findNext()) {
+        sc = editor.getSearchCursor(query, null, {caseFold: caseFold});
+        if (!sc.findNext()) return;
+    }
+    editor.setSelection(sc.from(), sc.to());
+    editor.scrollIntoView({from: sc.from(), to: sc.to()}, 50);
+    updateSearchIndex();
+}
+
+function editorFindPrev() {
+    if (!editor) return;
+    var searchState = editor.state.search;
+    var query = searchState ? searchState.query : null;
+    if (!query) return;
+    var caseFold = searchState.caseSensitive ? false : true;
+    var cur = editor.getCursor();
+    var sc = editor.getSearchCursor(query, cur, {caseFold: caseFold});
+    if (!sc.findPrevious()) {
+        sc = editor.getSearchCursor(query, null, {caseFold: caseFold});
+        sc.findPrevious();
+        if (!sc.findPrevious()) return;
+    }
+    editor.setSelection(sc.from(), sc.to());
+    editor.scrollIntoView({from: sc.from(), to: sc.to()}, 50);
+    updateSearchIndex();
+}
+
+function updateSearchIndex() {
+    var searchState = editor.state.search;
+    var query = searchState ? searchState.query : null;
+    if (!query) return;
+    var caseFold = searchState.caseSensitive ? false : true;
+    var allMatches = [];
+    var sc = editor.getSearchCursor(query, null, {caseFold: caseFold});
+    while (sc.findNext()) {
+        allMatches.push({from: sc.from(), to: sc.to()});
+    }
+    var curFrom = editor.getCursor('start');
+    var idx = 0;
+    for (var i = 0; i < allMatches.length; i++) {
+        if (allMatches[i].from.line === curFrom.line && allMatches[i].from.ch === curFrom.ch) {
+            idx = i + 1;
+            break;
+        }
+    }
+    NativeBridge.onSearchResult(allMatches.length, idx);
+}
+
+function editorReplaceNext(replacement) {
+    if (!editor) return;
+    var searchState = editor.state.search;
+    var query = searchState ? searchState.query : null;
+    if (!query) return;
+    var caseFold = searchState.caseSensitive ? false : true;
+    var cur = editor.getCursor('start');
+    var sc = editor.getSearchCursor(query, cur, {caseFold: caseFold});
+    if (sc.findNext()) {
+        sc.replace(replacement);
+        editor.setSelection(sc.from(), sc.to());
+    }
+    editorPerformSearch(searchState.rawQuery, searchState.caseSensitive, searchState.useRegex, searchState.wholeWord);
+}
+
+function editorReplaceAll(replacement) {
+    if (!editor) return;
+    var searchState = editor.state.search;
+    var query = searchState ? searchState.query : null;
+    if (!query) return;
+    var caseFold = searchState.caseSensitive ? false : true;
+    var sc = editor.getSearchCursor(query, null, {caseFold: caseFold});
+    var count = 0;
+    while (sc.findNext()) {
+        sc.replace(replacement);
+        count++;
+    }
+    NativeBridge.onSearchResult(0, 0);
+}
+
+function editorJumpToLine() {
+    if (editor) CodeMirror.commands.jumpToLine(editor);
+}
+
+function editorToggleComment() {
+    if (editor) editor.toggleComment();
+}
+
+function initSelectionToolbar() {
+    var toolbar = document.getElementById('selection-toolbar');
+    var btnTranslate = document.getElementById('st-translate');
+    if (!toolbar || !btnTranslate || !editor) return;
+
+    function showToolbar() {
+        var sel = editor.getSelection();
+        if (!sel || sel.length === 0) {
+            toolbar.style.display = 'none';
+            return;
+        }
+        var coords = editor.charCoords(editor.getCursor('start'), 'page');
+        var endCoords = editor.charCoords(editor.getCursor('end'), 'page');
+        var cmEl = document.querySelector('.CodeMirror');
+        var cmRect = cmEl ? cmEl.getBoundingClientRect() : {left: 0, top: 0};
+        var tbWidth = 150;
+        var left = (coords.left + endCoords.left) / 2 - tbWidth / 2 + cmRect.left;
+        var top = endCoords.bottom + 20 + cmRect.top + window.scrollY;
+        if (left < 4) left = 4;
+        if (left + tbWidth > window.innerWidth - 4) left = window.innerWidth - tbWidth - 4;
+        toolbar.style.left = left + 'px';
+        toolbar.style.top = top + 'px';
+        toolbar.style.display = 'block';
+    }
+
+    function hideToolbar() {
+        toolbar.style.display = 'none';
+    }
+
+    editor.on('beforeSelectionChange', function(cm, obj) {
+        setTimeout(function() {
+            var sel = editor.getSelection();
+            if (sel && sel.length > 0) {
+                showToolbar();
+            } else {
+                hideToolbar();
+            }
+        }, 10);
+    });
+
+    editor.on('scroll', function() {
+        if (editor.getSelection().length > 0) {
+            showToolbar();
+        } else {
+            hideToolbar();
+        }
+    });
+
+    btnTranslate.addEventListener('click', function() {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
+            NativeBridge.onTranslateRequest(encodeURIComponent(sel));
+        }
+        hideToolbar();
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!toolbar.contains(e.target)) {
+            hideToolbar();
+        }
+    });
+}
+
+function initScrollbar() {
+    var thumb = document.getElementById('scrollbar-thumb');
+    var track = document.getElementById('scrollbar-track');
+    if (!thumb || !track || !editor) return;
+
+    var isDragging = false;
+    var dragStartY = 0;
+    var dragStartScrollRatio = 0;
+
+    function updateThumb() {
+        if (!editor || isDragging) return;
+        var info = editor.getScrollInfo();
+        var scrollH = info.height;
+        var clientH = info.clientHeight;
+        var scrollY = info.top;
+        if (scrollH <= clientH) {
+            thumb.style.display = 'none';
+            return;
+        }
+        thumb.style.display = '';
+        var trackH = track.clientHeight;
+        var thumbH = Math.max(30, (clientH / scrollH) * trackH);
+        var maxThumbTop = trackH - thumbH;
+        var scrollRatio = scrollY / (scrollH - clientH);
+        thumb.style.height = thumbH + 'px';
+        thumb.style.top = (scrollRatio * maxThumbTop) + 'px';
+    }
+
+    editor.on('scroll', updateThumb);
+    editor.on('change', function() { setTimeout(updateThumb, 0); });
+
+    var scrollEl = document.querySelector('.CodeMirror-scroll');
+    if (scrollEl) {
+        scrollEl.addEventListener('scroll', updateThumb);
+    }
+
+    setTimeout(updateThumb, 100);
+    setTimeout(updateThumb, 500);
+
+    thumb.addEventListener('touchstart', function(e) {
+        e.preventDefault();
+        isDragging = true;
+        thumb.classList.add('dragging');
+        var touch = e.touches[0];
+        var info = editor.getScrollInfo();
+        dragStartY = touch.clientY;
+        dragStartScrollRatio = info.top / (info.height - info.clientHeight);
+    }, {passive: false});
+
+    thumb.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        isDragging = true;
+        thumb.classList.add('dragging');
+        var info = editor.getScrollInfo();
+        dragStartY = e.clientY;
+        dragStartScrollRatio = info.top / (info.height - info.clientHeight);
+    });
+
+    function onMove(clientY) {
+        if (!isDragging) return;
+        var trackH = track.clientHeight;
+        var info = editor.getScrollInfo();
+        var thumbH = Math.max(30, (info.clientHeight / info.height) * trackH);
+        var maxThumbTop = trackH - thumbH;
+        var deltaY = clientY - dragStartY;
+        var deltaRatio = deltaY / maxThumbTop;
+        var newRatio = Math.max(0, Math.min(1, dragStartScrollRatio + deltaRatio));
+        var newScrollTop = newRatio * (info.height - info.clientHeight);
+        editor.scrollTo(null, newScrollTop);
+        updateThumb();
+    }
+
+    document.addEventListener('touchmove', function(e) {
+        if (isDragging) onMove(e.touches[0].clientY);
+    }, {passive: false});
+
+    document.addEventListener('mousemove', function(e) {
+        if (isDragging) onMove(e.clientY);
+    });
+
+    function onEnd() {
+        if (isDragging) {
+            isDragging = false;
+            thumb.classList.remove('dragging');
+            updateThumb();
+        }
+    }
+
+    document.addEventListener('touchend', onEnd);
+    document.addEventListener('touchcancel', onEnd);
+    document.addEventListener('mouseup', onEnd);
+}
+
+window.onload = function() {
+    setTimeout(initEditor, 50);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+package zhiqiu.app.fileobservers.data
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class SettingsRepository {
+
+    companion object {
+        const val KEY_DARK_MODE = "dark_mode"
+        const val KEY_LANGUAGE = "language"
+        const val KEY_SHOW_HIDDEN_FILES = "show_hidden_files"
+        const val KEY_DECOMPILE_TYPE = "decompile_type"
+        const val KEY_DECOMPILE_JADX_MODE = "decompile_jadx_mode"
+        const val VALUE_FOLLOW_SYSTEM = "follow_system"
+        const val VALUE_LIGHT = "light"
+        const val VALUE_DARK = "dark"
+        const val VALUE_LANG_ZH_CN = "zh_CN"
+        const val VALUE_LANG_EN = "en"
+        const val VALUE_TRUE = "true"
+        const val VALUE_FALSE = "false"
+        const val VALUE_DECOMPILE_JADX = "jadx"
+        const val VALUE_DECOMPILE_VINEFLOWER = "vineflower"
+        const val VALUE_JADX_MODE_AUTO = "auto"
+        const val VALUE_JADX_MODE_RESTRUCTURE = "restructure"
+        const val VALUE_JADX_MODE_SIMPLE = "simple"
+        const val VALUE_JADX_MODE_FALLBACK = "fallback"
+        const val KEY_TRANSLATE_SOURCE_LANG = "translate_source_lang"
+        const val KEY_TRANSLATE_TARGET_LANG = "translate_target_lang"
+        const val VALUE_TRANSLATE_SOURCE_LANG_DEFAULT = "en"
+        const val VALUE_TRANSLATE_TARGET_LANG_DEFAULT = "zh-CN"
+    }
+
+    private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
+    val darkMode: Flow<String> = _darkMode.asStateFlow()
+
+    private val _language = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
+    val language: Flow<String> = _language.asStateFlow()
+    val languageFirst: String get() = _language.value
+
+    private val _showHiddenFiles = MutableStateFlow(VALUE_TRUE)
+    val showHiddenFiles: Flow<String> = _showHiddenFiles.asStateFlow()
+    val showHiddenFilesFirst: Boolean get() = _showHiddenFiles.value == VALUE_TRUE
+
+    private val _decompileType = MutableStateFlow(VALUE_DECOMPILE_JADX)
+    val decompileType: Flow<String> = _decompileType.asStateFlow()
+    val decompileTypeFirst: String get() = _decompileType.value
+
+    private val _decompileJadxMode = MutableStateFlow(VALUE_JADX_MODE_AUTO)
+    val decompileJadxMode: Flow<String> = _decompileJadxMode.asStateFlow()
+    val decompileJadxModeFirst: String get() = _decompileJadxMode.value
+
+    private val _translateSourceLang = MutableStateFlow(VALUE_TRANSLATE_SOURCE_LANG_DEFAULT)
+    val translateSourceLang: Flow<String> = _translateSourceLang.asStateFlow()
+    val translateSourceLangFirst: String get() = _translateSourceLang.value
+
+    private val _translateTargetLang = MutableStateFlow(VALUE_TRANSLATE_TARGET_LANG_DEFAULT)
+    val translateTargetLang: Flow<String> = _translateTargetLang.asStateFlow()
+    val translateTargetLangFirst: String get() = _translateTargetLang.value
+
+    private val _languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val languageChanged: Flow<Unit> = _languageChanged.asSharedFlow()
+
+    suspend fun loadSettings() {
+        val store = SettingsPersistence.load()
+        _darkMode.value = store[KEY_DARK_MODE] ?: VALUE_FOLLOW_SYSTEM
+        _language.value = store[KEY_LANGUAGE] ?: VALUE_FOLLOW_SYSTEM
+        _showHiddenFiles.value = store[KEY_SHOW_HIDDEN_FILES] ?: VALUE_TRUE
+        _decompileType.value = store[KEY_DECOMPILE_TYPE] ?: VALUE_DECOMPILE_JADX
+        _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
+        _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
+        _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
+    }
+
+    suspend fun setDarkMode(mode: String) {
+        _darkMode.value = mode
+        SettingsPersistence.save(KEY_DARK_MODE, mode)
+    }
+
+    suspend fun setLanguage(lang: String) {
+        _language.value = lang
+        SettingsPersistence.save(KEY_LANGUAGE, lang)
+        _languageChanged.tryEmit(Unit)
+    }
+
+    suspend fun setShowHiddenFiles(show: Boolean) {
+        val value = if (show) VALUE_TRUE else VALUE_FALSE
+        _showHiddenFiles.value = value
+        SettingsPersistence.save(KEY_SHOW_HIDDEN_FILES, value)
+    }
+
+    suspend fun setDecompileType(type: String) {
+        _decompileType.value = type
+        SettingsPersistence.save(KEY_DECOMPILE_TYPE, type)
+    }
+
+    suspend fun setDecompileJadxMode(mode: String) {
+        _decompileJadxMode.value = mode
+        SettingsPersistence.save(KEY_DECOMPILE_JADX_MODE, mode)
+    }
+
+    suspend fun setTranslateSourceLang(code: String) {
+        _translateSourceLang.value = code
+        SettingsPersistence.save(KEY_TRANSLATE_SOURCE_LANG, code)
+    }
+
+    suspend fun setTranslateTargetLang(code: String) {
+        _translateTargetLang.value = code
+        SettingsPersistence.save(KEY_TRANSLATE_TARGET_LANG, code)
+    }
+}
