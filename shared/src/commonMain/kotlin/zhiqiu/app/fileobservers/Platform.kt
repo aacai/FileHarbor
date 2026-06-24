@@ -16,6 +16,8 @@ expect fun getPlatform(): Platform
 
 expect fun getDefaultStoragePath(): String
 
+expect fun getDefaultWorkDirPath(): String
+
 expect fun hasStoragePermission(): Boolean
 
 expect fun installApk(filePath: String): Boolean

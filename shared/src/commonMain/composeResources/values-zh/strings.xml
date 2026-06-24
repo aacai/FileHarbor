@@ -39,6 +39,7 @@
     <string name="internal_storage">内部存储</string>
     <string name="sd_card">SD 卡 (%1$s)</string>
     <string name="home">主页</string>
+    <string name="work_dir">工作目录</string>
     <string name="settings">设置</string>
     <string name="dark_mode">深色模式</string>
     <string name="light_mode">浅色模式</string>

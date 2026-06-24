@@ -6,6 +6,7 @@ import fileobserverskm.shared.generated.resources.file_manager
 import fileobserverskm.shared.generated.resources.light_mode
 import fileobserverskm.shared.generated.resources.settings
 import fileobserverskm.shared.generated.resources.translate_title
+import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
@@ -35,6 +37,7 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 fun AppDrawer(
     settingsRepository: SettingsRepository,
     onToggleDarkMode: () -> Unit,
+    onWorkDirClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onTranslateClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -65,6 +68,14 @@ fun AppDrawer(
             }
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        NavigationDrawerItem(
+            icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+            label = { Text(stringResource(Res.string.work_dir)) },
+            selected = false,
+            onClick = onWorkDirClick,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
 
         NavigationDrawerItem(
             icon = { Icon(Icons.Default.Translate, contentDescription = null) },

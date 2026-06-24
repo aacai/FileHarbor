@@ -79,6 +79,7 @@ kotlin {
             implementation(libs.smali)
             implementation(libs.apk.parser)
             implementation(libs.vico.compose.m3)
+            implementation(libs.kermit)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -14,6 +14,8 @@ actual fun getPlatform(): Platform = JVMPlatform()
 
 actual fun getDefaultStoragePath(): String = System.getProperty("user.home") ?: "/"
 
+actual fun getDefaultWorkDirPath(): String = System.getProperty("user.home")?.let { "$it/Downloads" } ?: "/"
+
 actual fun hasStoragePermission(): Boolean = true
 
 actual fun installApk(filePath: String): Boolean = false

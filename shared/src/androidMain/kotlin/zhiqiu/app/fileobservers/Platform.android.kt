@@ -26,6 +26,9 @@ actual fun getPlatform(): Platform = AndroidPlatform()
 
 actual fun getDefaultStoragePath(): String = Environment.getExternalStorageDirectory().absolutePath
 
+actual fun getDefaultWorkDirPath(): String =
+    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+
 actual fun hasStoragePermission(): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()

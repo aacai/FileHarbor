@@ -592,6 +592,65 @@ class FileManagerViewModel : ViewModel() {
         loadFiles(panelIndex, panel.path, silent = true)
     }
 
+    fun createNewFolder(panelIndex: Int) {
+        val panel = _panels.value[panelIndex]
+        val basePath = if (panel.archivePreview != null) {
+            val tmp = System.getProperty("java.io.tmpdir") ?: "/tmp"
+            File(tmp, "fileobservers_work").absolutePath
+        } else {
+            panel.path
+        }
+        val newFolderName = "New Folder"
+        var newPath = File(basePath, newFolderName)
+        var counter = 1
+        while (newPath.exists()) {
+            newPath = File(basePath, "$newFolderName ($counter)")
+            counter++
+        }
+        runCatching {
+            newPath.mkdirs()
+            refreshPanel(panelIndex)
+        }
+    }
+
+    fun selectAllFiles(panelIndex: Int) {
+        updatePanel(panelIndex) { panel ->
+            val files = when (panel.fileListState) {
+                is FileListState.Success -> panel.fileListState.files
+                else -> return@updatePanel panel
+            }
+            panel.copy(
+                selectedFiles = files.map { it.path }.toSet(),
+                isMultiSelectMode = true
+            )
+        }
+    }
+
+    fun clearSelection(panelIndex: Int) {
+        updatePanel(panelIndex) { panel ->
+            panel.copy(
+                selectedFiles = emptySet(),
+                isMultiSelectMode = false,
+                swipeAnchorPath = null
+            )
+        }
+    }
+
+    fun invertSelection(panelIndex: Int) {
+        updatePanel(panelIndex) { panel ->
+            val files = when (panel.fileListState) {
+                is FileListState.Success -> panel.fileListState.files
+                else -> return@updatePanel panel
+            }
+            val allPaths = files.map { it.path }.toSet()
+            val inverted = allPaths - panel.selectedFiles
+            panel.copy(
+                selectedFiles = inverted,
+                isMultiSelectMode = inverted.isNotEmpty()
+            )
+        }
+    }
+
     fun refreshActivePanel() {
         refreshPanel(_activePanel.value)
     }

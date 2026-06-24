@@ -30,8 +30,10 @@ apksig = "9.0.1"
 apkParser = "2.6.10"
 vico = "3.2.3"
 javafx = "22.0.2"
+kermit = "2.0.4"
 
 [libraries]
+kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }

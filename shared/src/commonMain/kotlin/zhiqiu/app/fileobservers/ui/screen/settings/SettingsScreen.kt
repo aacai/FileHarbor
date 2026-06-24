@@ -15,6 +15,8 @@ import fileobserverskm.shared.generated.resources.settings_language_english
 import fileobserverskm.shared.generated.resources.settings_language_follow_system
 import fileobserverskm.shared.generated.resources.settings_show_hidden_files
 import fileobserverskm.shared.generated.resources.settings_show_hidden_files_summary
+import fileobserverskm.shared.generated.resources.settings_use_desktop_ui
+import fileobserverskm.shared.generated.resources.settings_use_desktop_ui_summary
 import fileobserverskm.shared.generated.resources.settings_title
 import fileobserverskm.shared.generated.resources.parent_dir
 import fileobserverskm.shared.generated.resources.settings
@@ -92,6 +94,7 @@ fun SettingsScreenContent(
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val language by settingsRepository.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
     val scope = rememberCoroutineScope()
@@ -202,6 +205,31 @@ fun SettingsScreenContent(
                     checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
                     onCheckedChange = { show ->
                         scope.launch { settingsRepository.setShowHiddenFiles(show) }
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.settings_use_desktop_ui),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        text = stringResource(Res.string.settings_use_desktop_ui_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = useDesktopUi == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = { use ->
+                        scope.launch { settingsRepository.setUseDesktopUi(use) }
                     }
                 )
             }

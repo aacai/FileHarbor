@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 
 class SettingsRepository {
 
@@ -14,6 +15,7 @@ class SettingsRepository {
         const val KEY_SHOW_HIDDEN_FILES = "show_hidden_files"
         const val KEY_DECOMPILE_TYPE = "decompile_type"
         const val KEY_DECOMPILE_JADX_MODE = "decompile_jadx_mode"
+        const val KEY_USE_DESKTOP_UI = "use_desktop_ui"
         const val VALUE_FOLLOW_SYSTEM = "follow_system"
         const val VALUE_LIGHT = "light"
         const val VALUE_DARK = "dark"
@@ -31,6 +33,7 @@ class SettingsRepository {
         const val KEY_TRANSLATE_TARGET_LANG = "translate_target_lang"
         const val VALUE_TRANSLATE_SOURCE_LANG_DEFAULT = "en"
         const val VALUE_TRANSLATE_TARGET_LANG_DEFAULT = "zh-CN"
+        const val KEY_WORK_DIR = "work_dir"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -60,6 +63,14 @@ class SettingsRepository {
     val translateTargetLang: Flow<String> = _translateTargetLang.asStateFlow()
     val translateTargetLangFirst: String get() = _translateTargetLang.value
 
+    private val _useDesktopUi = MutableStateFlow(VALUE_FALSE)
+    val useDesktopUi: Flow<String> = _useDesktopUi.asStateFlow()
+    val useDesktopUiFirst: Boolean get() = _useDesktopUi.value == VALUE_TRUE
+
+    private val _workDir = MutableStateFlow("")
+    val workDir: Flow<String> = _workDir.asStateFlow()
+    val workDirFirst: String get() = _workDir.value
+
     private val _languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val languageChanged: Flow<Unit> = _languageChanged.asSharedFlow()
 
@@ -72,6 +83,8 @@ class SettingsRepository {
         _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
         _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
+        _useDesktopUi.value = store[KEY_USE_DESKTOP_UI] ?: VALUE_FALSE
+        _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -89,6 +102,12 @@ class SettingsRepository {
         val value = if (show) VALUE_TRUE else VALUE_FALSE
         _showHiddenFiles.value = value
         SettingsPersistence.save(KEY_SHOW_HIDDEN_FILES, value)
+    }
+
+    suspend fun setUseDesktopUi(use: Boolean) {
+        val value = if (use) VALUE_TRUE else VALUE_FALSE
+        _useDesktopUi.value = value
+        SettingsPersistence.save(KEY_USE_DESKTOP_UI, value)
     }
 
     suspend fun setDecompileType(type: String) {
@@ -109,5 +128,10 @@ class SettingsRepository {
     suspend fun setTranslateTargetLang(code: String) {
         _translateTargetLang.value = code
         SettingsPersistence.save(KEY_TRANSLATE_TARGET_LANG, code)
+    }
+
+    suspend fun setWorkDir(path: String) {
+        _workDir.value = path
+        SettingsPersistence.save(KEY_WORK_DIR, path)
     }
 }

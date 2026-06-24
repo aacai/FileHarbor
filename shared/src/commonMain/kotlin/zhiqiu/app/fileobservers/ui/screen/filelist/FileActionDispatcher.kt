@@ -162,6 +162,14 @@ class FileActionDispatcher(
     fun onDeleteSelectedArchiveEntries() = viewModel.deleteSelectedArchiveEntries(panelIndex)
     fun onPanelClick() = viewModel.setActivePanel(panelIndex)
 
+    fun onCreateNewFolder() = viewModel.createNewFolder(panelIndex)
+
+    fun onRenameSelected() {
+    }
+
+    fun onPropertiesSelected() {
+    }
+
     // --- DEX action dialog ---
     @Composable
     fun DexActionDialog() {

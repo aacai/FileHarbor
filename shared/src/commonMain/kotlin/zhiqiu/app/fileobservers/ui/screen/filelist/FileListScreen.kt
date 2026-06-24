@@ -29,6 +29,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -65,6 +72,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.ApkSigner
+import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -91,6 +99,7 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
+import zhiqiu.app.fileobservers.ui.screen.desktopfilelist.DesktopFileListScreenContent
 
 class FileListScreen : Screen {
 
@@ -98,17 +107,33 @@ class FileListScreen : Screen {
     override fun Content() {
         val settingsRepository = LocalSettingsRepository.current
         val navigator = LocalNavigator.currentOrThrow
-        FileListScreenContent(
-            settingsRepository = settingsRepository,
-            onNavigateToSettings = { navigator.push(SettingsScreen()) },
-            onNavigateToTranslate = { navigator.push(TranslateScreen()) },
-            onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
-            onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
-            onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
-            onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
-            onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
-            onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
-        )
+        val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+
+        if (useDesktopUi == SettingsRepository.VALUE_TRUE) {
+            DesktopFileListScreenContent(
+                settingsRepository = settingsRepository,
+                onNavigateToSettings = { navigator.push(SettingsScreen()) },
+                onNavigateToTranslate = { navigator.push(TranslateScreen()) },
+                onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
+                onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
+                onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
+                onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
+                onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
+                onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
+            )
+        } else {
+            FileListScreenContent(
+                settingsRepository = settingsRepository,
+                onNavigateToSettings = { navigator.push(SettingsScreen()) },
+                onNavigateToTranslate = { navigator.push(TranslateScreen()) },
+                onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
+                onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
+                onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
+                onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
+                onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
+                onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
+            )
+        }
     }
 }
 
@@ -134,6 +159,7 @@ fun FileListScreenContent(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
+    val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val batchDeleteRequest by viewModel.batchDeleteRequest.collectAsState()
     val archiveTaskState by viewModel.archiveTaskState.collectAsState()
@@ -501,6 +527,12 @@ fun FileListScreenContent(
                         }
                         scope.launch { settingsRepository.setDarkMode(newMode) }
                     },
+                    onWorkDirClick = {
+                        scope.launch { drawerState.close() }
+                        if (workDir.isNotBlank()) {
+                            viewModel.navigateTo(activePanel, workDir)
+                        }
+                    },
                     onSettingsClick = {
                         scope.launch { drawerState.close() }
                         onNavigateToSettings()
@@ -533,6 +565,44 @@ fun FileListScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .onPreviewKeyEvent { keyEvent ->
+                        AppLogger.logger.d(tag = "FileListScreen") {
+                            "onPreviewKeyEvent: type=${keyEvent.type}, key=${keyEvent.key}, isCtrl=${keyEvent.isCtrlPressed}, isMeta=${keyEvent.isMetaPressed}"
+                        }
+                        if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+
+                        when (keyEvent.key) {
+                            Key.Backspace -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "Backspace -> navigateUp" }
+                                viewModel.navigateUp(activePanel)
+                                true
+                            }
+                            Key.Delete -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "Delete -> onBatchDelete" }
+                                dispatchers[activePanel].onBatchDelete()
+                                true
+                            }
+                            Key.F5 -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "F5 -> refreshPanel" }
+                                viewModel.refreshPanel(activePanel)
+                                true
+                            }
+                            Key.Escape -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "Escape -> clearSelection" }
+                                viewModel.clearSelection(activePanel)
+                                true
+                            }
+                            else -> {
+                                if (keyEvent.key == Key.A && (keyEvent.isCtrlPressed || keyEvent.isMetaPressed)) {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Ctrl/Cmd+A -> selectAllFiles" }
+                                    viewModel.selectAllFiles(activePanel)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                    }
             ) {
                 val activePanelState = panels[activePanel]
                 val canNavigateUp = activePanelState.archivePreview != null
