@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
@@ -225,7 +226,18 @@ class FileManagerViewModel : ViewModel() {
         val info = _signatureMismatchInfo.value ?: return
         val apkPath = _pendingInstallApk ?: return
         _signatureMismatchInfo.value = null
-        uninstallApp(info.packageName)
+        _pendingInstallApk = null
+        viewModelScope.launch(Dispatchers.IO) {
+            uninstallApp(info.packageName)
+            delay(1000)
+            val success = installApk(apkPath)
+            withContext(Dispatchers.Main) {
+                if (!success) {
+                    showSnackbar("Cannot install this APK")
+                }
+                clearApkInfo()
+            }
+        }
     }
 
     fun signApkWithConfig(

@@ -309,9 +309,9 @@ fun FileListScreenContent(
                 {
                     scope.launch(Dispatchers.IO) {
                         val isSigned = ApkSigner.isApkSigned(info.filePath)
-                        withContext(Dispatchers.Main) {
-                            if (isSigned) {
-                                val mismatch = checkApkSignatureMatch(info.filePath)
+                        if (isSigned) {
+                            val mismatch = checkApkSignatureMatch(info.filePath)
+                            withContext(Dispatchers.Main) {
                                 if (mismatch != null) {
                                     viewModel.showSignatureMismatch(mismatch, info.filePath)
                                 } else {
@@ -321,7 +321,9 @@ fun FileListScreenContent(
                                     }
                                     viewModel.clearApkInfo()
                                 }
-                            } else {
+                            }
+                        } else {
+                            withContext(Dispatchers.Main) {
                                 viewModel.showApkUnsignedWarning()
                             }
                         }
@@ -445,11 +447,15 @@ fun FileListScreenContent(
                         viewModel.clearApkUnsignedWarning()
                         val info = apkInfo
                         if (info != null) {
-                            val success = installApk(info.filePath)
-                            if (!success) {
-                                viewModel.showSnackbar("Cannot install this APK")
+                            scope.launch(Dispatchers.IO) {
+                                val success = installApk(info.filePath)
+                                withContext(Dispatchers.Main) {
+                                    if (!success) {
+                                        viewModel.showSnackbar("Cannot install this APK")
+                                    }
+                                    viewModel.clearApkInfo()
+                                }
                             }
-                            viewModel.clearApkInfo()
                         }
                     }) {
                         Text(stringResource(Res.string.apk_unsigned_install_anyway))

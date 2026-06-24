@@ -526,7 +526,12 @@ object ControlFlowObfuscator {
                 } else if (isSkippableMethod(methodName)) {
                     skippedCount++
                     if (config.debugMode) {
-                        skippedMethodsDebug.add(MethodSkipInfo(classDotName, javaSig, "<clinit> 类初始化方法"))
+                        val reason = when (methodName) {
+                            "<clinit>" -> "<clinit> 类初始化方法"
+                            "<init>" -> "<init> 构造函数（UninitThis 类型安全）"
+                            else -> "跳过"
+                        }
+                        skippedMethodsDebug.add(MethodSkipInfo(classDotName, javaSig, reason))
                     }
                     methodBlock.forEach { result.appendLine(it) }
                 } else {
@@ -1503,7 +1508,12 @@ object ControlFlowObfuscator {
     }
 
     private fun isSkippableMethod(methodName: String): Boolean {
-        return methodName == "<clinit>"
+        // <clinit>: 类初始化方法，由 VM 调用，混淆可能破坏初始化顺序
+        // <init>: 构造函数，this 寄存器在 super 调用前为 UninitThis 类型，
+        //         任何插入的 const/算术指令都会破坏类型状态，导致 Dalvik 验证器
+        //         和 JADX SSA 分析失败（NullPointerException in InitCodeVariables）。
+        //         参考 BlackObfuscator：构造函数默认不进行控制流混淆。
+        return methodName == "<clinit>" || methodName == "<init>"
     }
 
     private fun captureStderr(block: () -> Boolean): Pair<Boolean, String> {

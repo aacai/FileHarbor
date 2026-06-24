@@ -8,6 +8,7 @@ import zhiqiu.app.fileobservers.data.KeystoreType
 import java.io.File
 import java.io.FileInputStream
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
@@ -25,6 +26,22 @@ actual object ApkSigner {
             val result = verifier.verify()
             result.isVerified
         }.getOrDefault(false)
+    }
+
+    actual fun getApkCertFingerprints(apkPath: String): String? {
+        return runCatching {
+            val apkFile = File(apkPath)
+            if (!apkFile.exists()) return null
+            val verifier = ApkVerifier.Builder(apkFile).build()
+            val result = verifier.verify()
+            result.signerCertificates
+                .map { cert ->
+                    val md = MessageDigest.getInstance("SHA-256")
+                    md.digest(cert.encoded).joinToString("") { "%02x".format(it) }
+                }
+                .sorted()
+                .joinToString()
+        }.getOrNull()
     }
 
     actual fun signApk(

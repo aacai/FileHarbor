@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -13,7 +14,9 @@ import android.os.Environment
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
+import zhiqiu.app.fileobservers.core.util.ApkSigner
 import java.io.File
+import java.security.MessageDigest
 
 class AndroidPlatform : Platform {
     override val name: String = "Android ${Build.VERSION.SDK_INT}"
@@ -107,24 +110,45 @@ actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? {
     val file = File(apkPath)
     if (!file.exists()) return null
 
-    val apkInfo = runCatching {
-        pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES)
+    val apkPackageName = runCatching {
+        pm.getPackageArchiveInfo(apkPath, 0)
+    }.getOrNull()?.packageName ?: return null
+
+    val installed = runCatching {
+        pm.getPackageInfo(apkPackageName, 0)
     }.getOrNull() ?: return null
 
-    val apkPackageName = apkInfo.packageName ?: return null
-    val apkSigs = apkInfo.signatures?.map { it.toCharsString() }?.sorted()?.joinToString() ?: return null
+    val apkCerts = ApkSigner.getApkCertFingerprints(apkPath) ?: return null
 
-    val installedInfo = runCatching {
-        pm.getPackageInfo(apkPackageName, PackageManager.GET_SIGNATURES)
-    }.getOrNull() ?: return null
+    val installedCerts = getInstalledAppCertFingerprints(pm, apkPackageName) ?: return null
 
-    val installedSigs = installedInfo.signatures?.map { it.toCharsString() }?.sorted()?.joinToString() ?: return null
-
-    return if (apkSigs != installedSigs) {
-        SignatureMismatchInfo(apkPackageName, apkSigs, installedSigs)
+    return if (apkCerts != installedCerts) {
+        SignatureMismatchInfo(apkPackageName, apkCerts, installedCerts)
     } else {
         null
     }
+}
+
+private fun getInstalledAppCertFingerprints(pm: PackageManager, packageName: String): String? {
+    val sigBytesList = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo ?: return null
+            signingInfo.apkContentsSigners.toList()
+        } else {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            info.signatures?.toList() ?: return null
+        }
+    }.getOrNull() ?: return null
+
+    return sigBytesList
+        .map { sig ->
+            val md = MessageDigest.getInstance("SHA-256")
+            md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+        .sorted()
+        .joinToString()
 }
 
 actual fun uninstallApp(packageName: String): Boolean {
