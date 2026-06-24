@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -254,5 +255,49 @@ fun RowScope.DialogPrimaryButton(
 ) {
     Button(onClick = onClick, modifier = modifier, enabled = enabled) {
         if (content != null) content() else Text(label)
+    }
+}
+
+@Composable
+fun LoadingDialog(
+    message: String,
+    title: String? = null
+) {
+    AppDialog(
+        onDismiss = {},
+        title = {
+            if (title != null) DialogTitle(title)
+        },
+        buttons = {}
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator()
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(message)
+        }
+    }
+}
+
+@Composable
+fun MessageDialog(
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    title: String? = null
+) {
+    AppDialog(
+        onDismiss = onConfirm,
+        title = {
+            if (title != null) DialogTitle(title)
+        },
+        buttons = {
+            DialogTextButton(label = confirmLabel, onClick = onConfirm)
+        }
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

@@ -24,6 +24,7 @@ import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
+import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.isAudioFile
@@ -296,6 +297,7 @@ class FileManagerViewModel : ViewModel() {
     fun setShowHiddenFiles(show: Boolean) {
         _showHiddenFiles.value = show
         _panels.value.forEachIndexed { index, panel ->
+            if (panel.path.isBlank()) return@forEachIndexed
             if (panel.archivePreview != null) {
                 loadArchivePreview(index, panel.archivePreview.archivePath, panel.archivePreview.innerPath, panel.archivePreview.originPath)
             } else {
@@ -380,6 +382,7 @@ class FileManagerViewModel : ViewModel() {
     }
 
     fun navigateTo(panelIndex: Int, path: String) {
+        AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path" }
         updatePanel(panelIndex) {
             it.copy(
                 path = path,
@@ -1088,6 +1091,7 @@ class FileManagerViewModel : ViewModel() {
     }
 
     private fun loadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
+        AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
         viewModelScope.launch(Dispatchers.IO) {
             if (!silent) {
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }
@@ -1099,6 +1103,7 @@ class FileManagerViewModel : ViewModel() {
             }
             result.fold(
                 onSuccess = { files ->
+                    AppLogger.logger.i(tag = "loadFiles") { "success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
                     val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
                     val config = _sortConfig.value
                     val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
@@ -1106,6 +1111,7 @@ class FileManagerViewModel : ViewModel() {
                     updatePanel(panelIndex) { it.copy(fileListState = state) }
                 },
                 onFailure = { e ->
+                    AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
                     val msg = when (e) {
                         is SecurityException -> "无权限访问该目录"
                         is IOException -> "读取文件失败: ${e.message}"

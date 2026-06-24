@@ -99,7 +99,6 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
-import zhiqiu.app.fileobservers.ui.screen.desktopfilelist.DesktopFileListScreenContent
 
 class FileListScreen : Screen {
 
@@ -110,7 +109,7 @@ class FileListScreen : Screen {
         val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
 
         if (useDesktopUi == SettingsRepository.VALUE_TRUE) {
-            DesktopFileListScreenContent(
+            FileListScreenContent(
                 settingsRepository = settingsRepository,
                 onNavigateToSettings = { navigator.push(SettingsScreen()) },
                 onNavigateToTranslate = { navigator.push(TranslateScreen()) },

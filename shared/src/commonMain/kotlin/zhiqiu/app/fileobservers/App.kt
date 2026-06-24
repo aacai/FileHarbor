@@ -10,7 +10,6 @@ import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
-import zhiqiu.app.fileobservers.ui.screen.desktopfilelist.DesktopFileListScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileListScreen
 import zhiqiu.app.fileobservers.ui.theme.FileObserversTheme
 
@@ -32,7 +31,7 @@ fun App(
         FileObserversTheme(settingsRepository = settingsRepository) {
             Navigator(
                 if (useDesktopUi == SettingsRepository.VALUE_TRUE) {
-                    DesktopFileListScreen()
+                    FileListScreen()
                 } else {
                     FileListScreen()
                 }
