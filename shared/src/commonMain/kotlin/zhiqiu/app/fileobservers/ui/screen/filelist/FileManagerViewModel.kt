@@ -28,6 +28,7 @@ import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.isAudioFile
+import java.security.MessageDigest
 import zhiqiu.app.fileobservers.core.util.isEditableTextFile
 import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.data.KeystoreInfo
@@ -53,13 +54,92 @@ data class ArchivePreviewState(
     val archivePath: String,
     val innerPath: String = "",
     val originPath: String,
-    val deletedEntries: Set<String> = emptySet()
+    val deletedEntries: Set<String> = emptySet(),
+    val extractedEntries: Map<String, ExtractedEntry> = emptyMap(),
+    val tempExtractDir: String = ""
 ) {
-    val hasChanges: Boolean get() = deletedEntries.isNotEmpty()
+    val hasChanges: Boolean get() = deletedEntries.isNotEmpty() || extractedEntries.values.any { it.hasChanged }
+}
+
+data class ExtractedEntry(
+    val entryPath: String,
+    val tempPath: String,
+    val originalHash: String,
+    val originalSize: Long
+) {
+    val hasChanged: Boolean
+        get() {
+            val tempFile = File(tempPath)
+            AppLogger.logger.i(tag = "ExtractedEntry") { "Check changed: path=$tempPath, exists=${tempFile.exists()}, size=${tempFile.length()}/$originalSize" }
+            // If file doesn't exist, it may have been deleted/moved by editor
+            // Consider it changed to be safe
+            if (!tempFile.exists()) {
+                AppLogger.logger.i(tag = "ExtractedEntry") { "File not found, mark as changed" }
+                return true
+            }
+            val currentHash = computeHash(tempFile)
+            val changed = tempFile.length() != originalSize || currentHash != originalHash
+            AppLogger.logger.i(tag = "ExtractedEntry") { "Hash check: current=$currentHash, original=$originalHash, changed=$changed" }
+            return changed
+        }
+}
+
+private fun computeHash(file: File): String {
+    val digest = MessageDigest.getInstance("MD5")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(8192)
+        var bytesRead: Int
+        while (input.read(buffer).also { bytesRead = it } != -1) {
+            digest.update(buffer, 0, bytesRead)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private const val ENTRIES_METADATA_FILENAME = ".fileobservers_entries"
+
+private fun getEntriesMetadataFile(tempDir: String): File =
+    File(tempDir, ENTRIES_METADATA_FILENAME)
+
+private fun saveExtractedEntriesMetadata(tempDir: String, entries: Map<String, ExtractedEntry>) {
+    if (tempDir.isBlank()) return
+    val file = getEntriesMetadataFile(tempDir)
+    try {
+        file.writeText(entries.values.joinToString("\n") { e ->
+            "${e.entryPath}|${e.tempPath}|${e.originalHash}|${e.originalSize}"
+        })
+    } catch (e: Exception) {
+        AppLogger.logger.e(tag = "FileManagerVM") { "Failed to save entries metadata: ${e.message}" }
+    }
+}
+
+private fun loadExtractedEntriesMetadata(tempDir: String): Map<String, ExtractedEntry> {
+    if (tempDir.isBlank()) return emptyMap()
+    val file = getEntriesMetadataFile(tempDir)
+    if (!file.exists()) return emptyMap()
+    return try {
+        file.readLines().mapNotNull { line ->
+            val parts = line.split("|", limit = 4)
+            if (parts.size != 4) return@mapNotNull null
+            val size = parts[3].toLongOrNull() ?: return@mapNotNull null
+            val entry = ExtractedEntry(
+                entryPath = parts[0],
+                tempPath = parts[1],
+                originalHash = parts[2],
+                originalSize = size
+            )
+            entry.entryPath to entry
+        }.toMap()
+    } catch (e: Exception) {
+        AppLogger.logger.e(tag = "FileManagerVM") { "Failed to load entries metadata: ${e.message}" }
+        emptyMap()
+    }
 }
 
 data class ArchiveExitRequest(
-    val panelIndex: Int
+    val panelIndex: Int,
+    val hasDeletedEntries: Boolean = false,
+    val modifiedFileNames: List<String> = emptyList()
 )
 
 data class ArchiveTaskState(
@@ -399,12 +479,26 @@ class FileManagerViewModel : ViewModel() {
     fun navigateUp(panelIndex: Int) {
         val panel = _panels.value[panelIndex]
         val preview = panel.archivePreview
+        AppLogger.logger.i(tag = "FileManagerVM") { "navigateUp: panel=$panelIndex, hasPreview=${preview != null}, innerPath=${preview?.innerPath}" }
         if (preview != null) {
             if (preview.innerPath.isBlank()) {
+                AppLogger.logger.i(tag = "FileManagerVM") { "Check changes: deleted=${preview.deletedEntries.size}, extracted=${preview.extractedEntries.size}" }
+                preview.extractedEntries.forEach { (path, entry) ->
+                    AppLogger.logger.i(tag = "FileManagerVM") { "Entry: $path -> ${entry.tempPath}" }
+                }
                 if (preview.hasChanges) {
-                    _archiveExitRequest.value = ArchiveExitRequest(panelIndex)
+                    val modifiedFiles = preview.extractedEntries.values
+                        .filter { it.hasChanged }
+                        .map { it.entryPath.substringAfterLast('/') }
+                    AppLogger.logger.i(tag = "FileManagerVM") { "Has changes, modifiedFiles=$modifiedFiles" }
+                    _archiveExitRequest.value = ArchiveExitRequest(
+                        panelIndex = panelIndex,
+                        hasDeletedEntries = preview.deletedEntries.isNotEmpty(),
+                        modifiedFileNames = modifiedFiles
+                    )
                     return
                 }
+                AppLogger.logger.i(tag = "FileManagerVM") { "No changes, exit archive preview" }
                 exitArchivePreview(panelIndex)
                 return
             } else {
@@ -423,6 +517,10 @@ class FileManagerViewModel : ViewModel() {
     private fun exitArchivePreview(panelIndex: Int) {
         val panel = _panels.value[panelIndex]
         val preview = panel.archivePreview ?: return
+        // Clean up sidecar metadata file so stale entries don't leak into next session
+        if (preview.tempExtractDir.isNotBlank()) {
+            getEntriesMetadataFile(preview.tempExtractDir).delete()
+        }
         updatePanel(panelIndex) {
             it.copy(archivePreview = null, path = preview.originPath)
         }
@@ -437,6 +535,11 @@ class FileManagerViewModel : ViewModel() {
 
         val isApk = preview.archivePath.lowercase().endsWith(".apk")
         val archiveFile = File(preview.archivePath)
+        
+        AppLogger.logger.i(tag = "FileManagerVM") { "confirmArchiveExitSave: panel=$panelIndex, archive=${preview.archivePath}, extracted=${preview.extractedEntries.size}" }
+        preview.extractedEntries.forEach { (path, entry) ->
+            AppLogger.logger.i(tag = "FileManagerVM") { "Entry: $path -> ${entry.tempPath}, exists=${File(entry.tempPath).exists()}" }
+        }
 
         startArchiveTask(if (isApk) "Saving & signing..." else "Saving...") {
             if (createBackup) {
@@ -444,15 +547,37 @@ class FileManagerViewModel : ViewModel() {
                 archiveFile.copyTo(backupFile, overwrite = true)
             }
 
-            ArchiveManager.rebuildZipWithoutEntries(
-                archiveFile = archiveFile,
-                deletedEntries = preview.deletedEntries,
-                onProgress = { progress ->
-                    val title = if (isApk) "Saving..." else "Saving..."
-                    updateArchiveProgress(title, progress)
-                },
-                shouldCancel = { archiveTaskCancelled }
-            )
+            // Collect modified entries
+            val modifiedEntries = preview.extractedEntries.values.filter { it.hasChanged }
+            AppLogger.logger.i(tag = "FileManagerVM") { "Modified entries: ${modifiedEntries.size}" }
+            val replacements = modifiedEntries.associate { entry ->
+                AppLogger.logger.i(tag = "FileManagerVM") { "Will replace: ${entry.entryPath} with ${entry.tempPath}" }
+                entry.entryPath to File(entry.tempPath)
+            }
+
+            if (replacements.isNotEmpty()) {
+                AppLogger.logger.i(tag = "FileManagerVM") { "Updating ${replacements.size} entries in zip" }
+                ArchiveManager.updateZipEntries(
+                    archiveFile = archiveFile,
+                    replacements = replacements,
+                    onProgress = { progress ->
+                        updateArchiveProgress("Updating modified files...", progress)
+                    },
+                    shouldCancel = { archiveTaskCancelled }
+                )
+            }
+
+            if (preview.deletedEntries.isNotEmpty()) {
+                ArchiveManager.rebuildZipWithoutEntries(
+                    archiveFile = archiveFile,
+                    deletedEntries = preview.deletedEntries,
+                    onProgress = { progress ->
+                        val title = if (isApk) "Removing deleted entries..." else "Removing deleted entries..."
+                        updateArchiveProgress(title, progress)
+                    },
+                    shouldCancel = { archiveTaskCancelled }
+                )
+            }
 
             if (isApk) {
                 updateArchiveProgress("Signing APK...", -1)
@@ -690,6 +815,10 @@ class FileManagerViewModel : ViewModel() {
         loadArchivePreview(panelIndex, archivePath, "", panel.path, password)
     }
 
+    fun previewArchive(panelIndex: Int, archivePath: String, innerPath: String, originPath: String, password: String? = null) {
+        loadArchivePreview(panelIndex, archivePath, innerPath, originPath, password)
+    }
+
     fun openArchiveDirectory(panelIndex: Int, innerPath: String) {
         val preview = _panels.value[panelIndex].archivePreview ?: return
         loadArchivePreview(panelIndex, preview.archivePath, innerPath, preview.originPath)
@@ -697,13 +826,52 @@ class FileManagerViewModel : ViewModel() {
 
     fun openArchiveFile(panelIndex: Int, file: FileInfo, onResolved: (FileInfo) -> Unit) {
         val preview = _panels.value[panelIndex].archivePreview ?: return
+        AppLogger.logger.i(tag = "FileManagerVM") { "openArchiveFile: panel=$panelIndex, file=${file.name}, tempDir=${preview.tempExtractDir}" }
+
+        // Reuse already-extracted temp file if present (avoids overwriting user edits on screen recreation)
+        val existingEntry = preview.extractedEntries[file.path]
+        if (existingEntry != null && File(existingEntry.tempPath).exists()) {
+            AppLogger.logger.i(tag = "FileManagerVM") { "Reusing extracted temp file: ${existingEntry.tempPath}" }
+            val tempFile = File(existingEntry.tempPath)
+            val resolvedFile = file.copy(
+                path = tempFile.absolutePath,
+                size = tempFile.length(),
+                lastModified = tempFile.lastModified()
+            )
+            onResolved(resolvedFile)
+            return
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
-            val tempDir = File(System.getProperty("java.io.tmpdir"), "archive_preview_${System.currentTimeMillis()}")
+            // Use the fixed temp directory from preview state
+            val tempDir = preview.tempExtractDir.takeIf { it.isNotBlank() }
+                ?.let { File(it) }
+                ?: File(System.getProperty("java.io.tmpdir"), "archive_preview_${System.currentTimeMillis()}")
+            tempDir.mkdirs()
+            AppLogger.logger.i(tag = "FileManagerVM") { "Extracting to: ${tempDir.absolutePath}" }
             val result = runCatching {
                 extractArchiveEntry(preview, file, File(tempDir, file.name))
             }
             result.fold(
                 onSuccess = { tempFile ->
+                    val hash = computeHash(tempFile)
+                    AppLogger.logger.i(tag = "FileManagerVM") { "Extracted: ${tempFile.absolutePath}, size=${tempFile.length()}, hash=$hash" }
+                    val extractedEntry = ExtractedEntry(
+                        entryPath = file.path,
+                        tempPath = tempFile.absolutePath,
+                        originalHash = hash,
+                        originalSize = tempFile.length()
+                    )
+                    updatePanel(panelIndex) { panel ->
+                        val currentPreview = panel.archivePreview ?: return@updatePanel panel
+                        val newEntries = currentPreview.extractedEntries + (file.path to extractedEntry)
+                        saveExtractedEntriesMetadata(currentPreview.tempExtractDir, newEntries)
+                        panel.copy(
+                            archivePreview = currentPreview.copy(
+                                extractedEntries = newEntries
+                            )
+                        )
+                    }
                     val resolvedFile = file.copy(
                         path = tempFile.absolutePath,
                         size = tempFile.length(),
@@ -714,6 +882,7 @@ class FileManagerViewModel : ViewModel() {
                     }
                 },
                 onFailure = {
+                    AppLogger.logger.e(tag = "FileManagerVM") { "Extract failed: ${it.message}" }
                     showSnackbar("无法从压缩包中提取文件：${it.message}")
                 }
             )
@@ -1141,6 +1310,14 @@ class FileManagerViewModel : ViewModel() {
                 onSuccess = { files ->
                     val currentPreview = _panels.value[panelIndex].archivePreview
                     val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
+                    // Generate a fixed temp directory based on archive path (stable across restarts)
+                    val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
+                        ?: File(System.getProperty("java.io.tmpdir"), "archive_extract_${archivePath.hashCode()}").absolutePath
+                    File(tempDir).mkdirs()
+                    // Restore extractedEntries from in-memory state, or from sidecar metadata file
+                    // when the screen was recreated (currentPreview is null)
+                    val preservedEntries = currentPreview?.extractedEntries
+                        ?: loadExtractedEntriesMetadata(tempDir)
                     val filteredFiles = files.filterNot { file ->
                         val entryPath = if (innerPath.isBlank()) file.name else "$innerPath/${file.name}"
                         val normalized = entryPath.trim('/')
@@ -1156,7 +1333,14 @@ class FileManagerViewModel : ViewModel() {
                             selectedFiles = emptySet(),
                             swipeAnchorPath = null,
                             isMultiSelectMode = false,
-                            archivePreview = ArchivePreviewState(archivePath, innerPath, originPath, preservedDeleted)
+                            archivePreview = ArchivePreviewState(
+                                archivePath = archivePath,
+                                innerPath = innerPath,
+                                originPath = originPath,
+                                deletedEntries = preservedDeleted,
+                                extractedEntries = preservedEntries,
+                                tempExtractDir = tempDir
+                            )
                         )
                     }
                 },

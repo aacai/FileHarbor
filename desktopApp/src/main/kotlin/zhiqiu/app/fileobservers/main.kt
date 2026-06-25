@@ -1,16 +1,43 @@
 package zhiqiu.app.fileobservers
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import com.multiplatform.webview.util.addTempDirectoryRemovalHook
 import dev.datlag.kcef.KCEF
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.kcef_init_downloading
+import fileobserverskm.shared.generated.resources.kcef_init_error_title
+import fileobserverskm.shared.generated.resources.kcef_init_error_unknown
+import fileobserverskm.shared.generated.resources.kcef_init_prepare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import zhiqiu.app.fileobservers.core.util.AppLogger
 
@@ -30,6 +57,7 @@ private fun applicationMain() = application {
 
     var kcefInitialized by remember { mutableStateOf(false) }
     var kcefError by remember { mutableStateOf<String?>(null) }
+    var kcefProgress by remember { mutableStateOf(0f) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -40,6 +68,9 @@ private fun applicationMain() = application {
                         progress {
                             onInitialized {
                                 kcefInitialized = true
+                            }
+                            onDownloading {
+                                kcefProgress = it / 100f
                             }
                         }
                         download {
@@ -61,7 +92,7 @@ private fun applicationMain() = application {
                 )
             }.onFailure {
                 kcefError = it.message ?: "KCEF init failed"
-                it.printStackTrace()
+                it?.printStackTrace()
             }
         }
     }
@@ -73,15 +104,91 @@ private fun applicationMain() = application {
             exitApplication()
         },
         title = "FileObersersKm",
+        state = WindowState(width = 1280.dp, height = 800.dp),
     ) {
-        when {
-            kcefError != null -> {
-                androidx.compose.material3.Text("WebView 初始化失败: $kcefError")
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            when {
+                kcefError != null -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.kcef_init_error_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = kcefError ?: stringResource(Res.string.kcef_init_error_unknown),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+
+                !kcefInitialized -> {
+                    val progress = kcefProgress.coerceIn(0f, 1f)
+                    val percent = (progress * 100).toInt()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 64.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        MacOSProgressBar(
+                            progress = progress,
+                            modifier = Modifier.width(280.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = if (progress > 0f) {
+                                val downloadedMb = progress * 200f
+                                stringResource(Res.string.kcef_init_downloading, downloadedMb, percent)
+                            } else {
+                                stringResource(Res.string.kcef_init_prepare)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                else -> App()
             }
-            !kcefInitialized -> {
-                androidx.compose.material3.Text("正在初始化 WebView...")
-            }
-            else -> App()
         }
+    }
+}
+
+@Composable
+private fun MacOSProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 6.dp
+) {
+    val trackColor = Color(0xFFE5E5E5)
+    val fillColor = Color(0xFF007AFF)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .height(height)
+                .clip(RoundedCornerShape(height / 2))
+                .background(fillColor)
+        )
     }
 }

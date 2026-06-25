@@ -15,6 +15,7 @@ dependencies {
     implementation(libs.compose.uiToolingPreview)
     implementation(compose.material3)
     implementation(libs.compose.webview.multiplatform.desktop)
+    implementation(libs.compose.components.resources)
 }
 compose.desktop {
     application {

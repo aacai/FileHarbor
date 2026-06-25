@@ -321,4 +321,10 @@
 
     <!-- File open actions -->
     <string name="open_as_text">Open as text</string>
+
+    <!-- KCEF Init -->
+    <string name="kcef_init_error_title">WebView initialization failed</string>
+    <string name="kcef_init_error_unknown">Unknown error</string>
+    <string name="kcef_init_prepare">Preparing to download components (~200 MB)…</string>
+    <string name="kcef_init_downloading">Downloading components: %1$.1f MB / 200 MB (%2$d%%)</string>
 </resources>

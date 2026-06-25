@@ -86,6 +86,61 @@ object ArchiveManager {
     private val ARCHIVE_EXTENSIONS = setOf("zip", "7z", "tar", "gz", "bz2", "xz", "zst", "rar")
     private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z")
 
+    private val MIME_TYPE_MAP = mapOf(
+        "txt" to "text/plain",
+        "html" to "text/html",
+        "htm" to "text/html",
+        "css" to "text/css",
+        "js" to "application/javascript",
+        "json" to "application/json",
+        "xml" to "application/xml",
+        "pdf" to "application/pdf",
+        "zip" to "application/zip",
+        "gz" to "application/gzip",
+        "tar" to "application/x-tar",
+        "7z" to "application/x-7z-compressed",
+        "rar" to "application/x-rar-compressed",
+        "jar" to "application/java-archive",
+        "apk" to "application/vnd.android.package-archive",
+        "dex" to "application/x-dex",
+        "so" to "application/x-sharedlib",
+        "png" to "image/png",
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "gif" to "image/gif",
+        "bmp" to "image/bmp",
+        "webp" to "image/webp",
+        "svg" to "image/svg+xml",
+        "ico" to "image/x-icon",
+        "mp3" to "audio/mpeg",
+        "wav" to "audio/wav",
+        "ogg" to "audio/ogg",
+        "flac" to "audio/flac",
+        "aac" to "audio/aac",
+        "mp4" to "video/mp4",
+        "avi" to "video/x-msvideo",
+        "mkv" to "video/x-matroska",
+        "kt" to "text/x-kotlin",
+        "java" to "text/x-java-source",
+        "py" to "text/x-python",
+        "c" to "text/x-c",
+        "cpp" to "text/x-c++",
+        "h" to "text/x-c",
+        "sh" to "application/x-shellscript",
+        "md" to "text/markdown",
+        "yml" to "application/x-yaml",
+        "yaml" to "application/x-yaml",
+        "toml" to "application/toml",
+        "properties" to "text/x-java-properties",
+        "smali" to "text/x-smali",
+        "arsc" to "application/x-arsc"
+    )
+
+    private fun resolveMimeType(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MIME_TYPE_MAP[ext] ?: "application/octet-stream"
+    }
+
     fun isArchiveFile(file: File): Boolean {
         if (!file.isFile) return false
         val name = file.name.lowercase()
@@ -164,7 +219,7 @@ object ArchiveManager {
                 size = entry.size,
                 lastModified = entry.lastModified,
                 isDirectory = entry.isDirectory,
-                mimeType = if (entry.isDirectory) "inode/directory" else "application/octet-stream"
+                mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
             )
         }
     }
@@ -207,7 +262,7 @@ object ArchiveManager {
                 size = entry.size,
                 lastModified = entry.lastModified,
                 isDirectory = entry.isDirectory,
-                mimeType = if (entry.isDirectory) "inode/directory" else "application/octet-stream"
+                mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
             )
         }
     }
@@ -556,5 +611,28 @@ object ArchiveManager {
 
         if (outputApk.exists()) outputApk.delete()
         tempZip.renameTo(outputApk)
+    }
+
+    fun updateZipEntries(
+        archiveFile: File,
+        replacements: Map<String, File>,
+        onProgress: (Int) -> Unit,
+        shouldCancel: () -> Boolean
+    ) {
+        val zipFile = ZipFile(archiveFile)
+        val entries = replacements.entries.toList()
+
+        entries.forEachIndexed { index, (entryName, replacementFile) ->
+            check(!shouldCancel()) { "任务已取消" }
+            val header = zipFile.getFileHeader(entryName)
+            if (header != null) {
+                zipFile.removeFile(header)
+            }
+            val params = ZipParameters()
+            params.compressionMethod = CompressionMethod.DEFLATE
+            params.fileNameInZip = entryName
+            zipFile.addFile(replacementFile, params)
+            onProgress(((index + 1) * 100) / entries.size.coerceAtLeast(1))
+        }
     }
 }

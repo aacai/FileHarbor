@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -153,6 +154,9 @@ fun FileListScreenContent(
     onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit = { _, _ -> },
     viewModel: FileManagerViewModel = remember { FileManagerViewModel() }
 ) {
+    // Save and restore panel paths across navigation
+    // Use file-based state manager because rememberSaveable doesn't work on Desktop
+    var savedPanelState by remember { mutableStateOf(PanelStateManager.loadState()) }
     val panels by viewModel.panels.collectAsState()
     val sortConfig by viewModel.sortConfig.collectAsState()
     val activePanel by viewModel.activePanel.collectAsState()
@@ -318,9 +322,57 @@ fun FileListScreenContent(
     dispatchers.forEach { it.RegularFileActionDialog() }
     dispatchers.forEach { it.JksPk8Dialogs { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } } }
 
+    // Restore saved state on first launch
     LaunchedEffect(Unit) {
-        if (panels.first().path.isBlank()) {
+        AppLogger.logger.i(tag = "FileListScreen") { "Restore state: path='${panels.first().path}', savedState='${savedPanelState.take(100)}...'" }
+        if (panels.first().path.isBlank() && savedPanelState.isNotBlank()) {
+            AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
+            val parts = savedPanelState.split("\t")
+            // Format: panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
+            parts.forEach { part ->
+                if (part.isBlank()) return@forEach
+                val segments = part.split("|", limit = 6)
+                if (segments.size >= 2) {
+                    val index = segments[0].toIntOrNull() ?: return@forEach
+                    val path = segments[1]
+                    val archivePath = segments.getOrNull(2)?.takeIf { it.isNotBlank() }
+                    val innerPath = segments.getOrNull(3) ?: ""
+                    val originPath = segments.getOrNull(4) ?: ""
+                    val tempExtractDir = segments.getOrNull(5) ?: ""
+                    AppLogger.logger.i(tag = "FileListScreen") { "Restore panel $index: path=$path, archive=$archivePath, inner=$innerPath" }
+                    if (archivePath != null) {
+                        viewModel.previewArchive(index, archivePath, innerPath, originPath)
+                    } else if (path.isNotBlank()) {
+                        viewModel.navigateTo(index, path)
+                    }
+                }
+            }
+        } else if (panels.first().path.isBlank()) {
+            AppLogger.logger.i(tag = "FileListScreen") { "No saved state, loading initial path" }
             viewModel.loadInitialPath()
+        } else {
+            AppLogger.logger.i(tag = "FileListScreen") { "Skip restore: path already set to '${panels.first().path}'" }
+        }
+    }
+
+    // Save panel state when it changes
+    LaunchedEffect(panels.map { it.path }) {
+        val state = panels.mapIndexed { index, panel ->
+            val preview = panel.archivePreview
+            if (preview != null) {
+                "$index|${panel.path}|${preview.archivePath}|${preview.innerPath}|${preview.originPath}|${preview.tempExtractDir}"
+            } else if (panel.path.isNotBlank()) {
+                "$index|${panel.path}||||"
+            } else {
+                ""
+            }
+        }.filter { it.isNotBlank() }.joinToString("\t")
+        AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
+        // Only save non-empty state to avoid overwriting valid saved state
+        // when the screen is recreated and panels are still initializing
+        if (state.isNotBlank()) {
+            savedPanelState = state
+            PanelStateManager.saveState(state)
         }
     }
 
@@ -504,6 +556,8 @@ fun FileListScreenContent(
         val isApk = panelState?.archivePreview?.archivePath?.lowercase()?.endsWith(".apk") == true
         ArchiveSaveConfirmDialog(
             isApk = isApk,
+            hasDeletedEntries = request.hasDeletedEntries,
+            modifiedFileNames = request.modifiedFileNames,
             onSave = { createBackup -> viewModel.confirmArchiveExitSave(createBackup) },
             onDiscard = { viewModel.confirmArchiveExitDiscard() },
             onCancel = { viewModel.cancelArchiveExit() }

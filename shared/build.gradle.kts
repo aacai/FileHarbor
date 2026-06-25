@@ -61,6 +61,7 @@ kotlin {
             implementation(libs.coil3.network.ktor)
             implementation(libs.voyager.navigator)
             implementation(libs.voyager.transitions)
+            implementation(libs.voyager.screenmodel)
             implementation(libs.gson)
             implementation(libs.commons.compress)
             implementation(libs.zstd.jni)

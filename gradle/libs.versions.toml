@@ -58,6 +58,7 @@ coil3-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3
 coil3-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil3" }
 voyager-navigator = { module = "cafe.adriel.voyager:voyager-navigator", version.ref = "voyager" }
 voyager-transitions = { module = "cafe.adriel.voyager:voyager-transitions", version.ref = "voyager" }
+voyager-screenmodel = { module = "cafe.adriel.voyager:voyager-screenmodel", version.ref = "voyager" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstdJni" }

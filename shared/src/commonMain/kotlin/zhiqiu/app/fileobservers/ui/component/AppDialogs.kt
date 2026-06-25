@@ -1314,6 +1314,8 @@ internal fun Pk8PemImportDialog(
 @Composable
 internal fun ArchiveSaveConfirmDialog(
     isApk: Boolean,
+    hasDeletedEntries: Boolean = false,
+    modifiedFileNames: List<String> = emptyList(),
     onSave: (createBackup: Boolean) -> Unit,
     onDiscard: () -> Unit,
     onCancel: () -> Unit
@@ -1336,12 +1338,29 @@ internal fun ArchiveSaveConfirmDialog(
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val messageBuilder = StringBuilder()
+            messageBuilder.appendLine(stringResource(Res.string.archive_unsaved_message))
+
+            if (modifiedFileNames.isNotEmpty()) {
+                messageBuilder.appendLine()
+                messageBuilder.appendLine("检测到以下文件已被修改：")
+                modifiedFileNames.forEach { name ->
+                    messageBuilder.appendLine("• $name")
+                }
+            }
+
+            if (hasDeletedEntries) {
+                messageBuilder.appendLine()
+                messageBuilder.appendLine("有文件被标记为删除。")
+            }
+
+            if (isApk) {
+                messageBuilder.appendLine()
+                messageBuilder.appendLine("APK 修改后需要重新签名才能安装。")
+            }
+
             Text(
-                text = if (isApk) {
-                    stringResource(Res.string.archive_unsaved_message) + "\n\nAPK 修改后需要重新签名才能安装。"
-                } else {
-                    stringResource(Res.string.archive_unsaved_message)
-                },
+                text = messageBuilder.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
