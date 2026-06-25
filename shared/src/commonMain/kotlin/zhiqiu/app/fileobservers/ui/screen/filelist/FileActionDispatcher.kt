@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +30,7 @@ import fileobserverskm.shared.generated.resources.dex_action_viewer
 import fileobserverskm.shared.generated.resources.dex_convert_failed
 import fileobserverskm.shared.generated.resources.dex_convert_success
 import fileobserverskm.shared.generated.resources.dex_converting
+import fileobserverskm.shared.generated.resources.open_as_text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -76,6 +78,9 @@ class FileActionDispatcher(
     var jksImportPath by mutableStateOf<String?>(null)
     var pk8ImportPath by mutableStateOf<String?>(null)
 
+    // --- Regular file state ---
+    var regularFile by mutableStateOf<FileInfo?>(null)
+
     fun onFileClick(file: FileInfo) {
         val preview = viewModel.panels.value[panelIndex].archivePreview
         when {
@@ -103,6 +108,7 @@ class FileActionDispatcher(
             isSoFile(file.name) -> onOpenSoFile(file.path)
             isEditableTextFile(file.mimeType, file.name) -> onOpenTextFile(file.path)
             archiveEntry != null -> viewModel.showSnackbar("不支持预览此类型文件")
+            else -> regularFile = file
         }
     }
 
@@ -281,6 +287,28 @@ class FileActionDispatcher(
                     }
                 },
                 text = { Text(result) }
+            )
+        }
+    }
+
+    // --- Regular file action dialog ---
+    @Composable
+    fun RegularFileActionDialog() {
+        regularFile?.let { file ->
+            ActionGridDialog(
+                title = file.name,
+                columns = 2,
+                actions = listOf(
+                    ActionItem(
+                        icon = Icons.Default.TextSnippet,
+                        label = stringResource(Res.string.open_as_text),
+                        onClick = {
+                            regularFile = null
+                            onOpenTextFile(file.path)
+                        }
+                    )
+                ),
+                onDismiss = { regularFile = null }
             )
         }
     }

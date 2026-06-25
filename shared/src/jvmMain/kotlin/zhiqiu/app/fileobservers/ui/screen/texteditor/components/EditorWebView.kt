@@ -1,10 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,10 +26,59 @@ import com.multiplatform.webview.web.WebViewNavigator
 import com.multiplatform.webview.web.rememberWebViewNavigator
 import com.multiplatform.webview.web.rememberWebViewState
 import com.multiplatform.webview.web.NativeWebView
+import kotlinx.coroutines.delay
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
-import zhiqiu.app.fileobservers.webview.KcefState
 
 private val gson = Gson()
+
+/**
+ * 将 jar 内的 editor 资源解压到临时目录，返回 file:// URL。
+ * KCEF(Chromium) 无法加载 jar: 协议的资源，必须使用文件系统路径。
+ */
+private fun resolveEditorUrl(): String {
+    return runCatching {
+        val indexUrl = Thread.currentThread().contextClassLoader
+            ?.getResource("editor/index.html")
+            ?: return ""
+        val jarFile = runCatching {
+            java.net.URI(indexUrl.toString()).let {
+                val path = it.path ?: it.rawSchemeSpecificPart
+                if (path.startsWith("file:")) path.substringAfter("file:") else path
+            }.let { java.io.File(it) }
+        }.getOrNull()
+
+        val targetDir = java.io.File(System.getProperty("java.io.tmpdir"), "fileobservers-editor")
+        if (!targetDir.exists()) targetDir.mkdirs()
+
+        // 如果是 jar 内资源，解压整个 editor 目录
+        if (indexUrl.toString().startsWith("jar:")) {
+            val jarPath = indexUrl.toString()
+                .removePrefix("jar:file:")
+                .substringBefore("!/")
+            java.util.jar.JarFile(jarPath).use { jar ->
+                val entries = jar.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.name.startsWith("editor/")) {
+                        val outFile = java.io.File(targetDir, entry.name.removePrefix("editor/"))
+                        if (entry.isDirectory) {
+                            outFile.mkdirs()
+                        } else {
+                            outFile.parentFile?.mkdirs()
+                            jar.getInputStream(entry).use { input ->
+                                outFile.outputStream().use { output -> input.copyTo(output) }
+                            }
+                        }
+                    }
+                }
+            }
+            java.io.File(targetDir, "index.html").toURI().toString()
+        } else {
+            // 开发环境（非 jar），直接使用文件路径
+            java.io.File(indexUrl.toURI()).toURI().toString()
+        }
+    }.getOrDefault("")
+}
 
 @Composable
 actual fun EditorWebView(
@@ -37,15 +86,9 @@ actual fun EditorWebView(
     modifier: Modifier
 ) {
     val state by viewModel.state.collectAsState()
-    var contentPushed by remember { mutableStateOf(false) }
-    var pageLoaded by remember { mutableStateOf(false) }
+    var showLoading by remember { mutableStateOf(true) }
 
-    val editorUrl = remember {
-        Thread.currentThread().contextClassLoader
-            ?.getResource("editor/index.html")
-            ?.toExternalForm()
-            ?: ""
-    }
+    val editorUrl = remember { resolveEditorUrl() }
 
     val webViewState = rememberWebViewState(
         url = editorUrl.ifEmpty { "about:blank" }
@@ -63,42 +106,35 @@ actual fun EditorWebView(
         navigator.evaluateJavaScript(js) { result -> callback(result) }
     }
 
+    LaunchedEffect(state.isContentPushed) {
+        if (state.isContentPushed) {
+            kotlinx.coroutines.delay(200)
+            showLoading = false
+        }
+    }
+
     LaunchedEffect(jsBridge) {
         registerEditorHandlers(jsBridge, viewModel)
     }
 
     LaunchedEffect(webViewState.loadingState) {
-        if (webViewState.loadingState is LoadingState.Finished && !pageLoaded) {
-            pageLoaded = true
+        if (webViewState.loadingState is LoadingState.Finished) {
+            navigator.evaluateJavaScript("editorSetTheme(${state.isDarkTheme})")
         }
     }
 
-    LaunchedEffect(pageLoaded) {
-        if (pageLoaded && !state.isEditorReady) {
-            viewModel.onWebViewReady()
+    LaunchedEffect(state.isDarkTheme) {
+        if (!showLoading) {
+            navigator.evaluateJavaScript("editorSetTheme(${state.isDarkTheme})")
         }
     }
 
-    LaunchedEffect(state.isEditorReady, state.isLoading, state.filePath, state.fileName) {
-        if (state.isEditorReady && !state.isLoading && !contentPushed &&
-            (state.filePath.isNotBlank() || state.fileName.isNotBlank())
-        ) {
-            viewModel.pushContentToWebView()
-            contentPushed = true
+    LaunchedEffect(Unit) {
+        viewModel.onWebViewReady()
+        delay(1500)
+        if (!viewModel.state.value.isEditorReady) {
+            viewModel.bridge.onEditorReady()
         }
-    }
-
-    if (KcefState.isFailed) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "WebView unavailable (KCEF init failed).",
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        return
     }
 
     Box(modifier = modifier) {
@@ -112,9 +148,11 @@ actual fun EditorWebView(
             onDispose = { _: NativeWebView -> }
         )
 
-        if (!pageLoaded) {
+        if (showLoading) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()

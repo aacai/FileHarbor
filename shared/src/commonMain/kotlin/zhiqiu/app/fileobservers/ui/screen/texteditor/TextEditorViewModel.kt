@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import zhiqiu.app.fileobservers.core.util.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +91,8 @@ class TextEditorViewModel(
 
     val bridge = object : EditorJsBridge {
         override fun onEditorReady() {
+            val s = _state.value
+            AppLogger.logger.d(tag = "TextEditorVM") { "onEditorReady: isEditorReady=${s.isEditorReady}, isContentPushed=${s.isContentPushed}" }
             _state.value = _state.value.copy(isEditorReady = true)
             pushContentIfReady()
         }
@@ -111,6 +114,7 @@ class TextEditorViewModel(
         }
 
         override fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String) {
+            AppLogger.logger.v(tag = "TextEditorVM") { "onCursorInfo: line=$line, column=$column, lineCount=$lineCount, charCount=$charCount, languageName=$languageName" }
             _state.value = _state.value.copy(
                 cursorInfo = CursorInfo(line, column, lineCount, charCount, languageName),
                 currentLanguage = languageName
@@ -142,6 +146,7 @@ class TextEditorViewModel(
     }
 
     fun loadFile(path: String) {
+        AppLogger.logger.d(tag = "TextEditorVM") { "loadFile: path=$path" }
         if (_state.value.filePath == path && !_state.value.isLoading) return
 
         retryCount = 0
@@ -160,6 +165,7 @@ class TextEditorViewModel(
             }
             result.onSuccess { content ->
                 originalContent = content
+                AppLogger.logger.d(tag = "TextEditorVM") { "loadFile success: contentLength=${content.length}" }
                 _state.value = _state.value.copy(isLoading = false, error = null)
                 pushContentIfReady()
             }.onFailure { e ->
@@ -193,18 +199,17 @@ class TextEditorViewModel(
         val s = _state.value
         if (s.isContentPushed) return
 
-        val contentJson = Gson().toJson(mapOf("c" to originalContent))
-        val escaped = contentJson.replace("\\", "\\\\").replace("'", "\\'")
+        val contentJson = Gson().toJson(originalContent)
         val js = buildString {
-            append("editorSetContent('$escaped');")
+            append("editorSetContent(JSON.stringify({c:$contentJson}));")
             append("editorSetLanguage('${getFileExtension()}');")
-            append("editorSetTheme(${s.isDarkTheme});")
             append("editorSetFontSize(${s.fontSize});")
             append("editorSetTabSize(${s.tabSize});")
             append("editorSetLineWrapping(${s.isWordWrap});")
             if (s.isReadOnly) append("editorSetReadOnly(true);")
         }
         postJs(js)
+        postJs("editorSetTheme(${s.isDarkTheme})")
         _state.value = _state.value.copy(isContentPushed = true)
     }
 
@@ -218,8 +223,11 @@ class TextEditorViewModel(
     }
 
     fun onWebViewReady() {
+        val s = _state.value
+        AppLogger.logger.d(tag = "TextEditorVM") { "onWebViewReady: isEditorReady=${s.isEditorReady}, isContentPushed=${s.isContentPushed}" }
         retryCount = 0
-        _state.value = _state.value.copy(isEditorReady = false, isContentPushed = false)
+        _state.value = _state.value.copy(isContentPushed = false)
+        pushContentIfReady()
     }
 
     fun getCurrentContent(callback: (String?) -> Unit) {
@@ -261,8 +269,9 @@ class TextEditorViewModel(
     }
 
     fun setDarkTheme(isDark: Boolean) {
+        val changed = _state.value.isDarkTheme != isDark
         _state.value = _state.value.copy(isDarkTheme = isDark)
-        if (_state.value.isEditorReady) {
+        if (_state.value.isEditorReady && changed) {
             postJs("editorSetTheme($isDark)")
         }
     }
@@ -389,10 +398,16 @@ class TextEditorViewModel(
     }
 
     private fun postJs(js: String) {
+        if (jsExecutor == null) {
+            AppLogger.logger.w(tag = "TextEditorVM") { "postJs: jsExecutor is null" }
+        }
         jsExecutor?.invoke(js)
     }
 
     private fun evaluateJavascript(js: String, callback: (String?) -> Unit) {
+        if (jsEvaluator == null) {
+            AppLogger.logger.w(tag = "TextEditorVM") { "evaluateJavascript: jsEvaluator is null" }
+        }
         jsEvaluator?.invoke(js, callback) ?: callback(null)
     }
 }

@@ -7,16 +7,21 @@
 html.dark,html.dark body{background:#282a36}
 html.light,html.light body{background:#fff}
 </style>
+<script>
+(function(){var p=new URLSearchParams(window.location.search);if(p.get('dark')==='1'){document.documentElement.className='dark'}})();
+</script>
 <link rel="stylesheet" href="libs/codemirror.min.css">
 <link rel="stylesheet" href="libs/dracula.min.css">
 <link rel="stylesheet" href="libs/dialog.min.css">
 <link rel="stylesheet" href="libs/foldgutter.min.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body.light{background:#fff}
 body.dark{background:#282a36}
-.CodeMirror{height:100%!important;font-size:14px;line-height:1.5;font-family:system-ui,monospace}
+.CodeMirror{height:100%!important;font-size:14px;line-height:1.5;font-family:system-ui,monospace;will-change:transform;-webkit-transform:translateZ(0)}
+.CodeMirror-scroll{will-change:transform;-webkit-transform:translateZ(0);overscroll-behavior:none}
+.CodeMirror-sizer{will-change:transform;-webkit-transform:translateZ(0)}
 .dark .CodeMirror{background:#282a36;color:#f8f8f2}
 .dark .CodeMirror-gutters{background:#282a36;border-right-color:#44475a}
 .dark .CodeMirror-linenumber{color:#6272a4}
@@ -25,7 +30,7 @@ body.dark{background:#282a36}
 .dark .cm-searching{background-color:rgba(100,150,255,0.4)!important}
 #loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;color:#888}
 #scrollbar-track{position:fixed;right:0;top:0;bottom:0;width:14px;z-index:1000;pointer-events:none}
-#scrollbar-thumb{position:absolute;right:2px;width:8px;border-radius:4px;background:rgba(128,128,128,0.4);min-height:30px;pointer-events:auto;transition:background 0.15s}
+#scrollbar-thumb{position:absolute;right:2px;width:8px;border-radius:4px;background:rgba(128,128,128,0.4);min-height:30px;pointer-events:auto;transition:background 0.15s;will-change:top,height;-webkit-transform:translateZ(0)}
 #scrollbar-thumb:hover,#scrollbar-thumb.dragging{background:rgba(128,128,128,0.7)}
 .dark #scrollbar-thumb{background:rgba(200,200,200,0.3)}
 .dark #scrollbar-thumb:hover,.dark #scrollbar-thumb.dragging{background:rgba(200,200,200,0.6)}
@@ -37,11 +42,15 @@ body.dark{background:#282a36}
 .dark #selection-toolbar button:hover{background:rgba(255,255,255,0.1)}
 </style>
 </head>
-<body class="light">
+<body>
 <script>
-if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.body.className = 'dark';
-}
+(function(){
+    var p=new URLSearchParams(window.location.search);
+    var d=p.get('dark')==='1';
+    if(!d&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){d=true}
+    document.documentElement.className=d?'dark':'light';
+    document.body.className=d?'dark':'light';
+})();
 </script>
 <div id="loading">Loading editor...</div>
 <textarea id="editor"></textarea>
@@ -54,6 +63,18 @@ var NativeBridge = window.NativeBridge || {
     _call: function(methodName, params) {
         if (window.kmpJsBridge && window.kmpJsBridge.callNative) {
             window.kmpJsBridge.callNative(methodName, JSON.stringify(params));
+        } else {
+            console.warn('[NativeBridge] kmpJsBridge not ready, queuing: ' + methodName);
+            if (!window._pendingBridgeCalls) window._pendingBridgeCalls = [];
+            window._pendingBridgeCalls.push({methodName: methodName, params: params});
+        }
+    },
+    _flushPendingCalls: function() {
+        if (!window._pendingBridgeCalls) return;
+        var calls = window._pendingBridgeCalls;
+        window._pendingBridgeCalls = [];
+        for (var i = 0; i < calls.length; i++) {
+            this._call(calls[i].methodName, calls[i].params);
         }
     },
     onEditorReady: function() { this._call('onEditorReady', {}); },
@@ -201,6 +222,7 @@ function getModeName(modeStr) {
 
 function initEditor() {
     try {
+        console.log('[initEditor] 开始初始化');
         document.getElementById('loading').style.display = 'none';
 
         editor = CodeMirror.fromTextArea(document.getElementById('editor'), {
@@ -246,12 +268,29 @@ function initEditor() {
 
         initSelectionToolbar();
 
+        window.__scrollBy = function(deltaY) {
+            if (!editor) return;
+            var info = editor.getScrollInfo();
+            editor.scrollTo(null, info.top - deltaY);
+        };
+
         NativeBridge.onEditorReady();
+
+        var _bridgeCheckInterval = setInterval(function() {
+            if (window.kmpJsBridge && window.kmpJsBridge.callNative) {
+                clearInterval(_bridgeCheckInterval);
+                NativeBridge._flushPendingCalls();
+            }
+        }, 100);
 
         if (typeof ResizeObserver !== 'undefined') {
             var cmEl = document.querySelector('.CodeMirror');
             if (cmEl) {
-                new ResizeObserver(function() { editor.refresh(); }).observe(cmEl);
+                var _resizeTimer = null;
+                new ResizeObserver(function() {
+                    if (_resizeTimer) clearTimeout(_resizeTimer);
+                    _resizeTimer = setTimeout(function() { editor.refresh(); _resizeTimer = null; }, 150);
+                }).observe(cmEl);
             }
         }
 
@@ -280,7 +319,9 @@ function notifyHistoryState() {
 
 function editorSetContent(jsonStr) {
     var data = JSON.parse(jsonStr);
-    if (!editor) return;
+    if (!editor) {
+        return;
+    }
     isSettingContent = true;
     editor.setValue(data.c || '');
     isSettingContent = false;
@@ -647,24 +688,30 @@ function initScrollbar() {
     var isDragging = false;
     var dragStartY = 0;
     var dragStartScrollRatio = 0;
+    var _thumbRafId = null;
 
     function updateThumb() {
         if (!editor || isDragging) return;
-        var info = editor.getScrollInfo();
-        var scrollH = info.height;
-        var clientH = info.clientHeight;
-        var scrollY = info.top;
-        if (scrollH <= clientH) {
-            thumb.style.display = 'none';
-            return;
-        }
-        thumb.style.display = '';
-        var trackH = track.clientHeight;
-        var thumbH = Math.max(30, (clientH / scrollH) * trackH);
-        var maxThumbTop = trackH - thumbH;
-        var scrollRatio = scrollY / (scrollH - clientH);
-        thumb.style.height = thumbH + 'px';
-        thumb.style.top = (scrollRatio * maxThumbTop) + 'px';
+        if (_thumbRafId) return;
+        _thumbRafId = requestAnimationFrame(function() {
+            _thumbRafId = null;
+            if (!editor || isDragging) return;
+            var info = editor.getScrollInfo();
+            var scrollH = info.height;
+            var clientH = info.clientHeight;
+            var scrollY = info.top;
+            if (scrollH <= clientH) {
+                thumb.style.display = 'none';
+                return;
+            }
+            thumb.style.display = '';
+            var trackH = track.clientHeight;
+            var thumbH = Math.max(30, (clientH / scrollH) * trackH);
+            var maxThumbTop = trackH - thumbH;
+            var scrollRatio = scrollY / (scrollH - clientH);
+            thumb.style.height = thumbH + 'px';
+            thumb.style.top = (scrollRatio * maxThumbTop) + 'px';
+        });
     }
 
     editor.on('scroll', updateThumb);

@@ -310,4 +310,7 @@
     <string name="cfg_obfuscate_dex_desc">对 DEX 字节码应用控制流混淆</string>
     <string name="cfg_obfuscate_success">混淆完成：%1$s</string>
     <string name="cfg_obfuscate_failed">混淆失败：%1$s</string>
+
+    <!-- File open actions -->
+    <string name="open_as_text">以文本打开</string>
 </resources>

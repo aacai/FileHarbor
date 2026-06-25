@@ -15,9 +15,7 @@ dependencies {
     implementation(libs.compose.uiToolingPreview)
     implementation(compose.material3)
     implementation(libs.compose.webview.multiplatform.desktop)
-    implementation("dev.datlag:kcef:2025.03.23")
 }
-
 compose.desktop {
     application {
         mainClass = "zhiqiu.app.fileobservers.MainKt"
@@ -25,6 +23,11 @@ compose.desktop {
         jvmArgs += listOf(
             "-Xmx4096m",
             "-Xms512m",
+            // KCEF (compose-webview-multiplatform Desktop) 必需的 --add-opens 标志
+            "--add-opens", "java.desktop/sun.awt=ALL-UNNAMED",
+            "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED",
+            "--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED",
+            "--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
         )
 
         nativeDistributions {

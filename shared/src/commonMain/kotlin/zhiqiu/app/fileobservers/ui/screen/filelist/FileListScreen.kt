@@ -315,6 +315,7 @@ fun FileListScreenContent(
     // Per-panel dispatcher dialogs
     val keyRepo = LocalKeystoreRepository.current
     dispatchers.forEach { it.DexActionDialog() }
+    dispatchers.forEach { it.RegularFileActionDialog() }
     dispatchers.forEach { it.JksPk8Dialogs { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } } }
 
     LaunchedEffect(Unit) {

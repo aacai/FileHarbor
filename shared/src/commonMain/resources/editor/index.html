@@ -7,6 +7,9 @@
 html.dark,html.dark body{background:#282a36}
 html.light,html.light body{background:#fff}
 </style>
+<script>
+(function(){var p=new URLSearchParams(window.location.search);if(p.get('dark')==='1'){document.documentElement.className='dark'}})();
+</script>
 <link rel="stylesheet" href="libs/codemirror.min.css">
 <link rel="stylesheet" href="libs/dracula.min.css">
 <link rel="stylesheet" href="libs/dialog.min.css">
@@ -39,11 +42,15 @@ body.dark{background:#282a36}
 .dark #selection-toolbar button:hover{background:rgba(255,255,255,0.1)}
 </style>
 </head>
-<body class="light">
+<body>
 <script>
-if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.body.className = 'dark';
-}
+(function(){
+    var p=new URLSearchParams(window.location.search);
+    var d=p.get('dark')==='1';
+    if(!d&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){d=true}
+    document.documentElement.className=d?'dark':'light';
+    document.body.className=d?'dark':'light';
+})();
 </script>
 <div id="loading">Loading editor...</div>
 <textarea id="editor"></textarea>
@@ -56,6 +63,18 @@ var NativeBridge = window.NativeBridge || {
     _call: function(methodName, params) {
         if (window.kmpJsBridge && window.kmpJsBridge.callNative) {
             window.kmpJsBridge.callNative(methodName, JSON.stringify(params));
+        } else {
+            console.warn('[NativeBridge] kmpJsBridge not ready, queuing: ' + methodName);
+            if (!window._pendingBridgeCalls) window._pendingBridgeCalls = [];
+            window._pendingBridgeCalls.push({methodName: methodName, params: params});
+        }
+    },
+    _flushPendingCalls: function() {
+        if (!window._pendingBridgeCalls) return;
+        var calls = window._pendingBridgeCalls;
+        window._pendingBridgeCalls = [];
+        for (var i = 0; i < calls.length; i++) {
+            this._call(calls[i].methodName, calls[i].params);
         }
     },
     onEditorReady: function() { this._call('onEditorReady', {}); },
@@ -203,6 +222,7 @@ function getModeName(modeStr) {
 
 function initEditor() {
     try {
+        console.log('[initEditor] 开始初始化');
         document.getElementById('loading').style.display = 'none';
 
         editor = CodeMirror.fromTextArea(document.getElementById('editor'), {
@@ -256,6 +276,13 @@ function initEditor() {
 
         NativeBridge.onEditorReady();
 
+        var _bridgeCheckInterval = setInterval(function() {
+            if (window.kmpJsBridge && window.kmpJsBridge.callNative) {
+                clearInterval(_bridgeCheckInterval);
+                NativeBridge._flushPendingCalls();
+            }
+        }, 100);
+
         if (typeof ResizeObserver !== 'undefined') {
             var cmEl = document.querySelector('.CodeMirror');
             if (cmEl) {
@@ -292,7 +319,9 @@ function notifyHistoryState() {
 
 function editorSetContent(jsonStr) {
     var data = JSON.parse(jsonStr);
-    if (!editor) return;
+    if (!editor) {
+        return;
+    }
     isSettingContent = true;
     editor.setValue(data.c || '');
     isSettingContent = false;

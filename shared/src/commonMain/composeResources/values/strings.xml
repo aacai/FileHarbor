@@ -318,4 +318,7 @@
     <string name="cfg_obfuscate_dex_desc">Apply control flow obfuscation to DEX bytecode</string>
     <string name="cfg_obfuscate_success">Obfuscation complete: %1$s</string>
     <string name="cfg_obfuscate_failed">Obfuscation failed: %1$s</string>
+
+    <!-- File open actions -->
+    <string name="open_as_text">Open as text</string>
 </resources>
