@@ -44,13 +44,7 @@ kotlin {
         }
         androidMain.get().dependsOn(jvmShared)
         jvmMain.dependencies {
-            val fxVer = libs.versions.javafx.get()
-            implementation("org.openjfx:javafx-web:$fxVer:mac-aarch64")
-            implementation("org.openjfx:javafx-media:$fxVer:mac-aarch64")
-            implementation("org.openjfx:javafx-swing:$fxVer:mac-aarch64")
-            implementation("org.openjfx:javafx-controls:$fxVer:mac-aarch64")
-            implementation("org.openjfx:javafx-graphics:$fxVer:mac-aarch64")
-            implementation("org.openjfx:javafx-base:$fxVer:mac-aarch64")
+            implementation(libs.jcodec)
         }
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {
@@ -80,6 +74,7 @@ kotlin {
             implementation(libs.apk.parser)
             implementation(libs.vico.compose.m3)
             implementation(libs.kermit)
+            api(libs.compose.webview.multiplatform)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

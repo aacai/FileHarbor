@@ -13,6 +13,9 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
 
     implementation(libs.compose.uiToolingPreview)
+    implementation(compose.material3)
+    implementation(libs.compose.webview.multiplatform.desktop)
+    implementation("dev.datlag:kcef:2025.03.23")
 }
 
 compose.desktop {
@@ -20,13 +23,8 @@ compose.desktop {
         mainClass = "zhiqiu.app.fileobservers.MainKt"
 
         jvmArgs += listOf(
-            "-Xmx1024m",
-            "--add-opens", "javafx.media/com.sun.media.jfxmedia.events=ALL-UNNAMED",
-            "--add-opens", "javafx.media/com.sun.media.jfxmedia=ALL-UNNAMED",
-            "--add-opens", "javafx.web/com.sun.webkit=ALL-UNNAMED",
-            "--add-opens", "javafx.web/javafx.scene.web=ALL-UNNAMED",
-            "--add-exports", "javafx.base/com.sun.javafx=ALL-UNNAMED",
-            "--add-exports", "javafx.web/com.sun.webkit=ALL-UNNAMED",
+            "-Xmx4096m",
+            "-Xms512m",
         )
 
         nativeDistributions {

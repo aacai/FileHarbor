@@ -61,6 +61,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -157,6 +160,7 @@ fun FileListScreenContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val focusRequester = remember { FocusRequester() }
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
@@ -560,10 +564,16 @@ fun FileListScreenContent(
                 FileListBottomBar()
             }
         ) { innerPadding ->
+            LaunchedEffect(focusRequester) {
+                focusRequester.requestFocus()
+            }
+
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .focusRequester(focusRequester)
+                    .focusable()
                     .onPreviewKeyEvent { keyEvent ->
                         AppLogger.logger.d(tag = "FileListScreen") {
                             "onPreviewKeyEvent: type=${keyEvent.type}, key=${keyEvent.key}, isCtrl=${keyEvent.isCtrlPressed}, isMeta=${keyEvent.isMetaPressed}"

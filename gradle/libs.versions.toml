@@ -29,8 +29,9 @@ smali = "2.5.2"
 apksig = "9.0.1"
 apkParser = "2.6.10"
 vico = "3.2.3"
-javafx = "22.0.2"
+jcodec = "0.2.5"
 kermit = "2.0.4"
+compose-webview = "2.0.3"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -70,8 +71,9 @@ smali = { module = "org.smali:smali", version.ref = "smali" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
 vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
-javafx-web = { module = "org.openjfx:javafx-web", version.ref = "javafx" }
-javafx-swing = { module = "org.openjfx:javafx-swing", version.ref = "javafx" }
+jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
+compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
+compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

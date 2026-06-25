@@ -3,10 +3,17 @@ package zhiqiu.app.fileobservers
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import net.dongliu.apk.parser.ApkFile
+import org.jcodec.api.FrameGrab
+import org.jcodec.common.model.ColorSpace
+import org.jcodec.scale.RgbToBgr
+import org.jcodec.scale.Transform
 import org.jetbrains.skia.Image as SkiaImage
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
 
-class JVMPlatform: Platform {
+class JVMPlatform : Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
 }
 
@@ -32,9 +39,62 @@ actual fun extractApkIcon(apkPath: String): ImageBitmap? {
         val apkFile = ApkFile(file)
         val allIcons = apkFile.allIcons
         if (allIcons.isEmpty()) return null
-        // Pick the largest icon (highest density)
         val iconBytes = allIcons.maxByOrNull { it.data.size }?.data ?: return null
         val skiaImage = SkiaImage.makeFromEncoded(iconBytes)
         skiaImage.toComposeImageBitmap()
     }.getOrNull()
+}
+
+actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? {
+    val file = File(videoPath)
+    if (!file.exists()) return null
+
+    return runCatching {
+        val timeSec = timeUs / 1_000_000.0
+        val picture = FrameGrab.getFrameAtSec(file, timeSec)
+        val rgb = convertToRGB(picture)
+        val bufferedImage = pictureToBufferedImage(rgb)
+        scaleImage(bufferedImage, 320)
+    }.getOrNull()
+}
+
+private fun convertToRGB(picture: org.jcodec.common.model.Picture): org.jcodec.common.model.Picture {
+    if (picture.color == ColorSpace.RGB) return picture
+    val rgb = org.jcodec.common.model.Picture.create(picture.width, picture.height, ColorSpace.RGB)
+    val transform = RgbToBgr()
+    transform.transform(picture, rgb)
+    return rgb
+}
+
+private fun pictureToBufferedImage(picture: org.jcodec.common.model.Picture): BufferedImage {
+    val w = picture.width
+    val h = picture.height
+    val data = picture.getPlaneData(0)
+    val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val idx = y * w * 3 + x * 3
+            val r: Int = data[idx].toInt() and 0xFF
+            val g: Int = data[idx + 1].toInt() and 0xFF
+            val b: Int = data[idx + 2].toInt() and 0xFF
+            img.setRGB(x, y, (r shl 16) or (g shl 8) or b)
+        }
+    }
+    return img
+}
+
+private fun scaleImage(image: BufferedImage, maxWidth: Int): ImageBitmap {
+    val ratio = if (image.width > maxWidth) maxWidth.toDouble() / image.width else 1.0
+    val w = (image.width * ratio).toInt().coerceAtLeast(1)
+    val h = (image.height * ratio).toInt().coerceAtLeast(1)
+
+    val scaled = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+    val g = scaled.createGraphics()
+    g.drawImage(image, 0, 0, w, h, null)
+    g.dispose()
+
+    val baos = ByteArrayOutputStream()
+    ImageIO.write(scaled, "jpg", baos)
+    val skiaImage = SkiaImage.makeFromEncoded(baos.toByteArray())
+    return skiaImage.toComposeImageBitmap()
 }

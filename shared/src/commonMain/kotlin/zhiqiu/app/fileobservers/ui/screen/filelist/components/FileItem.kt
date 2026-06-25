@@ -53,6 +53,7 @@ import kotlin.math.abs
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractApkIcon
+import zhiqiu.app.fileobservers.extractVideoThumbnail
 
 internal val ARCHIVE_EXTENSIONS = setOf(
     "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "lzma", "lz4", "zst",
@@ -221,7 +222,7 @@ internal fun FileThumbnail(
         fileInfo.name == ".." || fileInfo.isDirectory -> {
             fallbackIcon()
         }
-        fileInfo.mimeType.startsWith("image/") || fileInfo.mimeType.startsWith("video/") -> {
+        fileInfo.mimeType.startsWith("image/") -> {
             SubcomposeAsyncImage(
                 model = fileInfo.path,
                 contentDescription = null,
@@ -229,6 +230,24 @@ internal fun FileThumbnail(
                 loading = { fallbackIcon() },
                 error = { fallbackIcon() }
             )
+        }
+        fileInfo.mimeType.startsWith("video/") -> {
+            var videoThumbnail by remember(fileInfo.path) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(fileInfo.path) {
+                withContext(Dispatchers.IO) {
+                    videoThumbnail = extractVideoThumbnail(fileInfo.path)
+                }
+            }
+            val thumbnail = videoThumbnail
+            if (thumbnail != null) {
+                Image(
+                    bitmap = thumbnail,
+                    contentDescription = null,
+                    modifier = modifier.clip(RoundedCornerShape(4.dp))
+                )
+            } else {
+                fallbackIcon()
+            }
         }
         fileInfo.mimeType == "application/vnd.android.package-archive" -> {
             var apkIcon by remember(fileInfo.path) { mutableStateOf<ImageBitmap?>(null) }

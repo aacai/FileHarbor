@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import zhiqiu.app.fileobservers.core.util.ApkSigner
+import android.media.MediaMetadataRetriever
 import java.io.File
 import java.security.MessageDigest
 
@@ -105,6 +106,19 @@ private fun drawableToBitmap(drawable: Drawable): Bitmap? {
     drawable.setBounds(0, 0, width, height)
     drawable.draw(canvas)
     return bitmap
+}
+
+actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? {
+    val file = File(videoPath)
+    if (!file.exists()) return null
+
+    return runCatching {
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(videoPath)
+        val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        retriever.release()
+        bitmap?.asImageBitmap()
+    }.getOrNull()
 }
 
 actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? {

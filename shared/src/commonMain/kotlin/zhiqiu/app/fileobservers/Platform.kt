@@ -24,6 +24,8 @@ expect fun installApk(filePath: String): Boolean
 
 expect fun extractApkIcon(apkPath: String): ImageBitmap?
 
+expect fun extractVideoThumbnail(videoPath: String, timeUs: Long = 1_000_000L): ImageBitmap?
+
 expect fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo?
 
 expect fun uninstallApp(packageName: String): Boolean
