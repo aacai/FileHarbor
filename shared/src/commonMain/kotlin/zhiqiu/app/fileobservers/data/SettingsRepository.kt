@@ -16,6 +16,10 @@ class SettingsRepository {
         const val KEY_DECOMPILE_TYPE = "decompile_type"
         const val KEY_DECOMPILE_JADX_MODE = "decompile_jadx_mode"
         const val KEY_USE_DESKTOP_UI = "use_desktop_ui"
+        const val KEY_UI_STYLE = "ui_style"
+        const val VALUE_UI_MOBILE = "mobile"
+        const val VALUE_UI_DESKTOP = "desktop"
+        const val VALUE_UI_FINDER = "finder"
         const val VALUE_FOLLOW_SYSTEM = "follow_system"
         const val VALUE_LIGHT = "light"
         const val VALUE_DARK = "dark"
@@ -67,6 +71,10 @@ class SettingsRepository {
     val useDesktopUi: Flow<String> = _useDesktopUi.asStateFlow()
     val useDesktopUiFirst: Boolean get() = _useDesktopUi.value == VALUE_TRUE
 
+    private val _uiStyle = MutableStateFlow(VALUE_UI_MOBILE)
+    val uiStyle: Flow<String> = _uiStyle.asStateFlow()
+    val uiStyleFirst: String get() = _uiStyle.value
+
     private val _workDir = MutableStateFlow("")
     val workDir: Flow<String> = _workDir.asStateFlow()
     val workDirFirst: String get() = _workDir.value
@@ -84,6 +92,8 @@ class SettingsRepository {
         _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
         _useDesktopUi.value = store[KEY_USE_DESKTOP_UI] ?: VALUE_FALSE
+        // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
+        _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
     }
 
@@ -108,6 +118,14 @@ class SettingsRepository {
         val value = if (use) VALUE_TRUE else VALUE_FALSE
         _useDesktopUi.value = value
         SettingsPersistence.save(KEY_USE_DESKTOP_UI, value)
+    }
+
+    suspend fun setUiStyle(style: String) {
+        _uiStyle.value = style
+        SettingsPersistence.save(KEY_UI_STYLE, style)
+        // 同步旧的 useDesktopUi 标志，保持其他逻辑兼容
+        _useDesktopUi.value = if (style == VALUE_UI_DESKTOP) VALUE_TRUE else VALUE_FALSE
+        SettingsPersistence.save(KEY_USE_DESKTOP_UI, _useDesktopUi.value)
     }
 
     suspend fun setDecompileType(type: String) {

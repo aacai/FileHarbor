@@ -1,0 +1,527 @@
+package zhiqiu.app.fileobservers.ui.screen.finder
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+import zhiqiu.app.fileobservers.domain.model.FileListState
+import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
+import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
+import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
+import zhiqiu.app.fileobservers.ui.screen.filelist.PanelStateManager
+import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnData
+import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnViewContent
+import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderSidebar
+import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderStatusBar
+import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderToolbar
+import zhiqiu.app.fileobservers.ui.screen.finder.components.ListViewContent
+import java.io.File
+
+private const val PANEL_INDEX = 0
+private const val SIDEBAR_WIDTH = 180
+private const val TOOLBAR_HEIGHT = 44
+private const val STATUS_BAR_HEIGHT = 24
+
+/**
+ * 访达模式主布局
+ * 复用 [FileManagerViewModel] 的文件操作逻辑（使用 panel 0）
+ * 由 [FinderViewModel] 管理视图模式、前进/后退
+ */
+@Composable
+internal fun FinderScreenContent(
+    settingsRepository: SettingsRepository,
+    navCallbacks: FileListNavCallbacks,
+    fileManagerViewModel: FileManagerViewModel = remember { FileManagerViewModel() },
+    finderViewModel: FinderViewModel = remember { FinderViewModel() }
+) {
+    val panels by fileManagerViewModel.panels.collectAsState()
+    val panelState = panels.getOrElse(PANEL_INDEX) { panels.first() }
+    val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val homePath = remember { System.getProperty("user.home") ?: "/" }
+
+    val recentPaths = remember { mutableStateListOf<String>() }
+    var selectedPath by remember { mutableStateOf<String?>(null) }
+    var columnPaths by remember { mutableStateOf(listOf(panelState.path)) }
+    val columnStates = remember { mutableStateMapOf<String, FileListState>() }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isSearchFieldFocused by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+
+    // DEX merge 状态（与移动模式一致）
+    var showDexMergeDialog by remember { mutableStateOf(false) }
+    var dexMergeDirectory by remember { mutableStateOf("") }
+    var isMergingDex by remember { mutableStateOf(false) }
+    var dexMergeResult by remember { mutableStateOf<String?>(null) }
+
+    // 复用已验证的 FileActionDispatcher（与移动模式完全一致）
+    val dispatcher = remember(navCallbacks) {
+        FileActionDispatcher(
+            panelIndex = PANEL_INDEX,
+            viewModel = fileManagerViewModel,
+            onOpenTextFile = navCallbacks.onOpenTextFile,
+            onOpenImageFile = navCallbacks.onOpenImageFile,
+            onOpenDexViewer = navCallbacks.onOpenDexViewer,
+            onOpenSoFile = navCallbacks.onOpenSoFile,
+            onOpenArscFile = navCallbacks.onOpenArscFile,
+            onControlFlowObfuscate = navCallbacks.onControlFlowObfuscate,
+            onRequestDexMerge = { dir ->
+                dexMergeDirectory = dir
+                showDexMergeDialog = true
+            }
+        )
+    }
+
+    // 主动获取焦点，确保键盘事件能被监听（完全照搬原双面板模式）
+    LaunchedEffect(focusRequester) {
+        focusRequester.requestFocus()
+    }
+
+    // 恢复持久化的面板路径，避免 ViewModel 重建后回到主目录
+    LaunchedEffect(Unit) {
+        if (panelState.path.isBlank()) {
+            val saved = PanelStateManager.loadState()
+            if (saved.isNotBlank()) {
+                // 格式：panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
+                val first = saved.split("\t").firstOrNull()?.split("|")
+                if (first != null && first.size >= 2 && first[1].isNotBlank()) {
+                    fileManagerViewModel.navigateTo(PANEL_INDEX, first[1])
+                    return@LaunchedEffect
+                }
+            }
+            fileManagerViewModel.navigateTo(PANEL_INDEX, homePath)
+        }
+    }
+
+    // 路径变化时持久化（仅在 panel 0，与双面板模式共享同一份持久化）
+    LaunchedEffect(panelState.path, panelState.archivePreview) {
+        if (panelState.path.isBlank()) return@LaunchedEffect
+        val preview = panelState.archivePreview
+        val state = if (preview != null) {
+            "$PANEL_INDEX|${panelState.path}|${preview.archivePath}|${preview.innerPath}|${preview.originPath}|${preview.tempExtractDir}"
+        } else {
+            "$PANEL_INDEX|${panelState.path}||||"
+        }
+        PanelStateManager.saveState(state)
+    }
+
+    // 跟踪最近使用（当路径变化且非空时记录）
+    LaunchedEffect(panelState.path) {
+        val path = panelState.path
+        if (path.isNotBlank() && path != "/" && path !in recentPaths) {
+            recentPaths.add(0, path)
+            if (recentPaths.size > 8) recentPaths.removeAt(recentPaths.lastIndex)
+        }
+    }
+
+    // 压缩包预览时强制列表视图，并重置分栏列；退出预览时也重置
+    LaunchedEffect(panelState.archivePreview) {
+        if (panelState.archivePreview != null) {
+            finderViewModel.viewMode = FinderViewModel.ViewMode.LIST
+            columnPaths = listOf(panelState.path)
+        } else if (columnPaths.isNotEmpty() && columnPaths.first() != panelState.path) {
+            // 退出压缩包预览后，重置分栏列为当前实际路径
+            columnPaths = listOf(panelState.path)
+        }
+    }
+
+    val currentPath = panelState.path.ifBlank { homePath }
+    val currentListState = panelState.fileListState
+    val selectedFile = remember(selectedPath, currentListState) {
+        val state = currentListState
+        if (selectedPath != null && state is FileListState.Success) {
+            state.files.firstOrNull { it.path == selectedPath }
+        } else null
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    // 焦点根：完全照搬原双面板模式，focusable 容器不被 Surface 包裹
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                AppLogger.logger.d(tag = "FinderScreen") {
+                    "onPreviewKeyEvent: type=${keyEvent.type}, key=${keyEvent.key}, isCtrl=${keyEvent.isCtrlPressed}, isMeta=${keyEvent.isMetaPressed}"
+                }
+                handleFinderKeyEvent(
+                    keyEvent = keyEvent,
+                    selectedFile = selectedFile,
+                    currentPath = currentPath,
+                    fileManagerViewModel = fileManagerViewModel,
+                    finderViewModel = finderViewModel,
+                    isSearchFieldFocused = isSearchFieldFocused,
+                    onNavigateUp = {
+                        dispatcher.onNavigateUp()
+                        selectedPath = null
+                    },
+                    onFileOpen = { file ->
+                        finderViewModel.recordNavigation(currentPath)
+                        val wasArchive = fileManagerViewModel.panels.value[PANEL_INDEX].archivePreview
+                        dispatcher.onFileClick(file)
+                        if (file.isDirectory && wasArchive == null && !fileManagerViewModel.isPreviewableArchive(file.path)) {
+                            columnPaths = listOf(file.path)
+                        }
+                    },
+                    onNavigateTo = { path ->
+                        selectedPath = null
+                        columnPaths = listOf(path)
+                        fileManagerViewModel.navigateTo(PANEL_INDEX, path)
+                    },
+                    onSelectAll = {
+                        fileManagerViewModel.selectAllFiles(PANEL_INDEX)
+                    },
+                    onDeleteSelected = { showDeleteConfirm = true }
+                )
+            }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // 侧边栏
+                Box(modifier = Modifier.width(SIDEBAR_WIDTH.dp).fillMaxHeight()) {
+                    FinderSidebar(
+                        currentPath = currentPath,
+                        recentPaths = recentPaths.toList(),
+                        onNavigate = { path ->
+                            finderViewModel.recordNavigation(currentPath)
+                            selectedPath = null
+                            columnPaths = listOf(path)
+                            fileManagerViewModel.navigateTo(PANEL_INDEX, path)
+                        }
+                    )
+                }
+
+                // 主内容区
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    // 工具栏
+                    FinderToolbar(
+                        currentPath = currentPath,
+                        searchQuery = panelState.searchQuery,
+                        finderViewModel = finderViewModel,
+                        onBack = {
+                            finderViewModel.goBack(currentPath)?.let { target ->
+                                selectedPath = null
+                                columnPaths = listOf(target)
+                                fileManagerViewModel.navigateTo(PANEL_INDEX, target)
+                            }
+                        },
+                        onForward = {
+                            finderViewModel.goForward(currentPath)?.let { target ->
+                                selectedPath = null
+                                columnPaths = listOf(target)
+                                fileManagerViewModel.navigateTo(PANEL_INDEX, target)
+                            }
+                        },
+                        onBreadcrumbClick = { segmentPath ->
+                            if (segmentPath != currentPath) {
+                                finderViewModel.recordNavigation(currentPath)
+                                selectedPath = null
+                                columnPaths = listOf(segmentPath)
+                                fileManagerViewModel.navigateTo(PANEL_INDEX, segmentPath)
+                            }
+                        },
+                        onSearchChange = { query ->
+                            fileManagerViewModel.updateSearchQuery(PANEL_INDEX, query)
+                        },
+                        onSearchFocusChange = { isSearchFieldFocused = it },
+                        onViewModeChange = { mode ->
+                            if (panelState.archivePreview == null) {
+                                finderViewModel.viewMode = mode
+                                if (mode == FinderViewModel.ViewMode.COLUMN) {
+                                    columnPaths = listOf(currentPath)
+                                    loadColumnState(currentPath, showHiddenFiles == SettingsRepository.VALUE_TRUE, columnStates, scope)
+                                }
+                            }
+                        },
+                        onSettingsClick = { navCallbacks.onNavigateToSettings() },
+                        modifier = Modifier.height(TOOLBAR_HEIGHT.dp)
+                    )
+
+                    // 内容区
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        val effectiveMode = if (panelState.archivePreview != null) {
+                            FinderViewModel.ViewMode.LIST
+                        } else {
+                            finderViewModel.viewMode
+                        }
+
+                        when (effectiveMode) {
+                            FinderViewModel.ViewMode.LIST -> {
+                                ListViewContent(
+                                    state = currentListState,
+                                    onFileClick = { file ->
+                                        selectedPath = file.path
+                                        finderViewModel.recordNavigation(currentPath)
+                                        val wasArchive = fileManagerViewModel.panels.value[PANEL_INDEX].archivePreview
+                                        dispatcher.onFileClick(file)
+                                        // 文件夹导航后更新分栏列
+                                        if (file.isDirectory && wasArchive == null && !fileManagerViewModel.isPreviewableArchive(file.path)) {
+                                            columnPaths = listOf(file.path)
+                                        }
+                                    },
+                                    onFileDoubleClick = { file ->
+                                        selectedPath = file.path
+                                        finderViewModel.recordNavigation(currentPath)
+                                        dispatcher.onFileClick(file)
+                                    },
+                                    selectedPath = selectedPath,
+                                    onSelectionChange = { selectedPath = it }
+                                )
+                            }
+                            FinderViewModel.ViewMode.COLUMN -> {
+                                ColumnViewContent(
+                                    columns = columnPaths.map { path ->
+                                        ColumnData(path = path, state = columnStates[path] ?: FileListState.Loading)
+                                    },
+                                    onColumnFolderClick = { columnIndex, folderPath ->
+                                        // 截断到当前列，添加新列
+                                        columnPaths = columnPaths.subList(0, columnIndex + 1) + folderPath
+                                        selectedPath = null
+                                        loadColumnState(folderPath, showHiddenFiles == SettingsRepository.VALUE_TRUE, columnStates, scope)
+                                    },
+                                    onFileOpen = { file ->
+                                        selectedPath = file.path
+                                        finderViewModel.recordNavigation(currentPath)
+                                        dispatcher.onFileClick(file)
+                                    },
+                                    onSelectionChange = { selectedPath = it },
+                                    selectedPath = selectedPath
+                                )
+                            }
+                        }
+                    }
+
+                    // 状态栏
+                    FinderStatusBar(
+                        state = currentListState,
+                        selectedFile = selectedFile,
+                        modifier = Modifier.height(STATUS_BAR_HEIGHT.dp)
+                    )
+                }
+            }
+        }
+    }
+    } // end focus Box
+
+    // 删除确认对话框（由 Delete 快捷键触发，放在 Surface 外作为独立弹窗）
+    if (showDeleteConfirm && selectedFile != null) {
+        val name = selectedFile.name
+        ConfirmDialog(
+            title = "删除",
+            message = if (selectedFile.isDirectory) "确认删除文件夹 “$name” 及其所有内容？" else "确认删除 “$name”？",
+            confirmLabel = "删除",
+            isDestructive = true,
+            onConfirm = {
+                fileManagerViewModel.deleteFile(PANEL_INDEX, selectedFile.path)
+                selectedPath = null
+                showDeleteConfirm = false
+            },
+            onDismiss = { showDeleteConfirm = false }
+        )
+    }
+
+    // 复用移动模式的 dispatcher 对话框（DEX、普通文件、JKS/PK8）
+    val keyRepo = zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository.current
+    dispatcher.DexActionDialog()
+    dispatcher.RegularFileActionDialog()
+    dispatcher.JksPk8Dialogs { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }
+
+    // DEX merge 对话框（与移动模式一致）
+    if (showDexMergeDialog) {
+        DexMergeDialog(
+            directoryPath = dexMergeDirectory,
+            onDismiss = { showDexMergeDialog = false },
+            onMerge = { selectedFiles, replaceSource, outputName ->
+                showDexMergeDialog = false
+                isMergingDex = true
+                scope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) {
+                            val outputDir = selectedFiles.first().parent
+                            val outputFile = File(outputDir, outputName)
+                            DexParser.mergeDexFiles(selectedFiles, outputFile)
+                            if (replaceSource) {
+                                selectedFiles.forEach { if (it.absolutePath != outputFile.absolutePath) it.delete() }
+                            }
+                            outputFile.absolutePath
+                        }
+                    }
+                    isMergingDex = false
+                    result.onSuccess {
+                        dexMergeResult = "合并成功：${selectedFiles.size} 个文件 → $it"
+                    }.onFailure {
+                        dexMergeResult = "合并失败：${it.message}"
+                    }
+                }
+            }
+        )
+    }
+}
+
+/**
+ * 异步加载分栏视图中某一列的文件列表
+ */
+private fun loadColumnState(
+    path: String,
+    showHidden: Boolean,
+    cache: kotlin.collections.MutableMap<String, FileListState>,
+    scope: kotlinx.coroutines.CoroutineScope
+) {
+    cache[path] = FileListState.Loading
+    scope.launch(Dispatchers.IO) {
+        val dir = File(path)
+        // 路径不存在或不是目录时返回 Empty，避免压缩包文件路径等无效路径报错
+        if (!dir.exists() || !dir.isDirectory) {
+            withContext(Dispatchers.Main) { cache[path] = FileListState.Empty }
+            return@launch
+        }
+        val result = runCatching { FileUtils.scanDirectory(dir) }
+        val state = result.fold(
+            onSuccess = { files ->
+                val filtered = if (showHidden) files else files.filterNot { it.name.startsWith(".") }
+                // 文件夹优先，再按名称排序
+                val sorted = filtered.sortedWith(
+                    compareBy<FileInfo> { !it.isDirectory }.thenBy { it.name.lowercase() }
+                )
+                if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+            },
+            onFailure = { FileListState.Error(it.message ?: "未知错误") }
+        )
+        withContext(Dispatchers.Main) {
+            cache[path] = state
+        }
+    }
+}
+
+/**
+ * 访达模式键盘快捷键
+ * - Cmd/Ctrl+↑：返回上级
+ * - Cmd/Ctrl+↓：打开选中项
+ * - Cmd/Ctrl+[ 或 Cmd/Ctrl+←：后退
+ * - Cmd/Ctrl+] 或 Cmd/Ctrl+→：前进
+ * - Backspace：返回上级
+ * - Delete：删除选中项（弹出确认对话框）
+ * - F5：刷新当前目录
+ * - Escape：返回上级
+ * - Cmd/Ctrl+A：全选（仅列表视图）
+ */
+private fun handleFinderKeyEvent(
+    keyEvent: androidx.compose.ui.input.key.KeyEvent,
+    selectedFile: FileInfo?,
+    currentPath: String,
+    fileManagerViewModel: FileManagerViewModel,
+    finderViewModel: FinderViewModel,
+    isSearchFieldFocused: Boolean,
+    onNavigateUp: () -> Unit,
+    onFileOpen: (FileInfo) -> Unit,
+    onNavigateTo: (String) -> Unit,
+    onSelectAll: () -> Unit,
+    onDeleteSelected: () -> Unit
+): Boolean {
+    if (keyEvent.type != KeyEventType.KeyDown) return false
+    val isMeta = keyEvent.isMetaPressed || keyEvent.isCtrlPressed
+    return when {
+        // Cmd/Ctrl+↑ 返回上级
+        isMeta && keyEvent.key == Key.DirectionUp -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: Cmd+↑ 返回上级" }
+            onNavigateUp()
+            true
+        }
+        // Cmd/Ctrl+↓ 打开选中项
+        isMeta && keyEvent.key == Key.DirectionDown -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: Cmd+↓ 打开选中项, selected=${selectedFile?.name}" }
+            selectedFile?.let { onFileOpen(it) }
+            true
+        }
+        // Cmd/Ctrl+[ 或 Cmd/Ctrl+← 后退
+        isMeta && (keyEvent.key == Key.DirectionLeft || keyEvent.key == Key.LeftBracket) -> {
+            finderViewModel.goBack(currentPath)?.let { target ->
+                fileManagerViewModel.navigateTo(PANEL_INDEX, target)
+            }
+            true
+        }
+        // Cmd/Ctrl+] 或 Cmd/Ctrl+→ 前进
+        isMeta && (keyEvent.key == Key.DirectionRight || keyEvent.key == Key.RightBracket) -> {
+            finderViewModel.goForward(currentPath)?.let { target ->
+                fileManagerViewModel.navigateTo(PANEL_INDEX, target)
+            }
+            true
+        }
+        // Cmd/Ctrl+A 全选
+        isMeta && keyEvent.key == Key.A -> {
+            onSelectAll()
+            true
+        }
+        // Backspace 返回上级（搜索框聚焦时放行，避免干扰文本输入）
+        keyEvent.key == Key.Backspace && !isSearchFieldFocused -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: Backspace 返回上级" }
+            onNavigateUp()
+            true
+        }
+        // Delete 删除选中项（搜索框聚焦时放行）
+        keyEvent.key == Key.Delete && !isSearchFieldFocused -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: Delete 删除, selected=${selectedFile?.name}" }
+            if (selectedFile != null) {
+                onDeleteSelected()
+                true
+            } else false
+        }
+        // F5 刷新
+        keyEvent.key == Key.F5 -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: F5 刷新" }
+            fileManagerViewModel.refreshPanel(PANEL_INDEX)
+            true
+        }
+        // Escape 返回上级（与访达行为一致）
+        keyEvent.key == Key.Escape -> {
+            AppLogger.logger.d(tag = "FinderScreen") { "快捷键命中: Escape 返回上级" }
+            onNavigateUp()
+            true
+        }
+        else -> false
+    }
+}

@@ -122,6 +122,12 @@
     <string name="settings_file_browser">文件浏览器</string>
     <string name="settings_show_hidden_files">显示隐藏文件</string>
     <string name="settings_show_hidden_files_summary">显示以点开头的文件和文件夹</string>
+    <string name="settings_use_desktop_ui">桌面模式</string>
+    <string name="settings_use_desktop_ui_summary">使用带工具栏和状态栏的桌面风格文件管理器布局</string>
+    <string name="settings_ui_style">界面风格</string>
+    <string name="settings_ui_style_mobile">移动模式</string>
+    <string name="settings_ui_style_desktop">桌面模式（双面板）</string>
+    <string name="settings_ui_style_finder">访达模式</string>
     <string name="settings_decompiler">反编译器</string>
     <string name="settings_default_decompiler">默认反编译器</string>
 

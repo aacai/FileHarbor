@@ -17,6 +17,10 @@ import fileobserverskm.shared.generated.resources.settings_show_hidden_files
 import fileobserverskm.shared.generated.resources.settings_show_hidden_files_summary
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui_summary
+import fileobserverskm.shared.generated.resources.settings_ui_style
+import fileobserverskm.shared.generated.resources.settings_ui_style_mobile
+import fileobserverskm.shared.generated.resources.settings_ui_style_desktop
+import fileobserverskm.shared.generated.resources.settings_ui_style_finder
 import fileobserverskm.shared.generated.resources.settings_title
 import fileobserverskm.shared.generated.resources.parent_dir
 import fileobserverskm.shared.generated.resources.settings
@@ -39,6 +43,9 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.PhoneIphone
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -94,13 +101,14 @@ fun SettingsScreenContent(
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val language by settingsRepository.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+    val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
     val scope = rememberCoroutineScope()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
+    var showUiStyleSheet by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
 
     Scaffold(
@@ -209,30 +217,26 @@ fun SettingsScreenContent(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(Res.string.settings_use_desktop_ui),
-                        style = MaterialTheme.typography.bodyLarge
+            SettingItem(
+                icon = {
+                    Icon(
+                        imageVector = when (uiStyle) {
+                            SettingsRepository.VALUE_UI_DESKTOP -> Icons.Default.Dashboard
+                            SettingsRepository.VALUE_UI_FINDER -> Icons.Default.FolderOpen
+                            else -> Icons.Default.PhoneIphone
+                        },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = stringResource(Res.string.settings_use_desktop_ui_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = useDesktopUi == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = { use ->
-                        scope.launch { settingsRepository.setUseDesktopUi(use) }
-                    }
-                )
-            }
+                },
+                title = stringResource(Res.string.settings_ui_style),
+                summary = when (uiStyle) {
+                    SettingsRepository.VALUE_UI_DESKTOP -> stringResource(Res.string.settings_ui_style_desktop)
+                    SettingsRepository.VALUE_UI_FINDER -> stringResource(Res.string.settings_ui_style_finder)
+                    else -> stringResource(Res.string.settings_ui_style_mobile)
+                },
+                onClick = { showUiStyleSheet = true }
+            )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
@@ -297,6 +301,17 @@ fun SettingsScreenContent(
                 showDecompileSheet = false
             },
             onDismiss = { showDecompileSheet = false }
+        )
+    }
+
+    if (showUiStyleSheet) {
+        UiStyleBottomSheet(
+            currentStyle = uiStyle,
+            onSelect = { style ->
+                scope.launch { settingsRepository.setUiStyle(style) }
+                showUiStyleSheet = false
+            },
+            onDismiss = { showUiStyleSheet = false }
         )
     }
 }
@@ -392,6 +407,39 @@ private fun LanguageBottomSheet(
                 label = stringResource(Res.string.settings_language_english),
                 selected = currentLang == SettingsRepository.VALUE_LANG_EN,
                 onClick = { onSelect(SettingsRepository.VALUE_LANG_EN) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UiStyleBottomSheet(
+    currentStyle: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            BottomSheetOption(
+                label = stringResource(Res.string.settings_ui_style_mobile),
+                selected = currentStyle == SettingsRepository.VALUE_UI_MOBILE,
+                onClick = { onSelect(SettingsRepository.VALUE_UI_MOBILE) }
+            )
+            BottomSheetOption(
+                label = stringResource(Res.string.settings_ui_style_desktop),
+                selected = currentStyle == SettingsRepository.VALUE_UI_DESKTOP,
+                onClick = { onSelect(SettingsRepository.VALUE_UI_DESKTOP) }
+            )
+            BottomSheetOption(
+                label = stringResource(Res.string.settings_ui_style_finder),
+                selected = currentStyle == SettingsRepository.VALUE_UI_FINDER,
+                onClick = { onSelect(SettingsRepository.VALUE_UI_FINDER) }
             )
         }
     }

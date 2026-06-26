@@ -103,6 +103,8 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
+import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
+import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
 
 class FileListScreen : Screen {
 
@@ -110,11 +112,10 @@ class FileListScreen : Screen {
     override fun Content() {
         val settingsRepository = LocalSettingsRepository.current
         val navigator = LocalNavigator.currentOrThrow
-        val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+        val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
 
-        if (useDesktopUi == SettingsRepository.VALUE_TRUE) {
-            FileListScreenContent(
-                settingsRepository = settingsRepository,
+        val commonNav = remember(navigator) {
+            FileListNavCallbacks(
                 onNavigateToSettings = { navigator.push(SettingsScreen()) },
                 onNavigateToTranslate = { navigator.push(TranslateScreen()) },
                 onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
@@ -124,17 +125,24 @@ class FileListScreen : Screen {
                 onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
                 onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
             )
+        }
+
+        if (uiStyle == SettingsRepository.VALUE_UI_FINDER) {
+            FinderScreenContent(
+                settingsRepository = settingsRepository,
+                navCallbacks = commonNav
+            )
         } else {
             FileListScreenContent(
                 settingsRepository = settingsRepository,
-                onNavigateToSettings = { navigator.push(SettingsScreen()) },
-                onNavigateToTranslate = { navigator.push(TranslateScreen()) },
-                onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
-                onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
-                onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
-                onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
-                onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
-                onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
+                onNavigateToSettings = commonNav.onNavigateToSettings,
+                onNavigateToTranslate = commonNav.onNavigateToTranslate,
+                onOpenTextFile = commonNav.onOpenTextFile,
+                onOpenImageFile = commonNav.onOpenImageFile,
+                onOpenDexViewer = commonNav.onOpenDexViewer,
+                onOpenSoFile = commonNav.onOpenSoFile,
+                onOpenArscFile = commonNav.onOpenArscFile,
+                onControlFlowObfuscate = commonNav.onControlFlowObfuscate
             )
         }
     }
@@ -652,8 +660,8 @@ fun FileListScreenContent(
                                 true
                             }
                             Key.Escape -> {
-                                AppLogger.logger.d(tag = "FileListScreen") { "Escape -> clearSelection" }
-                                viewModel.clearSelection(activePanel)
+                                AppLogger.logger.d(tag = "FileListScreen") { "Escape -> navigateUp" }
+                                viewModel.navigateUp(activePanel)
                                 true
                             }
                             else -> {

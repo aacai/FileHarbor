@@ -1,0 +1,301 @@
+package zhiqiu.app.fileobservers.ui.screen.finder.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+import zhiqiu.app.fileobservers.domain.model.FileListState
+import zhiqiu.app.fileobservers.ui.screen.filelist.components.isArchiveFile
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class SortColumn { NAME, MODIFIED, SIZE, KIND }
+private enum class SortDirection { ASC, DESC }
+
+/**
+ * 访达列表视图：可排序表格
+ */
+@Composable
+internal fun ListViewContent(
+    state: FileListState,
+    onFileClick: (FileInfo) -> Unit,
+    onFileDoubleClick: (FileInfo) -> Unit,
+    selectedPath: String?,
+    onSelectionChange: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var sortColumn by remember { mutableStateOf(SortColumn.NAME) }
+    var sortDirection by remember { mutableStateOf(SortDirection.ASC) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        // 表头
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            HeaderCell("名称", SortColumn.NAME, sortColumn, sortDirection, weight = 1f) {
+                if (sortColumn == SortColumn.NAME) {
+                    sortDirection = if (sortDirection == SortDirection.ASC) SortDirection.DESC else SortDirection.ASC
+                } else {
+                    sortColumn = SortColumn.NAME
+                    sortDirection = SortDirection.ASC
+                }
+            }
+            HeaderCell("修改日期", SortColumn.MODIFIED, sortColumn, sortDirection, weight = 0.7f) {
+                if (sortColumn == SortColumn.MODIFIED) {
+                    sortDirection = if (sortDirection == SortDirection.ASC) SortDirection.DESC else SortDirection.ASC
+                } else {
+                    sortColumn = SortColumn.MODIFIED
+                    sortDirection = SortDirection.DESC
+                }
+            }
+            HeaderCell("大小", SortColumn.SIZE, sortColumn, sortDirection, weight = 0.4f) {
+                if (sortColumn == SortColumn.SIZE) {
+                    sortDirection = if (sortDirection == SortDirection.ASC) SortDirection.DESC else SortDirection.ASC
+                } else {
+                    sortColumn = SortColumn.SIZE
+                    sortDirection = SortDirection.DESC
+                }
+            }
+            HeaderCell("种类", SortColumn.KIND, sortColumn, sortDirection, weight = 0.4f) {
+                if (sortColumn == SortColumn.KIND) {
+                    sortDirection = if (sortDirection == SortDirection.ASC) SortDirection.DESC else SortDirection.ASC
+                } else {
+                    sortColumn = SortColumn.KIND
+                    sortDirection = SortDirection.ASC
+                }
+            }
+        }
+
+        when (state) {
+            is FileListState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("加载中…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is FileListState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("错误：${state.message}", color = MaterialTheme.colorScheme.error)
+            }
+            is FileListState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("文件夹为空", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is FileListState.Success -> {
+                val sortedFiles = remember(state.files, sortColumn, sortDirection) {
+                    sortFiles(state.files, sortColumn, sortDirection)
+                }
+                val listState = rememberLazyListState()
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    items(sortedFiles, key = { it.path }) { file ->
+                        ListRow(
+                            file = file,
+                            selected = selectedPath == file.path,
+                            onClick = {
+                                onSelectionChange(file.path)
+                                onFileClick(file)
+                            },
+                            onDoubleClick = { onFileDoubleClick(file) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.HeaderCell(
+    label: String,
+    column: SortColumn,
+    currentColumn: SortColumn,
+    currentDirection: SortDirection,
+    weight: Float,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .weight(weight)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(end = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (column == currentColumn) {
+            Icon(
+                imageVector = if (currentDirection == SortDirection.ASC) Icons.Default.ArrowUpward else Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListRow(
+    file: FileInfo,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDoubleClick: () -> Unit
+) {
+    val backgroundColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+    } else {
+        Color.Transparent
+    }
+    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+
+    val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(backgroundColor)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = fileKindIcon(file),
+                contentDescription = null,
+                tint = if (selected) contentColor else fileKindTint(file),
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = file.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp)
+            )
+        }
+        Text(
+            text = dateFormat.format(Date(file.lastModified)),
+            style = MaterialTheme.typography.bodySmall,
+            color = contentColor.copy(alpha = 0.8f),
+            modifier = Modifier.weight(0.7f)
+        )
+        Text(
+            text = if (file.isDirectory) "--" else file.size.formatFileSize(),
+            style = MaterialTheme.typography.bodySmall,
+            color = contentColor.copy(alpha = 0.8f),
+            modifier = Modifier.weight(0.4f)
+        )
+        Text(
+            text = fileKindLabel(file),
+            style = MaterialTheme.typography.bodySmall,
+            color = contentColor.copy(alpha = 0.8f),
+            modifier = Modifier.weight(0.4f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun sortFiles(files: List<FileInfo>, column: SortColumn, direction: SortDirection): List<FileInfo> {
+    val comparator = when (column) {
+        SortColumn.NAME -> compareBy<FileInfo> { it.name.lowercase() }
+        SortColumn.MODIFIED -> compareBy<FileInfo> { it.lastModified }
+        SortColumn.SIZE -> compareBy<FileInfo> { it.size }
+        SortColumn.KIND -> compareBy<FileInfo> { fileKindLabel(it) }
+    }
+    // 文件夹永远在前：分组排序，各组内部按方向升降序
+    val ordered = if (direction == SortDirection.ASC) comparator else comparator.reversed()
+    val dirs = files.filter { it.isDirectory }.sortedWith(ordered)
+    val others = files.filterNot { it.isDirectory }.sortedWith(ordered)
+    return dirs + others
+}
+
+internal fun fileKindIcon(file: FileInfo): androidx.compose.ui.graphics.vector.ImageVector {
+    val name = file.name.lowercase()
+    return when {
+        file.isDirectory -> Icons.Default.Folder
+        isArchiveFile(name) -> Icons.Default.FolderZip
+        name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") ||
+            name.endsWith(".gif") || name.endsWith(".webp") || name.endsWith(".bmp") -> Icons.Default.Image
+        name.endsWith(".mp4") || name.endsWith(".mkv") || name.endsWith(".avi") ||
+            name.endsWith(".mov") || name.endsWith(".3gp") -> Icons.Default.Movie
+        name.endsWith(".mp3") || name.endsWith(".wav") || name.endsWith(".flac") ||
+            name.endsWith(".ogg") || name.endsWith(".m4a") -> Icons.Default.MusicNote
+        else -> Icons.Default.Description
+    }
+}
+
+@Composable
+internal fun fileKindTint(file: FileInfo): Color {
+    return if (file.isDirectory) Color(0xFF5B9BD5) else MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+internal fun fileKindLabel(file: FileInfo): String {
+    if (file.isDirectory) return "文件夹"
+    val name = file.name.lowercase()
+    val ext = name.substringAfterLast('.', "")
+    return when {
+        isArchiveFile(name) -> "压缩包"
+        ext.isEmpty() -> "文件"
+        ext == "apk" -> "APK 安装包"
+        ext == "dex" -> "DEX 文件"
+        ext == "so" -> "共享库"
+        ext == "xml" -> "XML 文档"
+        ext == "json" -> "JSON 文档"
+        ext == "md" -> "Markdown"
+        ext == "txt" -> "纯文本"
+        ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp") -> "图像"
+        ext in setOf("mp4", "mkv", "avi", "mov", "3gp") -> "视频"
+        ext in setOf("mp3", "wav", "flac", "ogg", "m4a") -> "音频"
+        ext == "arsc" -> "资源表"
+        ext == "jks" || ext == "keystore" || ext == "bks" -> "密钥库"
+        ext == "pk8" -> "私钥"
+        else -> "${ext.uppercase()} 文件"
+    }
+}

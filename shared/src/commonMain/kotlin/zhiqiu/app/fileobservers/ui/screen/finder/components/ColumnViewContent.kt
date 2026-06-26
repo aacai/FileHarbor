@@ -1,0 +1,187 @@
+package zhiqiu.app.fileobservers.ui.screen.finder.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+import zhiqiu.app.fileobservers.domain.model.FileListState
+import java.io.File
+
+/**
+ * 访达分栏视图：级联列，点击文件夹向右展开
+ *
+ * @param columns 每一列对应一个路径及其文件列表，从左到右排列
+ * @param onColumnFolderClick 点击某列中的文件夹，传入列索引与文件夹路径
+ * @param onFileOpen 双击/回车打开文件
+ */
+@Composable
+internal fun ColumnViewContent(
+    columns: List<ColumnData>,
+    onColumnFolderClick: (columnIndex: Int, folderPath: String) -> Unit,
+    onFileOpen: (FileInfo) -> Unit,
+    onSelectionChange: (String?) -> Unit,
+    selectedPath: String?,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberLazyListState()
+    LazyRow(
+        state = scrollState,
+        modifier = modifier.fillMaxSize()
+    ) {
+        items(columns.size) { index ->
+            val column = columns[index]
+            ColumnPane(
+                data = column,
+                isLast = index == columns.lastIndex,
+                selectedPath = selectedPath,
+                onFolderClick = { folderPath -> onColumnFolderClick(index, folderPath) },
+                onFileOpen = onFileOpen,
+                onSelectionChange = onSelectionChange,
+                modifier = Modifier.fillMaxHeight().width(240.dp)
+            )
+        }
+    }
+}
+
+/** 一列数据：路径 + 文件列表状态 */
+internal data class ColumnData(
+    val path: String,
+    val state: FileListState
+)
+
+@Composable
+private fun ColumnPane(
+    data: ColumnData,
+    isLast: Boolean,
+    selectedPath: String?,
+    onFolderClick: (String) -> Unit,
+    onFileOpen: (FileInfo) -> Unit,
+    onSelectionChange: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                if (!isLast) {
+                    drawLine(
+                        color = dividerColor,
+                        start = Offset(size.width, 0f),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+    ) {
+        when (data.state) {
+            is FileListState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("加载中…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            is FileListState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("错误", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            is FileListState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("空", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            is FileListState.Success -> {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    items(data.state.files, key = { it.path }) { file ->
+                        ColumnRow(
+                            file = file,
+                            selected = selectedPath == file.path,
+                            onClick = {
+                                onSelectionChange(file.path)
+                                if (file.isDirectory) onFolderClick(file.path)
+                                else onFileOpen(file)
+                            },
+                            onDoubleClick = { onFileOpen(file) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnRow(
+    file: FileInfo,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDoubleClick: () -> Unit
+) {
+    val backgroundColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+    } else {
+        Color.Transparent
+    }
+    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(backgroundColor, RoundedCornerShape(4.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = fileKindIcon(file),
+            contentDescription = null,
+            tint = if (selected) contentColor else fileKindTint(file),
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = file.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 6.dp)
+        )
+        if (file.isDirectory) {
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = contentColor.copy(alpha = 0.6f),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
