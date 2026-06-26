@@ -34,12 +34,14 @@ body.dark{background:#282a36}
 #scrollbar-thumb:hover,#scrollbar-thumb.dragging{background:rgba(128,128,128,0.7)}
 .dark #scrollbar-thumb{background:rgba(200,200,200,0.3)}
 .dark #scrollbar-thumb:hover,.dark #scrollbar-thumb.dragging{background:rgba(200,200,200,0.6)}
-#selection-toolbar{position:absolute;display:none;z-index:1001;background:var(--st-bg,#fff);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.18);padding:0;white-space:nowrap;overflow:hidden}
+#selection-toolbar{position:fixed;display:none;z-index:1001;background:var(--st-bg,#fff);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.18);padding:0;white-space:nowrap;overflow:hidden}
 .dark #selection-toolbar{--st-bg:#3c3c3c}
 #selection-toolbar button{border:none;background:none;padding:8px 17px;font-size:18px;cursor:pointer;color:var(--st-fg,#333);font-family:sans-serif}
 .dark #selection-toolbar button{--st-fg:#eee}
 #selection-toolbar button:hover{background:rgba(0,0,0,0.06)}
 .dark #selection-toolbar button:hover{background:rgba(255,255,255,0.1)}
+#selection-toolbar button:active{background:rgba(0,0,0,0.12)}
+.dark #selection-toolbar button:active{background:rgba(255,255,255,0.15)}
 </style>
 </head>
 <body>
@@ -55,7 +57,7 @@ body.dark{background:#282a36}
 <div id="loading">Loading editor...</div>
 <textarea id="editor"></textarea>
 <div id="scrollbar-track"><div id="scrollbar-thumb"></div></div>
-<div id="selection-toolbar"><button id="st-translate">Translate</button></div>
+<div id="selection-toolbar"><button id="st-copy">Copy</button><button id="st-translate">Translate</button></div>
 
 <script src="libs/codemirror.min.js"></script>
 <script>
@@ -84,7 +86,8 @@ var NativeBridge = window.NativeBridge || {
     onSaveRequest: function() { this._call('onSaveRequest', {}); },
     onCursorInfo: function(line, column, lineCount, charCount, languageName) { this._call('onCursorInfo', {line: line, column: column, lineCount: lineCount, charCount: charCount, languageName: languageName}); },
     onSearchResult: function(count, currentIndex) { this._call('onSearchResult', {count: count, currentIndex: currentIndex}); },
-    onTranslateRequest: function(selectedText) { this._call('onTranslateRequest', {selectedText: decodeURIComponent(selectedText)}); }
+    onTranslateRequest: function(selectedText) { this._call('onTranslateRequest', {selectedText: decodeURIComponent(selectedText)}); },
+    onCopyRequest: function(selectedText) { this._call('onCopyRequest', {selectedText: decodeURIComponent(selectedText)}); }
 };
 </script>
 <script src="libs/mode-xml.min.js"></script>
@@ -238,6 +241,8 @@ function initEditor() {
             lineWrapping: false,
             mode: 'text/plain',
             indentOnPaste: true,
+            // 使用 contenteditable 输入方式，在移动端支持更好的文本选择
+            inputStyle: 'contenteditable',
             extraKeys: {
                 'Ctrl-S': function() { NativeBridge.onSaveRequest(); },
                 'Cmd-S': function() { NativeBridge.onSaveRequest(); },
@@ -337,6 +342,10 @@ function editorSetContent(jsonStr) {
 
 function editorGetContent() {
     return editor ? editor.getValue() : '';
+}
+
+function editorGetSelection() {
+    return editor ? editor.getSelection() : '';
 }
 
 function editorSetLanguage(ext) {
@@ -619,8 +628,21 @@ function editorToggleComment() {
 
 function initSelectionToolbar() {
     var toolbar = document.getElementById('selection-toolbar');
+    var btnCopy = document.getElementById('st-copy');
     var btnTranslate = document.getElementById('st-translate');
-    if (!toolbar || !btnTranslate || !editor) return;
+    if (!toolbar || !btnCopy || !btnTranslate || !editor) return;
+
+    var isToolbarAction = false;
+
+    toolbar.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+
+    toolbar.addEventListener('touchstart', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
 
     function showToolbar() {
         var sel = editor.getSelection();
@@ -628,25 +650,37 @@ function initSelectionToolbar() {
             toolbar.style.display = 'none';
             return;
         }
-        var coords = editor.charCoords(editor.getCursor('start'), 'page');
-        var endCoords = editor.charCoords(editor.getCursor('end'), 'page');
-        var cmEl = document.querySelector('.CodeMirror');
-        var cmRect = cmEl ? cmEl.getBoundingClientRect() : {left: 0, top: 0};
-        var tbWidth = 150;
-        var left = (coords.left + endCoords.left) / 2 - tbWidth / 2 + cmRect.left;
-        var top = endCoords.bottom + 20 + cmRect.top + window.scrollY;
+        var startCursor = editor.getCursor('start');
+        var endCursor = editor.getCursor('end');
+        var startCoords = editor.charCoords(startCursor, 'window');
+        var endCoords = editor.charCoords(endCursor, 'window');
+        var midX = (startCoords.left + endCoords.left) / 2;
+        var bottomY = Math.max(startCoords.bottom, endCoords.bottom);
+        var topY = Math.min(startCoords.top, endCoords.top);
+        toolbar.style.display = 'block';
+        var tbWidth = toolbar.offsetWidth || 200;
+        var tbHeight = toolbar.offsetHeight || 40;
+        toolbar.style.display = 'none';
+        var left = midX - tbWidth / 2;
         if (left < 4) left = 4;
         if (left + tbWidth > window.innerWidth - 4) left = window.innerWidth - tbWidth - 4;
+        var top = bottomY + 12;
+        if (top + tbHeight > window.innerHeight - 4) {
+            top = topY - tbHeight - 12;
+        }
+        if (top < 4) top = 4;
         toolbar.style.left = left + 'px';
         toolbar.style.top = top + 'px';
         toolbar.style.display = 'block';
     }
 
     function hideToolbar() {
+        if (isToolbarAction) return;
         toolbar.style.display = 'none';
     }
 
-    editor.on('beforeSelectionChange', function(cm, obj) {
+    editor.on('cursorActivity', function() {
+        if (isToolbarAction) return;
         setTimeout(function() {
             var sel = editor.getSelection();
             if (sel && sel.length > 0) {
@@ -654,30 +688,173 @@ function initSelectionToolbar() {
             } else {
                 hideToolbar();
             }
-        }, 10);
+        }, 50);
     });
 
     editor.on('scroll', function() {
+        if (isToolbarAction) return;
         if (editor.getSelection().length > 0) {
-            showToolbar();
+            setTimeout(showToolbar, 20);
         } else {
             hideToolbar();
         }
     });
 
-    btnTranslate.addEventListener('click', function() {
+    function doCopy() {
         var sel = editor.getSelection();
         if (sel && sel.length > 0) {
-            NativeBridge.onTranslateRequest(encodeURIComponent(sel));
+            try {
+                NativeBridge.onCopyRequest(encodeURIComponent(sel));
+            } catch(e) {}
         }
-        hideToolbar();
+    }
+
+    function doTranslate() {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
+            try {
+                NativeBridge.onTranslateRequest(encodeURIComponent(sel));
+            } catch(e) {}
+        }
+    }
+
+    btnCopy.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        isToolbarAction = true;
+        doCopy();
+        setTimeout(function() {
+            isToolbarAction = false;
+            toolbar.style.display = 'none';
+        }, 200);
     });
 
-    document.addEventListener('click', function(e) {
-        if (!toolbar.contains(e.target)) {
-            hideToolbar();
+    btnTranslate.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        isToolbarAction = true;
+        doTranslate();
+        setTimeout(function() {
+            isToolbarAction = false;
+            toolbar.style.display = 'none';
+        }, 200);
+    });
+
+    document.addEventListener('copy', function(e) {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', sel);
         }
     });
+
+    document.addEventListener('cut', function(e) {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', sel);
+            if (!editor.getOption('readOnly')) {
+                editor.replaceSelection('');
+            }
+        }
+    });
+
+    initTouchDragScroll();
+}
+
+function editorCopySelection() {
+    if (!editor) return '';
+    var sel = editor.getSelection();
+    if (sel && sel.length > 0) {
+        return sel;
+    }
+    return '';
+}
+
+function initTouchDragScroll() {
+    if (!editor) return;
+    var cmEl = document.querySelector('.CodeMirror');
+    if (!cmEl) return;
+    var scrollEl = cmEl.querySelector('.CodeMirror-scroll');
+    if (!scrollEl) scrollEl = cmEl;
+
+    var isDragging = false;
+    var autoScrollRaf = null;
+    var lastTouchY = null;
+    var lastTouchX = null;
+    var EDGE_ZONE = 60;
+    var SCROLL_SPEED = 8;
+
+    function getScrollSpeed(touchY) {
+        var rect = scrollEl.getBoundingClientRect();
+        var topEdge = rect.top + EDGE_ZONE;
+        var bottomEdge = rect.bottom - EDGE_ZONE;
+        if (touchY < topEdge) {
+            var dist = topEdge - touchY;
+            return -Math.min(SCROLL_SPEED, Math.max(2, dist / EDGE_ZONE * SCROLL_SPEED));
+        }
+        if (touchY > bottomEdge) {
+            var dist = touchY - bottomEdge;
+            return Math.min(SCROLL_SPEED, Math.max(2, dist / EDGE_ZONE * SCROLL_SPEED));
+        }
+        return 0;
+    }
+
+    function autoScrollStep() {
+        if (!isDragging || lastTouchY === null) {
+            autoScrollRaf = null;
+            return;
+        }
+        var speed = getScrollSpeed(lastTouchY);
+        if (speed !== 0) {
+            var info = editor.getScrollInfo();
+            editor.scrollTo(null, info.top + speed);
+        }
+        autoScrollRaf = requestAnimationFrame(autoScrollStep);
+    }
+
+    function onSelectionChange() {
+        if (!isDragging) return;
+        if (lastTouchY !== null) {
+            var speed = getScrollSpeed(lastTouchY);
+            if (speed !== 0 && !autoScrollRaf) {
+                autoScrollRaf = requestAnimationFrame(autoScrollStep);
+            }
+        }
+    }
+
+    editor.on('beforeSelectionChange', onSelectionChange);
+
+    scrollEl.addEventListener('touchstart', function(e) {
+        if (e.touches.length === 1) {
+            isDragging = true;
+            lastTouchY = e.touches[0].clientY;
+            lastTouchX = e.touches[0].clientX;
+        }
+    }, {passive: true});
+
+    scrollEl.addEventListener('touchmove', function(e) {
+        if (!isDragging) return;
+        lastTouchY = e.touches[0].clientY;
+        lastTouchX = e.touches[0].clientX;
+        var speed = getScrollSpeed(lastTouchY);
+        if (speed !== 0 && !autoScrollRaf) {
+            autoScrollRaf = requestAnimationFrame(autoScrollStep);
+        }
+    }, {passive: true});
+
+    function stopDrag() {
+        isDragging = false;
+        lastTouchY = null;
+        lastTouchX = null;
+        if (autoScrollRaf) {
+            cancelAnimationFrame(autoScrollRaf);
+            autoScrollRaf = null;
+        }
+    }
+
+    scrollEl.addEventListener('touchend', stopDrag, {passive: true});
+    scrollEl.addEventListener('touchcancel', stopDrag, {passive: true});
 }
 
 function initScrollbar() {

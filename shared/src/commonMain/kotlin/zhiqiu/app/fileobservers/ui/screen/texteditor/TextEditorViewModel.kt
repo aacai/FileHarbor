@@ -65,6 +65,7 @@ interface EditorJsBridge {
     fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String)
     fun onSearchResult(count: Int, currentIndex: Int)
     fun onTranslateRequest(selectedText: String)
+    fun onCopyRequest(selectedText: String) {}
 }
 
 class TextEditorViewModel(
@@ -240,6 +241,27 @@ class TextEditorViewModel(
             callback(content)
         }
     }
+
+    fun getSelectedText(callback: (String?) -> Unit) {
+        evaluateJavascript("editorGetSelection()") { result ->
+            val text = result?.trim()?.removeSurrounding("\"")
+                ?.replace("\\n", "\n")
+                ?.replace("\\t", "\t")
+                ?.replace("\\r", "\r")
+                ?.replace("\\\\", "\\")
+            callback(text)
+        }
+    }
+
+    fun copySelection() {
+        getSelectedText { text ->
+            if (!text.isNullOrBlank()) {
+                copyToClipboard(text)
+            }
+        }
+    }
+
+    var copyToClipboard: (String) -> Unit = { }
 
     fun saveFile() {
         val path = _state.value.filePath

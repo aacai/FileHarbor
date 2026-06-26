@@ -1,10 +1,17 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor.components
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -65,6 +72,8 @@ import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
+private const val MENU_ID_TRANSLATE = 0xF001
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 actual fun EditorWebView(
@@ -110,6 +119,14 @@ actual fun EditorWebView(
         }
     }
 
+    val clipboardManager = LocalClipboardManager.current
+
+    LaunchedEffect(Unit) {
+        viewModel.copyToClipboard = { text ->
+            clipboardManager.setText(AnnotatedString(text))
+        }
+    }
+
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -117,6 +134,156 @@ actual fun EditorWebView(
                 object : WebView(ctx) {
                     override fun requestFocus(direction: Int, previouslyFocusedRect: android.graphics.Rect?): Boolean {
                         return if (isReadOnlyRef.value) false else super.requestFocus(direction, previouslyFocusedRect)
+                    }
+
+                    override fun startActionMode(callback: ActionMode.Callback?): ActionMode {
+                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                        imm.hideSoftInputFromWindow(windowToken, 0)
+                        val wrappedCallback = object : ActionMode.Callback {
+                            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                                imm.hideSoftInputFromWindow(windowToken, 0)
+                                menu?.add(Menu.NONE, MENU_ID_TRANSLATE, Menu.NONE, "Translate")
+                                return callback?.onCreateActionMode(mode, menu) ?: true
+                            }
+
+                            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                                return callback?.onPrepareActionMode(mode, menu) ?: false
+                            }
+
+                            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
+                                when (item?.itemId) {
+                                    MENU_ID_TRANSLATE -> {
+                                        evaluateJavascript("(function(){var s=editor.getSelection();return s||''})()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                viewModel.bridge.onTranslateRequest(text)
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.copy -> {
+                                        evaluateJavascript("editorCopySelection()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.cut -> {
+                                        evaluateJavascript("editorCopySelection()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.selectAll -> {
+                                        evaluateJavascript("editor.execCommand('selectAll')", null)
+                                        return true
+                                    }
+                                }
+                                return callback?.onActionItemClicked(mode, item) ?: false
+                            }
+
+                            override fun onDestroyActionMode(mode: ActionMode?) {
+                                callback?.onDestroyActionMode(mode)
+                            }
+                        }
+                        return super.startActionMode(wrappedCallback)
+                    }
+
+                    override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode {
+                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                        imm.hideSoftInputFromWindow(windowToken, 0)
+                        val wrappedCallback = object : ActionMode.Callback {
+                            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                                imm.hideSoftInputFromWindow(windowToken, 0)
+                                menu?.add(Menu.NONE, MENU_ID_TRANSLATE, Menu.NONE, "Translate")
+                                return callback?.onCreateActionMode(mode, menu) ?: true
+                            }
+
+                            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                                return callback?.onPrepareActionMode(mode, menu) ?: false
+                            }
+
+                            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
+                                when (item?.itemId) {
+                                    MENU_ID_TRANSLATE -> {
+                                        evaluateJavascript("(function(){var s=editor.getSelection();return s||''})()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                viewModel.bridge.onTranslateRequest(text)
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.copy -> {
+                                        evaluateJavascript("editorCopySelection()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.cut -> {
+                                        evaluateJavascript("editorCopySelection()") { result ->
+                                            val text = result?.trim()?.removeSurrounding("\"")
+                                                ?.replace("\\n", "\n")
+                                                ?.replace("\\t", "\t")
+                                                ?.replace("\\r", "\r")
+                                                ?.replace("\\\\", "\\")
+                                            if (!text.isNullOrBlank()) {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+                                            }
+                                        }
+                                        mode?.finish()
+                                        return true
+                                    }
+                                    android.R.id.selectAll -> {
+                                        evaluateJavascript("editor.execCommand('selectAll')", null)
+                                        return true
+                                    }
+                                }
+                                return callback?.onActionItemClicked(mode, item) ?: false
+                            }
+
+                            override fun onDestroyActionMode(mode: ActionMode?) {
+                                callback?.onDestroyActionMode(mode)
+                            }
+                        }
+                        return super.startActionMode(wrappedCallback, type)
                     }
                 }.apply {
                     layoutParams = ViewGroup.LayoutParams(
@@ -128,6 +295,7 @@ actual fun EditorWebView(
                     settings.domStorageEnabled = true
                     settings.allowFileAccess = true
                     settings.allowContentAccess = true
+                    isLongClickable = true
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
@@ -135,7 +303,7 @@ actual fun EditorWebView(
                         }
                     }
                     webChromeClient = WebChromeClient()
-                    addJavascriptInterface(AndroidEditorBridge(viewModel), "NativeBridge")
+                    addJavascriptInterface(AndroidEditorBridge(viewModel, context), "NativeBridge")
                     loadUrl("file:///android_asset/editor/index.html")
                 }
             },
@@ -465,7 +633,8 @@ private fun LanguageDropdown(
 }
 
 private class AndroidEditorBridge(
-    private val viewModel: TextEditorViewModel
+    private val viewModel: TextEditorViewModel,
+    private val context: Context
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
@@ -508,5 +677,15 @@ private class AndroidEditorBridge(
     fun onTranslateRequest(selectedText: String) {
         val decoded = runCatching { URLDecoder.decode(selectedText, "UTF-8") }.getOrDefault(selectedText)
         handler.post { viewModel.bridge.onTranslateRequest(decoded) }
+    }
+
+    @JavascriptInterface
+    fun onCopyRequest(selectedText: String) {
+        val decoded = runCatching { URLDecoder.decode(selectedText, "UTF-8") }.getOrDefault(selectedText)
+        handler.post {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("text", decoded))
+            viewModel.bridge.onCopyRequest(decoded)
+        }
     }
 }

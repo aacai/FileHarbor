@@ -99,6 +99,14 @@ actual fun EditorWebView(
     val navigator = rememberWebViewNavigator()
     val jsBridge = rememberWebViewJsBridge(navigator)
 
+    LaunchedEffect(Unit) {
+        viewModel.copyToClipboard = { text ->
+            val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+            val selection = java.awt.datatransfer.StringSelection(text)
+            clipboard.setContents(selection, selection)
+        }
+    }
+
     viewModel.jsExecutor = { js ->
         navigator.evaluateJavaScript(js)
     }
@@ -242,6 +250,22 @@ private fun registerEditorHandlers(
                 runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
             }
             viewModel.bridge.onTranslateRequest(p?.get("selectedText")?.asString ?: "")
+            callback("")
+        }
+    })
+    jsBridge.register(object : IJsMessageHandler {
+        override fun methodName(): String = "onCopyRequest"
+        override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
+            val p = message.params.takeIf { it.isNotBlank() }?.let {
+                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+            }
+            val text = p?.get("selectedText")?.asString ?: ""
+            if (text.isNotBlank()) {
+                val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                val selection = java.awt.datatransfer.StringSelection(text)
+                clipboard.setContents(selection, selection)
+            }
+            viewModel.bridge.onCopyRequest(text)
             callback("")
         }
     })
