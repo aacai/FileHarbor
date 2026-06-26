@@ -24,8 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +51,14 @@ import fileobserverskm.shared.generated.resources.dex_action_viewer
 import fileobserverskm.shared.generated.resources.dex_convert_failed
 import fileobserverskm.shared.generated.resources.dex_convert_success
 import fileobserverskm.shared.generated.resources.dex_converting
+import fileobserverskm.shared.generated.resources.dex_parsing
 import fileobserverskm.shared.generated.resources.move
 import fileobserverskm.shared.generated.resources.open_as_text
 import fileobserverskm.shared.generated.resources.rename
 import fileobserverskm.shared.generated.resources.rename_title
 import fileobserverskm.shared.generated.resources.selected_count
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
@@ -74,12 +79,14 @@ import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.JksImportDialog
 import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
+import zhiqiu.app.fileobservers.data.SettingsRepository
 import java.io.File
 
 class FileActionDispatcher(
     private val panelIndex: Int,
     private val viewModel: FileManagerViewModel,
     private val navigator: FileNavigator,
+    private val settingsRepository: SettingsRepository,
 ) {
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
@@ -433,9 +440,13 @@ class FileActionDispatcher(
         }
     }
 
-    // --- DEX action dialog ---
+    var isAutoLoadingDex by mutableStateOf(false)
+
     @Composable
     fun DexActionDialog() {
+        val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+        val scope = rememberCoroutineScope()
+
         dexActionFile?.let { file ->
             ActionGridDialog(
                 title = file.name,
@@ -445,17 +456,55 @@ class FileActionDispatcher(
                         icon = Icons.Default.Code,
                         label = stringResource(Res.string.dex_action_viewer),
                         onClick = {
-                            if (dexFromArchive) {
+                            if (autoLoadAllDex == SettingsRepository.VALUE_TRUE) {
                                 dexActionFile = null
-                                viewModel.extractAllDexFromArchive(panelIndex) { dir, sizeMap ->
-                                    dexDirectoryPath = dir
-                                    dexFileSizeMap = sizeMap
-                                    showDexSelectionDialog = true
+                                if (dexFromArchive) {
+                                    viewModel.extractAllDexFromArchive(panelIndex) { dir, _ ->
+                                        scope.launch {
+                                            isAutoLoadingDex = true
+                                            val result = withContext(Dispatchers.IO) {
+                                                val files = DexParser.findDexFilesInDirectory(dir)
+                                                DexParser.validateDexFiles(files)
+                                            }
+                                            isAutoLoadingDex = false
+                                            if (result.validFiles.isNotEmpty()) {
+                                                navigator.openDexViewer(result.validFiles.map { it.absolutePath })
+                                            } else if (result.failedFiles.isNotEmpty()) {
+                                                dexDirectoryPath = dir
+                                                showDexSelectionDialog = true
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    val dir = file.parent ?: file.absolutePath
+                                    scope.launch {
+                                        isAutoLoadingDex = true
+                                        val result = withContext(Dispatchers.IO) {
+                                            val files = DexParser.findDexFilesInDirectory(dir)
+                                            DexParser.validateDexFiles(files)
+                                        }
+                                        isAutoLoadingDex = false
+                                        if (result.validFiles.isNotEmpty()) {
+                                            navigator.openDexViewer(result.validFiles.map { it.absolutePath })
+                                        } else if (result.failedFiles.isNotEmpty()) {
+                                            dexDirectoryPath = dir
+                                            showDexSelectionDialog = true
+                                        }
+                                    }
                                 }
                             } else {
-                                dexDirectoryPath = file.parent ?: file.absolutePath
-                                dexActionFile = null
-                                showDexSelectionDialog = true
+                                if (dexFromArchive) {
+                                    dexActionFile = null
+                                    viewModel.extractAllDexFromArchive(panelIndex) { dir, sizeMap ->
+                                        dexDirectoryPath = dir
+                                        dexFileSizeMap = sizeMap
+                                        showDexSelectionDialog = true
+                                    }
+                                } else {
+                                    dexDirectoryPath = file.parent ?: file.absolutePath
+                                    dexActionFile = null
+                                    showDexSelectionDialog = true
+                                }
                             }
                         }
                     ),
@@ -497,6 +546,20 @@ class FileActionDispatcher(
                 onConfirm = { files ->
                     showDexSelectionDialog = false
                     navigator.openDexViewer(files)
+                }
+            )
+        }
+
+        if (isAutoLoadingDex) {
+            AlertDialog(
+                onDismissRequest = {},
+                confirmButton = {},
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(stringResource(Res.string.dex_parsing))
+                    }
                 }
             )
         }

@@ -114,7 +114,8 @@ internal fun FinderScreenContent(
         FileActionDispatcher(
             panelIndex = PANEL_INDEX,
             viewModel = fileManagerViewModel,
-            navigator = navigator
+            navigator = navigator,
+            settingsRepository = settingsRepository
         )
     }
 

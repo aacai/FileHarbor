@@ -38,6 +38,7 @@ class SettingsRepository {
         const val VALUE_TRANSLATE_SOURCE_LANG_DEFAULT = "en"
         const val VALUE_TRANSLATE_TARGET_LANG_DEFAULT = "zh-CN"
         const val KEY_WORK_DIR = "work_dir"
+        const val KEY_AUTO_LOAD_ALL_DEX = "auto_load_all_dex"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -79,6 +80,10 @@ class SettingsRepository {
     val workDir: Flow<String> = _workDir.asStateFlow()
     val workDirFirst: String get() = _workDir.value
 
+    private val _autoLoadAllDex = MutableStateFlow(VALUE_TRUE)
+    val autoLoadAllDex: Flow<String> = _autoLoadAllDex.asStateFlow()
+    val autoLoadAllDexFirst: Boolean get() = _autoLoadAllDex.value == VALUE_TRUE
+
     private val _languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val languageChanged: Flow<Unit> = _languageChanged.asSharedFlow()
 
@@ -95,6 +100,7 @@ class SettingsRepository {
         // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
         _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
+        _autoLoadAllDex.value = store[KEY_AUTO_LOAD_ALL_DEX] ?: VALUE_TRUE
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -151,5 +157,11 @@ class SettingsRepository {
     suspend fun setWorkDir(path: String) {
         _workDir.value = path
         SettingsPersistence.save(KEY_WORK_DIR, path)
+    }
+
+    suspend fun setAutoLoadAllDex(auto: Boolean) {
+        val value = if (auto) VALUE_TRUE else VALUE_FALSE
+        _autoLoadAllDex.value = value
+        SettingsPersistence.save(KEY_AUTO_LOAD_ALL_DEX, value)
     }
 }

@@ -129,6 +129,8 @@
     <string name="settings_ui_style_desktop">桌面模式（双面板）</string>
     <string name="settings_ui_style_finder">访达模式</string>
     <string name="settings_decompiler">反编译器</string>
+    <string name="settings_auto_load_all_dex">自动加载所有 DEX 文件</string>
+    <string name="settings_auto_load_all_dex_summary">打开 DEX 文件时，自动加载同目录下所有 DEX 文件，无需手动选择</string>
     <string name="settings_default_decompiler">默认反编译器</string>
 
     <!-- APK Info -->

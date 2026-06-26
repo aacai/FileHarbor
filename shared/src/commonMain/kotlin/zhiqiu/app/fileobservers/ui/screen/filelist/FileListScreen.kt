@@ -211,7 +211,7 @@ fun FileListScreenContent(
     }
     val dispatchers = remember(panels.size, navigator) {
         panels.indices.map { panelIndex ->
-            FileActionDispatcher(panelIndex, viewModel, navigator)
+            FileActionDispatcher(panelIndex, viewModel, navigator, settingsRepository)
         }
     }
 

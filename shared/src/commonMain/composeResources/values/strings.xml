@@ -129,6 +129,8 @@
     <string name="settings_ui_style_desktop">Desktop (dual panel)</string>
     <string name="settings_ui_style_finder">Finder</string>
     <string name="settings_decompiler">Decompiler</string>
+    <string name="settings_auto_load_all_dex">Auto-load all DEX files</string>
+    <string name="settings_auto_load_all_dex_summary">When opening a DEX file, automatically load all DEX files in the same directory without showing the selection dialog</string>
 
     <!-- Desktop Toolbar -->
     <string name="up">Up</string>

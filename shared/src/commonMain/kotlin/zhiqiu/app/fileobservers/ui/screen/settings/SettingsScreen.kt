@@ -6,6 +6,8 @@ import fileobserverskm.shared.generated.resources.settings_dark_mode
 import fileobserverskm.shared.generated.resources.settings_dark_mode_dark
 import fileobserverskm.shared.generated.resources.settings_dark_mode_follow_system
 import fileobserverskm.shared.generated.resources.settings_dark_mode_light
+import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex
+import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex_summary
 import fileobserverskm.shared.generated.resources.settings_decompiler
 import fileobserverskm.shared.generated.resources.settings_default_decompiler
 import fileobserverskm.shared.generated.resources.settings_file_browser
@@ -104,6 +106,7 @@ fun SettingsScreenContent(
     val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
+    val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val scope = rememberCoroutineScope()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
@@ -213,6 +216,37 @@ fun SettingsScreenContent(
                     checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
                     onCheckedChange = { show ->
                         scope.launch { settingsRepository.setShowHiddenFiles(show) }
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Code,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.settings_auto_load_all_dex),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        text = stringResource(Res.string.settings_auto_load_all_dex_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = { auto ->
+                        scope.launch { settingsRepository.setAutoLoadAllDex(auto) }
                     }
                 )
             }
