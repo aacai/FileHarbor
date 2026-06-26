@@ -4,11 +4,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
+import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -22,15 +31,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_compress
+import fileobserverskm.shared.generated.resources.archive_extract
+import fileobserverskm.shared.generated.resources.archive_preview
+import fileobserverskm.shared.generated.resources.batch_rename
 import fileobserverskm.shared.generated.resources.cfg_obfuscate_dex
+import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.copy
+import fileobserverskm.shared.generated.resources.delete
+import fileobserverskm.shared.generated.resources.delete_confirm
+import fileobserverskm.shared.generated.resources.details
 import fileobserverskm.shared.generated.resources.dex_action_convert_jar
 import fileobserverskm.shared.generated.resources.dex_action_merge
 import fileobserverskm.shared.generated.resources.dex_action_viewer
 import fileobserverskm.shared.generated.resources.dex_convert_failed
 import fileobserverskm.shared.generated.resources.dex_convert_success
 import fileobserverskm.shared.generated.resources.dex_converting
+import fileobserverskm.shared.generated.resources.move
 import fileobserverskm.shared.generated.resources.open_as_text
+import fileobserverskm.shared.generated.resources.rename
+import fileobserverskm.shared.generated.resources.rename_title
+import fileobserverskm.shared.generated.resources.selected_count
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -43,6 +65,12 @@ import zhiqiu.app.fileobservers.core.util.isSoFile
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
 import zhiqiu.app.fileobservers.ui.component.ActionItem
+import zhiqiu.app.fileobservers.ui.component.ArchiveOptionsDialog
+import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
+import zhiqiu.app.fileobservers.ui.component.BatchRenameDialog
+import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
+import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.JksImportDialog
 import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
@@ -51,13 +79,7 @@ import java.io.File
 class FileActionDispatcher(
     private val panelIndex: Int,
     private val viewModel: FileManagerViewModel,
-    private val onOpenTextFile: (String) -> Unit,
-    private val onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit,
-    private val onOpenDexViewer: (List<String>) -> Unit = {},
-    private val onOpenSoFile: (String) -> Unit = {},
-    private val onOpenArscFile: (String) -> Unit = {},
-    private val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit = { _, _ -> },
-    private val onRequestDexMerge: (directory: String) -> Unit = {},
+    private val navigator: FileNavigator,
 ) {
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
@@ -81,6 +103,17 @@ class FileActionDispatcher(
     // --- Regular file state ---
     var regularFile by mutableStateOf<FileInfo?>(null)
 
+    // --- File action dialog state (moved from FilePanel) ---
+    var actionFile by mutableStateOf<FileInfo?>(null)
+    var detailFile by mutableStateOf<FileInfo?>(null)
+    var renameFile by mutableStateOf<FileInfo?>(null)
+    var deleteFile by mutableStateOf<FileInfo?>(null)
+    var batchRenameFileNames by mutableStateOf<List<String>?>(null)
+    var compressFile by mutableStateOf<FileInfo?>(null)
+    var compressSelection by mutableStateOf(false)
+    var extractFile by mutableStateOf<FileInfo?>(null)
+    var extractSelection by mutableStateOf(false)
+
     fun onFileClick(file: FileInfo) {
         val preview = viewModel.panels.value[panelIndex].archivePreview
         when {
@@ -102,11 +135,11 @@ class FileActionDispatcher(
             isPk8File(file) -> onOpenPk8File(file)
             isAudioFile(file.mimeType, file.name) -> viewModel.showAudioPreview(file)
             isImageFile(file.mimeType, file.name) -> openImageFile(file, archiveEntry)
-            isArscFile(file) -> onOpenArscFile(file.path)
+            isArscFile(file) -> navigator.openArscFile(file.path)
             isXmlFile(file) -> viewModel.openAndroidResourceFile(file)
             isDexFile(file) -> onOpenDexFile(file)
-            isSoFile(file.name) -> onOpenSoFile(file.path)
-            isEditableTextFile(file.mimeType, file.name) -> onOpenTextFile(file.path)
+            isSoFile(file.name) -> navigator.openSoFile(file.path)
+            isEditableTextFile(file.mimeType, file.name) -> navigator.openTextFile(file.path)
             archiveEntry != null -> viewModel.showSnackbar("不支持预览此类型文件")
             else -> regularFile = file
         }
@@ -115,14 +148,14 @@ class FileActionDispatcher(
     private fun openImageFile(file: FileInfo, archiveEntry: FileInfo?) {
         if (archiveEntry != null) {
             viewModel.prepareArchiveImagePreview(panelIndex, archiveEntry, file) { directoryPath, initialIndex ->
-                onOpenImageFile(directoryPath, initialIndex)
+                navigator.openImageFile(directoryPath, initialIndex)
             }
             return
         }
         val directoryPath = file.path.substringBeforeLast('/')
         val imageFiles = viewModel.getImageFilesInDirectory(panelIndex, directoryPath)
         val initialIndex = imageFiles.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
-        onOpenImageFile(directoryPath, initialIndex)
+        navigator.openImageFile(directoryPath, initialIndex)
     }
 
     private fun onOpenDexFile(file: FileInfo) {
@@ -176,6 +209,230 @@ class FileActionDispatcher(
     fun onPropertiesSelected() {
     }
 
+    // --- File action dialog (moved from FilePanel) ---
+    @Composable
+    fun FileActionDialog(panelState: PanelState) {
+        actionFile?.let { file ->
+            val strDelete = stringResource(Res.string.delete)
+            val strRename = stringResource(Res.string.rename)
+            val strBatchRename = stringResource(Res.string.batch_rename)
+            val strDetails = stringResource(Res.string.details)
+            val strClose = stringResource(Res.string.close)
+            val strCompress = stringResource(Res.string.archive_compress)
+            val strPreview = stringResource(Res.string.archive_preview)
+            val strExtract = stringResource(Res.string.archive_extract)
+            val strCopy = stringResource(Res.string.copy)
+            val strMove = stringResource(Res.string.move)
+            val strSelectedCount = stringResource(Res.string.selected_count, panelState.selectedFiles.size)
+            val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
+            val isArchivePreview = panelState.archivePreview != null
+            val canExtractSelection = panelState.selectedFiles
+                .map { File(it) }
+                .let { selectedFiles ->
+                    selectedFiles.size == 1 && selectedFiles.firstOrNull()?.let { isArchiveFile(it.absolutePath) } == true ||
+                        isSplitZipSelection
+                }
+
+            if (isSelectionMode) {
+                ActionGridDialog(
+                    title = strSelectedCount,
+                    actions = buildList {
+                        add(ActionItem(Icons.Default.Archive, strCompress) {
+                            compressSelection = true
+                            actionFile = null
+                        })
+                        if (canExtractSelection) {
+                            add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                                extractSelection = true
+                                actionFile = null
+                            })
+                        }
+                        add(
+                            ActionItem(Icons.Default.Delete, strDelete) {
+                                if (isArchivePreview) {
+                                    onDeleteSelectedArchiveEntries()
+                                } else {
+                                    onBatchDelete()
+                                }
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Edit, strBatchRename) {
+                                batchRenameFileNames = panelState.selectedFiles.map { File(it).name }
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.ContentCopy, strCopy) {
+                                onBatchCopy()
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.DriveFileMove, strMove) {
+                                onBatchMove()
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Info, strDetails) {
+                                detailFile = file
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Refresh, strClose) {
+                                actionFile = null
+                            })
+                    },
+                    onDismiss = { actionFile = null }
+                )
+            } else {
+                val archiveFile = isArchiveFile(file.path)
+                ActionGridDialog(
+                    title = file.name,
+                    actions = buildList {
+                        add(ActionItem(Icons.Default.Archive, strCompress) {
+                            compressFile = file
+                            actionFile = null
+                        })
+                        if (archiveFile) {
+                            add(ActionItem(Icons.Default.Visibility, strPreview) {
+                                onPreviewArchive(file.path)
+                                actionFile = null
+                            })
+                            add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                                extractFile = file
+                                actionFile = null
+                            })
+                        }
+                        add(
+                            ActionItem(Icons.Default.Delete, strDelete) {
+                                deleteFile = file
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Edit, strRename) {
+                                renameFile = file
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.ContentCopy, strCopy) {
+                                onCopyFile(file.path)
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.DriveFileMove, strMove) {
+                                onMoveFile(file.path)
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Info, strDetails) {
+                                detailFile = file
+                                actionFile = null
+                            })
+                        add(
+                            ActionItem(Icons.Default.Refresh, strClose) {
+                                actionFile = null
+                            })
+                    },
+                    onDismiss = { actionFile = null }
+                )
+            }
+        }
+
+        deleteFile?.let { file ->
+            val isArchivePreview = panelState.archivePreview != null
+            ConfirmDialog(
+                title = stringResource(Res.string.delete),
+                message = stringResource(Res.string.delete_confirm, file.name),
+                confirmLabel = stringResource(Res.string.delete),
+                onConfirm = {
+                    if (isArchivePreview) {
+                        onDeleteArchiveEntry(file.path)
+                    } else {
+                        onDeleteFile(file.path)
+                    }
+                    deleteFile = null
+                },
+                onDismiss = { deleteFile = null }
+            )
+        }
+
+        renameFile?.let { file ->
+            InputDialog(
+                title = stringResource(Res.string.rename_title),
+                initialValue = file.name,
+                positiveLabel = stringResource(Res.string.confirm),
+                onConfirm = { newName ->
+                    onRenameFile(file.path, newName)
+                    renameFile = null
+                },
+                onDismiss = { renameFile = null }
+            )
+        }
+
+        detailFile?.let { file ->
+            FileDetailDialog(
+                fileInfo = file,
+                onDismiss = { detailFile = null }
+            )
+        }
+
+        batchRenameFileNames?.let { names ->
+            BatchRenameDialog(
+                fileNames = names,
+                onConfirm = { template ->
+                    onBatchRename(template)
+                    batchRenameFileNames = null
+                },
+                onDismiss = { batchRenameFileNames = null }
+            )
+        }
+
+        compressFile?.let { file ->
+            ArchiveOptionsDialog(
+                title = stringResource(Res.string.archive_compress),
+                defaultName = "${file.name}.zip",
+                onConfirm = { options ->
+                    onCompressFile(file.path, options)
+                    compressFile = null
+                },
+                onDismiss = { compressFile = null }
+            )
+        }
+
+        if (compressSelection) {
+            ArchiveOptionsDialog(
+                title = stringResource(Res.string.archive_compress),
+                defaultName = "archive.zip",
+                onConfirm = { options ->
+                    onCompressSelection(options)
+                    compressSelection = false
+                },
+                onDismiss = { compressSelection = false }
+            )
+        }
+
+        extractFile?.let { file ->
+            ArchivePasswordDialog(
+                title = stringResource(Res.string.archive_extract),
+                onConfirm = { password ->
+                    onExtractArchive(file.path, password)
+                    extractFile = null
+                },
+                onDismiss = { extractFile = null }
+            )
+        }
+
+        if (extractSelection) {
+            ArchivePasswordDialog(
+                title = stringResource(Res.string.archive_extract),
+                onConfirm = { password ->
+                    onExtractSelectedArchive(password)
+                    extractSelection = false
+                },
+                onDismiss = { extractSelection = false }
+            )
+        }
+    }
+
     // --- DEX action dialog ---
     @Composable
     fun DexActionDialog() {
@@ -216,7 +473,7 @@ class FileActionDispatcher(
                         label = stringResource(Res.string.dex_action_merge),
                         onClick = {
                             dexActionFile = null
-                            onRequestDexMerge(file.parent ?: file.absolutePath)
+                            navigator.requestDexMerge(file.parent ?: file.absolutePath)
                         }
                     ),
                     ActionItem(
@@ -224,7 +481,7 @@ class FileActionDispatcher(
                         label = stringResource(Res.string.cfg_obfuscate_dex),
                         onClick = {
                             dexActionFile = null
-                            onControlFlowObfuscate(listOf(file.absolutePath), null)
+                            navigator.controlFlowObfuscate(listOf(file.absolutePath), null)
                         }
                     )
                 ),
@@ -239,7 +496,7 @@ class FileActionDispatcher(
                 onDismiss = { showDexSelectionDialog = false },
                 onConfirm = { files ->
                     showDexSelectionDialog = false
-                    onOpenDexViewer(files)
+                    navigator.openDexViewer(files)
                 }
             )
         }
@@ -304,7 +561,7 @@ class FileActionDispatcher(
                         label = stringResource(Res.string.open_as_text),
                         onClick = {
                             regularFile = null
-                            onOpenTextFile(file.path)
+                            navigator.openTextFile(file.path)
                         }
                     )
                 ),

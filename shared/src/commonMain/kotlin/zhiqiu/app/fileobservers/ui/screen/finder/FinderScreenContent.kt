@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +46,7 @@ import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
+import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelStateManager
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnData
@@ -94,20 +96,25 @@ internal fun FinderScreenContent(
     var dexMergeResult by remember { mutableStateOf<String?>(null) }
 
     // 复用已验证的 FileActionDispatcher（与移动模式完全一致）
-    val dispatcher = remember(navCallbacks) {
+    val navigator = remember(navCallbacks) {
+        object : FileNavigator {
+            override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
+            override fun openImageFile(directoryPath: String, initialIndex: Int) = navCallbacks.onOpenImageFile(directoryPath, initialIndex)
+            override fun openDexViewer(dexFiles: List<String>) = navCallbacks.onOpenDexViewer(dexFiles)
+            override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
+            override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+            override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
+            override fun requestDexMerge(directory: String) {
+                dexMergeDirectory = directory
+                showDexMergeDialog = true
+            }
+        }
+    }
+    val dispatcher = remember(navigator) {
         FileActionDispatcher(
             panelIndex = PANEL_INDEX,
             viewModel = fileManagerViewModel,
-            onOpenTextFile = navCallbacks.onOpenTextFile,
-            onOpenImageFile = navCallbacks.onOpenImageFile,
-            onOpenDexViewer = navCallbacks.onOpenDexViewer,
-            onOpenSoFile = navCallbacks.onOpenSoFile,
-            onOpenArscFile = navCallbacks.onOpenArscFile,
-            onControlFlowObfuscate = navCallbacks.onControlFlowObfuscate,
-            onRequestDexMerge = { dir ->
-                dexMergeDirectory = dir
-                showDexMergeDialog = true
-            }
+            navigator = navigator
         )
     }
 
@@ -172,12 +179,14 @@ internal fun FinderScreenContent(
             state.files.firstOrNull { it.path == selectedPath }
         } else null
     }
+    val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     // 焦点根：完全照搬原双面板模式，focusable 容器不被 Surface 包裹
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { keyEvent ->
@@ -308,8 +317,16 @@ internal fun FinderScreenContent(
                                         finderViewModel.recordNavigation(currentPath)
                                         dispatcher.onFileClick(file)
                                     },
+                                    onFileLongClick = { file ->
+                                        dispatcher.actionFile = file
+                                    },
                                     selectedPath = selectedPath,
-                                    onSelectionChange = { selectedPath = it }
+                                    selectedFiles = panelState.selectedFiles,
+                                    isMultiSelectMode = isSelectionMode,
+                                    onSelectionChange = { selectedPath = it },
+                                    onFileSwipeSelect = { path ->
+                                        dispatcher.onSwipeSelect(path)
+                                    }
                                 )
                             }
                             FinderViewModel.ViewMode.COLUMN -> {
@@ -328,8 +345,16 @@ internal fun FinderScreenContent(
                                         finderViewModel.recordNavigation(currentPath)
                                         dispatcher.onFileClick(file)
                                     },
+                                    onFileLongClick = { file ->
+                                        dispatcher.actionFile = file
+                                    },
                                     onSelectionChange = { selectedPath = it },
-                                    selectedPath = selectedPath
+                                    selectedPath = selectedPath,
+                                    selectedFiles = panelState.selectedFiles,
+                                    isMultiSelectMode = isSelectionMode,
+                                    onFileSwipeSelect = { path ->
+                                        dispatcher.onSwipeSelect(path)
+                                    }
                                 )
                             }
                         }
@@ -364,8 +389,9 @@ internal fun FinderScreenContent(
         )
     }
 
-    // 复用移动模式的 dispatcher 对话框（DEX、普通文件、JKS/PK8）
+    // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8）
     val keyRepo = zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository.current
+    dispatcher.FileActionDialog(panelState = panelState)
     dispatcher.DexActionDialog()
     dispatcher.RegularFileActionDialog()
     dispatcher.JksPk8Dialogs { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }

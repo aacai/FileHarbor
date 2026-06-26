@@ -195,19 +195,23 @@ fun FileListScreenContent(
     var dexMergeResult by remember { mutableStateOf<String?>(null) }
 
     // Create dispatchers for all panels
-    val dispatchers = remember(panels.size, onOpenTextFile, onOpenImageFile) {
+    val navigator = remember(onOpenTextFile, onOpenImageFile, onOpenDexViewer, onOpenSoFile, onOpenArscFile, onControlFlowObfuscate) {
+        object : FileNavigator {
+            override fun openTextFile(path: String) = onOpenTextFile(path)
+            override fun openImageFile(directoryPath: String, initialIndex: Int) = onOpenImageFile(directoryPath, initialIndex)
+            override fun openDexViewer(dexFiles: List<String>) = onOpenDexViewer(dexFiles)
+            override fun openSoFile(path: String) = onOpenSoFile(path)
+            override fun openArscFile(path: String) = onOpenArscFile(path)
+            override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = onControlFlowObfuscate(dexFiles, apkPath)
+            override fun requestDexMerge(directory: String) {
+                dexMergeDirectory = directory
+                showDexMergeDialog = true
+            }
+        }
+    }
+    val dispatchers = remember(panels.size, navigator) {
         panels.indices.map { panelIndex ->
-            FileActionDispatcher(
-                panelIndex, viewModel, onOpenTextFile, onOpenImageFile,
-                onOpenDexViewer = onOpenDexViewer,
-                onOpenSoFile = onOpenSoFile,
-                onOpenArscFile = onOpenArscFile,
-                onControlFlowObfuscate = onControlFlowObfuscate,
-                onRequestDexMerge = { dir ->
-                    dexMergeDirectory = dir
-                    showDexMergeDialog = true
-                }
-            )
+            FileActionDispatcher(panelIndex, viewModel, navigator)
         }
     }
 
@@ -326,6 +330,9 @@ fun FileListScreenContent(
 
     // Per-panel dispatcher dialogs
     val keyRepo = LocalKeystoreRepository.current
+    panels.forEachIndexed { index, panelState ->
+        dispatchers[index].FileActionDialog(panelState = panelState)
+    }
     dispatchers.forEach { it.DexActionDialog() }
     dispatchers.forEach { it.RegularFileActionDialog() }
     dispatchers.forEach { it.JksPk8Dialogs { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } } }
@@ -692,6 +699,7 @@ fun FileListScreenContent(
                             isActive = activePanel == panelIndex,
                             isMultiSelectMode = panelState.isMultiSelectMode,
                             dispatcher = dispatcher,
+                            onActivate = { viewModel.setActivePanel(panelIndex) },
                             modifier = Modifier.width(panelWidth)
                         )
 
