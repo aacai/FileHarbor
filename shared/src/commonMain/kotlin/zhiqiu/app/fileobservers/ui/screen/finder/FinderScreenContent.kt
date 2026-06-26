@@ -77,7 +77,7 @@ internal fun FinderScreenContent(
     val panels by fileManagerViewModel.panels.collectAsState()
     val panelState = panels.getOrElse(PANEL_INDEX) { panels.first() }
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val homePath = remember { System.getProperty("user.home") ?: "/" }
+    val homePath = remember { FileUtils.getExternalStoragePath() }
 
     val recentPaths = remember { mutableStateListOf<String>() }
     var selectedPath by remember { mutableStateOf<String?>(null) }

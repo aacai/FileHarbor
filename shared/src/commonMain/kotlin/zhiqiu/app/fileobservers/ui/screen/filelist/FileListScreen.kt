@@ -77,6 +77,7 @@ import java.io.File
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -339,8 +340,11 @@ fun FileListScreenContent(
 
     // Restore saved state on first launch
     LaunchedEffect(Unit) {
-        AppLogger.logger.i(tag = "FileListScreen") { "Restore state: path='${panels.first().path}', savedState='${savedPanelState.take(100)}...'" }
-        if (panels.first().path.isBlank() && savedPanelState.isNotBlank()) {
+        AppLogger.logger.i(tag = "FileListScreen") { "Restore state: paths=[${panels.map { it.path }}], savedState='${savedPanelState.take(100)}...'" }
+        val hasSavedState = savedPanelState.isNotBlank()
+        val anyPanelBlank = panels.any { it.path.isBlank() }
+
+        if (anyPanelBlank && hasSavedState) {
             AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
             val parts = savedPanelState.split("\t")
             // Format: panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
@@ -362,11 +366,18 @@ fun FileListScreenContent(
                     }
                 }
             }
-        } else if (panels.first().path.isBlank()) {
-            AppLogger.logger.i(tag = "FileListScreen") { "No saved state, loading initial path" }
+            // For any panel that wasn't restored, load initial path
+            panels.forEachIndexed { index, panel ->
+                if (panel.path.isBlank()) {
+                    val sdcardPath = FileUtils.getExternalStoragePath()
+                    viewModel.navigateTo(index, sdcardPath)
+                }
+            }
+        } else if (anyPanelBlank) {
+            AppLogger.logger.i(tag = "FileListScreen") { "No saved state, loading initial path for all panels" }
             viewModel.loadInitialPath()
         } else {
-            AppLogger.logger.i(tag = "FileListScreen") { "Skip restore: path already set to '${panels.first().path}'" }
+            AppLogger.logger.i(tag = "FileListScreen") { "Skip restore: all panels already have paths" }
         }
     }
 
