@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.finder.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -46,14 +47,20 @@ import java.io.File
  * @param columns 每一列对应一个路径及其文件列表，从左到右排列
  * @param onColumnFolderClick 点击某列中的文件夹，传入列索引与文件夹路径
  * @param onFileOpen 双击/回车打开文件
+ * @param onFileLongClick 长按文件，用于显示操作菜单
+ * @param onFileSwipeSelect 滑动选择文件（多选模式）
  */
 @Composable
 internal fun ColumnViewContent(
     columns: List<ColumnData>,
     onColumnFolderClick: (columnIndex: Int, folderPath: String) -> Unit,
     onFileOpen: (FileInfo) -> Unit,
+    onFileLongClick: (FileInfo) -> Unit,
     onSelectionChange: (String?) -> Unit,
     selectedPath: String?,
+    selectedFiles: Set<String>,
+    isMultiSelectMode: Boolean,
+    onFileSwipeSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
@@ -67,9 +74,13 @@ internal fun ColumnViewContent(
                 data = column,
                 isLast = index == columns.lastIndex,
                 selectedPath = selectedPath,
+                selectedFiles = selectedFiles,
+                isMultiSelectMode = isMultiSelectMode,
                 onFolderClick = { folderPath -> onColumnFolderClick(index, folderPath) },
                 onFileOpen = onFileOpen,
+                onFileLongClick = onFileLongClick,
                 onSelectionChange = onSelectionChange,
+                onFileSwipeSelect = onFileSwipeSelect,
                 modifier = Modifier.fillMaxHeight().width(240.dp)
             )
         }
@@ -87,9 +98,13 @@ private fun ColumnPane(
     data: ColumnData,
     isLast: Boolean,
     selectedPath: String?,
+    selectedFiles: Set<String>,
+    isMultiSelectMode: Boolean,
     onFolderClick: (String) -> Unit,
     onFileOpen: (FileInfo) -> Unit,
+    onFileLongClick: (FileInfo) -> Unit,
     onSelectionChange: (String?) -> Unit,
+    onFileSwipeSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -121,15 +136,21 @@ private fun ColumnPane(
             is FileListState.Success -> {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     items(data.state.files, key = { it.path }) { file ->
+                        val isSelected = if (isMultiSelectMode) file.path in selectedFiles else selectedPath == file.path
                         ColumnRow(
                             file = file,
-                            selected = selectedPath == file.path,
+                            selected = isSelected,
                             onClick = {
-                                onSelectionChange(file.path)
-                                if (file.isDirectory) onFolderClick(file.path)
-                                else onFileOpen(file)
+                                if (isMultiSelectMode) {
+                                    onFileSwipeSelect(file.path)
+                                } else {
+                                    onSelectionChange(file.path)
+                                    if (file.isDirectory) onFolderClick(file.path)
+                                    else onFileOpen(file)
+                                }
                             },
-                            onDoubleClick = { onFileOpen(file) }
+                            onDoubleClick = { onFileOpen(file) },
+                            onLongClick = { onFileLongClick(file) }
                         )
                     }
                 }
@@ -143,7 +164,8 @@ private fun ColumnRow(
     file: FileInfo,
     selected: Boolean,
     onClick: () -> Unit,
-    onDoubleClick: () -> Unit
+    onDoubleClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val backgroundColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
@@ -158,7 +180,11 @@ private fun ColumnRow(
             .fillMaxWidth()
             .background(backgroundColor, RoundedCornerShape(4.dp))
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onDoubleClick = onDoubleClick,
+                onLongClick = onLongClick
+            )
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Icon(

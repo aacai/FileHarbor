@@ -3,8 +3,11 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandMore
@@ -35,10 +40,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -359,39 +366,82 @@ data class ControlFlowObfuscateScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ObfuscateDepth.entries.forEach { d ->
-                        OutlinedButton(
-                            onClick = { depth = d },
-                            modifier = Modifier.weight(1f)
-                        ) {
+                // 混淆强度选择卡片
+                ObfuscateDepth.entries.forEach { d ->
+                    val isSelected = depth == d
+                    val (intensityColor, intensityLevel) = when (d) {
+                        ObfuscateDepth.LIGHT -> MaterialTheme.colorScheme.tertiary to 0.3f
+                        ObfuscateDepth.MEDIUM -> MaterialTheme.colorScheme.secondary to 0.6f
+                        ObfuscateDepth.HEAVY -> MaterialTheme.colorScheme.error to 1.0f
+                    }
+                    val (title, desc) = when (d) {
+                        ObfuscateDepth.LIGHT -> stringResource(Res.string.cfg_obfuscate_depth_light) to stringResource(Res.string.cfg_obfuscate_depth_light_desc)
+                        ObfuscateDepth.MEDIUM -> stringResource(Res.string.cfg_obfuscate_depth_medium) to stringResource(Res.string.cfg_obfuscate_depth_medium_desc)
+                        ObfuscateDepth.HEAVY -> stringResource(Res.string.cfg_obfuscate_depth_heavy) to stringResource(Res.string.cfg_obfuscate_depth_heavy_desc)
+                    }
+
+                    Surface(
+                        onClick = { depth = d },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (isSelected) intensityColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) intensityColor else MaterialTheme.colorScheme.outlineVariant
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // 强度指示器圆点
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .background(
+                                                color = intensityColor.copy(alpha = intensityLevel),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (isSelected) intensityColor else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = intensityColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            // 强度进度条
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { intensityLevel },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = intensityColor,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = when (d) {
-                                    ObfuscateDepth.LIGHT -> stringResource(Res.string.cfg_obfuscate_depth_light)
-                                    ObfuscateDepth.MEDIUM -> stringResource(Res.string.cfg_obfuscate_depth_medium)
-                                    ObfuscateDepth.HEAVY -> stringResource(Res.string.cfg_obfuscate_depth_heavy)
-                                },
-                                style = MaterialTheme.typography.labelSmall
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = when (depth) {
-                        ObfuscateDepth.LIGHT -> stringResource(Res.string.cfg_obfuscate_depth_light_desc)
-                        ObfuscateDepth.MEDIUM -> stringResource(Res.string.cfg_obfuscate_depth_medium_desc)
-                        ObfuscateDepth.HEAVY -> stringResource(Res.string.cfg_obfuscate_depth_heavy_desc)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(

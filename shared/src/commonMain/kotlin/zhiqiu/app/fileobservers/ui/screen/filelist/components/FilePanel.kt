@@ -1,22 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
 import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.rename_title
-import fileobserverskm.shared.generated.resources.archive_compress
-import fileobserverskm.shared.generated.resources.archive_extract
-import fileobserverskm.shared.generated.resources.archive_preview
-import fileobserverskm.shared.generated.resources.batch_rename
-import fileobserverskm.shared.generated.resources.close
-import fileobserverskm.shared.generated.resources.confirm
-import fileobserverskm.shared.generated.resources.copy
-import fileobserverskm.shared.generated.resources.delete
-import fileobserverskm.shared.generated.resources.delete_confirm
-import fileobserverskm.shared.generated.resources.details
 import fileobserverskm.shared.generated.resources.empty_dir
 import fileobserverskm.shared.generated.resources.loading
-import fileobserverskm.shared.generated.resources.move
-import fileobserverskm.shared.generated.resources.rename
-import fileobserverskm.shared.generated.resources.selected_count
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.BorderStroke
@@ -29,16 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Unarchive
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,14 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
-import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
-import zhiqiu.app.fileobservers.ui.component.ActionItem
-import zhiqiu.app.fileobservers.ui.component.ArchiveOptionsDialog
-import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
-import zhiqiu.app.fileobservers.ui.component.BatchRenameDialog
-import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
-import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import java.io.File
@@ -74,19 +42,10 @@ internal fun FilePanel(
     isActive: Boolean,
     isMultiSelectMode: Boolean,
     dispatcher: FileActionDispatcher,
+    onActivate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var actionFile by remember { mutableStateOf<FileInfo?>(null) }
-    var detailFile by remember { mutableStateOf<FileInfo?>(null) }
-    var renameFile by remember { mutableStateOf<FileInfo?>(null) }
-    var deleteFile by remember { mutableStateOf<FileInfo?>(null) }
-    var batchRenameFileNames by remember { mutableStateOf<List<String>?>(null) }
-    var compressFile by remember { mutableStateOf<FileInfo?>(null) }
-    var compressSelection by remember { mutableStateOf(false) }
-    var extractFile by remember { mutableStateOf<FileInfo?>(null) }
-    var extractSelection by remember { mutableStateOf(false) }
     val isSelectionMode = isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
-    val isArchivePreview = panelState.archivePreview != null
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
     var isRefreshing by remember { mutableStateOf(false) }
@@ -94,8 +53,7 @@ internal fun FilePanel(
 
     Surface(
         modifier = modifier
-            .fillMaxSize()
-            .clickable(onClick = dispatcher::onPanelClick),
+            .fillMaxSize(),
         color = if (isActive) MaterialTheme.colorScheme.surface
         else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
@@ -107,7 +65,9 @@ internal fun FilePanel(
             Surface(
                 color = if (isActive) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onActivate)
             ) {
                 Text(
                     text = panelState.path.substringAfterLast("/").ifBlank { panelState.path },
@@ -140,7 +100,12 @@ internal fun FilePanel(
                     if (isRefreshing) {
                         isRefreshing = false
                     }
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(onClick = onActivate),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(strLoading, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -148,7 +113,12 @@ internal fun FilePanel(
                     if (isRefreshing) {
                         isRefreshing = false
                     }
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(onClick = onActivate),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(strEmptyDir, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -156,7 +126,12 @@ internal fun FilePanel(
                     if (isRefreshing) {
                         isRefreshing = false
                     }
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(onClick = onActivate),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(state.message, color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -188,7 +163,7 @@ internal fun FilePanel(
                                         }
                                     },
                                     onLongClick = {
-                                        actionFile = file
+                                        dispatcher.actionFile = file
                                     },
                                     onSwipeSelect = { dispatcher.onSwipeSelect(file.path) }
                                 )
@@ -198,222 +173,5 @@ internal fun FilePanel(
                 }
             }
         }
-    }
-
-    actionFile?.let { file ->
-        val strDelete = stringResource(Res.string.delete)
-        val strRename = stringResource(Res.string.rename)
-        val strBatchRename = stringResource(Res.string.batch_rename)
-        val strDetails = stringResource(Res.string.details)
-        val strClose = stringResource(Res.string.close)
-        val strCompress = stringResource(Res.string.archive_compress)
-        val strPreview = stringResource(Res.string.archive_preview)
-        val strExtract = stringResource(Res.string.archive_extract)
-        val strCopy = stringResource(Res.string.copy)
-        val strMove = stringResource(Res.string.move)
-        val strSelectedCount = stringResource(Res.string.selected_count, panelState.selectedFiles.size)
-        val canExtractSelection = panelState.selectedFiles
-            .map { File(it) }
-            .let { selectedFiles ->
-                selectedFiles.size == 1 && selectedFiles.firstOrNull()?.let { dispatcher.isArchiveFile(it.absolutePath) } == true ||
-                    dispatcher.isSplitZipSelection
-            }
-
-        if (isSelectionMode) {
-            ActionGridDialog(
-                title = strSelectedCount,
-                actions = buildList {
-                    add(ActionItem(Icons.Default.Archive, strCompress) {
-                        compressSelection = true
-                        actionFile = null
-                    })
-                    if (canExtractSelection) {
-                        add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                            extractSelection = true
-                            actionFile = null
-                        })
-                    }
-                    add(
-                        ActionItem(Icons.Default.Delete, strDelete) {
-                            if (isArchivePreview) {
-                                dispatcher.onDeleteSelectedArchiveEntries()
-                            } else {
-                                dispatcher.onBatchDelete()
-                            }
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Edit, strBatchRename) {
-                            batchRenameFileNames = panelState.selectedFiles.map { File(it).name }
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.ContentCopy, strCopy) {
-                            dispatcher.onBatchCopy()
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.DriveFileMove, strMove) {
-                            dispatcher.onBatchMove()
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Info, strDetails) {
-                            detailFile = file
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Refresh, strClose) {
-                            actionFile = null
-                        })
-                },
-                onDismiss = { actionFile = null }
-            )
-        } else {
-            val archiveFile = dispatcher.isArchiveFile(file.path)
-            ActionGridDialog(
-                title = file.name,
-                actions = buildList {
-                    add(ActionItem(Icons.Default.Archive, strCompress) {
-                        compressFile = file
-                        actionFile = null
-                    })
-                    if (archiveFile) {
-                        add(ActionItem(Icons.Default.Visibility, strPreview) {
-                            dispatcher.onPreviewArchive(file.path)
-                            actionFile = null
-                        })
-                        add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                            extractFile = file
-                            actionFile = null
-                        })
-                    }
-                    add(
-                        ActionItem(Icons.Default.Delete, strDelete) {
-                            deleteFile = file
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Edit, strRename) {
-                            renameFile = file
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.ContentCopy, strCopy) {
-                            dispatcher.onCopyFile(file.path)
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.DriveFileMove, strMove) {
-                            dispatcher.onMoveFile(file.path)
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Info, strDetails) {
-                            detailFile = file
-                            actionFile = null
-                        })
-                    add(
-                        ActionItem(Icons.Default.Refresh, strClose) {
-                            actionFile = null
-                        })
-                },
-                onDismiss = { actionFile = null }
-            )
-        }
-    }
-
-    deleteFile?.let { file ->
-        ConfirmDialog(
-            title = stringResource(Res.string.delete),
-            message = stringResource(Res.string.delete_confirm, file.name),
-            confirmLabel = stringResource(Res.string.delete),
-            onConfirm = {
-                if (isArchivePreview) {
-                    dispatcher.onDeleteArchiveEntry(file.path)
-                } else {
-                    dispatcher.onDeleteFile(file.path)
-                }
-                deleteFile = null
-            },
-            onDismiss = { deleteFile = null }
-        )
-    }
-
-    renameFile?.let { file ->
-        InputDialog(
-            title = stringResource(Res.string.rename_title),
-            initialValue = file.name,
-            positiveLabel = stringResource(Res.string.confirm),
-            onConfirm = { newName ->
-                dispatcher.onRenameFile(file.path, newName)
-                renameFile = null
-            },
-            onDismiss = { renameFile = null }
-        )
-    }
-
-    detailFile?.let { file ->
-        FileDetailDialog(
-            fileInfo = file,
-            onDismiss = { detailFile = null }
-        )
-    }
-
-    batchRenameFileNames?.let { names ->
-        BatchRenameDialog(
-            fileNames = names,
-            onConfirm = { template ->
-                dispatcher.onBatchRename(template)
-                batchRenameFileNames = null
-            },
-            onDismiss = { batchRenameFileNames = null }
-        )
-    }
-
-    compressFile?.let { file ->
-        ArchiveOptionsDialog(
-            title = stringResource(Res.string.archive_compress),
-            defaultName = "${file.name}.zip",
-            onConfirm = { options ->
-                dispatcher.onCompressFile(file.path, options)
-                compressFile = null
-            },
-            onDismiss = { compressFile = null }
-        )
-    }
-
-    if (compressSelection) {
-        ArchiveOptionsDialog(
-            title = stringResource(Res.string.archive_compress),
-            defaultName = "archive.zip",
-            onConfirm = { options ->
-                dispatcher.onCompressSelection(options)
-                compressSelection = false
-            },
-            onDismiss = { compressSelection = false }
-        )
-    }
-
-    extractFile?.let { file ->
-        ArchivePasswordDialog(
-            title = stringResource(Res.string.archive_extract),
-            onConfirm = { password ->
-                dispatcher.onExtractArchive(file.path, password)
-                extractFile = null
-            },
-            onDismiss = { extractFile = null }
-        )
-    }
-
-    if (extractSelection) {
-        ArchivePasswordDialog(
-            title = stringResource(Res.string.archive_extract),
-            onConfirm = { password ->
-                dispatcher.onExtractSelectedArchive(password)
-                extractSelection = false
-            },
-            onDismiss = { extractSelection = false }
-        )
     }
 }

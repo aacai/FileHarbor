@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.finder.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,14 +54,20 @@ private enum class SortDirection { ASC, DESC }
 
 /**
  * 访达列表视图：可排序表格
+ * @param onFileLongClick 长按文件，用于显示操作菜单
+ * @param onFileSwipeSelect 滑动选择文件（多选模式）
  */
 @Composable
 internal fun ListViewContent(
     state: FileListState,
     onFileClick: (FileInfo) -> Unit,
     onFileDoubleClick: (FileInfo) -> Unit,
+    onFileLongClick: (FileInfo) -> Unit,
     selectedPath: String?,
+    selectedFiles: Set<String>,
+    isMultiSelectMode: Boolean,
     onSelectionChange: (String?) -> Unit,
+    onFileSwipeSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var sortColumn by remember { mutableStateOf(SortColumn.NAME) }
@@ -126,14 +133,20 @@ internal fun ListViewContent(
                 val listState = rememberLazyListState()
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     items(sortedFiles, key = { it.path }) { file ->
+                        val isSelected = if (isMultiSelectMode) file.path in selectedFiles else selectedPath == file.path
                         ListRow(
                             file = file,
-                            selected = selectedPath == file.path,
+                            selected = isSelected,
                             onClick = {
-                                onSelectionChange(file.path)
-                                onFileClick(file)
+                                if (isMultiSelectMode) {
+                                    onFileSwipeSelect(file.path)
+                                } else {
+                                    onSelectionChange(file.path)
+                                    onFileClick(file)
+                                }
                             },
-                            onDoubleClick = { onFileDoubleClick(file) }
+                            onDoubleClick = { onFileDoubleClick(file) },
+                            onLongClick = { onFileLongClick(file) }
                         )
                     }
                 }
@@ -180,7 +193,8 @@ private fun ListRow(
     file: FileInfo,
     selected: Boolean,
     onClick: () -> Unit,
-    onDoubleClick: () -> Unit
+    onDoubleClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val backgroundColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
@@ -197,7 +211,11 @@ private fun ListRow(
             .fillMaxWidth()
             .background(backgroundColor)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onDoubleClick = onDoubleClick,
+                onLongClick = onLongClick
+            )
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
         Row(
