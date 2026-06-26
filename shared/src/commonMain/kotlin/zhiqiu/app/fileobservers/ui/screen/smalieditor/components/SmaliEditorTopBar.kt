@@ -1,17 +1,20 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ViewHeadline
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +34,7 @@ import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmaliEditorTopBar(
     editorState: TextEditorState,
@@ -42,7 +45,7 @@ fun SmaliEditorTopBar(
     onDecompileLongClick: () -> Unit,
     onIrAnalysisClick: () -> Unit = {}
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    var showCodeMenu by remember { mutableStateOf(false) }
 
     TopAppBar(
         title = {
@@ -60,26 +63,6 @@ fun SmaliEditorTopBar(
             }
         },
         actions = {
-            IconButton(
-                onClick = onDecompileClick,
-                modifier = Modifier.combinedClickable(
-                    onClick = {},
-                    onLongClick = onDecompileLongClick
-                )
-            ) {
-                Icon(
-                    Icons.Default.Code,
-                    contentDescription = "Decompile",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(onClick = onIrAnalysisClick) {
-                Icon(
-                    Icons.Default.Insights,
-                    contentDescription = "IR Analysis",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
             IconButton(onClick = { editorViewModel.undo() }, enabled = editorState.canUndo) {
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
@@ -115,15 +98,75 @@ fun SmaliEditorTopBar(
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
             }
-            IconButton(onClick = { showMenu = true }) {
-                Icon(Icons.Default.ViewHeadline, contentDescription = "More")
+
+            // Code 功能菜单：反编译 + 分析 + 编辑器设置
+            Box {
+                IconButton(onClick = { showCodeMenu = true }) {
+                    Icon(
+                        Icons.Default.Code,
+                        contentDescription = "Code",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                DropdownMenu(
+                    expanded = showCodeMenu,
+                    onDismissRequest = { showCodeMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Java") },
+                        onClick = {
+                            showCodeMenu = false
+                            onDecompileClick()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Code, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Decompile Options") },
+                        onClick = {
+                            showCodeMenu = false
+                            onDecompileLongClick()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Settings, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("IR Analysis") },
+                        onClick = {
+                            showCodeMenu = false
+                            onIrAnalysisClick()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Insights, contentDescription = null)
+                        }
+                    )
+
+                    HorizontalDivider()
+
+                    DropdownMenuItem(
+                        text = { Text("Copy Selection") },
+                        onClick = {
+                            showCodeMenu = false
+                            editorViewModel.copySelection()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Go to Line") },
+                        onClick = {
+                            showCodeMenu = false
+                            editorViewModel.jumpToLine()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
+                        }
+                    )
+                }
             }
-            SmaliMoreMenu(
-                expanded = showMenu,
-                onDismiss = { showMenu = false },
-                state = editorState,
-                viewModel = editorViewModel
-            )
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer

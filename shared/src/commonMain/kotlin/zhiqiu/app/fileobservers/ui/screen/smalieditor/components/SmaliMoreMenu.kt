@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -72,7 +73,7 @@ fun SmaliMoreMenu(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            MenuSectionLabel(stringResource(Res.string.editor_go_to_line).substringBefore(" "))
+            MenuSectionLabel("Edit")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -80,10 +81,26 @@ fun SmaliMoreMenu(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MenuActionChip(
+                    icon = Icons.Default.ContentCopy,
+                    label = "Copy Selection",
+                    onClick = { viewModel.copySelection(); onDismiss() }
+                )
+                MenuActionChip(
                     icon = Icons.Default.SyncAlt,
                     label = stringResource(Res.string.editor_go_to_line),
                     onClick = { viewModel.jumpToLine(); onDismiss() }
                 )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            MenuSectionLabel(stringResource(Res.string.editor_toggle_comment).substringBefore(" "))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 MenuActionChip(
                     icon = Icons.Default.ContentCopy,
                     label = stringResource(Res.string.editor_toggle_comment),
