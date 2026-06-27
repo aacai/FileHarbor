@@ -31,6 +31,16 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+
+    // 构建时从 shared/commonMain/resources/editor 复制到 assets/editor
+    tasks.register<Copy>("copyEditorAssets") {
+        from("${project.rootDir}/shared/src/commonMain/resources/editor")
+        into("${project.projectDir}/src/main/assets/editor")
+    }
+    tasks.named("preBuild").configure {
+        dependsOn("copyEditorAssets")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

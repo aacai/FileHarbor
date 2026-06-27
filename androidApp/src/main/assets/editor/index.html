@@ -40,6 +40,8 @@ body.dark{background:#282a36}
 .dark #selection-toolbar button{--st-fg:#eee}
 #selection-toolbar button:hover{background:rgba(0,0,0,0.06)}
 .dark #selection-toolbar button:hover{background:rgba(255,255,255,0.1)}
+#selection-toolbar button:active{background:rgba(0,0,0,0.12)}
+.dark #selection-toolbar button:active{background:rgba(255,255,255,0.15)}
 </style>
 </head>
 <body>
@@ -55,7 +57,7 @@ body.dark{background:#282a36}
 <div id="loading">Loading editor...</div>
 <textarea id="editor"></textarea>
 <div id="scrollbar-track"><div id="scrollbar-thumb"></div></div>
-<div id="selection-toolbar"><button id="st-translate">Translate</button></div>
+<div id="selection-toolbar"><button id="st-copy">Copy</button><button id="st-translate">Translate</button></div>
 
 <script src="libs/codemirror.min.js"></script>
 <script>
@@ -84,7 +86,8 @@ var NativeBridge = window.NativeBridge || {
     onSaveRequest: function() { this._call('onSaveRequest', {}); },
     onCursorInfo: function(line, column, lineCount, charCount, languageName) { this._call('onCursorInfo', {line: line, column: column, lineCount: lineCount, charCount: charCount, languageName: languageName}); },
     onSearchResult: function(count, currentIndex) { this._call('onSearchResult', {count: count, currentIndex: currentIndex}); },
-    onTranslateRequest: function(selectedText) { this._call('onTranslateRequest', {selectedText: decodeURIComponent(selectedText)}); }
+    onTranslateRequest: function(selectedText) { this._call('onTranslateRequest', {selectedText: decodeURIComponent(selectedText)}); },
+    onCopyRequest: function(selectedText) { this._call('onCopyRequest', {selectedText: decodeURIComponent(selectedText)}); }
 };
 </script>
 <script src="libs/mode-xml.min.js"></script>
@@ -337,6 +340,10 @@ function editorSetContent(jsonStr) {
 
 function editorGetContent() {
     return editor ? editor.getValue() : '';
+}
+
+function editorGetSelection() {
+    return editor ? editor.getSelection() : '';
 }
 
 function editorSetLanguage(ext) {
@@ -619,6 +626,7 @@ function editorToggleComment() {
 
 function initSelectionToolbar() {
     var toolbar = document.getElementById('selection-toolbar');
+    var btnCopy = document.getElementById('st-copy');
     var btnTranslate = document.getElementById('st-translate');
     if (!toolbar || !btnTranslate || !editor) return;
 
@@ -632,7 +640,7 @@ function initSelectionToolbar() {
         var endCoords = editor.charCoords(editor.getCursor('end'), 'page');
         var cmEl = document.querySelector('.CodeMirror');
         var cmRect = cmEl ? cmEl.getBoundingClientRect() : {left: 0, top: 0};
-        var tbWidth = 150;
+        var tbWidth = btnCopy ? 260 : 150;
         var left = (coords.left + endCoords.left) / 2 - tbWidth / 2 + cmRect.left;
         var top = endCoords.bottom + 20 + cmRect.top + window.scrollY;
         if (left < 4) left = 4;
@@ -665,7 +673,21 @@ function initSelectionToolbar() {
         }
     });
 
-    btnTranslate.addEventListener('click', function() {
+    if (btnCopy) {
+        btnCopy.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var sel = editor.getSelection();
+            if (sel && sel.length > 0) {
+                NativeBridge.onCopyRequest(encodeURIComponent(sel));
+            }
+            hideToolbar();
+        });
+    }
+
+    btnTranslate.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
         var sel = editor.getSelection();
         if (sel && sel.length > 0) {
             NativeBridge.onTranslateRequest(encodeURIComponent(sel));
