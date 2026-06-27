@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,14 +28,13 @@ import com.multiplatform.webview.web.rememberWebViewNavigator
 import com.multiplatform.webview.web.rememberWebViewState
 import com.multiplatform.webview.web.NativeWebView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
 private val gson = Gson()
 
-/**
- * 将 jar 内的 editor 资源解压到临时目录，返回 file:// URL。
- * KCEF(Chromium) 无法加载 jar: 协议的资源，必须使用文件系统路径。
- */
 private fun resolveEditorUrl(): String {
     return runCatching {
         val indexUrl = Thread.currentThread().contextClassLoader
@@ -50,7 +50,6 @@ private fun resolveEditorUrl(): String {
         val targetDir = java.io.File(System.getProperty("java.io.tmpdir"), "fileobservers-editor")
         if (!targetDir.exists()) targetDir.mkdirs()
 
-        // 如果是 jar 内资源，解压整个 editor 目录
         if (indexUrl.toString().startsWith("jar:")) {
             val jarPath = indexUrl.toString()
                 .removePrefix("jar:file:")
@@ -74,7 +73,6 @@ private fun resolveEditorUrl(): String {
             }
             java.io.File(targetDir, "index.html").toURI().toString()
         } else {
-            // 开发环境（非 jar），直接使用文件路径
             java.io.File(indexUrl.toURI()).toURI().toString()
         }
     }.getOrDefault("")
@@ -99,11 +97,38 @@ actual fun EditorWebView(
     val navigator = rememberWebViewNavigator()
     val jsBridge = rememberWebViewJsBridge(navigator)
 
+    var translateSelectedText by remember { mutableStateOf<String?>(null) }
+    var translatedResult by remember { mutableStateOf<String?>(null) }
+    var isTranslating by remember { mutableStateOf(false) }
+    var translateError by remember { mutableStateOf<String?>(null) }
+    var translateSourceLang by remember { mutableStateOf("") }
+    var translateTargetLang by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val settingsRepository = LocalSettingsRepository.current
+
     LaunchedEffect(Unit) {
         viewModel.copyToClipboard = { text ->
             val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
             val selection = java.awt.datatransfer.StringSelection(text)
             clipboard.setContents(selection, selection)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.translateRequest.collect { text ->
+            translateSelectedText = text
+            translatedResult = null
+            translateError = null
+            val detected = detectSourceLang(text)
+            val sourceLang = detected
+            val targetLang = autoTargetLang(detected)
+            translateSourceLang = sourceLang
+            translateTargetLang = targetLang
+            isTranslating = true
+            TranslateUtils.translate(text, sourceLang, targetLang)
+                .onSuccess { result -> translatedResult = result }
+                .onFailure { e -> translateError = e.message ?: "Unknown error" }
+            isTranslating = false
         }
     }
 
@@ -165,6 +190,79 @@ actual fun EditorWebView(
             ) {
                 CircularProgressIndicator()
             }
+        }
+
+        translateSelectedText?.let { selectedText ->
+            TranslateResultDialog(
+                sourceText = selectedText,
+                translatedResult = translatedResult,
+                isTranslating = isTranslating,
+                error = translateError,
+                sourceLang = translateSourceLang,
+                targetLang = translateTargetLang,
+                onSourceLangChange = { lang ->
+                    translateSourceLang = lang
+                    scope.launch { settingsRepository.setTranslateSourceLang(lang) }
+                    translatedResult = null
+                    translateError = null
+                    isTranslating = true
+                    scope.launch {
+                        TranslateUtils.translate(translateSelectedText ?: "", lang, translateTargetLang)
+                            .onSuccess { translatedResult = it }
+                            .onFailure { translateError = it.message ?: "Unknown error" }
+                        isTranslating = false
+                    }
+                },
+                onTargetLangChange = { lang ->
+                    translateTargetLang = lang
+                    scope.launch { settingsRepository.setTranslateTargetLang(lang) }
+                    translatedResult = null
+                    translateError = null
+                    isTranslating = true
+                    scope.launch {
+                        TranslateUtils.translate(translateSelectedText ?: "", translateSourceLang, lang)
+                            .onSuccess { translatedResult = it }
+                            .onFailure { translateError = it.message ?: "Unknown error" }
+                        isTranslating = false
+                    }
+                },
+                onSwapLangs = {
+                    val temp = translateSourceLang
+                    translateSourceLang = translateTargetLang
+                    translateTargetLang = temp
+                    scope.launch {
+                        settingsRepository.setTranslateSourceLang(translateSourceLang)
+                        settingsRepository.setTranslateTargetLang(translateTargetLang)
+                    }
+                    translatedResult = null
+                    translateError = null
+                    isTranslating = true
+                    scope.launch {
+                        TranslateUtils.translate(translateSelectedText ?: "", translateSourceLang, translateTargetLang)
+                            .onSuccess { translatedResult = it }
+                            .onFailure { translateError = it.message ?: "Unknown error" }
+                        isTranslating = false
+                    }
+                },
+                onSplitText = { splitText ->
+                    translateSelectedText = splitText
+                    translatedResult = null
+                    translateError = null
+                    isTranslating = true
+                    scope.launch {
+                        TranslateUtils.translate(splitText, translateSourceLang, translateTargetLang)
+                            .onSuccess { translatedResult = it }
+                            .onFailure { translateError = it.message ?: "Unknown error" }
+                        isTranslating = false
+                    }
+                },
+                onDismiss = {
+                    translateSelectedText = null
+                    translatedResult = null
+                    translateError = null
+                    isTranslating = false
+                }
+            )
         }
     }
 }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.languageDisplayNameForExtension
 
 data class CursorInfo(
     val line: Int = 1,
@@ -176,6 +177,8 @@ class TextEditorViewModel(
     }
 
     fun loadContent(content: String, title: String, readOnly: Boolean) {
+        val ext = title.substringAfterLast('.', "").lowercase()
+            .takeIf { title.contains('.') && title.lastIndexOf('.') > 0 } ?: ""
         originalContent = content
         retryCount = 0
         _state.value = _state.value.copy(
@@ -184,7 +187,8 @@ class TextEditorViewModel(
             isLoading = false,
             isReadOnly = readOnly,
             isContentPushed = false,
-            error = null
+            error = null,
+            currentLanguage = languageDisplayNameForExtension(ext)
         )
         pushContentIfReady()
     }

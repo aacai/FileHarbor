@@ -42,6 +42,9 @@ import java.io.File
 import zhiqiu.app.fileobservers.core.util.AppLogger
 
 fun main() {
+    // 仅让 Dialog 走独立窗口，避免被 KCEF 挡住；不要开 interop.blending（会全局离屏渲染，整 app 变卡）
+    System.setProperty("compose.layers.type", "WINDOW")
+
     Runtime.getRuntime().addShutdownHook(Thread { AppLogger.flush() })
 
     val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()

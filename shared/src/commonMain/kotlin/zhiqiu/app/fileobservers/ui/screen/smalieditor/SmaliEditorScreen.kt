@@ -118,6 +118,12 @@ fun SmaliEditorScreenContent(
         editorViewModel.setDarkTheme(isDarkTheme)
     }
 
+    LaunchedEffect(editorState.isEditorReady, editorState.fileName) {
+        if (editorState.isEditorReady && editorState.fileName.endsWith(".smali", ignoreCase = true)) {
+            editorViewModel.setLanguage("smali")
+        }
+    }
+
     LaunchedEffect(Unit) {
         editorViewModel.events.collect { event ->
             when (event) {
