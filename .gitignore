@@ -1,7 +1,10 @@
 *.iml
+*.log
 .kotlin
 .gradle
 **/build/
+**/cache/
+**/kcef-bundle/
 xcuserdata
 !src/**/build/
 local.properties
@@ -18,3 +21,4 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 FileObserversAndroid/
+compose-webview-multiplatform-main/
