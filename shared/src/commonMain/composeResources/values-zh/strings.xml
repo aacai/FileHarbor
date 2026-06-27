@@ -134,6 +134,7 @@
     <string name="settings_default_decompiler">默认反编译器</string>
 
     <!-- APK Info -->
+    <string name="apk_details_title">APK 详情</string>
     <string name="apk_version">版本</string>
     <string name="apk_size">大小</string>
     <string name="apk_target_sdk">目标 SDK</string>
@@ -148,6 +149,15 @@
     <string name="apk_signature_status">签名状态</string>
     <string name="apk_signature_signed">已签名</string>
     <string name="apk_signature_unsigned">未签名</string>
+    <string name="apk_signature_details_title">签名详情</string>
+    <string name="apk_signature_scheme">签名方案</string>
+    <string name="apk_signature_scheme_none">无</string>
+    <string name="apk_signature_cert_index">证书 %1$d</string>
+    <string name="apk_signature_cert_subject">证书主体</string>
+    <string name="apk_signature_cert_issuer">颁发者</string>
+    <string name="apk_signature_cert_sha256">SHA-256</string>
+    <string name="apk_signature_cert_valid_from">生效时间</string>
+    <string name="apk_signature_cert_valid_until">过期时间</string>
     <string name="apk_sign_title">APK 签名</string>
     <string name="apk_sign_desc">使用调试密钥库签名 APK，生成新的签名文件</string>
     <string name="apk_sign_action">签名</string>

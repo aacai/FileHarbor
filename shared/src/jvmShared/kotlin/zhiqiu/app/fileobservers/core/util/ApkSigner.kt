@@ -7,10 +7,13 @@ import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreType
 import java.io.File
 import java.io.FileInputStream
+import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Base64
 
 actual object ApkSigner {
 
@@ -41,6 +44,35 @@ actual object ApkSigner {
                 }
                 .sorted()
                 .joinToString()
+        }.getOrNull()
+    }
+
+    actual fun getApkSignatureDetails(apkPath: String): ApkSignatureDetails? {
+        return runCatching {
+            val apkFile = File(apkPath)
+            if (!apkFile.exists()) return null
+            val result = ApkVerifier.Builder(apkFile).build().verify()
+            if (!result.isVerified) return null
+
+            val certificates = result.signerCertificates.map { cert ->
+                val sha256 = MessageDigest.getInstance("SHA-256")
+                    .digest(cert.encoded)
+                    .joinToString("") { "%02x".format(it) }
+                ApkCertDetails(
+                    subjectDn = cert.subjectX500Principal.name,
+                    issuerDn = cert.issuerX500Principal.name,
+                    sha256Fingerprint = sha256,
+                    notBefore = cert.notBefore.toString(),
+                    notAfter = cert.notAfter.toString(),
+                )
+            }
+
+            ApkSignatureDetails(
+                v1Signed = result.v1SchemeSigners.isNotEmpty(),
+                v2Signed = result.v2SchemeSigners.isNotEmpty(),
+                v3Signed = result.v3SchemeSigners.isNotEmpty(),
+                certificates = certificates,
+            )
         }.getOrNull()
     }
 
@@ -111,10 +143,10 @@ actual object ApkSigner {
     }
 
     private fun createDefaultSignerConfig(): SignerConfig {
-        val keyBytes = java.util.Base64.getDecoder().decode(DEFAULT_PK8_BASE64)
-        val privateKey = java.security.KeyFactory.getInstance("RSA")
-            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(keyBytes))
-        val certBytes = java.util.Base64.getDecoder().decode(DEFAULT_PEM_BASE64)
+        val keyBytes = Base64.getDecoder().decode(DEFAULT_PK8_BASE64)
+        val privateKey = KeyFactory.getInstance("RSA")
+            .generatePrivate(PKCS8EncodedKeySpec(keyBytes))
+        val certBytes = Base64.getDecoder().decode(DEFAULT_PEM_BASE64)
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(certBytes.inputStream()) as X509Certificate
 
@@ -135,8 +167,8 @@ actual object ApkSigner {
         val pk8File = File(info.filePath)
         val pemFile = File(info.filePath.removeSuffix(".pk8") + ".pem")
         val keyBytes = pk8File.readBytes()
-        val privateKey = java.security.KeyFactory.getInstance("RSA")
-            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(keyBytes))
+        val privateKey = KeyFactory.getInstance("RSA")
+            .generatePrivate(PKCS8EncodedKeySpec(keyBytes))
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(pemFile.inputStream()) as X509Certificate
         return SignerConfig.Builder(info.alias, privateKey, listOf(cert)).build()

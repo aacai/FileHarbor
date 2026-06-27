@@ -96,6 +96,15 @@ fun TextEditorScreenContent(
         viewModel.setDarkTheme(isDarkTheme)
     }
 
+    LaunchedEffect(state.isEditorReady, state.fileName) {
+        if (state.isEditorReady && state.fileName.isNotBlank()) {
+            val ext = state.fileName.substringAfterLast('.', "").lowercase()
+            if (ext.isNotEmpty() && state.currentLanguage == "Plain Text") {
+                viewModel.setLanguage(ext)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {

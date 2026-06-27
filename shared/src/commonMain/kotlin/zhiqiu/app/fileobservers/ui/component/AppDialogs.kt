@@ -6,6 +6,7 @@ import fileobserverskm.shared.generated.resources.archive_split_size_mb
 import fileobserverskm.shared.generated.resources.batch_rename_hint
 import fileobserverskm.shared.generated.resources.batch_rename_preview
 import fileobserverskm.shared.generated.resources.apk_data_path
+import fileobserverskm.shared.generated.resources.apk_details_title
 import fileobserverskm.shared.generated.resources.apk_features
 import fileobserverskm.shared.generated.resources.apk_install
 import fileobserverskm.shared.generated.resources.apk_install_path
@@ -13,6 +14,15 @@ import fileobserverskm.shared.generated.resources.apk_min_sdk
 import fileobserverskm.shared.generated.resources.apk_package
 import fileobserverskm.shared.generated.resources.apk_sign_action
 import fileobserverskm.shared.generated.resources.apk_sign_desc
+import fileobserverskm.shared.generated.resources.apk_signature_details_title
+import fileobserverskm.shared.generated.resources.apk_signature_scheme
+import fileobserverskm.shared.generated.resources.apk_signature_scheme_none
+import fileobserverskm.shared.generated.resources.apk_signature_cert_index
+import fileobserverskm.shared.generated.resources.apk_signature_cert_issuer
+import fileobserverskm.shared.generated.resources.apk_signature_cert_sha256
+import fileobserverskm.shared.generated.resources.apk_signature_cert_subject
+import fileobserverskm.shared.generated.resources.apk_signature_cert_valid_from
+import fileobserverskm.shared.generated.resources.apk_signature_cert_valid_until
 import fileobserverskm.shared.generated.resources.apk_signature_signed
 import fileobserverskm.shared.generated.resources.apk_signature_status
 import fileobserverskm.shared.generated.resources.apk_signature_unsigned
@@ -134,6 +144,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
+import zhiqiu.app.fileobservers.core.util.ApkSignatureDetails
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.data.KeystoreInfo
@@ -613,9 +624,11 @@ internal fun ApkInfoDialog(
     onInstall: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    var showSignatureDetails by remember { mutableStateOf(false) }
+
     AppDialog(
         onDismiss = onDismiss,
-        title = { DialogTitle(apkInfo.appName) },
+        title = { DialogTitle(stringResource(Res.string.apk_details_title)) },
         buttons = {
             DialogOutlinedButton(
                 label = stringResource(Res.string.apk_features),
@@ -697,6 +710,10 @@ internal fun ApkInfoDialog(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (apkInfo.isSigned) Modifier.clickable { showSignatureDetails = true }
+                    else Modifier
+                )
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -728,6 +745,89 @@ internal fun ApkInfoDialog(
         apkInfo.dataPath?.let {
             CopyableItem(stringResource(Res.string.apk_data_path), it)
         }
+    }
+
+    if (showSignatureDetails && apkInfo.signatureDetails != null) {
+        ApkSignatureDetailsDialog(
+            details = apkInfo.signatureDetails,
+            onDismiss = { showSignatureDetails = false }
+        )
+    }
+}
+
+@Composable
+private fun ApkSignatureDetailsDialog(
+    details: ApkSignatureDetails,
+    onDismiss: () -> Unit
+) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(stringResource(Res.string.apk_signature_details_title)) },
+        buttons = {
+            DialogTextButton(label = stringResource(Res.string.close), onClick = onDismiss)
+        }
+    ) {
+        val clipboardManager = LocalClipboardManager.current
+
+        @Composable
+        fun DetailRow(label: String, value: String) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { clipboardManager.setText(AnnotatedString(value)) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(72.dp)
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        DetailRow(
+            stringResource(Res.string.apk_signature_scheme),
+            signingSchemeText(details)
+        )
+
+        details.certificates.forEachIndexed { index, cert ->
+            if (index > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (details.certificates.size > 1) {
+                Text(
+                    text = stringResource(Res.string.apk_signature_cert_index, index + 1),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            DetailRow(stringResource(Res.string.apk_signature_cert_subject), cert.subjectDn)
+            DetailRow(stringResource(Res.string.apk_signature_cert_issuer), cert.issuerDn)
+            DetailRow(stringResource(Res.string.apk_signature_cert_sha256), cert.sha256Fingerprint)
+            DetailRow(stringResource(Res.string.apk_signature_cert_valid_from), cert.notBefore)
+            DetailRow(stringResource(Res.string.apk_signature_cert_valid_until), cert.notAfter)
+        }
+    }
+}
+
+@Composable
+private fun signingSchemeText(details: ApkSignatureDetails): String {
+    val schemes = buildList {
+        if (details.v1Signed) add("V1")
+        if (details.v2Signed) add("V2")
+        if (details.v3Signed) add("V3")
+    }
+    return schemes.joinToString(", ").ifEmpty {
+        stringResource(Res.string.apk_signature_scheme_none)
     }
 }
 

@@ -84,12 +84,13 @@ fun PackageTreeView(
     selectedClassNames: Set<String> = emptySet(),
     onClassSelected: (DexClassInfo) -> Unit,
     onClassLongClicked: (DexClassInfo) -> Unit = {},
-    onClassSelectionToggled: (DexClassInfo) -> Unit = {}
+    onClassSelectionToggled: (DexClassInfo) -> Unit = {},
+    expandedPaths: Set<String> = emptySet(),
+    onTogglePath: (String) -> Unit = {}
 ) {
-    val expandedPaths = remember { mutableStateOf(setOf<String>()) }
 
-    val flatItems = remember(node, expandedPaths.value) {
-        buildFlatList(node, expandedPaths.value)
+    val flatItems = remember(node, expandedPaths) {
+        buildFlatList(node, expandedPaths)
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -104,16 +105,9 @@ fun PackageTreeView(
                     node = item.node,
                     depth = item.depth,
                     childCount = item.childCount,
-                    expanded = item.path in expandedPaths.value,
+                    expanded = item.path in expandedPaths,
                     displayName = item.displayName,
-                    onToggle = {
-                        val current = expandedPaths.value
-                        expandedPaths.value = if (item.path in current) {
-                            current - item.path
-                        } else {
-                            current + item.path
-                        }
-                    }
+                    onToggle = { onTogglePath(item.path) }
                 )
                 is TreeNode.Class -> ClassRow(
                     cls = item.info,

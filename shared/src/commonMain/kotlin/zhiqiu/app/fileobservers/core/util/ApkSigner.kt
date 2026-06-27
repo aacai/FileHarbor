@@ -17,6 +17,8 @@ expect object ApkSigner {
 
     fun getApkCertFingerprints(apkPath: String): String?
 
+    fun getApkSignatureDetails(apkPath: String): ApkSignatureDetails?
+
     fun importKeystore(
         sourcePath: String,
         id: String,

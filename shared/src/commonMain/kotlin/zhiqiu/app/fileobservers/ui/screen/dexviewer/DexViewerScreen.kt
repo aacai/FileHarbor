@@ -19,7 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,13 @@ fun DexViewerScreenContent(
 ) {
     val state by viewModel.state.collectAsState()
 
+    val expandedPaths = rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(setOf<String>()) }
+
     LaunchedEffect(dexFiles) {
         if (dexFiles.isNotEmpty() && viewModel.state.value.packageTree == null) {
             viewModel.setDexFiles(dexFiles)
@@ -102,6 +113,14 @@ fun DexViewerScreenContent(
                         packageTree = state.packageTree,
                         isSelectionMode = state.isSelectionMode,
                         selectedClassNames = state.selectedClassNames,
+                        expandedPaths = expandedPaths.value,
+                        onTogglePath = { path ->
+                            expandedPaths.value = if (path in expandedPaths.value) {
+                                expandedPaths.value - path
+                            } else {
+                                expandedPaths.value + path
+                            }
+                        },
                         onClassSelected = { cls ->
                             val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
                             val className = cls.fullName.ifBlank { cls.name }
@@ -154,6 +173,8 @@ private fun DexBrowseContent(
     packageTree: DexPackageNode?,
     isSelectionMode: Boolean,
     selectedClassNames: Set<String>,
+    expandedPaths: Set<String> = emptySet(),
+    onTogglePath: (String) -> Unit = {},
     onClassSelected: (DexClassInfo) -> Unit,
     onClassLongClicked: (DexClassInfo) -> Unit,
     onClassSelectionToggled: (DexClassInfo) -> Unit
@@ -190,7 +211,9 @@ private fun DexBrowseContent(
                 selectedClassNames = selectedClassNames,
                 onClassSelected = onClassSelected,
                 onClassLongClicked = onClassLongClicked,
-                onClassSelectionToggled = onClassSelectionToggled
+                onClassSelectionToggled = onClassSelectionToggled,
+                expandedPaths = expandedPaths,
+                onTogglePath = onTogglePath
             )
         }
     }

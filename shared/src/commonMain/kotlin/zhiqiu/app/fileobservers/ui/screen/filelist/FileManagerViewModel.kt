@@ -341,7 +341,7 @@ class FileManagerViewModel : ViewModel() {
 
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val outputName = "${inputApk.nameWithoutExtension}_signed.${inputApk.extension}"
+                val outputName = "${inputApk.nameWithoutExtension}_sign.${inputApk.extension}"
                 val outputApk = File(inputApk.parentFile, outputName)
                 ApkSigner.signApk(
                     inputApk = inputApk.absolutePath,
@@ -631,7 +631,7 @@ class FileManagerViewModel : ViewModel() {
     }
 
     private fun signApkFile(apkFile: File) {
-        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_signed.${apkFile.extension}")
+        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
         ApkSigner.signApk(apkFile.absolutePath, signedApk.absolutePath)
 
         val backup = File(apkFile.parentFile, "${apkFile.name}.bak")

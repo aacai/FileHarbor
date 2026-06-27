@@ -19,7 +19,8 @@ data class ApkInfo(
     val features: List<String> = emptyList(),
     val installPath: String? = null,
     val dataPath: String? = null,
-    val isSigned: Boolean = false
+    val isSigned: Boolean = false,
+    val signatureDetails: ApkSignatureDetails? = null
 ) {
     companion object {
         fun loadFromFile(path: String): ApkInfo? {
@@ -28,6 +29,7 @@ data class ApkInfo(
                 val apkFile = ApkFile(file)
                 val meta = apkFile.apkMeta
                 val signed = ApkSigner.isApkSigned(path)
+                val signatureDetails = if (signed) ApkSigner.getApkSignatureDetails(path) else null
                 val icon = extractApkIcon(path)
 
                 ApkInfo(
@@ -41,7 +43,8 @@ data class ApkInfo(
                     fileSize = file.length(),
                     filePath = path,
                     features = apkFile.apkMeta.usesFeatures.map { it.name },
-                    isSigned = signed
+                    isSigned = signed,
+                    signatureDetails = signatureDetails
                 )
             }.getOrNull()
         }
