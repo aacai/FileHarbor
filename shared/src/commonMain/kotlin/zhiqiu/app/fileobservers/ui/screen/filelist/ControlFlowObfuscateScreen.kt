@@ -112,6 +112,8 @@ import zhiqiu.app.fileobservers.core.util.ProGuardRule
 import zhiqiu.app.fileobservers.core.util.ProGuardRulesParser
 import zhiqiu.app.fileobservers.core.util.RuleMatchInfo
 import zhiqiu.app.fileobservers.core.util.RuleType
+import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
 
 data class ControlFlowObfuscateScreen(
@@ -154,7 +156,7 @@ data class ControlFlowObfuscateScreen(
                     val filesToParse = if (apkPath != null) {
                         withContext(Dispatchers.Main) { loadingMessage = "Extracting DEX from APK..." }
                         val apkFile = File(apkPath)
-                        val tempDir = File(System.getProperty("java.io.tmpdir"), "dex_preview_${System.currentTimeMillis()}")
+                        val tempDir = File(getTempDir(), "dex_preview_${currentTimeMillis()}")
                         tempDir.mkdirs()
                         runCatching {
                             ArchiveManager.listZipEntries(apkFile).forEach { entry ->

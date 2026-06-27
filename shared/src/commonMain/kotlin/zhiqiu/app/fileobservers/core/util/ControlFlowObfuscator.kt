@@ -9,6 +9,8 @@ import org.jf.dexlib2.writer.io.FileDataStore
 import org.jf.dexlib2.writer.pool.DexPool
 import org.jf.smali.Smali
 import org.jf.smali.SmaliOptions
+import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.getTempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
@@ -215,7 +217,7 @@ object ControlFlowObfuscator {
         }
 
         val totalTarget = targetClasses.size
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "cfg_obf_${System.currentTimeMillis()}")
+        val tempDir = File(getTempDir(), "cfg_obf_${currentTimeMillis()}")
         tempDir.mkdirs()
 
         try {

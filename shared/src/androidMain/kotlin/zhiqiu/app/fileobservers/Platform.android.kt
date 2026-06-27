@@ -168,6 +168,13 @@ private fun getInstalledAppCertFingerprints(pm: PackageManager, packageName: Str
         .joinToString()
 }
 
+actual fun getTempDir(): String =
+    _applicationContext?.cacheDir?.absolutePath ?: Environment.getExternalStorageDirectory().absolutePath
+
+actual fun getHomeDir(): String = getDefaultStoragePath()
+
+actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
 actual fun uninstallApp(packageName: String): Boolean {
     val context = _applicationContext ?: return false
     return runCatching {

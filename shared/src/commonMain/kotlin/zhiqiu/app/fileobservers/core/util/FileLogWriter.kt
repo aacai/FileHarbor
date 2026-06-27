@@ -3,11 +3,12 @@ package zhiqiu.app.fileobservers.core.util
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import java.io.File
+import zhiqiu.app.fileobservers.getHomeDir
 
 class FileLogWriter : LogWriter() {
 
     private val logFile: File by lazy {
-        val dir = File(System.getProperty("user.home") ?: ".", ".fileobservers")
+        val dir = File(getHomeDir(), ".fileobservers")
         if (!dir.exists()) dir.mkdirs()
         val file = File(dir, "app.log")
         if (file.length() > 5 * 1024 * 1024) {

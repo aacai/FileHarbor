@@ -139,10 +139,9 @@ import fileobserverskm.shared.generated.resources.cfg_obfuscate_apk
 import fileobserverskm.shared.generated.resources.cfg_obfuscate_apk_desc
 import kotlinx.coroutines.delay
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
+import zhiqiu.app.fileobservers.getHomeDir
+import zhiqiu.app.fileobservers.core.util.formatDateTimeWithSeconds
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.util.ApkSignatureDetails
 import zhiqiu.app.fileobservers.core.util.ApkSigner
@@ -577,7 +576,6 @@ internal fun FileDetailDialog(
     fileInfo: FileInfo,
     onDismiss: () -> Unit
 ) {
-    val dateFormatter = remember { SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault()) }
     val file = remember(fileInfo.path) { File(fileInfo.path) }
     val strPath = stringResource(Res.string.file_detail_path, fileInfo.path)
     val strType = stringResource(
@@ -586,7 +584,7 @@ internal fun FileDetailDialog(
         else fileInfo.mimeType.ifBlank { stringResource(Res.string.type_unknown) }
     )
     val strSize = stringResource(Res.string.file_detail_size, fileInfo.size.formatFileSize())
-    val strModified = stringResource(Res.string.file_detail_modified, dateFormatter.format(Date(fileInfo.lastModified)))
+    val strModified = stringResource(Res.string.file_detail_modified, fileInfo.lastModified.formatDateTimeWithSeconds())
     val strPermission = stringResource(
         Res.string.file_detail_permission,
         permissionText(file.canRead()),
@@ -1230,7 +1228,7 @@ internal fun JksCreateDialog(
                     isCreating = true
                     val id = UUID.randomUUID().toString()
                     val result = runCatching {
-                        val keystoreDir = File(System.getProperty("user.home"), ".fileobservers/keystores")
+                        val keystoreDir = File(getHomeDir(), ".fileobservers/keystores")
                         keystoreDir.mkdirs()
                         val outputFile = File(keystoreDir, "$id.jks")
                         createKeystoreFile(
@@ -1335,7 +1333,7 @@ internal fun Pk8PemImportDialog(
                     isValidating = false
                     if (valid) {
                         val id = UUID.randomUUID().toString()
-                        val keystoreDir = File(System.getProperty("user.home"), ".fileobservers/keystores")
+                        val keystoreDir = File(getHomeDir(), ".fileobservers/keystores")
                         keystoreDir.mkdirs()
                         val pk8Dest = File(keystoreDir, "$id.pk8")
                         val pemDest = File(keystoreDir, "$id.pem")

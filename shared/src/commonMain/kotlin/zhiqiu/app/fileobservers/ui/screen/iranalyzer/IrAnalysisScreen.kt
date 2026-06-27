@@ -62,7 +62,7 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesian
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
-import java.util.Locale
+
 import zhiqiu.app.fileobservers.core.util.IrMethodData
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.components.CfgView
 
@@ -446,7 +446,7 @@ private fun StatsTabContent(state: IrAnalysisState) {
                     fontFamily = FontFamily.Monospace
                 )
                 Text(
-                    text = "$count (${String.format(Locale.US, "%.1f", percentage)}%)",
+                    text = "$count (${"%.1f".format(percentage)}%)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

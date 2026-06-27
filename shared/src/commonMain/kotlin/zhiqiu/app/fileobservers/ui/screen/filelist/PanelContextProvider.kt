@@ -1,0 +1,15 @@
+package zhiqiu.app.fileobservers.ui.screen.filelist
+
+import zhiqiu.app.fileobservers.core.util.SortConfig
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+
+internal interface PanelContextProvider {
+    fun getPanel(index: Int): PanelState
+    fun updatePanel(index: Int, transform: (PanelState) -> PanelState)
+    fun loadFiles(index: Int, path: String, silent: Boolean = false)
+    fun reloadFiles(index: Int, path: String)
+    fun showSnackbar(message: String)
+    fun showHiddenFiles(): Boolean
+    fun sortConfig(): SortConfig
+    fun cache(): MutableMap<String, List<FileInfo>>
+}

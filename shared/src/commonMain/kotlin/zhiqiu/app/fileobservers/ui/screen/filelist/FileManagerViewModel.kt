@@ -4,10 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,26 +14,23 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
-import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
-import zhiqiu.app.fileobservers.core.util.isAudioFile
-import java.security.MessageDigest
-import zhiqiu.app.fileobservers.core.util.isEditableTextFile
 import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
+import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.getTempDir
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.uninstallApp
 import java.io.File
@@ -50,106 +46,8 @@ data class PanelState(
     val archivePreview: ArchivePreviewState? = null
 )
 
-data class ArchivePreviewState(
-    val archivePath: String,
-    val innerPath: String = "",
-    val originPath: String,
-    val deletedEntries: Set<String> = emptySet(),
-    val extractedEntries: Map<String, ExtractedEntry> = emptyMap(),
-    val tempExtractDir: String = ""
-) {
-    val hasChanges: Boolean get() = deletedEntries.isNotEmpty() || extractedEntries.values.any { it.hasChanged }
-}
-
-data class ExtractedEntry(
-    val entryPath: String,
-    val tempPath: String,
-    val originalHash: String,
-    val originalSize: Long
-) {
-    val hasChanged: Boolean
-        get() {
-            val tempFile = File(tempPath)
-            AppLogger.logger.i(tag = "ExtractedEntry") { "Check changed: path=$tempPath, exists=${tempFile.exists()}, size=${tempFile.length()}/$originalSize" }
-            // If file doesn't exist, it may have been deleted/moved by editor
-            // Consider it changed to be safe
-            if (!tempFile.exists()) {
-                AppLogger.logger.i(tag = "ExtractedEntry") { "File not found, mark as changed" }
-                return true
-            }
-            val currentHash = computeHash(tempFile)
-            val changed = tempFile.length() != originalSize || currentHash != originalHash
-            AppLogger.logger.i(tag = "ExtractedEntry") { "Hash check: current=$currentHash, original=$originalHash, changed=$changed" }
-            return changed
-        }
-}
-
-private fun computeHash(file: File): String {
-    val digest = MessageDigest.getInstance("MD5")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(8192)
-        var bytesRead: Int
-        while (input.read(buffer).also { bytesRead = it } != -1) {
-            digest.update(buffer, 0, bytesRead)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-private const val ENTRIES_METADATA_FILENAME = ".fileobservers_entries"
-
-private fun getEntriesMetadataFile(tempDir: String): File =
-    File(tempDir, ENTRIES_METADATA_FILENAME)
-
-private fun saveExtractedEntriesMetadata(tempDir: String, entries: Map<String, ExtractedEntry>) {
-    if (tempDir.isBlank()) return
-    val file = getEntriesMetadataFile(tempDir)
-    try {
-        file.writeText(entries.values.joinToString("\n") { e ->
-            "${e.entryPath}|${e.tempPath}|${e.originalHash}|${e.originalSize}"
-        })
-    } catch (e: Exception) {
-        AppLogger.logger.e(tag = "FileManagerVM") { "Failed to save entries metadata: ${e.message}" }
-    }
-}
-
-private fun loadExtractedEntriesMetadata(tempDir: String): Map<String, ExtractedEntry> {
-    if (tempDir.isBlank()) return emptyMap()
-    val file = getEntriesMetadataFile(tempDir)
-    if (!file.exists()) return emptyMap()
-    return try {
-        file.readLines().mapNotNull { line ->
-            val parts = line.split("|", limit = 4)
-            if (parts.size != 4) return@mapNotNull null
-            val size = parts[3].toLongOrNull() ?: return@mapNotNull null
-            val entry = ExtractedEntry(
-                entryPath = parts[0],
-                tempPath = parts[1],
-                originalHash = parts[2],
-                originalSize = size
-            )
-            entry.entryPath to entry
-        }.toMap()
-    } catch (e: Exception) {
-        AppLogger.logger.e(tag = "FileManagerVM") { "Failed to load entries metadata: ${e.message}" }
-        emptyMap()
-    }
-}
-
-data class ArchiveExitRequest(
-    val panelIndex: Int,
-    val hasDeletedEntries: Boolean = false,
-    val modifiedFileNames: List<String> = emptyList()
-)
-
-data class ArchiveTaskState(
-    val title: String,
-    val progress: Int = 0,
-    val canCancel: Boolean = true
-)
-
 @OptIn(FlowPreview::class)
-class FileManagerViewModel : ViewModel() {
+class FileManagerViewModel : ViewModel(), PanelContextProvider {
 
     companion object {
         const val PANEL_LEFT = 0
@@ -170,12 +68,6 @@ class FileManagerViewModel : ViewModel() {
 
     private val _isDecodingResource = MutableStateFlow(false)
     val isDecodingResource: StateFlow<Boolean> = _isDecodingResource.asStateFlow()
-
-    private val _batchDeleteRequest = MutableStateFlow<Pair<Int, Pair<Int, Long>>?>(null)
-    val batchDeleteRequest: StateFlow<Pair<Int, Pair<Int, Long>>?> = _batchDeleteRequest.asStateFlow()
-
-    private val _archiveTaskState = MutableStateFlow<ArchiveTaskState?>(null)
-    val archiveTaskState: StateFlow<ArchiveTaskState?> = _archiveTaskState.asStateFlow()
 
     private val _showHiddenFiles = MutableStateFlow(true)
     val showHiddenFiles: StateFlow<Boolean> = _showHiddenFiles.asStateFlow()
@@ -203,32 +95,55 @@ class FileManagerViewModel : ViewModel() {
 
     private var _pendingInstallApk: String? = null
 
-    private val _archiveExitRequest = MutableStateFlow<ArchiveExitRequest?>(null)
-    val archiveExitRequest: StateFlow<ArchiveExitRequest?> = _archiveExitRequest.asStateFlow()
-
     private val _audioPreviewFile = MutableStateFlow<FileInfo?>(null)
     val audioPreviewFile: StateFlow<FileInfo?> = _audioPreviewFile.asStateFlow()
 
     private val _openTextFileEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val openTextFileEvent: SharedFlow<String> = _openTextFileEvent.asSharedFlow()
 
-    fun showAudioPreview(file: FileInfo) {
-        _audioPreviewFile.value = file
-    }
+    private val _searchQueries = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
 
-    fun clearAudioPreview() {
-        _audioPreviewFile.value = null
+    internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
+    internal val fileOpManager = FileOperationManager(viewModelScope, this)
+
+    val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
+    val archiveExitRequest: StateFlow<ArchiveExitRequest?> = archiveManager.archiveExitRequest
+    val batchDeleteRequest: StateFlow<Pair<Int, Pair<Int, Long>>?> = fileOpManager.batchDeleteRequest
+
+    // --- PanelContextProvider implementation ---
+    override fun getPanel(index: Int): PanelState = _panels.value[index]
+    override fun updatePanel(index: Int, transform: (PanelState) -> PanelState) {
+        _panels.update { list ->
+            if (index !in list.indices) return@update list
+            list.toMutableList().apply { this[index] = transform(this[index]) }
+        }
     }
+    override fun loadFiles(index: Int, path: String, silent: Boolean) {
+        doLoadFiles(index, path, silent)
+    }
+    override fun reloadFiles(index: Int, path: String) {
+        fileOpManager.cache.remove(path)
+        doLoadFiles(index, path)
+    }
+    override fun showSnackbar(message: String) { _snackbarMessage.value = message }
+    override fun showHiddenFiles(): Boolean = _showHiddenFiles.value
+    override fun sortConfig(): SortConfig = _sortConfig.value
+    override fun cache(): MutableMap<String, List<FileInfo>> = fileOpManager.cache
+
+    // --- Audio preview ---
+    fun showAudioPreview(file: FileInfo) { _audioPreviewFile.value = file }
+    fun clearAudioPreview() { _audioPreviewFile.value = null }
 
     fun getImageFilesInDirectory(panelIndex: Int, directoryPath: String): List<FileInfo> {
         val panel = _panels.value.getOrElse(panelIndex) { return emptyList() }
         val files = when (panel.fileListState) {
-            is FileListState.Success -> (panel.fileListState as FileListState.Success).files
+            is FileListState.Success -> panel.fileListState.files
             else -> return emptyList()
         }
         return files.filter { !it.isDirectory && isImageFile(it.mimeType, it.name) }
     }
 
+    // --- APK Info ---
     fun loadApkInfo(panelIndex: Int, path: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val info = ApkInfo.loadFromFile(path)
@@ -247,36 +162,19 @@ class FileManagerViewModel : ViewModel() {
     }
 
     fun previewApkAsArchive() {
-        val info = _apkInfoState.value ?: return
-        val panelIndex = _apkInfoPanelIndex.value
-        if (panelIndex < 0) return
-        clearApkInfo()
-        previewArchive(panelIndex, info.filePath)
+        archiveManager.previewApkAsArchive(
+            apkInfoState = { _apkInfoState.value },
+            apkInfoPanelIndex = { _apkInfoPanelIndex.value },
+            clearApkInfo = { clearApkInfo() }
+        )
     }
 
-    fun showApkFeatures() {
-        _showApkFeatures.value = true
-    }
-
-    fun clearApkFeatures() {
-        _showApkFeatures.value = false
-    }
-
-    fun showApkSignDialog() {
-        _showApkSignDialog.value = true
-    }
-
-    fun clearApkSignDialog() {
-        _showApkSignDialog.value = false
-    }
-
-    fun showApkUnsignedWarning() {
-        _showApkUnsignedWarning.value = true
-    }
-
-    fun clearApkUnsignedWarning() {
-        _showApkUnsignedWarning.value = false
-    }
+    fun showApkFeatures() { _showApkFeatures.value = true }
+    fun clearApkFeatures() { _showApkFeatures.value = false }
+    fun showApkSignDialog() { _showApkSignDialog.value = true }
+    fun clearApkSignDialog() { _showApkSignDialog.value = false }
+    fun showApkUnsignedWarning() { _showApkUnsignedWarning.value = true }
+    fun clearApkUnsignedWarning() { _showApkUnsignedWarning.value = false }
 
     fun showSignatureMismatch(info: SignatureMismatchInfo, apkPath: String) {
         _pendingInstallApk = apkPath
@@ -295,9 +193,7 @@ class FileManagerViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) {
-                    showSnackbar("Cannot install this APK")
-                }
+                if (!success) showSnackbar("Cannot install this APK")
                 clearApkInfo()
             }
         }
@@ -310,12 +206,10 @@ class FileManagerViewModel : ViewModel() {
         _pendingInstallApk = null
         viewModelScope.launch(Dispatchers.IO) {
             uninstallApp(info.packageName)
-            delay(1000)
+            kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) {
-                    showSnackbar("Cannot install this APK")
-                }
+                if (!success) showSnackbar("Cannot install this APK")
                 clearApkInfo()
             }
         }
@@ -354,7 +248,7 @@ class FileManagerViewModel : ViewModel() {
                 outputApk.absolutePath
             }.onSuccess { path ->
                 _apkInfoState.value = null
-                refreshActivePanel()
+                fileOpManager.refreshActivePanel { _activePanel.value }
             }.onFailure {
                 showSnackbar("APK signing failed: ${it.message}")
             }
@@ -374,86 +268,22 @@ class FileManagerViewModel : ViewModel() {
         keystoreRepository.setActiveKeystore(id)
     }
 
+    // --- Hidden files ---
     fun setShowHiddenFiles(show: Boolean) {
         _showHiddenFiles.value = show
         _panels.value.forEachIndexed { index, panel ->
             if (panel.path.isBlank()) return@forEachIndexed
             if (panel.archivePreview != null) {
-                loadArchivePreview(index, panel.archivePreview.archivePath, panel.archivePreview.innerPath, panel.archivePreview.originPath)
+                archiveManager.previewArchive(index, panel.archivePreview.archivePath, panel.archivePreview.innerPath, panel.archivePreview.originPath)
             } else {
-                loadFiles(index, panel.path, silent = true)
+                doLoadFiles(index, panel.path, silent = true)
             }
         }
     }
-
-    private val _searchQueries = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
-
-    private var archiveTask: Job? = null
-    @Volatile
-    private var archiveTaskCancelled = false
 
     fun clearSnackbar() { _snackbarMessage.value = null }
 
-    fun showSnackbar(message: String) {
-        _snackbarMessage.value = message
-    }
-
-    private fun getPanel(index: Int): PanelState = _panels.value[index]
-
-    private fun refreshPanelPath(panelIndex: Int, path: String) {
-        cache.remove(path)
-        loadFiles(panelIndex, path)
-    }
-
-    fun requestBatchDelete(panelIndex: Int) {
-        val info = getSelectedFilesInfo(panelIndex)
-        if (info.first > 0) {
-            _batchDeleteRequest.value = Pair(panelIndex, info)
-        }
-    }
-
-    fun confirmBatchDelete() {
-        val request = _batchDeleteRequest.value ?: return
-        _batchDeleteRequest.value = null
-        deleteSelectedFiles(request.first)
-    }
-
-    fun cancelBatchDelete() {
-        _batchDeleteRequest.value = null
-    }
-
-    private val cache = mutableMapOf<String, List<FileInfo>>()
-
-    init {
-        _sortConfig
-            .onEach { config ->
-                _panels.value.forEachIndexed { index, panel ->
-                    if (panel.fileListState is FileListState.Success) {
-                        val files = panel.fileListState.files
-                        val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
-                        val sorted = FileUtils.sortFiles(
-                            filtered,
-                            config.field, config.order
-                        )
-                        updatePanel(index) { it.copy(fileListState = FileListState.Success(sorted)) }
-                    }
-                }
-            }
-            .launchIn(viewModelScope)
-
-        _searchQueries
-            .debounce(300)
-            .onEach { (panelIndex, query) ->
-                val panel = _panels.value[panelIndex]
-                if (query.isBlank()) {
-                    loadFiles(panelIndex, panel.path)
-                } else {
-                    searchFiles(panelIndex, query)
-                }
-            }
-            .launchIn(viewModelScope)
-    }
-
+    // --- Navigation ---
     fun loadInitialPath() {
         val sdcardPath = FileUtils.getExternalStoragePath()
         _panels.value.indices.forEach { panelIndex ->
@@ -473,171 +303,17 @@ class FileManagerViewModel : ViewModel() {
                 archivePreview = null
             )
         }
-        loadFiles(panelIndex, path)
+        doLoadFiles(panelIndex, path)
     }
 
     fun navigateUp(panelIndex: Int) {
         val panel = _panels.value[panelIndex]
-        val preview = panel.archivePreview
-        AppLogger.logger.i(tag = "FileManagerVM") { "navigateUp: panel=$panelIndex, hasPreview=${preview != null}, innerPath=${preview?.innerPath}" }
-        if (preview != null) {
-            if (preview.innerPath.isBlank()) {
-                AppLogger.logger.i(tag = "FileManagerVM") { "Check changes: deleted=${preview.deletedEntries.size}, extracted=${preview.extractedEntries.size}" }
-                preview.extractedEntries.forEach { (path, entry) ->
-                    AppLogger.logger.i(tag = "FileManagerVM") { "Entry: $path -> ${entry.tempPath}" }
-                }
-                if (preview.hasChanges) {
-                    val modifiedFiles = preview.extractedEntries.values
-                        .filter { it.hasChanged }
-                        .map { it.entryPath.substringAfterLast('/') }
-                    AppLogger.logger.i(tag = "FileManagerVM") { "Has changes, modifiedFiles=$modifiedFiles" }
-                    _archiveExitRequest.value = ArchiveExitRequest(
-                        panelIndex = panelIndex,
-                        hasDeletedEntries = preview.deletedEntries.isNotEmpty(),
-                        modifiedFileNames = modifiedFiles
-                    )
-                    return
-                }
-                AppLogger.logger.i(tag = "FileManagerVM") { "No changes, exit archive preview" }
-                exitArchivePreview(panelIndex)
-                return
-            } else {
-                val parent = preview.innerPath.trim('/').substringBeforeLast('/', "")
-                loadArchivePreview(panelIndex, preview.archivePath, parent, preview.originPath)
-            }
+        if (panel.archivePreview != null) {
+            archiveManager.navigateUpInArchive(panelIndex)
             return
         }
-
         val parent = File(panel.path).parent
-        if (parent != null) {
-            navigateTo(panelIndex, parent)
-        }
-    }
-
-    private fun exitArchivePreview(panelIndex: Int) {
-        val panel = _panels.value[panelIndex]
-        val preview = panel.archivePreview ?: return
-        // Clean up sidecar metadata file so stale entries don't leak into next session
-        if (preview.tempExtractDir.isNotBlank()) {
-            getEntriesMetadataFile(preview.tempExtractDir).delete()
-        }
-        updatePanel(panelIndex) {
-            it.copy(archivePreview = null, path = preview.originPath)
-        }
-        loadFiles(panelIndex, preview.originPath)
-    }
-
-    fun confirmArchiveExitSave(createBackup: Boolean = false) {
-        val request = _archiveExitRequest.value ?: return
-        val panelIndex = request.panelIndex
-        val preview = _panels.value[panelIndex].archivePreview ?: return
-        _archiveExitRequest.value = null
-
-        val isApk = preview.archivePath.lowercase().endsWith(".apk")
-        val archiveFile = File(preview.archivePath)
-        
-        AppLogger.logger.i(tag = "FileManagerVM") { "confirmArchiveExitSave: panel=$panelIndex, archive=${preview.archivePath}, extracted=${preview.extractedEntries.size}" }
-        preview.extractedEntries.forEach { (path, entry) ->
-            AppLogger.logger.i(tag = "FileManagerVM") { "Entry: $path -> ${entry.tempPath}, exists=${File(entry.tempPath).exists()}" }
-        }
-
-        startArchiveTask(if (isApk) "Saving & signing..." else "Saving...") {
-            if (createBackup) {
-                val backupFile = File(archiveFile.parentFile, "${archiveFile.name}.bak")
-                archiveFile.copyTo(backupFile, overwrite = true)
-            }
-
-            // Collect modified entries
-            val modifiedEntries = preview.extractedEntries.values.filter { it.hasChanged }
-            AppLogger.logger.i(tag = "FileManagerVM") { "Modified entries: ${modifiedEntries.size}" }
-            val replacements = modifiedEntries.associate { entry ->
-                AppLogger.logger.i(tag = "FileManagerVM") { "Will replace: ${entry.entryPath} with ${entry.tempPath}" }
-                entry.entryPath to File(entry.tempPath)
-            }
-
-            if (replacements.isNotEmpty()) {
-                AppLogger.logger.i(tag = "FileManagerVM") { "Updating ${replacements.size} entries in zip" }
-                ArchiveManager.updateZipEntries(
-                    archiveFile = archiveFile,
-                    replacements = replacements,
-                    onProgress = { progress ->
-                        updateArchiveProgress("Updating modified files...", progress)
-                    },
-                    shouldCancel = { archiveTaskCancelled }
-                )
-            }
-
-            if (preview.deletedEntries.isNotEmpty()) {
-                ArchiveManager.rebuildZipWithoutEntries(
-                    archiveFile = archiveFile,
-                    deletedEntries = preview.deletedEntries,
-                    onProgress = { progress ->
-                        val title = if (isApk) "Removing deleted entries..." else "Removing deleted entries..."
-                        updateArchiveProgress(title, progress)
-                    },
-                    shouldCancel = { archiveTaskCancelled }
-                )
-            }
-
-            if (isApk) {
-                updateArchiveProgress("Signing APK...", -1)
-                signApkFile(archiveFile)
-            }
-
-            exitArchivePreview(panelIndex)
-            showSnackbar(if (isApk) "APK saved and signed" else "Archive saved")
-        }
-    }
-
-    fun confirmArchiveExitDiscard() {
-        val request = _archiveExitRequest.value ?: return
-        _archiveExitRequest.value = null
-        exitArchivePreview(request.panelIndex)
-    }
-
-    fun cancelArchiveExit() {
-        _archiveExitRequest.value = null
-    }
-
-    fun deleteArchiveEntry(panelIndex: Int, entryPath: String) {
-        val panel = _panels.value[panelIndex]
-        val preview = panel.archivePreview ?: return
-        val normalizedPath = entryPath.trim('/')
-        updatePanel(panelIndex) {
-            it.copy(
-                archivePreview = preview.copy(
-                    deletedEntries = preview.deletedEntries + normalizedPath
-                )
-            )
-        }
-        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
-        showSnackbar("已从压缩包中删除")
-    }
-
-    fun deleteSelectedArchiveEntries(panelIndex: Int) {
-        val panel = _panels.value[panelIndex]
-        val preview = panel.archivePreview ?: return
-        val newDeleted = preview.deletedEntries + panel.selectedFiles.map { it.trim('/') }
-        updatePanel(panelIndex) {
-            it.copy(
-                archivePreview = preview.copy(deletedEntries = newDeleted),
-                selectedFiles = emptySet(),
-                swipeAnchorPath = null,
-                isMultiSelectMode = false
-            )
-        }
-        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
-        showSnackbar("已从压缩包中删除")
-    }
-
-    private fun signApkFile(apkFile: File) {
-        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
-        ApkSigner.signApk(apkFile.absolutePath, signedApk.absolutePath)
-
-        val backup = File(apkFile.parentFile, "${apkFile.name}.bak")
-        apkFile.renameTo(backup)
-        signedApk.renameTo(apkFile)
-        backup.delete()
+        if (parent != null) navigateTo(panelIndex, parent)
     }
 
     fun setActivePanel(panelIndex: Int) {
@@ -654,6 +330,7 @@ class FileManagerViewModel : ViewModel() {
         _sortConfig.value = config
     }
 
+    // --- Selection ---
     fun toggleFileSelection(panelIndex: Int, path: String) {
         updatePanel(panelIndex) { panel ->
             val current = panel.selectedFiles
@@ -669,7 +346,7 @@ class FileManagerViewModel : ViewModel() {
     fun toggleFileSelectionBySwipe(panelIndex: Int, path: String) {
         updatePanel(panelIndex) { panel ->
             val files = when (panel.fileListState) {
-                is FileListState.Success -> (panel.fileListState as FileListState.Success).files
+                is FileListState.Success -> panel.fileListState.files
                 else -> return@updatePanel panel
             }
             val current = panel.selectedFiles
@@ -705,39 +382,6 @@ class FileManagerViewModel : ViewModel() {
                 swipeAnchorPath = path.takeIf { selectedFiles.isNotEmpty() },
                 isMultiSelectMode = selectedFiles.isNotEmpty()
             )
-        }
-    }
-
-    fun refreshPanel(panelIndex: Int) {
-        val panel = _panels.value[panelIndex]
-        val preview = panel.archivePreview
-        if (preview != null) {
-            loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
-            return
-        }
-
-        cache.remove(panel.path)
-        loadFiles(panelIndex, panel.path, silent = true)
-    }
-
-    fun createNewFolder(panelIndex: Int) {
-        val panel = _panels.value[panelIndex]
-        val basePath = if (panel.archivePreview != null) {
-            val tmp = System.getProperty("java.io.tmpdir") ?: "/tmp"
-            File(tmp, "fileobservers_work").absolutePath
-        } else {
-            panel.path
-        }
-        val newFolderName = "New Folder"
-        var newPath = File(basePath, newFolderName)
-        var counter = 1
-        while (newPath.exists()) {
-            newPath = File(basePath, "$newFolderName ($counter)")
-            counter++
-        }
-        runCatching {
-            newPath.mkdirs()
-            refreshPanel(panelIndex)
         }
     }
 
@@ -779,181 +423,7 @@ class FileManagerViewModel : ViewModel() {
         }
     }
 
-    fun refreshActivePanel() {
-        refreshPanel(_activePanel.value)
-    }
-
-    fun getSelectedFilesInfo(panelIndex: Int): Pair<Int, Long> {
-        val panel = _panels.value[panelIndex]
-        val selectedPaths = panel.selectedFiles
-        if (selectedPaths.isEmpty()) return Pair(0, 0L)
-
-        val files = when (panel.fileListState) {
-            is FileListState.Success -> panel.fileListState.files
-            else -> cache[panel.path] ?: emptyList()
-        }
-
-        var totalSize = 0L
-        files.filter { it.path in selectedPaths }.forEach { file ->
-            if (file.isDirectory) {
-                totalSize += java.io.File(file.path).walkTopDown().sumOf { it.length() }
-            } else {
-                totalSize += file.size
-            }
-        }
-        return Pair(selectedPaths.size, totalSize)
-    }
-
-    fun isPreviewableArchive(path: String): Boolean = ArchiveManager.isPreviewableArchive(File(path))
-
-    fun isSplitZipSelection(panelIndex: Int): Boolean {
-        return getSelectedFiles(panelIndex).let { ArchiveManager.isSplitZipSet(it) }
-    }
-
-    fun previewArchive(panelIndex: Int, archivePath: String, password: String? = null) {
-        val panel = _panels.value[panelIndex]
-        loadArchivePreview(panelIndex, archivePath, "", panel.path, password)
-    }
-
-    fun previewArchive(panelIndex: Int, archivePath: String, innerPath: String, originPath: String, password: String? = null) {
-        loadArchivePreview(panelIndex, archivePath, innerPath, originPath, password)
-    }
-
-    fun openArchiveDirectory(panelIndex: Int, innerPath: String) {
-        val preview = _panels.value[panelIndex].archivePreview ?: return
-        loadArchivePreview(panelIndex, preview.archivePath, innerPath, preview.originPath)
-    }
-
-    fun openArchiveFile(panelIndex: Int, file: FileInfo, onResolved: (FileInfo) -> Unit) {
-        val preview = _panels.value[panelIndex].archivePreview ?: return
-        AppLogger.logger.i(tag = "FileManagerVM") { "openArchiveFile: panel=$panelIndex, file=${file.name}, tempDir=${preview.tempExtractDir}" }
-
-        // Reuse already-extracted temp file if present (avoids overwriting user edits on screen recreation)
-        val existingEntry = preview.extractedEntries[file.path]
-        if (existingEntry != null && File(existingEntry.tempPath).exists()) {
-            AppLogger.logger.i(tag = "FileManagerVM") { "Reusing extracted temp file: ${existingEntry.tempPath}" }
-            val tempFile = File(existingEntry.tempPath)
-            val resolvedFile = file.copy(
-                path = tempFile.absolutePath,
-                size = tempFile.length(),
-                lastModified = tempFile.lastModified()
-            )
-            onResolved(resolvedFile)
-            return
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            // Use the fixed temp directory from preview state
-            val tempDir = preview.tempExtractDir.takeIf { it.isNotBlank() }
-                ?.let { File(it) }
-                ?: File(System.getProperty("java.io.tmpdir"), "archive_preview_${System.currentTimeMillis()}")
-            tempDir.mkdirs()
-            AppLogger.logger.i(tag = "FileManagerVM") { "Extracting to: ${tempDir.absolutePath}" }
-            val result = runCatching {
-                extractArchiveEntry(preview, file, File(tempDir, file.name))
-            }
-            result.fold(
-                onSuccess = { tempFile ->
-                    val hash = computeHash(tempFile)
-                    AppLogger.logger.i(tag = "FileManagerVM") { "Extracted: ${tempFile.absolutePath}, size=${tempFile.length()}, hash=$hash" }
-                    val extractedEntry = ExtractedEntry(
-                        entryPath = file.path,
-                        tempPath = tempFile.absolutePath,
-                        originalHash = hash,
-                        originalSize = tempFile.length()
-                    )
-                    updatePanel(panelIndex) { panel ->
-                        val currentPreview = panel.archivePreview ?: return@updatePanel panel
-                        val newEntries = currentPreview.extractedEntries + (file.path to extractedEntry)
-                        saveExtractedEntriesMetadata(currentPreview.tempExtractDir, newEntries)
-                        panel.copy(
-                            archivePreview = currentPreview.copy(
-                                extractedEntries = newEntries
-                            )
-                        )
-                    }
-                    val resolvedFile = file.copy(
-                        path = tempFile.absolutePath,
-                        size = tempFile.length(),
-                        lastModified = tempFile.lastModified()
-                    )
-                    withContext(Dispatchers.Main) {
-                        onResolved(resolvedFile)
-                    }
-                },
-                onFailure = {
-                    AppLogger.logger.e(tag = "FileManagerVM") { "Extract failed: ${it.message}" }
-                    showSnackbar("无法从压缩包中提取文件：${it.message}")
-                }
-            )
-        }
-    }
-
-    fun prepareArchiveImagePreview(
-        panelIndex: Int,
-        selectedEntry: FileInfo,
-        resolvedFile: FileInfo,
-        onReady: (directoryPath: String, initialIndex: Int) -> Unit
-    ) {
-        val preview = _panels.value[panelIndex].archivePreview ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val tempDir = File(resolvedFile.path).parentFile ?: return@launch
-            val panel = _panels.value[panelIndex]
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> emptyList()
-            }
-            val imageFiles = files.filter { !it.isDirectory && isImageFile(it.mimeType, it.name) }
-            imageFiles.forEach { imageEntry ->
-                val imageTemp = File(tempDir, imageEntry.name)
-                if (!imageTemp.exists()) {
-                    runCatching {
-                        extractArchiveEntry(preview, imageEntry, imageTemp)
-                    }
-                }
-            }
-            val imageIndex = imageFiles.indexOfFirst { it.path == selectedEntry.path }.coerceAtLeast(0)
-            withContext(Dispatchers.Main) {
-                onReady(tempDir.absolutePath, imageIndex)
-            }
-        }
-    }
-
-    private fun extractArchiveEntry(preview: ArchivePreviewState, file: FileInfo, outputFile: File): File {
-        ArchiveManager.extractSingleEntry(
-            archiveFile = File(preview.archivePath),
-            entryPath = file.path,
-            outputFile = outputFile
-        )
-        return outputFile
-    }
-
-    fun extractAllDexFromArchive(panelIndex: Int, onResult: (String, Map<String, Long>) -> Unit) {
-        val preview = _panels.value[panelIndex].archivePreview ?: return
-        val panel = _panels.value[panelIndex]
-        val files = when (panel.fileListState) {
-            is FileListState.Success -> panel.fileListState.files
-            else -> emptyList()
-        }
-        val dexEntries = files.filter { !it.isDirectory && it.name.lowercase().endsWith(".dex") }
-        if (dexEntries.isEmpty()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val tempDir = File(System.getProperty("java.io.tmpdir"), "dex_preview_${System.currentTimeMillis()}")
-            tempDir.mkdirs()
-            val sizeMap = mutableMapOf<String, Long>()
-            dexEntries.forEach { entry ->
-                runCatching {
-                    extractArchiveEntry(preview, entry, File(tempDir, entry.name))
-                    sizeMap[entry.name] = entry.size
-                }
-            }
-            withContext(Dispatchers.Main) {
-                onResult(tempDir.absolutePath, sizeMap)
-            }
-        }
-    }
-
+    // --- Android resource decoding ---
     fun openAndroidResourceFile(file: FileInfo) {
         _isDecodingResource.value = true
         viewModelScope.launch(Dispatchers.IO) {
@@ -967,7 +437,7 @@ class FileManagerViewModel : ViewModel() {
     private fun decodeAndroidResourceIfNeeded(file: File): File {
         if (AndroidResourceDecoder.isBinaryXml(file)) {
             val decoded = AndroidResourceDecoder.decodeBinaryXml(file)
-            val tempDir = File(System.getProperty("java.io.tmpdir"), "decoded_res_${System.currentTimeMillis()}")
+            val tempDir = File(getTempDir(), "decoded_res_${currentTimeMillis()}")
             tempDir.mkdirs()
             val tempFile = File(tempDir, file.name)
             tempFile.writeText(decoded)
@@ -975,7 +445,7 @@ class FileManagerViewModel : ViewModel() {
         }
         if (AndroidResourceDecoder.isArscFile(file)) {
             val decoded = AndroidResourceDecoder.decodeArsc(file)
-            val tempDir = File(System.getProperty("java.io.tmpdir"), "decoded_res_${System.currentTimeMillis()}")
+            val tempDir = File(getTempDir(), "decoded_res_${currentTimeMillis()}")
             tempDir.mkdirs()
             val tempFile = File(tempDir, file.name)
             tempFile.writeText(decoded)
@@ -984,282 +454,92 @@ class FileManagerViewModel : ViewModel() {
         return file
     }
 
-    fun compressFile(panelIndex: Int, path: String, options: ArchiveCreateOptions) {
-        startArchiveTask("正在压缩...") {
-            val file = File(path)
-            ArchiveManager.createArchive(
-                sources = listOf(file),
-                outputDirectory = file.parentFile ?: File(_panels.value[panelIndex].path),
-                options = options,
-                onProgress = { progress -> updateArchiveProgress("正在压缩...", progress) },
-                shouldCancel = { archiveTaskCancelled }
-            )
-            refreshPanelPath(panelIndex, _panels.value[panelIndex].path)
-            showSnackbar("压缩完成")
+    // --- Delegated to archiveManager ---
+    fun previewArchive(panelIndex: Int, archivePath: String, password: String? = null) =
+        archiveManager.previewArchive(panelIndex, archivePath, password)
+    fun previewArchive(panelIndex: Int, archivePath: String, innerPath: String, originPath: String, password: String? = null) =
+        archiveManager.previewArchive(panelIndex, archivePath, innerPath, originPath, password)
+    fun openArchiveDirectory(panelIndex: Int, innerPath: String) =
+        archiveManager.openArchiveDirectory(panelIndex, innerPath)
+    fun openArchiveFile(panelIndex: Int, file: FileInfo, onResolved: (FileInfo) -> Unit) =
+        archiveManager.openArchiveFile(panelIndex, file, onResolved)
+    fun prepareArchiveImagePreview(panelIndex: Int, selectedEntry: FileInfo, resolvedFile: FileInfo, onReady: (String, Int) -> Unit) =
+        archiveManager.prepareArchiveImagePreview(panelIndex, selectedEntry, resolvedFile, onReady)
+    fun extractAllDexFromArchive(panelIndex: Int, onResult: (String, Map<String, Long>) -> Unit) =
+        archiveManager.extractAllDexFromArchive(panelIndex, onResult)
+    fun confirmArchiveExitSave(createBackup: Boolean = false) =
+        archiveManager.confirmArchiveExitSave(createBackup)
+    fun confirmArchiveExitDiscard() = archiveManager.confirmArchiveExitDiscard()
+    fun cancelArchiveExit() = archiveManager.cancelArchiveExit()
+    fun deleteArchiveEntry(panelIndex: Int, entryPath: String) =
+        archiveManager.deleteArchiveEntry(panelIndex, entryPath)
+    fun deleteSelectedArchiveEntries(panelIndex: Int) =
+        archiveManager.deleteSelectedArchiveEntries(panelIndex)
+    fun compressFile(panelIndex: Int, path: String, options: ArchiveCreateOptions) =
+        archiveManager.compressFile(panelIndex, path, options)
+    fun compressSelection(panelIndex: Int, options: ArchiveCreateOptions) =
+        archiveManager.compressSelection(panelIndex, options)
+    fun extractArchive(panelIndex: Int, archivePath: String, password: String? = null) =
+        archiveManager.extractArchive(panelIndex, archivePath, password)
+    fun extractSelectedArchive(panelIndex: Int, password: String? = null) =
+        archiveManager.extractSelectedArchive(panelIndex, password)
+    fun cancelArchiveTask() = archiveManager.cancelArchiveTask()
+
+    // --- Delegated to fileOpManager ---
+    fun refreshPanel(panelIndex: Int) {
+        val preview = _panels.value[panelIndex].archivePreview
+        if (preview != null) {
+            archiveManager.previewArchive(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
+        } else {
+            fileOpManager.refreshPanel(panelIndex)
         }
     }
+    fun refreshActivePanel() = fileOpManager.refreshActivePanel { _activePanel.value }
+    fun createNewFolder(panelIndex: Int) = fileOpManager.createNewFolder(panelIndex)
+    fun getSelectedFilesInfo(panelIndex: Int): Pair<Int, Long> = fileOpManager.getSelectedFilesInfo(panelIndex)
+    fun isPreviewableArchive(path: String): Boolean = fileOpManager.isPreviewableArchive(path)
+    fun isSplitZipSelection(panelIndex: Int): Boolean = fileOpManager.isSplitZipSelection(panelIndex)
+    fun requestBatchDelete(panelIndex: Int) = fileOpManager.requestBatchDelete(panelIndex)
+    fun confirmBatchDelete() = fileOpManager.confirmBatchDelete()
+    fun cancelBatchDelete() = fileOpManager.cancelBatchDelete()
+    fun deleteSelectedFiles(panelIndex: Int) = fileOpManager.deleteSelectedFiles(panelIndex)
+    fun deleteFile(panelIndex: Int, path: String) = fileOpManager.deleteFile(panelIndex, path)
+    fun batchRenameFiles(panelIndex: Int, template: String) = fileOpManager.batchRenameFiles(panelIndex, template)
+    fun renameFile(panelIndex: Int, path: String, newName: String) = fileOpManager.renameFile(panelIndex, path, newName)
+    fun copyFileToOtherPanel(panelIndex: Int, path: String) = fileOpManager.copyFileToOtherPanel(panelIndex, path)
+    fun moveFileToOtherPanel(panelIndex: Int, path: String) = fileOpManager.moveFileToOtherPanel(panelIndex, path)
+    fun copySelectionToOtherPanel(panelIndex: Int) = fileOpManager.copySelectionToOtherPanel(panelIndex)
+    fun moveSelectionToOtherPanel(panelIndex: Int) = fileOpManager.moveSelectionToOtherPanel(panelIndex)
 
-    fun compressSelection(panelIndex: Int, options: ArchiveCreateOptions) {
-        val panel = _panels.value[panelIndex]
-        val files = getSelectedFiles(panelIndex)
-        if (files.isEmpty()) return
-
-        startArchiveTask("正在压缩...") {
-            ArchiveManager.createArchive(
-                sources = files,
-                outputDirectory = File(panel.path),
-                options = options,
-                onProgress = { progress -> updateArchiveProgress("正在压缩...", progress) },
-                shouldCancel = { archiveTaskCancelled }
-            )
-            updatePanel(panelIndex) {
-                it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
-            }
-            refreshPanelPath(panelIndex, panel.path)
-            showSnackbar("压缩完成")
-        }
-    }
-
-    fun extractArchive(panelIndex: Int, archivePath: String, password: String? = null) {
-        val archiveFile = File(archivePath)
-        val outputDir = File(archiveFile.parentFile, archiveFile.nameWithoutExtension)
-
-        startArchiveTask("正在解压...") {
-            ArchiveManager.extractZip(
-                archiveFile = archiveFile,
-                outputDirectory = outputDir,
-                password = password,
-                onProgress = { progress -> updateArchiveProgress("正在解压...", progress) },
-                shouldCancel = { archiveTaskCancelled }
-            )
-            refreshPanelPath(panelIndex, _panels.value[panelIndex].path)
-            showSnackbar("解压完成")
-        }
-    }
-
-    fun extractSelectedArchive(panelIndex: Int, password: String? = null) {
-        val archive = getSelectedFiles(panelIndex).firstOrNull { ArchiveManager.isArchiveFile(it) } ?: return
-        extractArchive(panelIndex, archive.absolutePath, password)
-    }
-
-    fun cancelArchiveTask() {
-        archiveTaskCancelled = true
-        archiveTask?.cancel()
-        _archiveTaskState.value = null
-        showSnackbar("任务已取消")
-    }
-
-    fun deleteSelectedFiles(panelIndex: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val panel = _panels.value[panelIndex]
-            val failures = panel.selectedFiles.mapNotNull { path ->
-                val name = File(path).name
-                runCatching {
-                    require(File(path).exists()) { "文件不存在" }
-                    val file = File(path)
-                    val success = if (file.isDirectory) file.deleteRecursively() else file.delete()
-                    require(success) { diagnoseDeleteFailure(file) }
-                }.exceptionOrNull()?.let { "$name (${it.message})" }
-            }
-            cache.remove(panel.path)
-            updatePanel(panelIndex) {
-                it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
-            }
-            loadFiles(panelIndex, panel.path)
-            failures.takeIf { it.isNotEmpty() }?.let {
-                showSnackbar("${it.size} 个文件删除失败：${it.joinToString("、")}")
-            }
-        }
-    }
-
-    fun deleteFile(panelIndex: Int, path: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val panel = _panels.value[panelIndex]
-            val file = File(path)
-            val name = file.name
-            val result = runCatching {
-                val file = File(path)
-                require(file.exists()) { "文件不存在" }
-                if (file.isDirectory) file.deleteRecursively() else file.delete()
-            }
-            result.onFailure { e ->
-                showSnackbar("删除失败：$name (${e.message})")
-                return@launch
-            }
-            cache.remove(panel.path)
-            updatePanel(panelIndex) {
-                val selectedFiles = it.selectedFiles - path
-                it.copy(
-                    selectedFiles = selectedFiles,
-                    swipeAnchorPath = it.swipeAnchorPath.takeIf { anchor -> anchor != path && selectedFiles.isNotEmpty() },
-                    isMultiSelectMode = selectedFiles.isNotEmpty()
-                )
-            }
-            loadFiles(panelIndex, panel.path)
-        }
-    }
-
-    private fun diagnoseDeleteFailure(file: File): String {
-        val reasons = mutableListOf<String>()
-        if (!file.exists()) reasons += "File does not exist"
-        if (file.isDirectory) {
-            val children = file.listFiles()
-            if (children != null && children.isNotEmpty()) reasons += "Directory not empty (${children.size} items)"
-        }
-        if (!file.canWrite()) reasons += "No write permission"
-        if (!file.canRead()) reasons += "No read permission"
-        if (file.isHidden) reasons += "Hidden file"
-        if (reasons.isEmpty()) reasons += "Unknown reason (may be in use)"
-        return reasons.joinToString(", ")
-    }
-
-    fun batchRenameFiles(panelIndex: Int, template: String) {
-        if (template.isBlank()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val panel = _panels.value[panelIndex]
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> (panel.fileListState as FileListState.Success).files
-                else -> cache[panel.path] ?: emptyList()
-            }
-            val selectedFiles = files.filter { it.path in panel.selectedFiles }
-            val failures = selectedFiles.mapIndexedNotNull { index, fileInfo ->
-                val file = File(fileInfo.path)
-                val stem = file.nameWithoutExtension
-                val ext = file.extension
-                val newName = template
-                    .replace("{S}", stem)
-                    .replace("{Index}", (index + 1).toString())
-                    .replace("{P}", ext)
-                if (newName == file.name) return@mapIndexedNotNull null
-                val target = File(file.parentFile, newName)
-                when {
-                    target.exists() && target.absolutePath != file.absolutePath ->
-                        "${file.name} → $newName (目标已存在)"
-                    !file.renameTo(target) -> file.name
-                    else -> null
-                }
-            }
-
-            cache.remove(panel.path)
-            updatePanel(panelIndex) {
-                it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
-            }
-            loadFiles(panelIndex, panel.path)
-
-            failures.takeIf { it.isNotEmpty() }?.let {
-                showSnackbar("${it.size} 个文件重命名失败：${it.joinToString("、")}")
-            }
-        }
-    }
-
-    fun renameFile(panelIndex: Int, path: String, newName: String) {
-        val trimmedName = newName.trim()
-        if (trimmedName.isBlank()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val panel = _panels.value[panelIndex]
-            val file = File(path)
-            val target = File(file.parentFile, trimmedName)
-            if (target.exists() || file.name == trimmedName) return@launch
-
-            runCatching { file.renameTo(target) }
-                .takeIf { it.getOrNull() == true }
-                ?.also {
-                    cache.remove(panel.path)
-                    updatePanel(panelIndex) {
-                        it.copy(
-                            selectedFiles = it.selectedFiles - path + target.absolutePath,
-                            swipeAnchorPath = if (it.swipeAnchorPath == path) target.absolutePath else it.swipeAnchorPath
-                        )
+    // --- Init ---
+    init {
+        _sortConfig
+            .onEach { config ->
+                _panels.value.forEachIndexed { index, panel ->
+                    if (panel.fileListState is FileListState.Success) {
+                        val files = panel.fileListState.files
+                        val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                        val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
+                        updatePanel(index) { it.copy(fileListState = FileListState.Success(sorted)) }
                     }
-                    loadFiles(panelIndex, panel.path)
                 }
-        }
-    }
-
-    fun copyFileToOtherPanel(panelIndex: Int, path: String) {
-        val otherIndex = 1 - panelIndex
-        val destDir = File(_panels.value[otherIndex].path)
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                FileUtils.copyFile(File(path), destDir)
-            }.onFailure { e ->
-                showSnackbar("复制失败：${e.message}")
-                return@launch
             }
-            refreshPanelPath(otherIndex, destDir.absolutePath)
-            showSnackbar("复制完成")
-        }
-    }
+            .launchIn(viewModelScope)
 
-    fun moveFileToOtherPanel(panelIndex: Int, path: String) {
-        val otherIndex = 1 - panelIndex
-        val destDir = File(_panels.value[otherIndex].path)
-        val panel = _panels.value[panelIndex]
-        viewModelScope.launch(Dispatchers.IO) {
-            val result = runCatching { FileUtils.moveFile(File(path), destDir) }
-            result.onSuccess {
-                cache.remove(panel.path)
-                cache.remove(destDir.absolutePath)
-                updatePanel(panelIndex) {
-                    it.copy(
-                        selectedFiles = it.selectedFiles - path,
-                        swipeAnchorPath = if (it.swipeAnchorPath == path) null else it.swipeAnchorPath
-                    )
+        _searchQueries
+            .debounce(300)
+            .onEach { (panelIndex, query) ->
+                val panel = _panels.value[panelIndex]
+                if (query.isBlank()) {
+                    doLoadFiles(panelIndex, panel.path)
+                } else {
+                    searchFiles(panelIndex, query)
                 }
-                refreshPanelPath(panelIndex, panel.path)
-                refreshPanelPath(otherIndex, destDir.absolutePath)
             }
-            showSnackbar(result.fold({ "移动完成" }, { "移动失败：${it.message}" }))
-        }
+            .launchIn(viewModelScope)
     }
 
-    fun copySelectionToOtherPanel(panelIndex: Int) {
-        val otherIndex = 1 - panelIndex
-        val destDir = File(_panels.value[otherIndex].path)
-        val files = getSelectedFiles(panelIndex)
-        if (files.isEmpty()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val failures = files.mapNotNull { file ->
-                runCatching { FileUtils.copyFile(file, destDir) }
-                    .exceptionOrNull()?.let { "${file.name} (${it.message})" }
-            }
-            refreshPanelPath(otherIndex, destDir.absolutePath)
-            showSnackbar(if (failures.isEmpty()) {
-                "复制完成"
-            } else {
-                "${failures.size} 个文件复制失败：${failures.joinToString("、")}"
-            })
-        }
-    }
-
-    fun moveSelectionToOtherPanel(panelIndex: Int) {
-        val otherIndex = 1 - panelIndex
-        val destDir = File(_panels.value[otherIndex].path)
-        val panel = _panels.value[panelIndex]
-        val files = getSelectedFiles(panelIndex)
-        if (files.isEmpty()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val failures = files.mapNotNull { file ->
-                runCatching { FileUtils.moveFile(file, destDir) }
-                    .exceptionOrNull()?.let { "${file.name} (${it.message})" }
-            }
-            cache.remove(panel.path)
-            cache.remove(destDir.absolutePath)
-            updatePanel(panelIndex) {
-                it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
-            }
-            refreshPanelPath(panelIndex, panel.path)
-            refreshPanelPath(otherIndex, destDir.absolutePath)
-            showSnackbar(failures.takeIf { it.isNotEmpty() }?.let {
-                "${it.size} 个文件移动失败：${it.joinToString("、")}"
-            } ?: "移动完成")
-        }
-    }
-
-    private fun loadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
+    private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
         AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
         viewModelScope.launch(Dispatchers.IO) {
             if (!silent) {
@@ -1268,7 +548,7 @@ class FileManagerViewModel : ViewModel() {
             val result = runCatching {
                 val dir = File(path)
                 require(dir.exists() && dir.isDirectory) { "路径无效或不是目录" }
-                FileUtils.scanDirectory(dir).also { cache[path] = it }
+                FileUtils.scanDirectory(dir).also { fileOpManager.cache[path] = it }
             }
             result.fold(
                 onSuccess = { files ->
@@ -1292,80 +572,12 @@ class FileManagerViewModel : ViewModel() {
         }
     }
 
-    private fun loadArchivePreview(
-        panelIndex: Int,
-        archivePath: String,
-        innerPath: String,
-        originPath: String,
-        password: String? = null
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            updatePanel(panelIndex) {
-                it.copy(fileListState = FileListState.Loading)
-            }
-            val result = runCatching {
-                ArchiveManager.listZipEntries(File(archivePath), innerPath, password)
-            }
-            result.fold(
-                onSuccess = { files ->
-                    val currentPreview = _panels.value[panelIndex].archivePreview
-                    val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
-                    // Generate a fixed temp directory based on archive path (stable across restarts)
-                    val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
-                        ?: File(System.getProperty("java.io.tmpdir"), "archive_extract_${archivePath.hashCode()}").absolutePath
-                    File(tempDir).mkdirs()
-                    // Restore extractedEntries from in-memory state, or from sidecar metadata file
-                    // when the screen was recreated (currentPreview is null)
-                    val preservedEntries = currentPreview?.extractedEntries
-                        ?: loadExtractedEntriesMetadata(tempDir)
-                    val filteredFiles = files.filterNot { file ->
-                        val entryPath = if (innerPath.isBlank()) file.name else "$innerPath/${file.name}"
-                        val normalized = entryPath.trim('/')
-                        preservedDeleted.any { deleted ->
-                            normalized == deleted || normalized.startsWith("$deleted/")
-                        }
-                    }
-                    val sortedFiles = FileUtils.sortFiles(filteredFiles, _sortConfig.value.field, _sortConfig.value.order)
-                    updatePanel(panelIndex) {
-                        it.copy(
-                            path = ArchiveManager.archiveDisplayPath(archivePath, innerPath),
-                            fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),
-                            selectedFiles = emptySet(),
-                            swipeAnchorPath = null,
-                            isMultiSelectMode = false,
-                            archivePreview = ArchivePreviewState(
-                                archivePath = archivePath,
-                                innerPath = innerPath,
-                                originPath = originPath,
-                                deletedEntries = preservedDeleted,
-                                extractedEntries = preservedEntries,
-                                tempExtractDir = tempDir
-                            )
-                        )
-                    }
-                },
-                onFailure = { e ->
-                    showSnackbar("预览失败：${e.message}")
-                    updatePanel(panelIndex) {
-                        it.copy(
-                            fileListState = cache[it.path]?.let { files ->
-                                val filtered = if (_showHiddenFiles.value) files else files.filterNot { f -> f.name.startsWith(".") }
-                                val sorted = FileUtils.sortFiles(filtered, _sortConfig.value.field, _sortConfig.value.order)
-                                if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                            } ?: FileListState.Error("预览失败：${e.message}")
-                        )
-                    }
-                }
-            )
-        }
-    }
-
     private fun searchFiles(panelIndex: Int, query: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val panel = _panels.value[panelIndex]
             val allFiles = when (panel.fileListState) {
-                is FileListState.Success -> (panel.fileListState as FileListState.Success).files
-                else -> cache[panel.path] ?: return@launch
+                is FileListState.Success -> panel.fileListState.files
+                else -> fileOpManager.cache[panel.path] ?: return@launch
             }
             val filtered = allFiles
                 .let { if (_showHiddenFiles.value) it else it.filterNot { f -> f.name.startsWith(".") } }
@@ -1375,41 +587,5 @@ class FileManagerViewModel : ViewModel() {
             val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
             updatePanel(panelIndex) { it.copy(fileListState = state) }
         }
-    }
-
-    private fun updatePanel(index: Int, transform: (PanelState) -> PanelState) {
-        _panels.update { list ->
-            if (index !in list.indices) return@update list
-            list.toMutableList().apply { this[index] = transform(this[index]) }
-        }
-    }
-
-    private fun getSelectedFiles(panelIndex: Int): List<File> {
-        val panel = _panels.value[panelIndex]
-        return panel.selectedFiles.map { File(it) }
-    }
-
-    private fun startArchiveTask(title: String, block: suspend () -> Unit) {
-        if (archiveTask?.isActive == true) {
-            showSnackbar("已有归档任务正在运行")
-            return
-        }
-        archiveTaskCancelled = false
-        _archiveTaskState.value = ArchiveTaskState(title)
-        archiveTask = viewModelScope.launch(Dispatchers.IO) {
-            runCatching { block() }.onFailure { e ->
-                if (!archiveTaskCancelled) {
-                    showSnackbar("归档任务失败：${e.message}")
-                }
-            }
-            if (!archiveTaskCancelled) {
-                _archiveTaskState.value = null
-                archiveTaskCancelled = false
-            }
-        }
-    }
-
-    private fun updateArchiveProgress(title: String, progress: Int) {
-        _archiveTaskState.value = ArchiveTaskState(title, progress.coerceIn(0, 100))
     }
 }

@@ -15,6 +15,7 @@ gson = "2.13.2"
 junit = "4.13.2"
 kotlin = "2.4.0"
 kotlinx-coroutines = "1.11.0"
+
 material3 = "1.11.0-alpha07"
 materialIconsExtended = "1.7.3"
 voyager = "1.1.0-beta03"
@@ -75,6 +76,7 @@ vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref
 jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
 compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
 compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
+
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

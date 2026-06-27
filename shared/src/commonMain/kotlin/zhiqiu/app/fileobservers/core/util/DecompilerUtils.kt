@@ -16,6 +16,8 @@ import org.jetbrains.java.decompiler.main.Fernflower
 import org.jetbrains.java.decompiler.main.decompiler.DirectoryResultSaver
 import org.jetbrains.java.decompiler.main.extern.IFernflowerLogger
 import org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences
+import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
 import java.nio.file.Path
 import java.util.function.Function
@@ -183,13 +185,10 @@ object DecompilerUtils {
     }
 
     private fun createTempDir(prefix: String, fallbackDir: File? = null): File {
-        val baseDir = System.getProperty("java.io.tmpdir")
-            ?.takeIf { it.isNotBlank() }
-            ?.let(::File)
-            ?.takeIf { it.exists() && it.canWrite() }
+        val baseDir = File(getTempDir()).takeIf { it.exists() && it.canWrite() }
             ?: fallbackDir?.takeIf { it.exists() && it.canWrite() }
             ?: File(".")
-        return File(baseDir, "${prefix}_${System.currentTimeMillis()}").also {
+        return File(baseDir, "${prefix}_${currentTimeMillis()}").also {
             check(it.mkdirs()) { "Failed to create temp dir: ${it.absolutePath}" }
         }
     }

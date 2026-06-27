@@ -29,3 +29,9 @@ expect fun extractVideoThumbnail(videoPath: String, timeUs: Long = 1_000_000L): 
 expect fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo?
 
 expect fun uninstallApp(packageName: String): Boolean
+
+expect fun getTempDir(): String
+
+expect fun getHomeDir(): String
+
+expect fun currentTimeMillis(): Long

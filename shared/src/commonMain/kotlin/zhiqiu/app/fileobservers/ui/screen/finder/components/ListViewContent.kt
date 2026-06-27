@@ -41,13 +41,11 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.isArchiveFile
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private enum class SortColumn { NAME, MODIFIED, SIZE, KIND }
 private enum class SortDirection { ASC, DESC }
@@ -203,8 +201,6 @@ private fun ListRow(
     }
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
 
-    val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
-
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -238,7 +234,7 @@ private fun ListRow(
             )
         }
         Text(
-            text = dateFormat.format(Date(file.lastModified)),
+            text = file.lastModified.formatDateTime(),
             style = MaterialTheme.typography.bodySmall,
             color = contentColor.copy(alpha = 0.8f),
             modifier = Modifier.weight(0.7f)

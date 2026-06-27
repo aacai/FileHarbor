@@ -41,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.File
+import zhiqiu.app.fileobservers.getHomeDir
 
 /**
  * 访达风格侧边栏
@@ -153,7 +154,7 @@ private data class SidebarEntry(val path: String, val label: String, val icon: I
 
 @Composable
 private fun rememberFavorites(): List<SidebarEntry> {
-    val home = System.getProperty("user.home") ?: "/"
+    val home = getHomeDir()
     return listOf(
         SidebarEntry("$home/Desktop", "桌面", Icons.Default.DesktopMac),
         SidebarEntry("$home/Downloads", "下载", Icons.Default.Download),

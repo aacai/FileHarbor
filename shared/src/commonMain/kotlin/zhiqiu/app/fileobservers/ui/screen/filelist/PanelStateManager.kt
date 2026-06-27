@@ -1,11 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
 
 object PanelStateManager {
     private val stateFile: File by lazy {
-        File(System.getProperty("java.io.tmpdir"), "fileobservers_panel_state.txt")
+        File(getTempDir(), "fileobservers_panel_state.txt")
     }
 
     fun saveState(state: String) {

@@ -11,6 +11,8 @@ import org.jf.dexlib2.writer.io.FileDataStore
 import org.jf.dexlib2.writer.pool.DexPool
 import org.jf.smali.Smali
 import org.jf.smali.SmaliOptions
+import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
 import java.io.FileOutputStream
 import java.io.StringWriter
@@ -170,7 +172,7 @@ object DexParser {
     fun convertToJar(dexFile: File, outputFile: File) {
         val tempDir = File(
             outputFile.parentFile ?: dexFile.parentFile,
-            "dex2jar_${System.currentTimeMillis()}"
+            "dex2jar_${currentTimeMillis()}"
         )
         try {
             convertDexToClassDir(dexFile, tempDir)
@@ -253,7 +255,7 @@ object DexParser {
         val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
 
         // 将 smali 写入临时目录（保持包目录结构）
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "smali_save_${System.currentTimeMillis()}")
+        val tempDir = File(getTempDir(), "smali_save_${currentTimeMillis()}")
         tempDir.mkdirs()
         val smaliFile = File(tempDir, "$targetName.smali".replace('/', File.separatorChar))
         smaliFile.parentFile?.mkdirs()

@@ -1,6 +1,9 @@
 package zhiqiu.app.fileobservers.core.util
 
 import java.text.DecimalFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val units = arrayOf("B", "KB", "MB", "GB", "TB")
 private val formatter = DecimalFormat("#.##")
@@ -14,6 +17,16 @@ fun Long.formatFileSize(): String {
         unitIndex++
     }
     return "${formatter.format(size)} ${units[unitIndex]}"
+}
+
+fun Long.formatDateTime(): String {
+    val sdf = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
+    return sdf.format(Date(this))
+}
+
+fun Long.formatDateTimeWithSeconds(): String {
+    val sdf = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())
+    return sdf.format(Date(this))
 }
 
 private val EDITABLE_EXTENSIONS = setOf(

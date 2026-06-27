@@ -46,10 +46,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
+import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractApkIcon
@@ -103,7 +101,6 @@ internal fun FileItem(
     onLongClick: () -> Unit,
     onSwipeSelect: (() -> Unit)?
 ) {
-    val dateFormatter = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
     var swipeOffset by remember { mutableStateOf(0f) }
     val backgroundColor by animateColorAsState(
         targetValue = when {
@@ -185,7 +182,7 @@ internal fun FileItem(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = dateFormatter.format(Date(fileInfo.lastModified)),
+                            text = fileInfo.lastModified.formatDateTime(),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

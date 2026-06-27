@@ -29,6 +29,12 @@ actual fun installApk(filePath: String): Boolean = false
 
 actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? = null
 
+actual fun getTempDir(): String = System.getProperty("java.io.tmpdir") ?: "/tmp"
+
+actual fun getHomeDir(): String = System.getProperty("user.home") ?: "/"
+
+actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
 actual fun uninstallApp(packageName: String): Boolean = false
 
 actual fun extractApkIcon(apkPath: String): ImageBitmap? {
