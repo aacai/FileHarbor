@@ -630,6 +630,8 @@ function initSelectionToolbar() {
     var btnTranslate = document.getElementById('st-translate');
     if (!toolbar || !btnTranslate || !editor) return;
 
+    var toolbarVisibleAt = 0;
+
     function showToolbar() {
         var sel = editor.getSelection();
         if (!sel || sel.length === 0) {
@@ -648,28 +650,42 @@ function initSelectionToolbar() {
         toolbar.style.left = left + 'px';
         toolbar.style.top = top + 'px';
         toolbar.style.display = 'block';
+        toolbarVisibleAt = Date.now();
     }
 
     function hideToolbar() {
         toolbar.style.display = 'none';
     }
 
-    editor.on('beforeSelectionChange', function(cm, obj) {
-        setTimeout(function() {
-            var sel = editor.getSelection();
-            if (sel && sel.length > 0) {
-                showToolbar();
-            } else {
-                hideToolbar();
-            }
-        }, 10);
+    // 鼠标松开时如果有选中文本就显示工具栏
+    document.addEventListener('mouseup', function() {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
+            setTimeout(showToolbar, 30);
+        }
     });
 
-    editor.on('scroll', function() {
-        if (editor.getSelection().length > 0) {
+    // 键盘方向键 + Shift 选择
+    editor.on('cursorActivity', function() {
+        var sel = editor.getSelection();
+        if (sel && sel.length > 0) {
             showToolbar();
-        } else {
-            hideToolbar();
+        }
+    });
+
+    // 滚动时更新位置
+    editor.on('scroll', function() {
+        if (toolbar.style.display !== 'none') {
+            showToolbar();
+        }
+    });
+
+    // 点击工具栏外部才隐藏（延迟防误触）
+    document.addEventListener('click', function(e) {
+        if (!toolbar.contains(e.target)) {
+            if (Date.now() - toolbarVisibleAt > 300) {
+                hideToolbar();
+            }
         }
     });
 
@@ -693,12 +709,6 @@ function initSelectionToolbar() {
             NativeBridge.onTranslateRequest(encodeURIComponent(sel));
         }
         hideToolbar();
-    });
-
-    document.addEventListener('click', function(e) {
-        if (!toolbar.contains(e.target)) {
-            hideToolbar();
-        }
     });
 }
 

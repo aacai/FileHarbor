@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -117,46 +116,6 @@ fun ImagePreviewContent(
                 modifier = Modifier.fillMaxSize()
             )
         }
-
-        // Top gradient overlay
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxSize()
-                .graphicsLayer { alpha = barsAlpha }
-                .zIndex(1f)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.6f),
-                            Color.Black.copy(alpha = 0.3f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = 300f
-                    )
-                )
-        )
-
-        // Bottom gradient overlay
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxSize()
-                .graphicsLayer { alpha = barsAlpha }
-                .zIndex(1f)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.3f),
-                            Color.Black.copy(alpha = 0.6f)
-                        ),
-                        startY = 0f,
-                        endY = 300f
-                    )
-                )
-        )
 
         // Top bar content
         Box(

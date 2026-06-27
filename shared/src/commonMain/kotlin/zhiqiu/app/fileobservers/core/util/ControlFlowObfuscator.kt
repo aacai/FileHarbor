@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
 import java.io.StringWriter
+import java.io.Serializable
 
 data class ObfuscateConfig(
     val depth: ObfuscateDepth = ObfuscateDepth.MEDIUM,
@@ -76,7 +77,7 @@ data class ObfuscateResult(
     val keptMethods: Int = 0,
     val errors: List<String>,
     val debugInfo: ObfuscationDebugInfo? = null
-) : java.io.Serializable
+) : Serializable
 
 data class ObfuscationDebugInfo(
     val obfuscatedClasses: List<String> = emptyList(),
@@ -86,7 +87,7 @@ data class ObfuscationDebugInfo(
     val skippedMethods: List<MethodSkipInfo> = emptyList(),
     val obfuscatedMethods: List<MethodInfoDebug> = emptyList(),
     val keptMethods: List<MethodInfoDebug> = emptyList()
-) : java.io.Serializable
+) : Serializable
 
 data class ClassSkipReason(
     val className: String,
@@ -96,21 +97,21 @@ data class ClassSkipReason(
 data class RuleMatchInfo(
     val rule: String,
     val matchedClasses: List<String> = emptyList()
-) : java.io.Serializable
+) : Serializable
 
 /** 方法调试信息（Java 风格签名） */
 data class MethodInfoDebug(
     val className: String,
     val javaSignature: String,
     val reason: String = ""
-) : java.io.Serializable
+) : Serializable
 
 /** 被跳过的方法信息 */
 data class MethodSkipInfo(
     val className: String,
     val javaSignature: String,
     val reason: String
-) : java.io.Serializable
+) : Serializable
 
 private data class MethodInfo(
     val name: String,
@@ -1923,7 +1924,7 @@ object ProGuardRulesParser {
 -keep class **.R${'$'}* { *; }
 
 # Keep Serializable
--keepclassmembers class * implements java.io.Serializable {
+-keepclassmembers class * implements Serializable {
     static final long serialVersionUID;
     private static final java.io.ObjectStreamField[] serialPersistentFields;
     private void writeObject(java.io.ObjectOutputStream);

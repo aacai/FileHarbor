@@ -42,8 +42,11 @@ import java.io.File
 import zhiqiu.app.fileobservers.core.util.AppLogger
 
 fun main() {
-    // 仅让 Dialog 走独立窗口，避免被 KCEF 挡住；不要开 interop.blending（会全局离屏渲染，整 app 变卡）
+    // Dialog 走独立窗口，不被 KCEF WebView 挡住
     System.setProperty("compose.layers.type", "WINDOW")
+
+    // macOS 上独立窗口弹不出/被挡住，强制置顶处理
+    fixDialogWindowsOnMac()
 
     Runtime.getRuntime().addShutdownHook(Thread { AppLogger.flush() })
 
@@ -53,6 +56,23 @@ fun main() {
     }
 
     applicationMain()
+}
+
+private fun fixDialogWindowsOnMac() {
+    if (!System.getProperty("os.name").lowercase().contains("mac")) return
+
+    java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ event ->
+        if (event !is java.awt.event.WindowEvent) return@addAWTEventListener
+        if (event.id != java.awt.event.WindowEvent.WINDOW_OPENED) return@addAWTEventListener
+        val w = event.window
+        // 跳过主窗口（JFrame），只处理 Dialog/Popup 窗口
+        if (w is java.awt.Frame) return@addAWTEventListener
+
+        javax.swing.SwingUtilities.invokeLater {
+            w.isAlwaysOnTop = true
+            javax.swing.Timer(500) { w.isAlwaysOnTop = false }.start()
+        }
+    }, java.awt.AWTEvent.WINDOW_EVENT_MASK)
 }
 
 private fun applicationMain() = application {

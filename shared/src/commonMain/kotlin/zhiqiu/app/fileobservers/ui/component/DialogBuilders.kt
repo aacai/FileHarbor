@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,7 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 
 @Composable
@@ -196,17 +200,35 @@ internal fun AnimatedDialog(
     }
 
     if (isShowing) {
-        Dialog(onDismissRequest = onDismiss) {
-            AnimatedVisibility(
-                visible = animateVisible,
-                enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
-                ),
-                exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
-                modifier = Modifier.fillMaxWidth(0.92f)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Popup(
+                alignment = Alignment.Center,
+                onDismissRequest = onDismiss,
+                properties = PopupProperties(focusable = true)
             ) {
-                content()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedVisibility(
+                        visible = animateVisible,
+                        enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
+                        ),
+                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+                        modifier = Modifier.fillMaxWidth(0.60f)
+                    ) {
+                        content()
+                    }
+                }
             }
         }
 
