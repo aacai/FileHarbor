@@ -16,8 +16,11 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
+import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
@@ -25,6 +28,7 @@ import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.isImageFile
+import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
@@ -46,13 +50,34 @@ data class PanelState(
     val archivePreview: ArchivePreviewState? = null
 )
 
+data class DexMergeState(
+    val showDialog: Boolean = false,
+    val directory: String = "",
+    val isMerging: Boolean = false,
+    val result: String? = null
+)
+
+data class FtpMountDialogState(
+    val show: Boolean = false,
+    val initialHost: String = "",
+    val initialPort: Int = 21,
+    val initialUsername: String = "",
+    val initialPassword: String = "",
+    val initialPath: String = ""
+)
+
 @OptIn(FlowPreview::class)
-class FileManagerViewModel : ViewModel(), PanelContextProvider {
+class FileManagerViewModel(
+    private val ftpMountRepository: FtpMountRepository? = null
+) : ViewModel(), PanelContextProvider {
 
     companion object {
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
+        private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
     }
+
+    fun isFtpPath(path: String): Boolean = path.startsWith("ftp://") || path.startsWith("sftp://")
 
     private val _panels = MutableStateFlow(List(2) { PanelState() })
     val panels: StateFlow<List<PanelState>> = _panels.asStateFlow()
@@ -62,6 +87,10 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
 
     private val _activePanel = MutableStateFlow(PANEL_LEFT)
     val activePanel: StateFlow<Int> = _activePanel.asStateFlow()
+
+    val activePanelState by derivedStateOf {
+        _panels.value.getOrElse(_activePanel.value) { _panels.value.first() }
+    }
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -100,6 +129,12 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
 
     private val _openTextFileEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val openTextFileEvent: SharedFlow<String> = _openTextFileEvent.asSharedFlow()
+
+    private val _dexMergeState = MutableStateFlow(DexMergeState())
+    val dexMergeState: StateFlow<DexMergeState> = _dexMergeState.asStateFlow()
+
+    private val _ftpDialogState = MutableStateFlow(FtpMountDialogState())
+    val ftpDialogState: StateFlow<FtpMountDialogState> = _ftpDialogState.asStateFlow()
 
     private val _searchQueries = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
 
@@ -283,6 +318,49 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
 
     fun clearSnackbar() { _snackbarMessage.value = null }
 
+    // --- DEX merge ---
+    fun showDexMergeDialog(directory: String) {
+        _dexMergeState.value = DexMergeState(showDialog = true, directory = directory)
+    }
+
+    fun dismissDexMergeDialog() {
+        _dexMergeState.value = _dexMergeState.value.copy(showDialog = false)
+    }
+
+    fun startDexMerge() {
+        _dexMergeState.value = _dexMergeState.value.copy(isMerging = true)
+    }
+
+    fun finishDexMerge(result: String) {
+        _dexMergeState.value = DexMergeState(result = result)
+    }
+
+    fun clearDexMergeResult() {
+        _dexMergeState.value = DexMergeState()
+    }
+
+    // --- FTP mount dialog ---
+    fun showFtpMountDialog(
+        host: String = "",
+        port: Int = 21,
+        username: String = "",
+        password: String = "",
+        path: String = ""
+    ) {
+        _ftpDialogState.value = FtpMountDialogState(
+            show = true,
+            initialHost = host,
+            initialPort = port,
+            initialUsername = username,
+            initialPassword = password,
+            initialPath = path
+        )
+    }
+
+    fun dismissFtpMountDialog() {
+        _ftpDialogState.value = FtpMountDialogState()
+    }
+
     // --- Navigation ---
     fun loadInitialPath() {
         val sdcardPath = FileUtils.getExternalStoragePath()
@@ -312,12 +390,40 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
             archiveManager.navigateUpInArchive(panelIndex)
             return
         }
-        val parent = File(panel.path).parent
+        val path = panel.path
+        if (isFtpPath(path)) {
+            val parent = getFtpParentPath(path)
+            if (parent != null) {
+                navigateTo(panelIndex, parent)
+            }
+            return
+        }
+        val parent = File(path).parent
         if (parent != null) navigateTo(panelIndex, parent)
     }
 
     fun setActivePanel(panelIndex: Int) {
         _activePanel.value = panelIndex
+    }
+
+    /**
+     * 同步另一侧面板到当前 active 面板的目录
+     * 如果 active 面板在压缩包/APK 预览中，则同步到压缩包路径
+     */
+    fun syncOtherPanelToActive() {
+        val activeIdx = _activePanel.value
+        val otherIdx = if (activeIdx == PANEL_LEFT) PANEL_RIGHT else PANEL_LEFT
+        val activePanel = _panels.value[activeIdx]
+
+        val targetPath = if (activePanel.archivePreview != null) {
+            activePanel.archivePreview.archivePath
+        } else {
+            activePanel.path
+        }
+
+        if (targetPath.isNotBlank()) {
+            navigateTo(otherIdx, targetPath)
+        }
     }
 
     fun updateSearchQuery(panelIndex: Int, query: String) {
@@ -545,6 +651,12 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
             if (!silent) {
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }
             }
+
+            if (isFtpPath(path)) {
+                loadFtpFiles(panelIndex, path)
+                return@launch
+            }
+
             val result = runCatching {
                 val dir = File(path)
                 require(dir.exists() && dir.isDirectory) { "路径无效或不是目录" }
@@ -570,6 +682,56 @@ class FileManagerViewModel : ViewModel(), PanelContextProvider {
                 }
             )
         }
+    }
+
+    private suspend fun loadFtpFiles(panelIndex: Int, path: String) {
+        val match = FTP_PATH_PATTERN.find(path)
+        if (match == null) {
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("无效的 FTP 路径")) }
+            return
+        }
+
+        val mountId = match.groupValues[2].toLongOrNull()
+        if (mountId == null || ftpMountRepository == null) {
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("FTP 挂载不存在")) }
+            return
+        }
+
+        val mount = ftpMountRepository.getById(mountId)
+        if (mount == null) {
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("FTP 挂载不存在")) }
+            return
+        }
+
+        val remotePath = "/${match.groupValues[3]}".ifBlank { "/" }
+        val result = FtpClientManager.listFiles(mount, remotePath)
+
+        result.fold(
+            onSuccess = { files ->
+                AppLogger.logger.i(tag = "loadFiles") { "ftp success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
+                fileOpManager.cache[path] = files
+                val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                val config = _sortConfig.value
+                val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
+                val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+                updatePanel(panelIndex) { it.copy(fileListState = state) }
+            },
+            onFailure = { e ->
+                AppLogger.logger.e(tag = "loadFiles") { "ftp failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
+                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(e.message ?: "FTP 连接失败")) }
+            }
+        )
+    }
+
+    private fun getFtpParentPath(path: String): String? {
+        val match = FTP_PATH_PATTERN.find(path) ?: return null
+        val mountId = match.groupValues[2]
+        val remotePath = match.groupValues[3]
+
+        if (remotePath.isBlank()) return null
+
+        val parentPath = remotePath.substringBeforeLast('/', "")
+        return "ftp://$mountId/$parentPath"
     }
 
     private fun searchFiles(panelIndex: Int, query: String) {

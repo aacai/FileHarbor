@@ -58,7 +58,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +77,13 @@ import java.io.File
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.data.FtpMountRepository
+import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
@@ -100,6 +102,7 @@ import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
 import zhiqiu.app.fileobservers.ui.screen.settings.SettingsScreen
 import zhiqiu.app.fileobservers.ui.screen.translate.TranslateScreen
 import zhiqiu.app.fileobservers.ui.screen.ftp.FtpServerScreen
+import zhiqiu.app.fileobservers.ui.screen.ftp.AddFtpMountDialog
 import zhiqiu.app.fileobservers.ui.screen.qrscanner.QrScannerScreen
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
@@ -117,6 +120,7 @@ class FileListScreen : Screen {
         val settingsRepository = LocalSettingsRepository.current
         val navigator = LocalNavigator.currentOrThrow
         val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
+        val ftpMountRepository = remember { FtpMountRepository() }
 
         val commonNav = remember(navigator) {
             FileListNavCallbacks(
@@ -137,7 +141,8 @@ class FileListScreen : Screen {
         if (uiStyle == SettingsRepository.VALUE_UI_FINDER) {
             FinderScreenContent(
                 settingsRepository = settingsRepository,
-                navCallbacks = commonNav
+                navCallbacks = commonNav,
+                ftpMountRepository = ftpMountRepository
             )
         } else {
             FileListScreenContent(
@@ -152,7 +157,8 @@ class FileListScreen : Screen {
                 onOpenSoFile = commonNav.onOpenSoFile,
                 onOpenArscFile = commonNav.onOpenArscFile,
                 onControlFlowObfuscate = commonNav.onControlFlowObfuscate,
-                onOpenVideoFile = commonNav.onOpenVideoFile
+                onOpenVideoFile = commonNav.onOpenVideoFile,
+                ftpMountRepository = ftpMountRepository
             )
         }
     }
@@ -173,7 +179,8 @@ fun FileListScreenContent(
     onOpenArscFile: (String) -> Unit = {},
     onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit = { _, _ -> },
     onOpenVideoFile: (String) -> Unit = {},
-    viewModel: FileManagerViewModel = remember { FileManagerViewModel() }
+    ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
+    viewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) }
 ) {
     // Save and restore panel paths across navigation
     // Use file-based state manager because rememberSaveable doesn't work on Desktop
@@ -201,11 +208,17 @@ fun FileListScreenContent(
     val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
 
-    // DEX merge state (shared between dispatcher and APK features)
-    var showDexMergeDialog by remember { mutableStateOf(false) }
-    var dexMergeDirectory by remember { mutableStateOf("") }
-    var isMergingDex by remember { mutableStateOf(false) }
-    var dexMergeResult by remember { mutableStateOf<String?>(null) }
+    // DEX merge state (from ViewModel)
+    val dexMergeState by viewModel.dexMergeState.collectAsState()
+
+    // FTP mount state
+    val ftpMounts by ftpMountRepository.mounts.collectAsState()
+    val ftpDialogState by viewModel.ftpDialogState.collectAsState()
+
+    // Load FTP mounts on startup
+    LaunchedEffect(Unit) {
+        ftpMountRepository.load()
+    }
 
     // Create dispatchers for all panels
     val navigator = remember(onOpenTextFile, onOpenImageFile, onOpenDexViewer, onOpenSoFile, onOpenArscFile, onControlFlowObfuscate, onOpenVideoFile) {
@@ -217,8 +230,7 @@ fun FileListScreenContent(
             override fun openArscFile(path: String) = onOpenArscFile(path)
             override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
-                dexMergeDirectory = directory
-                showDexMergeDialog = true
+                viewModel.showDexMergeDialog(directory)
             }
             override fun openVideoFile(path: String) = onOpenVideoFile(path)
         }
@@ -286,13 +298,13 @@ fun FileListScreenContent(
     // DEX merge dialog (shared state)
     val dexMergeSuccessTemplate = stringResource(Res.string.dex_merge_success)
     val dexMergeFailedTemplate = stringResource(Res.string.dex_merge_failed)
-    if (showDexMergeDialog) {
+    if (dexMergeState.showDialog) {
         DexMergeDialog(
-            directoryPath = dexMergeDirectory,
-            onDismiss = { showDexMergeDialog = false },
+            directoryPath = dexMergeState.directory,
+            onDismiss = { viewModel.dismissDexMergeDialog() },
             onMerge = { selectedFiles, replaceSource, outputName ->
-                showDexMergeDialog = false
-                isMergingDex = true
+                viewModel.dismissDexMergeDialog()
+                viewModel.startDexMerge()
                 scope.launch {
                     val result = runCatching {
                         withContext(Dispatchers.IO) {
@@ -305,18 +317,18 @@ fun FileListScreenContent(
                             outputFile.absolutePath
                         }
                     }
-                    isMergingDex = false
-                    result.onSuccess {
-                        dexMergeResult = dexMergeSuccessTemplate.format(selectedFiles.size, it)
-                    }.onFailure {
-                        dexMergeResult = dexMergeFailedTemplate.format(it.message)
-                    }
+                    viewModel.finishDexMerge(
+                        result.fold(
+                            onSuccess = { dexMergeSuccessTemplate.format(selectedFiles.size, it) },
+                            onFailure = { dexMergeFailedTemplate.format(it.message) }
+                        )
+                    )
                 }
             }
         )
     }
 
-    if (isMergingDex) {
+    if (dexMergeState.isMerging) {
         AlertDialog(
             onDismissRequest = {},
             confirmButton = {},
@@ -330,11 +342,11 @@ fun FileListScreenContent(
         )
     }
 
-    dexMergeResult?.let { result ->
+    dexMergeState.result?.let { result ->
         AlertDialog(
-            onDismissRequest = { dexMergeResult = null },
+            onDismissRequest = { viewModel.clearDexMergeResult() },
             confirmButton = {
-                TextButton(onClick = { dexMergeResult = null }) {
+                TextButton(onClick = { viewModel.clearDexMergeResult() }) {
                     Text(stringResource(Res.string.confirm))
                 }
             },
@@ -345,11 +357,12 @@ fun FileListScreenContent(
     // Per-panel dispatcher dialogs
     val keyRepo = LocalKeystoreRepository.current
     panels.forEachIndexed { index, panelState ->
-        dispatchers[index].FileActionDialog(panelState = panelState)
+        FileActionDialogs(
+            dispatcher = dispatchers[index],
+            panelState = panelState,
+            onImportKeystore = { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } }
+        )
     }
-    dispatchers.forEach { it.DexActionDialog() }
-    dispatchers.forEach { it.RegularFileActionDialog() }
-    dispatchers.forEach { it.JksPk8Dialogs { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } } }
 
     // Restore saved state on first launch
     LaunchedEffect(Unit) {
@@ -400,10 +413,12 @@ fun FileListScreenContent(
         }
     }
 
-    // Save panel state when it changes
+    // Save panel state when it changes (skip FTP paths, they should not be remembered)
     LaunchedEffect(panels.map { it.path }) {
         val state = panels.mapIndexed { index, panel ->
             val preview = panel.archivePreview
+            // Skip FTP paths - they should not persist across restarts
+            if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
             if (preview != null) {
                 "$index|${panel.path}|${preview.archivePath}|${preview.innerPath}|${preview.originPath}|${preview.tempExtractDir}"
             } else if (panel.path.isNotBlank()) {
@@ -491,8 +506,7 @@ fun FileListScreenContent(
             onDexMerge = {
                 viewModel.clearApkFeatures()
                 viewModel.extractAllDexFromArchive(activePanel) { dir, _ ->
-                    dexMergeDirectory = dir
-                    showDexMergeDialog = true
+                    viewModel.showDexMergeDialog(dir)
                 }
             },
             onControlFlowObfuscate = {
@@ -617,6 +631,23 @@ fun FileListScreenContent(
         )
     }
 
+    if (ftpDialogState.show) {
+        AddFtpMountDialog(
+            initialHost = ftpDialogState.initialHost,
+            initialPort = ftpDialogState.initialPort,
+            initialUsername = ftpDialogState.initialUsername,
+            initialPassword = ftpDialogState.initialPassword,
+            initialPath = ftpDialogState.initialPath,
+            onConfirm = { entity ->
+                scope.launch {
+                    ftpMountRepository.add(entity)
+                    viewModel.dismissFtpMountDialog()
+                }
+            },
+            onDismiss = { viewModel.dismissFtpMountDialog() }
+        )
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -647,6 +678,22 @@ fun FileListScreenContent(
                     onFtpServerClick = {
                         scope.launch { drawerState.close() }
                         onNavigateToFtpServer()
+                    },
+                    ftpMounts = ftpMounts,
+                    onAddFtpClick = {
+                        viewModel.showFtpMountDialog()
+                    },
+                    onFtpMountClick = { mount ->
+                        scope.launch {
+                            drawerState.close()
+                            val ftpPath = "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
+                            viewModel.navigateTo(activePanel, ftpPath)
+                        }
+                    },
+                    onFtpMountRemove = { mount ->
+                        scope.launch {
+                            ftpMountRepository.remove(mount.id)
+                        }
                     }
                 )
             }
@@ -666,7 +713,15 @@ fun FileListScreenContent(
                 )
             },
             bottomBar = {
-                FileListBottomBar()
+                val selectedCount = activePanelState.selectedFiles.size
+                FileListBottomBar(
+                    selectedCount = selectedCount,
+                    onSync = { viewModel.syncOtherPanelToActive() },
+                    onCopy = { dispatchers[activePanel].onBatchCopy() },
+                    onMove = { dispatchers[activePanel].onBatchMove() },
+                    onRename = { /* TODO: Show rename dialog */ },
+                    onDelete = { dispatchers[activePanel].onBatchDelete() }
+                )
             }
         ) { innerPadding ->
             LaunchedEffect(focusRequester) {
@@ -687,8 +742,13 @@ fun FileListScreenContent(
 
                         when (keyEvent.key) {
                             Key.Backspace -> {
-                                AppLogger.logger.d(tag = "FileListScreen") { "Backspace -> navigateUp" }
-                                viewModel.navigateUp(activePanel)
+                                if (activePanelState.selectedFiles.isNotEmpty()) {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Backspace -> clearSelection" }
+                                    viewModel.clearSelection(activePanel)
+                                } else {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Backspace -> navigateUp" }
+                                    viewModel.navigateUp(activePanel)
+                                }
                                 true
                             }
                             Key.Delete -> {
@@ -702,8 +762,13 @@ fun FileListScreenContent(
                                 true
                             }
                             Key.Escape -> {
-                                AppLogger.logger.d(tag = "FileListScreen") { "Escape -> navigateUp" }
-                                viewModel.navigateUp(activePanel)
+                                if (activePanelState.selectedFiles.isNotEmpty()) {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Escape -> clearSelection" }
+                                    viewModel.clearSelection(activePanel)
+                                } else {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Escape -> navigateUp" }
+                                    viewModel.navigateUp(activePanel)
+                                }
                                 true
                             }
                             else -> {
@@ -720,7 +785,7 @@ fun FileListScreenContent(
             ) {
                 val activePanelState = panels[activePanel]
                 val canNavigateUp = activePanelState.archivePreview != null
-                        || File(activePanelState.path).parent != null
+                        || hasParentPath(activePanelState.path)
                 val panelWidth = maxWidth / 2
                 Row(
                     modifier = Modifier
@@ -749,4 +814,11 @@ fun FileListScreenContent(
             }
         }
     }
+}
+
+private fun hasParentPath(path: String): Boolean {
+    if (FtpPathUtils.isFtpPath(path)) {
+        return FtpPathUtils.getParentPath(path) != null
+    }
+    return File(path).parent != null
 }

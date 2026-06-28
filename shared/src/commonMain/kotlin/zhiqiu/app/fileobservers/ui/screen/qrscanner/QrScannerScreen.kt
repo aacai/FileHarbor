@@ -36,6 +36,40 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import java.net.URI
+
+data class FtpUrlParams(
+    val host: String = "",
+    val port: Int = 21,
+    val username: String = "",
+    val password: String = "",
+    val path: String = "",
+    val protocol: String = "ftp"
+)
+
+fun parseFtpUrl(url: String): FtpUrlParams {
+    return try {
+        val uri = URI(url)
+        val protocol = uri.scheme ?: "ftp"
+        val host = uri.host ?: ""
+        val port = if (uri.port > 0) uri.port else if (protocol == "sftp") 22 else 21
+        val userInfo = uri.userInfo
+        val username = userInfo?.substringBefore(':') ?: ""
+        val password = userInfo?.substringAfter(':') ?: ""
+        val path = uri.path?.trimStart('/') ?: ""
+
+        FtpUrlParams(
+            host = host,
+            port = port,
+            username = username,
+            password = password,
+            path = path,
+            protocol = protocol
+        )
+    } catch (_: Exception) {
+        FtpUrlParams()
+    }
+}
 
 class QrScannerScreen : Screen {
 
@@ -48,9 +82,8 @@ class QrScannerScreen : Screen {
             onBack = { navigator.pop() },
             onUrlScanned = { url ->
                 navigator.pop()
-                if (url.startsWith("ftp://")) {
-                    // FTP URL - navigate to FTP server
-                    // The caller will handle this
+                if (url.startsWith("ftp://") || url.startsWith("sftp://")) {
+                    // FTP/SFTP URL - the caller will handle opening the add dialog
                 } else {
                     // HTTP/HTTPS or other URL - open in system browser
                     uriHandler.openUri(url)
@@ -69,7 +102,7 @@ fun QrScannerScreenContent(
     var inputUrl by remember { mutableStateOf("") }
     val uriHandler = LocalUriHandler.current
 
-    val isFtpUrl = inputUrl.startsWith("ftp://")
+    val isFtpUrl = inputUrl.startsWith("ftp://") || inputUrl.startsWith("sftp://")
     val isHttpUrl = inputUrl.startsWith("http://") || inputUrl.startsWith("https://")
     val isValidUrl = inputUrl.isNotBlank() && (isFtpUrl || isHttpUrl)
 
@@ -120,11 +153,7 @@ fun QrScannerScreenContent(
             Button(
                 onClick = {
                     if (isValidUrl) {
-                        if (isFtpUrl) {
-                            onUrlScanned(inputUrl)
-                        } else {
-                            uriHandler.openUri(inputUrl)
-                        }
+                        onUrlScanned(inputUrl)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),

@@ -71,7 +71,8 @@ private const val STATUS_BAR_HEIGHT = 24
 internal fun FinderScreenContent(
     settingsRepository: SettingsRepository,
     navCallbacks: FileListNavCallbacks,
-    fileManagerViewModel: FileManagerViewModel = remember { FileManagerViewModel() },
+    ftpMountRepository: zhiqiu.app.fileobservers.data.FtpMountRepository? = null,
+    fileManagerViewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) },
     finderViewModel: FinderViewModel = remember { FinderViewModel() }
 ) {
     val panels by fileManagerViewModel.panels.collectAsState()

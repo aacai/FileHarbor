@@ -10,11 +10,17 @@ import fileobserverskm.shared.generated.resources.translate_title
 import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LightMode
@@ -34,7 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppDrawer(
     settingsRepository: SettingsRepository,
@@ -43,6 +51,10 @@ fun AppDrawer(
     onSettingsClick: () -> Unit,
     onTranslateClick: () -> Unit,
     onFtpServerClick: () -> Unit,
+    ftpMounts: List<FtpMountEntity> = emptyList(),
+    onAddFtpClick: () -> Unit = {},
+    onFtpMountClick: (FtpMountEntity) -> Unit = {},
+    onFtpMountRemove: (FtpMountEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
@@ -103,5 +115,65 @@ fun AppDrawer(
             onClick = onSettingsClick,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
+
+        // FTP Mounts Section
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "FTP 挂载",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onAddFtpClick) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = "添加 FTP 挂载",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        if (ftpMounts.isEmpty()) {
+            Text(
+                text = "暂无挂载，点击 + 添加",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+            )
+        } else {
+            ftpMounts.forEach { mount ->
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.Cloud, contentDescription = null) },
+                    label = {
+                        Column {
+                            Text(
+                                text = mount.displayName,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "${mount.protocol.uppercase()} · ${mount.host}:${mount.port}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    selected = false,
+                    onClick = { onFtpMountClick(mount) },
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .combinedClickable(
+                            onClick = { onFtpMountClick(mount) },
+                            onLongClick = { onFtpMountRemove(mount) }
+                        )
+                )
+            }
+        }
     }
 }

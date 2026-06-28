@@ -32,6 +32,10 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.qr_scan_permission_required
+import fileobserverskm.shared.generated.resources.qr_scan_point_camera
+import org.jetbrains.compose.resources.stringResource
 import java.util.concurrent.Executors
 
 @Composable
@@ -132,13 +136,15 @@ actual fun CameraPreview(
                 modifier = Modifier.fillMaxSize()
             )
 
+            QrScanOverlay(modifier = Modifier.fillMaxSize())
+
             Text(
-                text = "Point camera at QR code",
+                text = stringResource(Res.string.qr_scan_point_camera),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp)
+                    .align(Alignment.TopCenter)
+                    .padding(top = 32.dp)
             )
         }
     } else {
@@ -147,7 +153,7 @@ actual fun CameraPreview(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Camera permission is required to scan QR codes",
+                text = stringResource(Res.string.qr_scan_permission_required),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

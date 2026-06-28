@@ -5,10 +5,11 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 
-@Database(entities = [SettingsEntity::class], version = 1, exportSchema = false)
+@Database(entities = [SettingsEntity::class, FtpMountEntity::class], version = 2, exportSchema = false)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
+    abstract fun ftpMountDao(): FtpMountDao
 }
 
 @Suppress("KotlinNoActualForExpect")

@@ -37,6 +37,9 @@ jcodec = "0.2.5"
 kermit = "2.0.4"
 compose-webview = "2.0.3"
 minaFtpd = "1.2.1"
+commonsNet = "3.11.1"
+sshdCore = "2.12.1"
+sshdSftp = "2.12.1"
 zxing = "3.5.3"
 cameraX = "1.4.1"
 cameraxScanner = "1.4.1"
@@ -84,6 +87,9 @@ jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
 compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
 compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
 minaFtpd = { module = "org.apache.ftpserver:ftpserver-core", version.ref = "minaFtpd" }
+commonsNet = { module = "commons-net:commons-net", version.ref = "commonsNet" }
+sshdCore = { module = "org.apache.sshd:sshd-core", version.ref = "sshdCore" }
+sshdSftp = { module = "org.apache.sshd:sshd-sftp", version.ref = "sshdSftp" }
 zxingCore = { module = "com.google.zxing:core", version.ref = "zxing" }
 cameraXCore = { module = "androidx.camera:camera-core", version.ref = "cameraX" }
 cameraXCamera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }

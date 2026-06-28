@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import java.io.File
@@ -82,8 +83,7 @@ internal fun FilePanel(
                 fileInfo = FileInfo(
                     name = "..",
                     path = panelState.archivePreview?.archivePath
-                        ?: File(panelState.path).parent
-                        ?: panelState.path,
+                        ?: computeParentPath(panelState.path),
                     size = 0L,
                     lastModified = 0L,
                     isDirectory = true,
@@ -174,4 +174,11 @@ internal fun FilePanel(
             }
         }
     }
+}
+
+private fun computeParentPath(path: String): String {
+    if (FtpPathUtils.isFtpPath(path)) {
+        return FtpPathUtils.getParentPath(path) ?: path
+    }
+    return File(path).parent ?: path
 }

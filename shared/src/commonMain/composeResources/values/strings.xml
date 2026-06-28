@@ -363,4 +363,7 @@
     <string name="ftp_select_dir">Select Directory</string>
     <string name="ftp_server_error">Server error: %1$s</string>
     <string name="ftp_scan_to_connect">Scan to connect</string>
+    <string name="qr_scan_hint">Place the QR code within the frame to scan automatically</string>
+    <string name="qr_scan_permission_required">Camera permission is required to scan QR codes</string>
+    <string name="qr_scan_point_camera">Point camera at QR code</string>
 </resources>

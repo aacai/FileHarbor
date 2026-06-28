@@ -357,4 +357,7 @@
     <string name="ftp_select_dir">选择目录</string>
     <string name="ftp_server_error">服务器错误：%1$s</string>
     <string name="ftp_scan_to_connect">扫描二维码连接</string>
+    <string name="qr_scan_hint">将二维码放入框内，即可自动扫描</string>
+    <string name="qr_scan_permission_required">需要相机权限才能扫描二维码</string>
+    <string name="qr_scan_point_camera">将相机对准二维码</string>
 </resources>
