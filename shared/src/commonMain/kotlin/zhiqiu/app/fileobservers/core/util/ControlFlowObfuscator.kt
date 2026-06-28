@@ -119,6 +119,17 @@ private data class MethodInfo(
     val accessFlags: Int
 )
 
+private data class MethodTransformResult(
+    val text: String,
+    val applied: Boolean,
+    val reason: String
+)
+
+private data class ScratchAllocation(
+    val register: Int,
+    val registerCount: Int
+)
+
 enum class MatchResult {
     OBFUSCATE,
     KEPT_BY_RULE,
@@ -553,10 +564,17 @@ object ControlFlowObfuscator {
                     } else {
                         runCatching {
                             val transformed = transformMethodBlock(methodBlock, config)
-                            result.append(transformed)
-                            obfuscatedCount++
-                            if (config.debugMode) {
-                                obfuscatedMethodsDebug.add(MethodInfoDebug(classDotName, javaSig))
+                            result.append(transformed.text)
+                            if (transformed.applied) {
+                                obfuscatedCount++
+                                if (config.debugMode) {
+                                    obfuscatedMethodsDebug.add(MethodInfoDebug(classDotName, javaSig, transformed.reason))
+                                }
+                            } else {
+                                skippedCount++
+                                if (config.debugMode) {
+                                    skippedMethodsDebug.add(MethodSkipInfo(classDotName, javaSig, transformed.reason))
+                                }
                             }
                         }.onFailure {
                             errorList.add("$methodName: ${it.message}")
@@ -579,7 +597,7 @@ object ControlFlowObfuscator {
         return result.toString()
     }
 
-    private fun transformMethodBlock(methodLines: List<String>, config: ObfuscateConfig): String {
+    private fun transformMethodBlock(methodLines: List<String>, config: ObfuscateConfig): MethodTransformResult {
         val methodHeader = methodLines.first()
         val methodFooter = methodLines.last()
         val body = methodLines.subList(1, methodLines.size - 1)
@@ -587,17 +605,20 @@ object ControlFlowObfuscator {
         val registersIdx = body.indexOfFirst {
             it.trim().startsWith(".registers") || it.trim().startsWith(".locals")
         }
-        if (registersIdx < 0) return methodLines.joinToString("\n") + "\n"
+        if (registersIdx < 0) {
+            return MethodTransformResult(methodLines.joinToString("\n") + "\n", false, "缺少寄存器声明")
+        }
 
         val beforeCode = body.subList(0, registersIdx)
         val registersLine = body[registersIdx]
         val codeSection = body.subList(registersIdx + 1, body.size)
 
-        val hasInstructions = codeSection.any {
-            val t = it.trim()
-            t.isNotEmpty() && !t.startsWith(".") && !t.startsWith(":")
+        val hasInstructions = codeSection
+            .drop(findFirstCodeLineIndex(codeSection))
+            .any { isExecutableInstruction(stripComment(it)) }
+        if (!hasInstructions) {
+            return MethodTransformResult(methodLines.joinToString("\n") + "\n", false, "无可混淆指令")
         }
-        if (!hasInstructions) return methodLines.joinToString("\n") + "\n"
 
         val originalRegCount = parseRegisterCount(registersLine)
         val isStatic = methodHeader.contains(" static ")
@@ -608,15 +629,34 @@ object ControlFlowObfuscator {
         } else {
             originalRegCount
         }
+        val localRegCount = (totalRegCount - paramRegCount).coerceAtLeast(0)
+        val normalizedCodeSection = rewriteParameterVRegistersToPRegisters(codeSection, localRegCount, paramRegCount)
+        val scratch = findAvailableLowScratchRegister(
+            normalizedCodeSection,
+            localRegCount,
+            paramRegCount,
+            totalRegCount
+        )
+        val workingRegCount = scratch?.registerCount ?: totalRegCount
+        val branchSafeScratch = scratch?.register?.takeIf { isLowBranchRegister(it) }
 
-        val (obfuscatedCode, newRegCount) = obfuscateCodeSection(codeSection, config, totalRegCount)
+        val (obfuscatedCode, newRegCount) = obfuscateCodeSection(
+            normalizedCodeSection,
+            config,
+            workingRegCount,
+            branchSafeScratch
+        )
+        val originalCode = normalizedCodeSection.joinToString("\n") + "\n"
+        if (newRegCount == workingRegCount && obfuscatedCode == originalCode) {
+            return MethodTransformResult(
+                methodLines.joinToString("\n") + "\n",
+                false,
+                "包含 try/catch、monitor、move-exception 或寄存器上限等不安全结构"
+            )
+        }
 
         val updatedRegistersLine = if (newRegCount > 0 && newRegCount != totalRegCount) {
-            if (registersLine.trim().startsWith(".locals")) {
-                "    .locals ${newRegCount - paramRegCount}"
-            } else {
-                "    .registers $newRegCount"
-            }
+            "    .registers $newRegCount"
         } else {
             registersLine
         }
@@ -627,7 +667,7 @@ object ControlFlowObfuscator {
         sb.appendLine(updatedRegistersLine)
         sb.append(obfuscatedCode)
         sb.appendLine(methodFooter)
-        return sb.toString()
+        return MethodTransformResult(sb.toString(), true, "${config.depth.name.lowercase()} 控制流混淆")
     }
 
     /**
@@ -642,7 +682,9 @@ object ControlFlowObfuscator {
 
     private fun countParamsFromDescriptor(descriptor: String): Int {
         var count = 0
-        var i = 1
+        val start = descriptor.indexOf('(')
+        if (start < 0) return 0
+        var i = start + 1
         while (i < descriptor.length && descriptor[i] != ')') {
             when (descriptor[i]) {
                 'L' -> { while (i < descriptor.length && descriptor[i] != ';') i++; count++ }
@@ -665,10 +707,12 @@ object ControlFlowObfuscator {
      */
     private fun countParamRegisters(descriptor: String): Int {
         var count = 0
-        var i = 1 // skip '('
+        val start = descriptor.indexOf('(')
+        if (start < 0) return 0
+        var i = start + 1
         while (i < descriptor.length && descriptor[i] != ')') {
             when (descriptor[i]) {
-                'J', 'D' -> { count += 2; i++ }  // 宽类型占 2 个寄存器
+                'J', 'D' -> { count += 2; i++ }
                 'L' -> { while (i < descriptor.length && descriptor[i] != ';') i++; count++; i++ }
                 '[' -> {
                     while (i < descriptor.length && descriptor[i] == '[') i++
@@ -715,433 +759,606 @@ object ControlFlowObfuscator {
         }
     }
 
+    private fun rewriteParameterVRegistersToPRegisters(
+        codeSection: List<String>,
+        localRegCount: Int,
+        paramRegCount: Int
+    ): List<String> {
+        if (paramRegCount <= 0) return codeSection
+        val registerRegex = Regex("""\bv(\d+)\b""")
+        return codeSection.map { line ->
+            if (line.contains('"')) return@map line
+            registerRegex.replace(line) { match ->
+                val reg = match.groupValues[1].toIntOrNull() ?: return@replace match.value
+                if (reg in localRegCount until localRegCount + paramRegCount) {
+                    "p${reg - localRegCount}"
+                } else {
+                    match.value
+                }
+            }
+        }
+    }
+
+    /**
+     * if-* / packed-switch 只能使用 v0-v15。
+     */
+    private fun isLowBranchRegister(reg: Int): Boolean = reg in 0..15
+
+    private fun findAvailableLowScratchRegister(
+        codeSection: List<String>,
+        localRegCount: Int,
+        paramRegCount: Int,
+        totalRegCount: Int
+    ): ScratchAllocation? {
+        if (localRegCount < 0) return null
+        val usedRegisters = collectUsedRegisters(codeSection, localRegCount, paramRegCount)
+        for (reg in 0 until minOf(localRegCount, 16)) {
+            if (reg !in usedRegisters && isLowBranchRegister(reg)) {
+                return ScratchAllocation(reg, totalRegCount)
+            }
+        }
+        // 仅在新增槽位仍落在 v0-v15 时扩展 .registers
+        if (localRegCount < 16 && totalRegCount < 255) {
+            val newReg = localRegCount
+            if (newReg !in usedRegisters && isLowBranchRegister(newReg)) {
+                return ScratchAllocation(newReg, totalRegCount + 1)
+            }
+        }
+        return null
+    }
+
+    private fun collectUsedRegisters(
+        lines: List<String>,
+        localRegCount: Int,
+        paramRegCount: Int
+    ): Set<Int> {
+        val result = collectUsedVRegisters(lines).toMutableSet()
+        val paramRegisterRegex = Regex("""\bp(\d+)\b""")
+        for (line in lines) {
+            for (segment in splitOutsideQuotedStrings(line)) {
+                paramRegisterRegex.findAll(segment).forEach { match ->
+                    val paramIndex = match.groupValues[1].toIntOrNull() ?: return@forEach
+                    result.add(localRegCount + paramIndex)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun collectUsedVRegisters(lines: List<String>): Set<Int> {
+        val result = mutableSetOf<Int>()
+        val registerRegex = Regex("""\bv(\d+)\b""")
+        for (line in lines) {
+            for (segment in splitOutsideQuotedStrings(line)) {
+                registerRegex.findAll(segment).forEach { match ->
+                    match.groupValues[1].toIntOrNull()?.let { result.add(it) }
+                }
+            }
+        }
+        return result
+    }
+
+    private fun splitOutsideQuotedStrings(line: String): List<String> {
+        val segments = mutableListOf<String>()
+        val current = StringBuilder()
+        var inString = false
+        var escaped = false
+        for (ch in line) {
+            when {
+                inString -> {
+                    escaped = ch == '\\' && !escaped
+                    if (ch == '"' && !escaped) inString = false
+                    if (ch != '\\') escaped = false
+                }
+                ch == '"' -> {
+                    segments.add(current.toString())
+                    current.clear()
+                    inString = true
+                }
+                else -> current.append(ch)
+            }
+        }
+        if (current.isNotEmpty()) segments.add(current.toString())
+        return segments
+    }
+
     // ============================================================
     // 控制流混淆核心入口
     // ============================================================
 
-    private fun obfuscateCodeSection(
-        codeSection: List<String>,
-        config: ObfuscateConfig,
-        registerCount: Int
-    ): Pair<String, Int> {
-        val hasTryCatch = codeSection.any { it.trim().startsWith(":try_") || it.trim().startsWith(".catch") }
-        val hasSwitchData = codeSection.any {
-            val t = it.trim()
-            t.startsWith(".packed-switch") || t.startsWith(".sparse-switch") ||
-                t.startsWith(".array-data") || t == ".end array-data"
-        }
-
-        return when {
-            config.depth == ObfuscateDepth.HEAVY && !hasTryCatch && !hasSwitchData && registerCount <= 15 ->
-                obfuscateHeavy(codeSection, registerCount)
-            config.depth == ObfuscateDepth.HEAVY && registerCount <= 15 ->
-                obfuscateMedium(codeSection, registerCount)
-            config.depth == ObfuscateDepth.HEAVY ->
-                obfuscateLight(codeSection, registerCount)
-            config.depth == ObfuscateDepth.MEDIUM && !hasTryCatch && registerCount <= 15 ->
-                obfuscateMedium(codeSection, registerCount)
-            config.depth == ObfuscateDepth.MEDIUM ->
-                obfuscateLight(codeSection, registerCount)
-            else ->
-                obfuscateLight(codeSection, registerCount)
-        }
-    }
-
-    // ============================================================
-    // HEAVY: 控制流扁平化 (Control Flow Flattening)
-    // 使用减法链 (subtraction chain) 实现状态机分派，仅需 1 个额外寄存器
-    // 避免 resultReg 类型冲突：Dalvik 验证器不允许同一寄存器同时用作 int 和 object/wide
-    // 参考：BlackObfuscator 的 ControlFlowFlattening 实现模式
-    // ============================================================
-
-    private fun obfuscateHeavy(
-        codeSection: List<String>,
-        registerCount: Int
-    ): Pair<String, Int> {
-        val blocks = splitIntoBlocks(codeSection)
-        if (blocks.size < 2) {
-            return obfuscateMedium(codeSection, registerCount)
-        }
-
-        val stateReg = registerCount
-        if (registerCount + 1 > 16) {
-            return obfuscateMedium(codeSection, registerCount)
-        }
-        val newRegCount = registerCount + 1
-        val dispatcherLabel = "obf_disp"
-
-        val sb = StringBuilder()
-
-        val stateToBlock = mutableMapOf<Int, String>()
-        for (i in blocks.indices) {
-            stateToBlock[i] = "obf_blk_${i}"
-        }
-        val sortedStates = stateToBlock.keys.sorted()
-
-        // === 入口：初始化状态并跳转到分发器 ===
-        sb.appendLine("    const/16 v$stateReg, 0x0")
-        sb.appendLine("    goto :${dispatcherLabel}")
-
-        // === 减法链分发器：依次递减 stateReg 并与 0 比较 ===
-        // 不引入额外比较寄存器，避免类型冲突
-        sb.appendLine("    :${dispatcherLabel}")
-        for ((idx, state) in sortedStates.withIndex()) {
-            if (idx == 0) {
-                sb.appendLine("    if-eqz v$stateReg, :${stateToBlock[state]}")
-            } else {
-                sb.appendLine("    add-int/lit8 v$stateReg, v$stateReg, -0x1")
-                sb.appendLine("    if-eqz v$stateReg, :${stateToBlock[state]}")
-            }
-        }
-        // fallback: 不应该到达这里，跳回第一个块
-        sb.appendLine("    goto :${stateToBlock[0]!!}")
-
-        // === 逐块转换 ===
-        for (i in blocks.indices) {
-            sb.appendLine("    :obf_blk_${i}")
-            sb.append(transformBlockHeavy(blocks[i], stateReg, i, dispatcherLabel, blocks, stateToBlock))
-        }
-
-        return sb.toString() to newRegCount
+    private data class SmaliMethodModel(
+        val prefix: List<String>,
+        val codeLines: List<String>,
+        val payloadLines: List<String>,
+        val payloadLabels: Set<String>,
+        val hasTryCatch: Boolean,
+        val hasMoveException: Boolean,
+        val hasMonitor: Boolean,
+        val hasSwitchInstruction: Boolean,
+        val hasPayload: Boolean
+    ) {
+        val canRewriteBlocks: Boolean
+            get() = !hasTryCatch && !hasMoveException && !hasMonitor && codeLines.isNotEmpty()
     }
 
     private data class SmaliBlock(
-        val label: String?,
-        val instructions: List<String>
+        val id: Int,
+        val originalIndex: Int,
+        val lines: List<String>,
+        val primaryLabel: String,
+        val fallthroughId: Int?
     )
 
-    private fun splitIntoBlocks(codeSection: List<String>): List<SmaliBlock> {
-        val blocks = mutableListOf<SmaliBlock>()
-        val currentLines = mutableListOf<String>()
-        var currentLabel: String? = null
+    private data class ParsedBranch(
+        val op: String,
+        val operands: String,
+        val targetLabel: String
+    )
 
-        for (line in codeSection) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith(":") && !trimmed.contains(" ") &&
-                !trimmed.startsWith(":try_") && !trimmed.startsWith(":catch_")) {
-                if (currentLines.isNotEmpty() || currentLabel != null) {
-                    blocks.add(SmaliBlock(currentLabel, currentLines.toList()))
+    private enum class TerminatorKind {
+        NONE,
+        CONDITIONAL,
+        GOTO,
+        RETURN_OR_THROW,
+        SWITCH
+    }
+
+    private fun obfuscateCodeSection(
+        codeSection: List<String>,
+        config: ObfuscateConfig,
+        registerCount: Int,
+        scratchReg: Int?
+    ): Pair<String, Int> {
+        val model = buildMethodModel(codeSection)
+        if (!model.canRewriteBlocks) {
+            return codeSection.joinToString("\n") + "\n" to registerCount
+        }
+
+        return when (config.depth) {
+            ObfuscateDepth.HEAVY -> {
+                obfuscateHeavy(model, registerCount, scratchReg)
+                    ?: obfuscateMedium(model, registerCount, scratchReg)
+                    ?: obfuscateLight(model, registerCount, scratchReg)
+            }
+            ObfuscateDepth.MEDIUM -> {
+                obfuscateMedium(model, registerCount, scratchReg)
+                    ?: obfuscateLight(model, registerCount, scratchReg)
+            }
+            ObfuscateDepth.LIGHT -> obfuscateLight(model, registerCount, scratchReg)
+        }
+    }
+
+    private fun buildMethodModel(codeSection: List<String>): SmaliMethodModel {
+        val prefixEnd = findFirstCodeLineIndex(codeSection)
+
+        val prefix = codeSection.take(prefixEnd)
+        val rest = codeSection.drop(prefixEnd)
+        val payloadRanges = findPayloadRanges(rest)
+        val payloadIndexes = payloadRanges.flatMap { it.first..it.last }.toSet()
+        val payloadLines = rest.filterIndexed { index, _ -> index in payloadIndexes }
+        val codeLines = rest.filterIndexed { index, _ -> index !in payloadIndexes }
+        val payloadLabels = payloadRanges.mapNotNull { range ->
+            rest.getOrNull(range.first)?.trim()?.takeIf { isLabel(it) }?.removePrefix(":")
+        }.toSet()
+
+        return SmaliMethodModel(
+            prefix = prefix,
+            codeLines = codeLines,
+            payloadLines = payloadLines,
+            payloadLabels = payloadLabels,
+            hasTryCatch = codeSection.any { line ->
+                val trimmed = line.trim()
+                trimmed.startsWith(":try_") || trimmed.startsWith(":catch_") ||
+                    trimmed.startsWith(".catch")
+            },
+            hasMoveException = codeSection.any { stripComment(it).startsWith("move-exception") },
+            hasMonitor = codeSection.any { line ->
+                val stripped = stripComment(line)
+                stripped.startsWith("monitor-enter") || stripped.startsWith("monitor-exit")
+            },
+            hasSwitchInstruction = codeLines.any { line ->
+                val stripped = stripComment(line)
+                stripped.startsWith("packed-switch") || stripped.startsWith("sparse-switch")
+            },
+            hasPayload = payloadLines.isNotEmpty()
+        )
+    }
+
+    private fun findFirstCodeLineIndex(lines: List<String>): Int {
+        var annotationDepth = 0
+        for (i in lines.indices) {
+            val trimmed = stripComment(lines[i])
+            when {
+                trimmed.startsWith(".annotation") || trimmed.startsWith(".subannotation") -> {
+                    annotationDepth++
+                    continue
                 }
-                currentLabel = trimmed.removePrefix(":")
-                currentLines.clear()
-                currentLines.add(line)
-            } else {
-                currentLines.add(line)
+                trimmed.startsWith(".end annotation") || trimmed.startsWith(".end subannotation") -> {
+                    if (annotationDepth > 0) annotationDepth--
+                    continue
+                }
+                annotationDepth > 0 -> continue
+                isLabel(trimmed) || isExecutableInstruction(trimmed) -> return i
             }
         }
-        if (currentLines.isNotEmpty() || currentLabel != null) {
-            blocks.add(SmaliBlock(currentLabel, currentLines.toList()))
+        return lines.size
+    }
+
+    private fun findPayloadRanges(lines: List<String>): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var i = 0
+        while (i < lines.size) {
+            val trimmed = lines[i].trim()
+            if (isLabel(trimmed) && i + 1 < lines.size && isPayloadStart(lines[i + 1].trim())) {
+                var end = i + 1
+                while (end < lines.size && !isPayloadEnd(lines[end].trim())) {
+                    end++
+                }
+                if (end < lines.size) {
+                    ranges.add(i..end)
+                    i = end + 1
+                    continue
+                }
+            }
+            i++
         }
+        return ranges
+    }
+
+    private fun buildBasicBlocks(model: SmaliMethodModel): List<SmaliBlock> {
+        val lines = model.codeLines
+        if (lines.isEmpty()) return emptyList()
+
+        val leaders = linkedSetOf(0)
+        for (i in lines.indices) {
+            val stripped = stripComment(lines[i])
+            if (isLabel(stripped)) {
+                leaders.add(i)
+            }
+            if (terminatorKind(stripped) != TerminatorKind.NONE && i + 1 < lines.size) {
+                leaders.add(i + 1)
+            }
+        }
+
+        val sortedLeaders = leaders.sorted()
+        val rawBlocks = sortedLeaders.mapIndexed { index, start ->
+            val endExclusive = sortedLeaders.getOrNull(index + 1) ?: lines.size
+            lines.subList(start, endExclusive)
+        }.filter { blockLines ->
+            blockLines.any { line ->
+                val stripped = stripComment(line)
+                stripped.isNotEmpty() && !stripped.startsWith(".")
+            }
+        }
+
+        val blocks = mutableListOf<SmaliBlock>()
+        for ((index, rawBlock) in rawBlocks.withIndex()) {
+            val syntheticLabel = "obf_blk_${opaquePredicateCounter}_${index}"
+            val existingLabel = rawBlock.firstOrNull { isLabel(it.trim()) }
+                ?.trim()
+                ?.removePrefix(":")
+            val primaryLabel = existingLabel ?: syntheticLabel
+            val normalizedLines = if (existingLabel == null) {
+                listOf("    :$syntheticLabel") + rawBlock
+            } else {
+                rawBlock
+            }
+            blocks.add(
+                SmaliBlock(
+                    id = index,
+                    originalIndex = index,
+                    lines = normalizedLines,
+                    primaryLabel = primaryLabel,
+                    fallthroughId = if (index + 1 < rawBlocks.size) index + 1 else null
+                )
+            )
+        }
+        opaquePredicateCounter++
         return blocks
     }
 
-    private fun transformBlockHeavy(
-        block: SmaliBlock,
-        stateReg: Int,
-        currentState: Int,
-        dispatcherLabel: String,
-        allBlocks: List<SmaliBlock>,
-        stateToBlock: Map<Int, String>
-    ): String {
+    // ============================================================
+    // HEAVY: switch-dispatcher 控制流扁平化
+    // ============================================================
+
+    private fun obfuscateHeavy(
+        model: SmaliMethodModel,
+        registerCount: Int,
+        scratchReg: Int?
+    ): Pair<String, Int>? {
+        if (model.hasPayload || model.hasSwitchInstruction || scratchReg == null || !isLowBranchRegister(scratchReg)) return null
+        val blocks = buildBasicBlocks(model)
+        if (blocks.size < 2 || blocks.size > 0x7fff) return null
+
+        val stateReg = scratchReg
+        val labelPrefix = "obf_flat_${opaquePredicateCounter++}"
+        val dispatcherLabel = "${labelPrefix}_dispatch"
+        val payloadLabel = "${labelPrefix}_payload"
+        val blockLabels = blocks.associate { it.id to "${labelPrefix}_block_${it.id}" }
+        val labelToState = buildLabelToBlockMap(blocks)
+
         val sb = StringBuilder()
-        val instructions = block.instructions
+        appendLines(sb, model.prefix)
+        sb.appendLine("    const/16 v$stateReg, 0x0")
+        sb.appendLine("    goto/32 :$dispatcherLabel")
+        sb.appendLine("    :$dispatcherLabel")
+        sb.appendLine("    packed-switch v$stateReg, :$payloadLabel")
+        sb.appendLine("    goto/32 :${blockLabels[0]}")
 
-        val labelToState = mutableMapOf<String, Int>()
-        for ((state, label) in stateToBlock) {
-            labelToState[label] = state
+        for (block in blocks.asReversed()) {
+            sb.appendLine("    :${blockLabels[block.id]}")
+            appendFlattenedBlock(sb, block, blocks, labelToState, blockLabels, stateReg, dispatcherLabel)
         }
-        for ((i, blk) in allBlocks.withIndex()) {
-            blk.label?.let { labelToState[it] = i }
+
+        sb.appendLine("    :$payloadLabel")
+        sb.appendLine("    .packed-switch 0x0")
+        for (block in blocks) {
+            sb.appendLine("        :${blockLabels[block.id]}")
         }
+        sb.appendLine("    .end packed-switch")
+        return sb.toString() to registerCount
+    }
 
-        val branchOps = setOf(
-            "if-eq", "if-ne", "if-lt", "if-ge", "if-gt", "if-le",
-            "if-eqz", "if-nez", "if-ltz", "if-gez", "if-gtz", "if-lez"
-        )
-
-        val gotoOps = setOf("goto", "goto/16", "goto/32")
-
-        data class ThenBranch(val label: String, val targetState: Int)
-        val thenBranches = mutableListOf<ThenBranch>()
+    private fun appendFlattenedBlock(
+        sb: StringBuilder,
+        block: SmaliBlock,
+        blocks: List<SmaliBlock>,
+        labelToState: Map<String, Int>,
+        blockLabels: Map<Int, String>,
+        stateReg: Int,
+        dispatcherLabel: String
+    ) {
+        var terminated = false
         var thenCounter = 0
-        var hasTerminator = false
 
-        var i = 0
-        while (i < instructions.size) {
-            val line = instructions[i]
-            val trimmed = line.trim()
-
-            val isLabel = trimmed.startsWith(":") && !trimmed.startsWith(":try_") && !trimmed.startsWith(":catch_")
-            if (isLabel) {
-                // 保留原始标签，防止未转换的跳转引用丢失
-                sb.appendLine(line)
-                i++
-                continue
-            }
-
-            // 剥离注释后再解析指令
+        for ((lineIndex, line) in block.lines.withIndex()) {
             val stripped = stripComment(line)
-            val isReturn = stripped.startsWith("return")
-            val isThrow = stripped.startsWith("throw")
+            val isLastExecutable = lineIndex == block.lines.indexOfLast { isExecutableInstruction(stripComment(it)) }
 
-            if (isReturn) {
+            if (isLabel(stripped)) {
                 sb.appendLine(line)
-                hasTerminator = true
-                i++
                 continue
             }
 
-            if (isThrow) {
-                sb.appendLine(line)
-                hasTerminator = true
-                i++
-                continue
-            }
-
-            val isBranch = branchOps.any { stripped.startsWith(it) }
-            if (isBranch) {
-                val parts = stripped.split(Regex("\\s+"))
-                val targetLabel = parts.last().removePrefix(":")
-                val targetState = labelToState[targetLabel]
-
-                if (targetState != null) {
-                    val branchOp = parts[0]
-                    val operands = parts.subList(1, parts.size - 1).joinToString(", ") { it.removeSuffix(",") }
-                    val thenLabel = "obf_th_${currentState}_${thenCounter}"
-                    thenCounter++
-
-                    sb.appendLine("    $branchOp $operands, :${thenLabel}")
-                    thenBranches.add(ThenBranch(thenLabel, targetState))
-                } else {
-                    sb.appendLine(line)
+            val branch = parseConditionalBranch(stripped)
+            if (branch != null && isLastExecutable) {
+                val targetState = labelToState[branch.targetLabel]
+                val fallthrough = block.fallthroughId
+                if (targetState != null && fallthrough != null) {
+                    val thenLabel = "${blockLabels[block.id]}_then_${thenCounter++}"
+                    sb.appendLine("    ${branch.op} ${branch.operands}, :$thenLabel")
+                    emitSetStateAndDispatch(sb, stateReg, fallthrough, dispatcherLabel)
+                    sb.appendLine("    :$thenLabel")
+                    emitSetStateAndDispatch(sb, stateReg, targetState, dispatcherLabel)
+                    terminated = true
+                    continue
                 }
-                i++
-                continue
             }
 
-            val isGoto = gotoOps.any { stripped.startsWith(it) }
-            if (isGoto) {
-                val targetLabel = stripped.substringAfter(":").trim()
-                val targetState = labelToState[targetLabel]
+            val gotoTarget = parseGotoTarget(stripped)
+            if (gotoTarget != null && isLastExecutable) {
+                val targetState = labelToState[gotoTarget]
                 if (targetState != null) {
-                    sb.appendLine("    const/16 v$stateReg, 0x${targetState.toString(16)}")
-                    sb.appendLine("    goto :${dispatcherLabel}")
-                } else {
-                    sb.appendLine(line)
+                    emitSetStateAndDispatch(sb, stateReg, targetState, dispatcherLabel)
+                    terminated = true
+                    continue
                 }
-                hasTerminator = true
-                i++
-                continue
             }
 
             sb.appendLine(line)
-            i++
-        }
-
-        // 块的末尾：如果没有终止指令（return/throw/goto），则跳转到下一个块
-        if (!hasTerminator) {
-            if (currentState + 1 < allBlocks.size) {
-                sb.appendLine("    const/16 v$stateReg, 0x${(currentState + 1).toString(16)}")
-                sb.appendLine("    goto :${dispatcherLabel}")
+            if (isReturnOrThrow(stripped)) {
+                terminated = true
             }
-            // 如果是最后一个块且没有终止指令，则 fall-through（不应该发生）
         }
 
-        // 输出所有 then 分支
-        for (branch in thenBranches) {
-            sb.appendLine("    :${branch.label}")
-            sb.appendLine("    const/16 v$stateReg, 0x${branch.targetState.toString(16)}")
-            sb.appendLine("    goto :${dispatcherLabel}")
+        if (!terminated) {
+            block.fallthroughId?.let { emitSetStateAndDispatch(sb, stateReg, it, dispatcherLabel) }
         }
-
-        return sb.toString()
     }
 
     // ============================================================
-    // MEDIUM: 不透明谓词 + 虚假控制流
-    // 在每个标签前插入恒真谓词跳转和死代码块
+    // MEDIUM: 基本块重排 + 显式 fall-through
     // ============================================================
 
     private fun obfuscateMedium(
-        codeSection: List<String>,
-        registerCount: Int
-    ): Pair<String, Int> {
-        if (registerCount >= 16) {
-            return codeSection.joinToString("\n") + "\n" to registerCount
-        }
-        val scratchReg = registerCount
-        val newRegCount = registerCount + 1
+        model: SmaliMethodModel,
+        registerCount: Int,
+        scratchReg: Int?
+    ): Pair<String, Int>? {
+        val blocks = buildBasicBlocks(model)
+        if (blocks.size < 2) return obfuscateLight(model, registerCount, scratchReg)
+
+        val firstBlockLabel = blocks.first().primaryLabel
+        val outputOrder = listOf(blocks.first()) + blocks.drop(1).asReversed()
         val sb = StringBuilder()
 
-        val labels = mutableListOf<String>()
-        for (line in codeSection) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith(":") && !trimmed.contains(" ") &&
-                !trimmed.startsWith(":try_") && !trimmed.startsWith(":catch_")) {
-                labels.add(trimmed.removePrefix(":"))
+        appendLines(sb, model.prefix)
+        if (isLowBranchRegister(scratchReg ?: -1)) {
+            val entryLabel = "obf_med_entry_${opaquePredicateCounter++}"
+            sb.appendLine("    :$entryLabel")
+            emitOpaquePredicate(sb, scratchReg!!, firstBlockLabel)
+        }
+        for (block in outputOrder) {
+            appendBlockWithExplicitFallthrough(sb, block, blocks, scratchReg)
+        }
+        appendLines(sb, model.payloadLines)
+        return sb.toString() to registerCount
+    }
+
+    private fun appendBlockWithExplicitFallthrough(
+        sb: StringBuilder,
+        block: SmaliBlock,
+        blocks: List<SmaliBlock>,
+        scratchReg: Int?
+    ) {
+        appendLines(sb, block.lines)
+        val lastExecutable = block.lines.lastOrNull { isExecutableInstruction(stripComment(it)) }
+        when (terminatorKind(stripComment(lastExecutable.orEmpty()))) {
+            TerminatorKind.NONE -> {
+                block.fallthroughId?.let { sb.appendLine("    goto/32 :${blocks[it].primaryLabel}") }
             }
+            TerminatorKind.CONDITIONAL, TerminatorKind.SWITCH -> {
+                block.fallthroughId?.let { sb.appendLine("    goto/32 :${blocks[it].primaryLabel}") }
+            }
+            TerminatorKind.GOTO, TerminatorKind.RETURN_OR_THROW -> Unit
         }
 
-        // === 入口：添加不透明谓词虚假块 ===
-        sb.appendLine("    :obf_med_entry")
-        emitOpaquePredicate(sb, scratchReg, "obf_med_real")
-        sb.appendLine("    :obf_med_real")
-
-        var labelIdx = 0
-        var inSwitchData = false
-        for (line in codeSection) {
-            val trimmed = line.trim()
-
-            if (trimmed.startsWith(".packed-switch") || trimmed.startsWith(".sparse-switch") ||
-                trimmed.startsWith(".array-data")) {
-                inSwitchData = true
-            }
-            if (trimmed == ".end packed-switch" || trimmed == ".end sparse-switch" ||
-                trimmed == ".end array-data") {
-                inSwitchData = false
-                sb.appendLine(line)
-                continue
-            }
-
-            if (!inSwitchData && trimmed.startsWith(":") && !trimmed.contains(" ") &&
-                !trimmed.startsWith(":try_") && !trimmed.startsWith(":catch_") &&
-                !trimmed.startsWith(":obf_")) {
-                val labelName = trimmed.removePrefix(":")
-                val bogusLabel = "obf_bog_${labelIdx}"
-                val skipLabel = "obf_skp_${labelIdx}"
-                labelIdx++
-
-                // 跳过虚假块
-                sb.appendLine("    goto :${skipLabel}")
-
-                // 虚假块（死代码）
-                sb.appendLine("    :${bogusLabel}")
-                emitBogusCodeBlock(sb, scratchReg, labelIdx)
-                sb.appendLine("    goto :${skipLabel}")
-
-                // 真实入口：不透明谓词
-                sb.appendLine("    :${skipLabel}")
-                emitOpaquePredicate(sb, scratchReg, labelName)
-            }
-            sb.appendLine(line)
+        if (isLowBranchRegister(scratchReg ?: -1) && block.originalIndex % 2 == 0) {
+            val skip = "obf_med_skip_${opaquePredicateCounter++}_${block.id}"
+            sb.appendLine("    goto/32 :$skip")
+            emitBogusCodeBlock(sb, scratchReg!!, block.id)
+            sb.appendLine("    :$skip")
         }
-
-        return sb.toString() to newRegCount
     }
 
     // ============================================================
-    // LIGHT: 基础不透明谓词
+    // LIGHT: 入口不透明谓词
     // ============================================================
 
     private fun obfuscateLight(
-        codeSection: List<String>,
-        registerCount: Int
+        model: SmaliMethodModel,
+        registerCount: Int,
+        scratchReg: Int?
     ): Pair<String, Int> {
-        if (registerCount >= 16) {
-            return codeSection.joinToString("\n") + "\n" to registerCount
+        if (!isLowBranchRegister(scratchReg ?: -1)) {
+            return (model.prefix + model.codeLines + model.payloadLines).joinToString("\n") + "\n" to registerCount
         }
-        val scratchReg = registerCount
-        val newRegCount = registerCount + 1
+        val realLabel = "obf_light_real_${opaquePredicateCounter++}"
         val sb = StringBuilder()
-        var inSwitchData = false
-        var labelIdx = 0
+        appendLines(sb, model.prefix)
+        emitOpaquePredicate(sb, scratchReg!!, realLabel)
+        sb.appendLine("    :$realLabel")
+        appendLines(sb, model.codeLines)
+        appendLines(sb, model.payloadLines)
+        return sb.toString() to registerCount
+    }
 
-        sb.appendLine("    :obf_light_entry")
-        for (line in codeSection) {
-            val trimmed = line.trim()
+    private fun appendLines(sb: StringBuilder, lines: List<String>) {
+        for (line in lines) sb.appendLine(line)
+    }
 
-            if (trimmed.startsWith(".packed-switch") || trimmed.startsWith(".sparse-switch") ||
-                trimmed.startsWith(".array-data")) {
-                inSwitchData = true
+    private fun buildLabelToBlockMap(blocks: List<SmaliBlock>): Map<String, Int> {
+        val map = mutableMapOf<String, Int>()
+        for (block in blocks) {
+            map[block.primaryLabel] = block.id
+            for (line in block.lines) {
+                val trimmed = line.trim()
+                if (isLabel(trimmed)) {
+                    map[trimmed.removePrefix(":")] = block.id
+                }
             }
-            if (trimmed == ".end packed-switch" || trimmed == ".end sparse-switch" ||
-                trimmed == ".end array-data") {
-                inSwitchData = false
-                sb.appendLine(line)
-                continue
-            }
-
-            if (!inSwitchData && trimmed.startsWith(":") && !trimmed.contains(" ") &&
-                !trimmed.startsWith(":try_") && !trimmed.startsWith(":catch_") &&
-                !trimmed.startsWith(":obf_")) {
-                val labelName = trimmed.removePrefix(":")
-                val skipLabel = "obf_ls_${labelIdx}"
-                labelIdx++
-
-                // 跳过虚假块
-                sb.appendLine("    goto :${skipLabel}")
-
-                // 虚假块：无意义的算术指令
-                sb.appendLine("    :obf_lb_${labelIdx}")
-                // 使用 const 指令避免 const/16 的有符号16位范围限制
-                sb.appendLine("    const v$scratchReg, 0x${(0x1000 + labelIdx)}")
-                sb.appendLine("    mul-int/lit8 v$scratchReg, v$scratchReg, 0x3")
-                sb.appendLine("    goto :${skipLabel}")
-
-                // 真实入口：不透明谓词
-                sb.appendLine("    :${skipLabel}")
-                emitOpaquePredicate(sb, scratchReg, labelName)
-            }
-            sb.appendLine(line)
         }
+        return map
+    }
 
-        return sb.toString() to newRegCount
+    private fun emitSetStateAndDispatch(
+        sb: StringBuilder,
+        stateReg: Int,
+        state: Int,
+        dispatcherLabel: String
+    ) {
+        sb.appendLine("    const/16 v$stateReg, 0x${state.toString(16)}")
+        sb.appendLine("    goto/32 :$dispatcherLabel")
     }
 
     // ============================================================
     // 不透明谓词生成器
-    // 生成恒真条件 + 死代码路径
-    // 模式：const/4 vX, 0x1 ; if-eqz vX, :dead ; goto :target ; :dead ...
-    // 由于 const/4 设置 vX=1，if-eqz 永远为假，死代码路径永远不被执行
+    // 只写入新增 int 寄存器，避免污染业务寄存器的 verifier 类型状态。
     // ============================================================
 
-    /**
-     * 生成不透明谓词：先用 const/4 + if-eqz 创建恒真条件，
-     * 条件为真时 goto :target，为假时落入死代码然后 goto :target。
-     */
     private fun emitOpaquePredicate(
         sb: StringBuilder,
         scratchReg: Int,
         targetLabel: String
     ) {
+        require(isLowBranchRegister(scratchReg)) {
+            "opaque predicate requires v0-v15, got v$scratchReg"
+        }
         val deadLabel = "obf_dead_${opaquePredicateCounter++}"
-        sb.appendLine("    const/4 v$scratchReg, 0x1")
-        sb.appendLine("    if-eqz v$scratchReg, :${deadLabel}")
-        sb.appendLine("    goto :${targetLabel}")
-
-        // 死代码路径：永远不会执行
-        sb.appendLine("    :${deadLabel}")
-        sb.appendLine("    const v$scratchReg, 0xdead")
-        sb.appendLine("    mul-int/lit8 v$scratchReg, v$scratchReg, 0x3")
-        sb.appendLine("    const/4 v$scratchReg, 0x0")
-        sb.appendLine("    goto :${targetLabel}")
+        sb.appendLine("    const/16 v$scratchReg, 0x1")
+        sb.appendLine("    if-nez v$scratchReg, :$targetLabel")
+        sb.appendLine("    goto/32 :$deadLabel")
+        sb.appendLine("    :$deadLabel")
+        sb.appendLine("    const/16 v$scratchReg, 0x2")
+        sb.appendLine("    if-eqz v$scratchReg, :$targetLabel")
+        sb.appendLine("    goto/32 :$targetLabel")
     }
 
-    /**
-     * 生成虚假代码块（MEDIUM 模式使用）。
-     * 包含无意义的算术指令，永远不会被执行到。
-     */
     private fun emitBogusCodeBlock(
         sb: StringBuilder,
         scratchReg: Int,
         uniqueId: Int
     ) {
-        val ia = "obf_ba_${uniqueId}"
-        val ib = "obf_bb_${uniqueId}"
+        require(isLowBranchRegister(scratchReg)) {
+            "bogus block requires v0-v15, got v$scratchReg"
+        }
+        val label = "obf_bogus_${opaquePredicateCounter++}_$uniqueId"
+        sb.appendLine("    :$label")
+        sb.appendLine("    const/16 v$scratchReg, 0x0")
+        sb.appendLine("    if-nez v$scratchReg, :$label")
+    }
 
-        // 恒假条件：先设置 vX=0，然后 if-nez 永远不跳转，直接落入死代码
-        sb.appendLine("    const/4 v$scratchReg, 0x0")
-        sb.appendLine("    if-nez v$scratchReg, :${ia}")
-        // 死代码：无意义的算术运算
-        sb.appendLine("    const v$scratchReg, 0xcafe")
-        sb.appendLine("    mul-int/lit16 v$scratchReg, v$scratchReg, 0x1234")
-        sb.appendLine("    add-int/lit8 v$scratchReg, v$scratchReg, 0x1f")
-        sb.appendLine("    :${ia}")
-        // 恒真条件：设置 vX=1，if-eqz 永远不跳转
-        sb.appendLine("    const/4 v$scratchReg, 0x1")
-        sb.appendLine("    if-eqz v$scratchReg, :${ib}")
-        sb.appendLine("    :${ib}")
-        sb.appendLine("    const/4 v$scratchReg, 0x0")
+    private fun isPayloadStart(trimmed: String): Boolean {
+        return trimmed.startsWith(".packed-switch") ||
+            trimmed.startsWith(".sparse-switch") ||
+            trimmed.startsWith(".array-data")
+    }
+
+    private fun isPayloadEnd(trimmed: String): Boolean {
+        return trimmed == ".end packed-switch" ||
+            trimmed == ".end sparse-switch" ||
+            trimmed == ".end array-data"
+    }
+
+    private fun isLabel(trimmed: String): Boolean {
+        return trimmed.startsWith(":") && !trimmed.contains(" ")
+    }
+
+    private fun isExecutableInstruction(stripped: String): Boolean {
+        if (stripped.isEmpty() || stripped.startsWith(".") || isLabel(stripped)) return false
+        if (stripped.contains("=") && stripped.substringBefore("=").trim().matches(Regex("""[A-Za-z_][A-Za-z0-9_]*"""))) {
+            return false
+        }
+        return true
+    }
+
+    private fun isReturnOrThrow(stripped: String): Boolean {
+        return stripped.startsWith("return") || stripped.startsWith("throw")
+    }
+
+    private fun terminatorKind(stripped: String): TerminatorKind {
+        return when {
+            stripped.isBlank() || stripped.startsWith(".") || isLabel(stripped) -> TerminatorKind.NONE
+            parseConditionalBranch(stripped) != null -> TerminatorKind.CONDITIONAL
+            parseGotoTarget(stripped) != null -> TerminatorKind.GOTO
+            isReturnOrThrow(stripped) -> TerminatorKind.RETURN_OR_THROW
+            stripped.startsWith("packed-switch") || stripped.startsWith("sparse-switch") -> TerminatorKind.SWITCH
+            else -> TerminatorKind.NONE
+        }
+    }
+
+    private fun parseConditionalBranch(stripped: String): ParsedBranch? {
+        val op = stripped.substringBefore(' ')
+        val branchOps = setOf(
+            "if-eq", "if-ne", "if-lt", "if-ge", "if-gt", "if-le",
+            "if-eqz", "if-nez", "if-ltz", "if-gez", "if-gtz", "if-lez"
+        )
+        if (op !in branchOps) return null
+        val target = stripped.substringAfterLast(':', missingDelimiterValue = "")
+        if (target.isBlank()) return null
+        val operands = stripped.substringAfter(' ', "")
+            .substringBeforeLast(",")
+            .trim()
+        if (operands.isBlank()) return null
+        return ParsedBranch(op, operands, target.trim())
+    }
+
+    private fun parseGotoTarget(stripped: String): String? {
+        val op = stripped.substringBefore(' ')
+        if (op != "goto" && op != "goto/16" && op != "goto/32") return null
+        return stripped.substringAfter(':', missingDelimiterValue = "")
+            .trim()
+            .takeIf { it.isNotBlank() }
     }
 
     private fun extractMethodName(methodLine: String): String {
@@ -1179,7 +1396,9 @@ object ControlFlowObfuscator {
                 "varargs" -> { accessFlags = accessFlags or 0x0080; i++ }
                 "synthetic" -> { accessFlags = accessFlags or 0x1000; i++ }
                 "bridge" -> { accessFlags = accessFlags or 0x0040; i++ }
+                "constructor" -> i++
                 "declared_synchronized" -> i++
+                "declared-synchronized" -> i++
                 else -> break
             }
         }

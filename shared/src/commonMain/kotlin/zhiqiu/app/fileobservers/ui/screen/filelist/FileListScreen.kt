@@ -360,6 +360,11 @@ fun FileListScreenContent(
         if (anyPanelBlank && hasSavedState) {
             AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
             val parts = savedPanelState.split("\t")
+            // Track which panels were restored so we don't overwrite them
+            // previewArchive() is async (runs on Dispatchers.IO), so panel.path
+            // is still blank when we check it below. Without this tracking,
+            // navigateTo() would clear archivePreview = null.
+            val restoredPanels = mutableSetOf<Int>()
             // Format: panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
             parts.forEach { part ->
                 if (part.isBlank()) return@forEach
@@ -372,6 +377,7 @@ fun FileListScreenContent(
                     val originPath = segments.getOrNull(4) ?: ""
                     val tempExtractDir = segments.getOrNull(5) ?: ""
                     AppLogger.logger.i(tag = "FileListScreen") { "Restore panel $index: path=$path, archive=$archivePath, inner=$innerPath" }
+                    restoredPanels.add(index)
                     if (archivePath != null) {
                         viewModel.previewArchive(index, archivePath, innerPath, originPath)
                     } else if (path.isNotBlank()) {
@@ -379,9 +385,9 @@ fun FileListScreenContent(
                     }
                 }
             }
-            // For any panel that wasn't restored, load initial path
+            // For any panel that was NOT restored from saved state, load initial path
             panels.forEachIndexed { index, panel ->
-                if (panel.path.isBlank()) {
+                if (index !in restoredPanels) {
                     val sdcardPath = FileUtils.getExternalStoragePath()
                     viewModel.navigateTo(index, sdcardPath)
                 }
