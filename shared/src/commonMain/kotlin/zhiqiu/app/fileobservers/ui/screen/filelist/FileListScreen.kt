@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -98,6 +99,8 @@ import zhiqiu.app.fileobservers.ui.screen.AppDrawer
 import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
 import zhiqiu.app.fileobservers.ui.screen.settings.SettingsScreen
 import zhiqiu.app.fileobservers.ui.screen.translate.TranslateScreen
+import zhiqiu.app.fileobservers.ui.screen.ftp.FtpServerScreen
+import zhiqiu.app.fileobservers.ui.screen.qrscanner.QrScannerScreen
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
@@ -119,12 +122,15 @@ class FileListScreen : Screen {
             FileListNavCallbacks(
                 onNavigateToSettings = { navigator.push(SettingsScreen()) },
                 onNavigateToTranslate = { navigator.push(TranslateScreen()) },
+                onNavigateToFtpServer = { navigator.push(FtpServerScreen()) },
+                onNavigateToQrScanner = { navigator.push(QrScannerScreen()) },
                 onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
                 onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
                 onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
                 onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
                 onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
-                onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) }
+                onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) },
+                onOpenVideoFile = { videoPath -> zhiqiu.app.fileobservers.openVideoFile(videoPath) }
             )
         }
 
@@ -138,12 +144,15 @@ class FileListScreen : Screen {
                 settingsRepository = settingsRepository,
                 onNavigateToSettings = commonNav.onNavigateToSettings,
                 onNavigateToTranslate = commonNav.onNavigateToTranslate,
+                onNavigateToFtpServer = commonNav.onNavigateToFtpServer,
+                onNavigateToQrScanner = commonNav.onNavigateToQrScanner,
                 onOpenTextFile = commonNav.onOpenTextFile,
                 onOpenImageFile = commonNav.onOpenImageFile,
                 onOpenDexViewer = commonNav.onOpenDexViewer,
                 onOpenSoFile = commonNav.onOpenSoFile,
                 onOpenArscFile = commonNav.onOpenArscFile,
-                onControlFlowObfuscate = commonNav.onControlFlowObfuscate
+                onControlFlowObfuscate = commonNav.onControlFlowObfuscate,
+                onOpenVideoFile = commonNav.onOpenVideoFile
             )
         }
     }
@@ -155,12 +164,15 @@ fun FileListScreenContent(
     settingsRepository: SettingsRepository,
     onNavigateToSettings: () -> Unit = {},
     onNavigateToTranslate: () -> Unit = {},
+    onNavigateToFtpServer: () -> Unit = {},
+    onNavigateToQrScanner: () -> Unit = {},
     onOpenTextFile: (String) -> Unit = {},
     onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenDexViewer: (List<String>) -> Unit = {},
     onOpenSoFile: (String) -> Unit = {},
     onOpenArscFile: (String) -> Unit = {},
     onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit = { _, _ -> },
+    onOpenVideoFile: (String) -> Unit = {},
     viewModel: FileManagerViewModel = remember { FileManagerViewModel() }
 ) {
     // Save and restore panel paths across navigation
@@ -196,7 +208,7 @@ fun FileListScreenContent(
     var dexMergeResult by remember { mutableStateOf<String?>(null) }
 
     // Create dispatchers for all panels
-    val navigator = remember(onOpenTextFile, onOpenImageFile, onOpenDexViewer, onOpenSoFile, onOpenArscFile, onControlFlowObfuscate) {
+    val navigator = remember(onOpenTextFile, onOpenImageFile, onOpenDexViewer, onOpenSoFile, onOpenArscFile, onControlFlowObfuscate, onOpenVideoFile) {
         object : FileNavigator {
             override fun openTextFile(path: String) = onOpenTextFile(path)
             override fun openImageFile(directoryPath: String, initialIndex: Int) = onOpenImageFile(directoryPath, initialIndex)
@@ -208,6 +220,7 @@ fun FileListScreenContent(
                 dexMergeDirectory = directory
                 showDexMergeDialog = true
             }
+            override fun openVideoFile(path: String) = onOpenVideoFile(path)
         }
     }
     val dispatchers = remember(panels.size, navigator) {
@@ -601,7 +614,7 @@ fun FileListScreenContent(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f).widthIn(500.dp)) {
                 AppDrawer(
                     settingsRepository = settingsRepository,
                     onToggleDarkMode = {
@@ -624,6 +637,10 @@ fun FileListScreenContent(
                     onTranslateClick = {
                         scope.launch { drawerState.close() }
                         onNavigateToTranslate()
+                    },
+                    onFtpServerClick = {
+                        scope.launch { drawerState.close() }
+                        onNavigateToFtpServer()
                     }
                 )
             }
@@ -638,7 +655,8 @@ fun FileListScreenContent(
                     onNavigateUp = { viewModel.navigateUp(activePanel) },
                     onSearch = { query -> viewModel.updateSearchQuery(activePanel, query) },
                     onSort = { viewModel.updateSortConfig(it) },
-                    sortConfig = sortConfig
+                    sortConfig = sortConfig,
+                    onScanQrClick = onNavigateToQrScanner
                 )
             },
             bottomBar = {

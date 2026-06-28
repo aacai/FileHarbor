@@ -101,6 +101,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -108,15 +109,20 @@ import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -153,6 +159,7 @@ import zhiqiu.app.fileobservers.core.archive.CompressionLevel
 import zhiqiu.app.fileobservers.core.archive.SevenZCompressionMethod
 import zhiqiu.app.fileobservers.core.archive.ZipCompressionMethod
 import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 
 @Composable
@@ -1477,22 +1484,208 @@ internal fun AudioPlayerDialog(
     filePath: String,
     onDismiss: () -> Unit
 ) {
-    AppDialog(
-        onDismiss = onDismiss,
-        title = { DialogTitle(fileName) },
-        buttons = {
-            DialogTextButton(label = stringResource(Res.string.close), onClick = onDismiss)
+    val audioPlayer = remember { createAudioPlayer() }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isPrepared by remember { mutableStateOf(false) }
+    var currentPosition by remember { mutableStateOf(0) }
+    var duration by remember { mutableStateOf(0) }
+    var isSeeking by remember { mutableStateOf(false) }
+    var seekPosition by remember { mutableStateOf(0) }
+
+    DisposableEffect(filePath) {
+        audioPlayer.setOnPreparedListener {
+            isPrepared = true
+            duration = audioPlayer.getDuration()
         }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        audioPlayer.setOnCompletionListener {
+            isPlaying = false
+            currentPosition = 0
+        }
+        audioPlayer.play(filePath)
+        onDispose {
+            audioPlayer.stop()
+            audioPlayer.release()
+        }
+    }
+
+    LaunchedEffect(isPlaying) {
+        while (isPlaying) {
+            delay(200)
+            if (!isSeeking) {
+                currentPosition = audioPlayer.getPosition()
+            }
+        }
+    }
+
+    AnimatedDialog(visible = true, onDismiss = {
+        audioPlayer.stop()
+        audioPlayer.release()
+        onDismiss()
+    }) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)
         ) {
-            Text(
-                text = "Audio playback is not yet supported on Desktop",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Text(
+                    text = fileName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+
+                if (!isPrepared) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "Loading...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Slider(
+                            value = if (duration > 0) {
+                                if (isSeeking) seekPosition.toFloat() else currentPosition.toFloat()
+                            } else 0f,
+                            onValueChange = { value ->
+                                isSeeking = true
+                                seekPosition = value.toInt()
+                            },
+                            onValueChangeFinished = {
+                                audioPlayer.seekTo(seekPosition)
+                                currentPosition = seekPosition
+                                isSeeking = false
+                            },
+                            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = formatDuration(if (isSeeking) seekPosition else currentPosition),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatDuration(duration),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val newPos = (currentPosition - 10000).coerceAtLeast(0)
+                                audioPlayer.seekTo(newPos)
+                                currentPosition = newPos
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Replay,
+                                contentDescription = "Rewind 10s",
+                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        FilledIconButton(
+                            onClick = {
+                                if (isPlaying) {
+                                    audioPlayer.pause()
+                                    isPlaying = false
+                                } else {
+                                    audioPlayer.resume()
+                                    isPlaying = true
+                                }
+                            },
+                            modifier = Modifier.size(64.dp),
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val newPos = (currentPosition + 10000).coerceAtMost(duration)
+                                audioPlayer.seekTo(newPos)
+                                currentPosition = newPos
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Forward10,
+                                contentDescription = "Forward 10s",
+                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                TextButton(
+                    onClick = {
+                        audioPlayer.stop()
+                        audioPlayer.release()
+                        onDismiss()
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(text = stringResource(Res.string.close))
+                }
+            }
         }
     }
 }

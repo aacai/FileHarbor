@@ -67,6 +67,7 @@ import zhiqiu.app.fileobservers.core.util.isAudioFile
 import zhiqiu.app.fileobservers.core.util.isEditableTextFile
 import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.core.util.isSoFile
+import zhiqiu.app.fileobservers.core.util.isVideoFile
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
 import zhiqiu.app.fileobservers.ui.component.ActionItem
@@ -141,6 +142,7 @@ class FileActionDispatcher(
             isJksFile(file) -> onOpenJksFile(file)
             isPk8File(file) -> onOpenPk8File(file)
             isAudioFile(file.mimeType, file.name) -> viewModel.showAudioPreview(file)
+            isVideoFile(file.mimeType, file.name) -> navigator.openVideoFile(file.path)
             isImageFile(file.mimeType, file.name) -> openImageFile(file, archiveEntry)
             isArscFile(file) -> navigator.openArscFile(file.path)
             isXmlFile(file) -> viewModel.openAndroidResourceFile(file)

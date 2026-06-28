@@ -35,3 +35,5 @@ expect fun getTempDir(): String
 expect fun getHomeDir(): String
 
 expect fun currentTimeMillis(): Long
+
+expect fun openVideoFile(filePath: String): Boolean

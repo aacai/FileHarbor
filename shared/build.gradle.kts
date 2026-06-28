@@ -5,6 +5,15 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.ksp)
+}
+
+kotlin {
+    sourceSets {
+        val commonMain by getting {
+            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+        }
+    }
 }
 
 compose.resources {
@@ -41,10 +50,15 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.cameraXCore)
+            implementation(libs.cameraXCamera2)
+            implementation(libs.cameraXLifecycle)
+            implementation(libs.cameraXView)
         }
         androidMain.get().dependsOn(jvmShared)
         jvmMain.dependencies {
             implementation(libs.jcodec)
+            implementation("javazoom:jlayer:1.0.1")
         }
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {
@@ -76,6 +90,10 @@ kotlin {
             implementation(libs.vico.compose.m3)
             implementation(libs.kermit)
             api(libs.compose.webview.multiplatform)
+            implementation(libs.minaFtpd)
+            implementation(libs.zxingCore)
+            implementation(libs.room3.runtime)
+            implementation(libs.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -87,4 +105,7 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
+    add("kspCommonMainMetadata", libs.room3.compiler)
+    add("kspAndroid", libs.room3.compiler)
+    add("kspJvm", libs.room3.compiler)
 }

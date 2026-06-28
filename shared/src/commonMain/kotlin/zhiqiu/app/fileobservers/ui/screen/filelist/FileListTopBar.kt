@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,7 +51,8 @@ fun FileListTopBar(
     onNavigateUp: () -> Unit,
     onSearch: (String) -> Unit,
     onSort: (SortConfig) -> Unit,
-    sortConfig: SortConfig
+    sortConfig: SortConfig,
+    onScanQrClick: () -> Unit = {}
 ) {
     var isSearchExpanded by remember { mutableStateOf(false) }
     var isSortExpanded by remember { mutableStateOf(false) }
@@ -108,6 +110,9 @@ fun FileListTopBar(
             }
             IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
+            }
+            IconButton(onClick = onScanQrClick) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
             }
             DropdownMenu(
                 expanded = isSortExpanded,

@@ -1,11 +1,21 @@
 package zhiqiu.app.fileobservers.data
 
+import zhiqiu.app.fileobservers.data.room.SettingsEntity
+import zhiqiu.app.fileobservers.data.room.getDatabaseBuilder
+
 actual object SettingsPersistence {
-    private val store = mutableMapOf<String, String>()
+    private val database by lazy {
+        getDatabaseBuilder().build()
+    }
 
-    actual fun load(): Map<String, String> = store.toMap()
+    actual suspend fun load(): Map<String, String> {
+        val dao = database.settingsDao()
+        val entities = dao.getAll()
+        return entities.associate { it.key to it.value }
+    }
 
-    actual fun save(key: String, value: String) {
-        store[key] = value
+    actual suspend fun save(key: String, value: String) {
+        val dao = database.settingsDao()
+        dao.upsert(SettingsEntity(key = key, value = value))
     }
 }

@@ -104,3 +104,24 @@ private fun scaleImage(image: BufferedImage, maxWidth: Int): ImageBitmap {
     val skiaImage = SkiaImage.makeFromEncoded(baos.toByteArray())
     return skiaImage.toComposeImageBitmap()
 }
+
+actual fun openVideoFile(filePath: String): Boolean {
+    val file = File(filePath)
+    if (!file.exists()) return false
+
+    return runCatching {
+        val desktop = java.awt.Desktop.getDesktop()
+        if (desktop.isSupported(java.awt.Desktop.Action.OPEN)) {
+            desktop.open(file)
+            true
+        } else {
+            val os = System.getProperty("os.name").lowercase()
+            val process = when {
+                os.contains("mac") -> Runtime.getRuntime().exec(arrayOf("open", filePath))
+                os.contains("win") -> Runtime.getRuntime().exec(arrayOf("cmd", "/c", "start", "", filePath))
+                else -> Runtime.getRuntime().exec(arrayOf("xdg-open", filePath))
+            }
+            process.waitFor() == 0
+        }
+    }.getOrDefault(false)
+}

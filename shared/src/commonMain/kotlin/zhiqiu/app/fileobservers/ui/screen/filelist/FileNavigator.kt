@@ -11,4 +11,5 @@ interface FileNavigator {
     fun openArscFile(path: String)
     fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?)
     fun requestDexMerge(directory: String)
+    fun openVideoFile(path: String)
 }

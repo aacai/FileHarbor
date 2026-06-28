@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers.ui.screen
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dark_mode
 import fileobserverskm.shared.generated.resources.file_manager
+import fileobserverskm.shared.generated.resources.ftp_server_title
 import fileobserverskm.shared.generated.resources.light_mode
 import fileobserverskm.shared.generated.resources.settings
 import fileobserverskm.shared.generated.resources.translate_title
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ fun AppDrawer(
     onWorkDirClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onTranslateClick: () -> Unit,
+    onFtpServerClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
@@ -82,6 +85,14 @@ fun AppDrawer(
             label = { Text(stringResource(Res.string.translate_title)) },
             selected = false,
             onClick = onTranslateClick,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        NavigationDrawerItem(
+            icon = { Icon(Icons.Default.Share, contentDescription = null) },
+            label = { Text(stringResource(Res.string.ftp_server_title)) },
+            selected = false,
+            onClick = onFtpServerClick,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 

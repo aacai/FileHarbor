@@ -100,3 +100,17 @@ fun isSoFile(fileName: String): Boolean {
     val ext = fileName.substringAfterLast('.', "").lowercase()
     return ext in SO_EXTENSIONS
 }
+
+private val VIDEO_EXTENSIONS = setOf(
+    "mp4", "mkv", "mov", "avi", "wmv", "flv", "webm", "m4v",
+    "mpg", "mpeg", "3gp", "3g2", "ogv", "vob", "ts", "m2ts",
+    "mts", "mxf", "rm", "rmvb", "asf", "divx", "f4v", "swf"
+)
+
+private val VIDEO_MIME_PREFIXES = setOf("video/")
+
+fun isVideoFile(mimeType: String, fileName: String): Boolean {
+    if (mimeType.isNotEmpty() && VIDEO_MIME_PREFIXES.any { mimeType.startsWith(it) }) return true
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in VIDEO_EXTENSIONS
+}

@@ -77,6 +77,8 @@ fun initPlatformContext(context: android.content.Context) {
     _applicationContext = context.applicationContext
 }
 
+fun getApplicationContext(): android.content.Context? = _applicationContext
+
 actual fun extractApkIcon(apkPath: String): ImageBitmap? {
     val context = _applicationContext ?: return null
     val file = File(apkPath)
@@ -180,6 +182,28 @@ actual fun uninstallApp(packageName: String): Boolean {
     return runCatching {
         val intent = Intent(Intent.ACTION_DELETE).apply {
             data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+actual fun openVideoFile(filePath: String): Boolean {
+    val context = _applicationContext ?: return false
+    val file = File(filePath)
+    if (!file.exists()) return false
+
+    return runCatching {
+        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } else {
+            Uri.fromFile(file)
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)

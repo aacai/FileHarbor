@@ -343,4 +343,24 @@
     <string name="kcef_init_error_unknown">Unknown error</string>
     <string name="kcef_init_prepare">Preparing to download components (~200 MB)…</string>
     <string name="kcef_init_downloading">Downloading components: %1$.1f MB / 200 MB (%2$d%%)</string>
+
+    <!-- FTP Server -->
+    <string name="ftp_server_title">FTP Server</string>
+    <string name="ftp_server_status">Server Status</string>
+    <string name="ftp_server_running">Running</string>
+    <string name="ftp_server_stopped">Stopped</string>
+    <string name="ftp_port">Port</string>
+    <string name="ftp_anonymous">Anonymous Access</string>
+    <string name="ftp_username">Username</string>
+    <string name="ftp_password">Password</string>
+    <string name="ftp_shared_dir">Shared Directory</string>
+    <string name="ftp_connection_info">Connection Info</string>
+    <string name="ftp_url">FTP URL</string>
+    <string name="ftp_start">Start Server</string>
+    <string name="ftp_stop">Stop Server</string>
+    <string name="ftp_clients">Connected Clients</string>
+    <string name="ftp_no_clients">No clients connected</string>
+    <string name="ftp_select_dir">Select Directory</string>
+    <string name="ftp_server_error">Server error: %1$s</string>
+    <string name="ftp_scan_to_connect">Scan to connect</string>
 </resources>

@@ -108,6 +108,7 @@ internal fun FinderScreenContent(
                 dexMergeDirectory = directory
                 showDexMergeDialog = true
             }
+            override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
         }
     }
     val dispatcher = remember(navigator) {

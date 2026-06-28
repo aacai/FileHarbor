@@ -16,6 +16,11 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
 
+    implementation(libs.cameraXCore)
+    implementation(libs.cameraXCamera2)
+    implementation(libs.cameraXLifecycle)
+    implementation(libs.cameraXView)
+
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
@@ -46,6 +51,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "baksmali.properties"
             excludes += "smali.properties"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/LICENSE"
+            excludes += "/META-INF/LICENSE.txt"
+            excludes += "/META-INF/NOTICE"
+            excludes += "/META-INF/NOTICE.txt"
         }
     }
     buildTypes {

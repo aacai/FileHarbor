@@ -1,5 +1,5 @@
 [versions]
-agp = "9.0.1"
+agp = "9.1.1"
 android-compileSdk = "36"
 android-minSdk = "24"
 android-targetSdk = "36"
@@ -14,7 +14,10 @@ composeMultiplatform = "1.11.1"
 gson = "2.13.2"
 junit = "4.13.2"
 kotlin = "2.4.0"
+ksp = "2.3.9"
 kotlinx-coroutines = "1.11.0"
+room3 = "2.8.4"
+sqlite = "2.6.2"
 
 material3 = "1.11.0-alpha07"
 materialIconsExtended = "1.7.3"
@@ -33,6 +36,10 @@ vico = "3.2.3"
 jcodec = "0.2.5"
 kermit = "2.0.4"
 compose-webview = "2.0.3"
+minaFtpd = "1.2.1"
+zxing = "3.5.3"
+cameraX = "1.4.1"
+cameraxScanner = "1.4.1"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -76,7 +83,16 @@ vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref
 jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
 compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
 compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
-
+minaFtpd = { module = "org.apache.ftpserver:ftpserver-core", version.ref = "minaFtpd" }
+zxingCore = { module = "com.google.zxing:core", version.ref = "zxing" }
+cameraXCore = { module = "androidx.camera:camera-core", version.ref = "cameraX" }
+cameraXCamera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+cameraXLifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
+cameraXView = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
+cameraXScanning = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+room3-runtime = { module = "androidx.room:room-runtime", version.ref = "room3" }
+room3-compiler = { module = "androidx.room:room-compiler", version.ref = "room3" }
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
@@ -85,3 +101,4 @@ composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMul
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

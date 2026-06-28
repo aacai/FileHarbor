@@ -6,10 +6,13 @@ package zhiqiu.app.fileobservers.ui.screen.finder
 data class FileListNavCallbacks(
     val onNavigateToSettings: () -> Unit,
     val onNavigateToTranslate: () -> Unit,
+    val onNavigateToFtpServer: () -> Unit,
+    val onNavigateToQrScanner: () -> Unit,
     val onOpenTextFile: (String) -> Unit,
     val onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>) -> Unit,
     val onOpenSoFile: (String) -> Unit,
     val onOpenArscFile: (String) -> Unit,
-    val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit
+    val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit,
+    val onOpenVideoFile: (String) -> Unit
 )
