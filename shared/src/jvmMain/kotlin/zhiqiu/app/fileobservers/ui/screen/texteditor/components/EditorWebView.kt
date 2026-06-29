@@ -329,6 +329,23 @@ private fun registerEditorHandlers(
         }
     })
     jsBridge.register(object : IJsMessageHandler {
+        override fun methodName(): String = "onSelectionChanged"
+        override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
+            val p = message.params.takeIf { it.isNotBlank() }?.let {
+                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+            }
+            viewModel.bridge.onSelectionChanged(
+                p?.get("hasSelection")?.asBoolean ?: false,
+                p?.get("selectedText")?.asString ?: "",
+                p?.get("startLine")?.asInt ?: 0,
+                p?.get("startColumn")?.asInt ?: 0,
+                p?.get("endLine")?.asInt ?: 0,
+                p?.get("endColumn")?.asInt ?: 0
+            )
+            callback("")
+        }
+    })
+    jsBridge.register(object : IJsMessageHandler {
         override fun methodName(): String = "onSearchResult"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {

@@ -360,4 +360,20 @@
     <string name="qr_scan_hint">将二维码放入框内，即可自动扫描</string>
     <string name="qr_scan_permission_required">需要相机权限才能扫描二维码</string>
     <string name="qr_scan_point_camera">将相机对准二维码</string>
+
+    <!-- AI Chat -->
+    <string name="ai_chat">AI 聊天</string>
+    <string name="ai_chat_settings">AI 设置</string>
+    <string name="ai_chat_new_conversation">新建对话</string>
+    <string name="ai_chat_conversation_list">对话列表</string>
+    <string name="ai_chat_no_conversations">暂无对话</string>
+    <string name="ai_chat_input_hint">输入消息...</string>
+    <string name="ai_chat_send">发送</string>
+    <string name="ai_chat_provider">提供商</string>
+    <string name="ai_chat_model">模型</string>
+    <string name="ai_chat_api_key">API Key</string>
+    <string name="ai_chat_api_url">API 地址</string>
+    <string name="ai_chat_system_prompt">系统提示词</string>
+    <string name="ai_chat_messages">%1$d 条消息</string>
+    <string name="ai_chat_start_conversation">开始新的对话</string>
 </resources>

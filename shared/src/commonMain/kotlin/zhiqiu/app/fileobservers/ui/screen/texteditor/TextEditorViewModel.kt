@@ -24,6 +24,14 @@ data class CursorInfo(
     val languageName: String = "Plain Text"
 )
 
+data class SelectionInfo(
+    val text: String = "",
+    val startLine: Int = 0,
+    val startColumn: Int = 0,
+    val endLine: Int = 0,
+    val endColumn: Int = 0
+)
+
 sealed class EditorError {
     data class ReadFailed(val message: String) : EditorError()
 }
@@ -54,7 +62,8 @@ data class TextEditorState(
     val isWholeWord: Boolean = false,
     val isRegex: Boolean = false,
     val canUndo: Boolean = false,
-    val canRedo: Boolean = false
+    val canRedo: Boolean = false,
+    val selectionInfo: SelectionInfo? = null
 )
 
 interface EditorJsBridge {
@@ -64,6 +73,7 @@ interface EditorJsBridge {
     fun onHistoryChanged(canUndo: Boolean, canRedo: Boolean)
     fun onSaveRequest()
     fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String)
+    fun onSelectionChanged(hasSelection: Boolean, selectedText: String, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int)
     fun onSearchResult(count: Int, currentIndex: Int)
     fun onTranslateRequest(selectedText: String)
     fun onCopyRequest(selectedText: String) {}
@@ -122,6 +132,16 @@ class TextEditorViewModel(
                 currentLanguage = languageName
             )
             checkAndRetryContentPush()
+        }
+
+        override fun onSelectionChanged(hasSelection: Boolean, selectedText: String, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) {
+            val preview = if (selectedText.length > 50) selectedText.take(50) + "..." else selectedText
+            AppLogger.logger.v(tag = "TextEditorVM") { 
+                "onSelectionChanged: hasSelection=$hasSelection, textLen=${selectedText.length}, start=($startLine,$startColumn), end=($endLine,$endColumn), text=$preview" 
+            }
+            _state.value = _state.value.copy(
+                selectionInfo = if (hasSelection) SelectionInfo(selectedText, startLine, startColumn, endLine, endColumn) else null
+            )
         }
 
         override fun onSearchResult(count: Int, currentIndex: Int) {

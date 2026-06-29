@@ -366,4 +366,20 @@
     <string name="qr_scan_hint">Place the QR code within the frame to scan automatically</string>
     <string name="qr_scan_permission_required">Camera permission is required to scan QR codes</string>
     <string name="qr_scan_point_camera">Point camera at QR code</string>
+
+    <!-- AI Chat -->
+    <string name="ai_chat">AI Chat</string>
+    <string name="ai_chat_settings">AI Settings</string>
+    <string name="ai_chat_new_conversation">New Conversation</string>
+    <string name="ai_chat_conversation_list">Conversations</string>
+    <string name="ai_chat_no_conversations">No conversations yet</string>
+    <string name="ai_chat_input_hint">Type a message...</string>
+    <string name="ai_chat_send">Send</string>
+    <string name="ai_chat_provider">Provider</string>
+    <string name="ai_chat_model">Model</string>
+    <string name="ai_chat_api_key">API Key</string>
+    <string name="ai_chat_api_url">API URL</string>
+    <string name="ai_chat_system_prompt">System Prompt</string>
+    <string name="ai_chat_messages">%1$d messages</string>
+    <string name="ai_chat_start_conversation">Start a new conversation</string>
 </resources>

@@ -50,7 +50,7 @@ private val globalError = mutableStateOf<String?>(null)
 
 fun main() {
     // Dialog 走独立窗口，不被 KCEF WebView 挡住
-    System.setProperty("compose.layers.type", "WINDOW")
+//    System.setProperty("compose.layers.type", "WINDOW")
 
     // macOS 上独立窗口弹不出/被挡住，强制置顶处理
     fixDialogWindowsOnMac()

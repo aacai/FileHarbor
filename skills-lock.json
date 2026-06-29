@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "codemirror6": {
+      "source": "NAMEWTA/specforge",
+      "sourceType": "github",
+      "skillPath": "templates/.specforge/skills/ui-ux/codemirror6/SKILL.md",
+      "computedHash": "a633640c81851cf09f92a90c0f247621718d80ee6cb4133824375c2026d5eec2"
+    }
+  }
+}

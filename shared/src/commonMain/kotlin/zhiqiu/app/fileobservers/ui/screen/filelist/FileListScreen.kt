@@ -112,6 +112,7 @@ import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
 import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
+import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 
 class FileListScreen : Screen {
 
@@ -128,6 +129,7 @@ class FileListScreen : Screen {
                 onNavigateToTranslate = { navigator.push(TranslateScreen()) },
                 onNavigateToFtpServer = { navigator.push(FtpServerScreen()) },
                 onNavigateToQrScanner = { navigator.push(QrScannerScreen()) },
+                onNavigateToAiChat = { navigator.push(AiChatScreen()) },
                 onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
                 onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
                 onOpenDexViewer = { dexFiles -> navigator.push(DexViewerScreen(dexFiles = dexFiles)) },
@@ -151,6 +153,7 @@ class FileListScreen : Screen {
                 onNavigateToTranslate = commonNav.onNavigateToTranslate,
                 onNavigateToFtpServer = commonNav.onNavigateToFtpServer,
                 onNavigateToQrScanner = commonNav.onNavigateToQrScanner,
+                onNavigateToAiChat = commonNav.onNavigateToAiChat,
                 onOpenTextFile = commonNav.onOpenTextFile,
                 onOpenImageFile = commonNav.onOpenImageFile,
                 onOpenDexViewer = commonNav.onOpenDexViewer,
@@ -172,6 +175,7 @@ fun FileListScreenContent(
     onNavigateToTranslate: () -> Unit = {},
     onNavigateToFtpServer: () -> Unit = {},
     onNavigateToQrScanner: () -> Unit = {},
+    onNavigateToAiChat: () -> Unit = {},
     onOpenTextFile: (String) -> Unit = {},
     onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenDexViewer: (List<String>) -> Unit = {},
@@ -678,6 +682,10 @@ fun FileListScreenContent(
                     onFtpServerClick = {
                         scope.launch { drawerState.close() }
                         onNavigateToFtpServer()
+                    },
+                    onAiChatClick = {
+                        scope.launch { drawerState.close() }
+                        onNavigateToAiChat()
                     },
                     ftpMounts = ftpMounts,
                     onAddFtpClick = {

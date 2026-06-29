@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
@@ -39,20 +42,50 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
 import zhiqiu.app.fileobservers.core.util.AppLogger
 
+private val globalError = mutableStateOf<String?>(null)
+
 fun main() {
-    // 仅让 Dialog 走独立窗口，避免被 KCEF 挡住；不要开 interop.blending（会全局离屏渲染，整 app 变卡）
-    System.setProperty("compose.layers.type", "WINDOW")
+    // Dialog 走独立窗口，不被 KCEF WebView 挡住
+//    System.setProperty("compose.layers.type", "WINDOW")
+
+    // macOS 上独立窗口弹不出/被挡住，强制置顶处理
+    fixDialogWindowsOnMac()
 
     Runtime.getRuntime().addShutdownHook(Thread { AppLogger.flush() })
 
     val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        val sw = StringWriter()
+        throwable.printStackTrace(PrintWriter(sw))
+        val trace = sw.toString()
+        System.err.println("[UncaughtException] Thread=${thread.name}\n$trace")
+        File("crash.log").writeText("[${java.time.LocalDateTime.now()}] Thread=${thread.name}\n$trace")
+        globalError.value = trace
         defaultHandler?.uncaughtException(thread, throwable)
     }
 
     applicationMain()
+}
+
+private fun fixDialogWindowsOnMac() {
+    if (!System.getProperty("os.name").lowercase().contains("mac")) return
+
+    java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ event ->
+        if (event !is java.awt.event.WindowEvent) return@addAWTEventListener
+        if (event.id != java.awt.event.WindowEvent.WINDOW_OPENED) return@addAWTEventListener
+        val w = event.window
+        // 跳过主窗口（JFrame），只处理 Dialog/Popup 窗口
+        if (w is java.awt.Frame) return@addAWTEventListener
+
+        javax.swing.SwingUtilities.invokeLater {
+            w.isAlwaysOnTop = true
+            javax.swing.Timer(500) { w.isAlwaysOnTop = false }.start()
+        }
+    }, java.awt.AWTEvent.WINDOW_EVENT_MASK)
 }
 
 private fun applicationMain() = application {
@@ -165,9 +198,39 @@ private fun applicationMain() = application {
                     }
                 }
 
-                else -> App()
+                else -> {
+                    val fatalError by globalError
+                    if (fatalError != null) {
+                        ErrorScreen(fatalError!!)
+                    } else {
+                        App()
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ErrorScreen(error: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            text = "Crash",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.error
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(8.dp)
+        )
     }
 }
 

@@ -32,7 +32,9 @@ open class WebViewJsBridge(
             message,
             navigator,
             fun(it: String) {
-                onCallback(it, message.callbackId)
+                if (message.callbackId != -1) {
+                    onCallback(it, message.callbackId)
+                }
             },
         )
 

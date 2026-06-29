@@ -416,6 +416,11 @@ private class AndroidEditorBridge(
     }
 
     @JavascriptInterface
+    fun onSelectionChanged(hasSelection: Boolean, selectedText: String, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) {
+        handler.post { viewModel.bridge.onSelectionChanged(hasSelection, selectedText, startLine, startColumn, endLine, endColumn) }
+    }
+
+    @JavascriptInterface
     fun onSearchResult(count: Int, currentIndex: Int) {
         handler.post { viewModel.bridge.onSearchResult(count, currentIndex) }
     }

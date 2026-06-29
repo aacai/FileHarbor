@@ -8,6 +8,7 @@ data class FileListNavCallbacks(
     val onNavigateToTranslate: () -> Unit,
     val onNavigateToFtpServer: () -> Unit,
     val onNavigateToQrScanner: () -> Unit,
+    val onNavigateToAiChat: () -> Unit = {},
     val onOpenTextFile: (String) -> Unit,
     val onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>) -> Unit,

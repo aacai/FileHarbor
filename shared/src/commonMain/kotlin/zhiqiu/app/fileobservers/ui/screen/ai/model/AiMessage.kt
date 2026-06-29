@@ -1,0 +1,18 @@
+package zhiqiu.app.fileobservers.ui.screen.ai.model
+
+import java.util.UUID
+
+data class AiMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val role: AiRole,
+    val content: String,
+    val images: List<String> = emptyList(),
+    val timestamp: Long = System.currentTimeMillis(),
+    val isStreaming: Boolean = false
+)
+
+enum class AiRole {
+    USER,
+    ASSISTANT,
+    SYSTEM
+}

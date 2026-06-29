@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ fun AppDrawer(
     onSettingsClick: () -> Unit,
     onTranslateClick: () -> Unit,
     onFtpServerClick: () -> Unit,
+    onAiChatClick: () -> Unit = {},
     ftpMounts: List<FtpMountEntity> = emptyList(),
     onAddFtpClick: () -> Unit = {},
     onFtpMountClick: (FtpMountEntity) -> Unit = {},
@@ -97,6 +99,14 @@ fun AppDrawer(
             label = { Text(stringResource(Res.string.translate_title)) },
             selected = false,
             onClick = onTranslateClick,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        NavigationDrawerItem(
+            icon = { Icon(Icons.Default.SmartToy, contentDescription = null) },
+            label = { Text("AI Chat") },
+            selected = false,
+            onClick = onAiChatClick,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
