@@ -8,7 +8,9 @@ data class AiMessage(
     val content: String,
     val images: List<String> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
-    val isStreaming: Boolean = false
+    val isStreaming: Boolean = false,
+    val searchQuery: String? = null,
+    val searchResults: List<WebSearchResultItem>? = null
 )
 
 enum class AiRole {

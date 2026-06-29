@@ -3,6 +3,8 @@ package zhiqiu.app.fileobservers.ui.screen.ai
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +73,7 @@ data class AiModelConfig(
     val apiFormat: String
 )
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AiSettingsScreenContent(
     onBack: () -> Unit,
@@ -203,13 +207,90 @@ fun AiSettingsScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            Text(
+                text = "调试",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "调试模式",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        text = "开启后在对话中显示联网搜索详情，可点击查看页面预览",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.debugModeEnabled,
+                    onCheckedChange = { viewModel.toggleDebugMode() }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            HorizontalDivider()
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // 系统提示词
             Text(
                 text = "系统提示词",
                 style = MaterialTheme.typography.titleMedium
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "选择预设后可继续手动编辑，建议配合联网搜索使用",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SYSTEM_PROMPT_PRESETS.forEach { preset ->
+                    val selected = state.systemPrompt.trim() == preset.prompt.trim()
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.updateSystemPrompt(preset.prompt) },
+                        label = {
+                            Column {
+                                Text(preset.name, style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = preset.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        } else null
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = state.systemPrompt,
@@ -217,8 +298,8 @@ fun AiSettingsScreenContent(
                 label = { Text("System Prompt") },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp),
-                maxLines = 8
+                    .height(220.dp),
+                maxLines = 14
             )
 
             Spacer(modifier = Modifier.height(24.dp))

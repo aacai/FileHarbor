@@ -9,8 +9,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.NewsUtil
 import zhiqiu.app.fileobservers.data.SettingsPersistence
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiConversation
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
@@ -44,12 +50,27 @@ data class AiChatState(
             apiKey = "ae9ee004546d4285a90e968a74dc12d4.oMbzXUEnjB8RHIUd",
             modelName = "glm-4.7-flash",
             apiFormat = "OpenAI"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare",
+            providerName = "Cloudflare Workers AI",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/moonshotai/kimi-k2.6",
+            apiFormat = "OpenAI"
         )
     ),
     val selectedModelIndex: Int = 0,
     val remoteModels: List<String> = emptyList(),
     val isLoadingRemoteModels: Boolean = false,
-    val remoteModelsError: String? = null
+    val remoteModelsError: String? = null,
+    val suggestions: List<String> = emptyList(),
+    val isGeneratingSuggestions: Boolean = false,
+    val webSearchEnabled: Boolean = false,
+    val debugModeEnabled: Boolean = false,
+    val isSearching: Boolean = false,
+    val isOptimizingPrompt: Boolean = false,
+    val fastestModelIndex: Int = -1
 )
 
 data class ProviderConfig(
@@ -149,12 +170,27 @@ val FREE_MODEL_PRESETS = listOf(
         name = "OpenRouter",
         baseUrl = "https://openrouter.ai/api/v1",
         models = listOf("meta-llama/llama-3.1-70b-instruct", "google/gemini-flash-1.5", "anthropic/claude-3-haiku")
+    ),
+    FreeModelPreset(
+        name = "Cloudflare Workers AI",
+        baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+        models = listOf(
+            "@cf/moonshotai/kimi-k2.6",
+            "@cf/moonshotai/kimi-k2.7-code",
+            "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"
+        )
     )
 )
 
 private const val KEY_MODEL_CONFIGS = "ai_model_configs"
 private const val KEY_SYSTEM_PROMPT = "ai_system_prompt"
 private const val KEY_SELECTED_MODEL_INDEX = "ai_selected_model_index"
+private const val KEY_CONVERSATIONS = "ai_conversations"
+private const val KEY_CURRENT_CONVERSATION_ID = "ai_current_conversation_id"
+private const val KEY_SUGGESTIONS = "ai_suggestions"
+private const val KEY_SUGGESTIONS_UPDATED_AT = "ai_suggestions_updated_at"
+private const val KEY_WEB_SEARCH_ENABLED = "ai_web_search_enabled"
+private const val KEY_DEBUG_MODE_ENABLED = "ai_debug_mode_enabled"
 
 class AiViewModel : ViewModel() {
 
@@ -167,6 +203,28 @@ class AiViewModel : ViewModel() {
     init {
         loadConfigs()
         loadModelConfigs()
+        loadConversations()
+        loadSuggestions()
+        loadWebSearchSetting()
+        loadDebugModeSetting()
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1000)
+            if (shouldRefreshSuggestions()) {
+                generateSuggestions()
+            }
+        }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            detectFastestModel()
+        }
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(24 * 60 * 60 * 1000L)
+                if (shouldRefreshSuggestions()) {
+                    generateSuggestions()
+                }
+            }
+        }
     }
 
     private fun loadConfigs() {
@@ -217,6 +275,207 @@ class AiViewModel : ViewModel() {
         }
     }
 
+    private fun loadConversations() {
+        viewModelScope.launch {
+            try {
+                val settings = SettingsPersistence.load()
+                val json = settings[KEY_CONVERSATIONS]
+                if (!json.isNullOrEmpty()) {
+                    val type = object : TypeToken<List<AiConversation>>() {}.type
+                    val conversations: List<AiConversation> = Gson().fromJson(json, type)
+                    val currentId = settings[KEY_CURRENT_CONVERSATION_ID]
+                    _state.update {
+                        it.copy(
+                            conversations = conversations,
+                            currentConversationId = currentId
+                        )
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun saveConversations() {
+        viewModelScope.launch {
+            try {
+                val json = Gson().toJson(_state.value.conversations)
+                SettingsPersistence.save(KEY_CONVERSATIONS, json)
+                SettingsPersistence.save(KEY_CURRENT_CONVERSATION_ID, _state.value.currentConversationId ?: "")
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun loadSuggestions() {
+        viewModelScope.launch {
+            try {
+                val settings = SettingsPersistence.load()
+                val json = settings[KEY_SUGGESTIONS]
+                if (!json.isNullOrEmpty()) {
+                    val type = object : TypeToken<List<String>>() {}.type
+                    val list: List<String> = Gson().fromJson(json, type)
+                    if (list.isNotEmpty()) {
+                        _state.update { it.copy(suggestions = list.shuffled().take(6)) }
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun saveSuggestions(list: List<String>) {
+        viewModelScope.launch {
+            try {
+                val json = Gson().toJson(list)
+                SettingsPersistence.save(KEY_SUGGESTIONS, json)
+                SettingsPersistence.save(KEY_SUGGESTIONS_UPDATED_AT, System.currentTimeMillis().toString())
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun shouldRefreshSuggestions(): Boolean {
+        if (_state.value.suggestions.isEmpty()) return true
+        val settings = runBlocking { SettingsPersistence.load() }
+        val lastUpdate = settings[KEY_SUGGESTIONS_UPDATED_AT]?.toLongOrNull() ?: 0L
+        val now = System.currentTimeMillis()
+        val oneDay = 24 * 60 * 60 * 1000L
+        return now - lastUpdate > oneDay
+    }
+
+    fun generateSuggestions() {
+        if (_state.value.isGeneratingSuggestions) return
+
+        val model = _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex) ?: return
+        if (model.apiKey.isBlank()) return
+
+        _state.update { it.copy(isGeneratingSuggestions = true) }
+
+        viewModelScope.launch {
+            try {
+                val trendingTopics = fetchTrendingTopics()
+                val trendingContext = if (trendingTopics.isNotEmpty()) {
+                    "\n\n当前热门话题供参考（可以结合这些热点生成更贴近时事的提示词）：\n${trendingTopics.take(10).joinToString("\n")}"
+                } else ""
+
+                val prompt = """请生成15条实用的中文AI对话提示词，涵盖以下类别，每类2-3条：
+写代码（如写脚本、写SQL、写正则）
+调试分析（如分析报错、代码审查）
+写作创作（如写文案、写诗、写故事）
+学习教育（如学习计划、概念解释）
+翻译润色（如翻译、润色文章）
+生活助手（如旅行规划、美食推荐、起名）
+$trendingContext
+
+要求：
+- 每条一行，只输出提示词本身，不要编号，不要分类标签
+- 简洁实用，贴近日常使用场景
+- 不要加任何前缀或说明文字"""
+
+                val aiConfig = AiConfig(
+                    temperature = 0.9f,
+                    maxTokens = 1024,
+                    stream = false,
+                    timeoutSeconds = 30
+                )
+
+                val provider = when (model.apiFormat) {
+                    "Anthropic" -> AnthropicProvider()
+                    else -> OpenAiProvider()
+                }
+
+                val result = provider.chat(
+                    messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
+                    model = model.modelName,
+                    baseUrl = model.baseUrl,
+                    apiKey = model.apiKey,
+                    systemPrompt = null,
+                    config = aiConfig
+                )
+
+                result.fold(
+                    onSuccess = { response ->
+                        val list = response.trim().lines()
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() && it.length > 4 }
+                        if (list.isNotEmpty()) {
+                            saveSuggestions(list)
+                            _state.update { it.copy(suggestions = list.shuffled().take(6), isGeneratingSuggestions = false) }
+                        } else {
+                            _state.update { it.copy(isGeneratingSuggestions = false) }
+                        }
+                    },
+                    onFailure = {
+                        _state.update { it.copy(isGeneratingSuggestions = false) }
+                    }
+                )
+            } catch (_: Exception) {
+                _state.update { it.copy(isGeneratingSuggestions = false) }
+            }
+        }
+    }
+
+    private suspend fun fetchTrendingTopics(): List<String> {
+        val allTopics = mutableListOf<String>()
+        coroutineScope {
+            val deferreds = listOf(
+                async { fetchToutiaoHot() },
+                async { fetchWeiboHot() },
+                async { fetchZhihuHot() },
+                async { fetchBaiduHot() }
+            )
+            deferreds.forEach { deferred ->
+                try {
+                    allTopics.addAll(deferred.await())
+                } catch (_: Exception) { }
+            }
+        }
+        return allTopics.distinct().shuffled()
+    }
+
+    private suspend fun fetchToutiaoHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fetchFromUrl("https://tenapi.cn/v2/toutiaohot", "data", "name")
+    }
+
+    private suspend fun fetchWeiboHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fetchFromUrl("https://tenapi.cn/v2/weibohot", "data", "name")
+    }
+
+    private suspend fun fetchZhihuHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fetchFromUrl("https://tenapi.cn/v2/zhihuhot", "data", "name")
+    }
+
+    private suspend fun fetchBaiduHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fetchFromUrl("https://tenapi.cn/v2/baiduhot", "data", "name")
+    }
+
+    private fun fetchFromUrl(urlStr: String, arrayKey: String, nameKey: String): List<String> {
+        return try {
+            val url = URL(urlStr)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.setRequestProperty("Accept", "application/json")
+
+            if (connection.responseCode == 200) {
+                val response = connection.inputStream.bufferedReader().readText()
+                val jsonResponse = JsonParser.parseString(response).asJsonObject
+                val data = jsonResponse.getAsJsonArray(arrayKey)
+                val topics = mutableListOf<String>()
+                data?.forEach { element ->
+                    val obj = element.asJsonObject
+                    val name = obj.get(nameKey)?.asString
+                    if (name != null) {
+                        topics.add(name)
+                    }
+                }
+                topics
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     fun onInputTextChange(text: String) {
         _inputText.value = text
     }
@@ -233,10 +492,12 @@ class AiViewModel : ViewModel() {
                 currentConversationId = conversation.id
             )
         }
+        saveConversations()
     }
 
     fun selectConversation(id: String) {
         _state.update { it.copy(currentConversationId = id) }
+        saveConversations()
     }
 
     fun deleteConversation(id: String) {
@@ -252,6 +513,7 @@ class AiViewModel : ViewModel() {
                 currentConversationId = newCurrentId
             )
         }
+        saveConversations()
     }
 
     fun updateSystemPrompt(prompt: String) {
@@ -407,11 +669,63 @@ class AiViewModel : ViewModel() {
         }
 
         _inputText.value = ""
-        streamResponse(currentId, selectedModel)
+        saveConversations()
+
+        if (_state.value.webSearchEnabled) {
+            AppLogger.logger.d(tag = "AiVM") { "webSearch enabled, starting search for: $text" }
+            _state.update { it.copy(isSearching = true) }
+            viewModelScope.launch {
+                val keywords = buildSearchQuery(text)
+                AppLogger.logger.d(tag = "AiVM") { "search query: '$keywords' (original: '$text')" }
+                val searchItems = webSearchItems(keywords)
+                _state.update { it.copy(isSearching = false) }
+                val searchResults = NewsUtil.formatResults(searchItems)
+                AppLogger.logger.d(tag = "AiVM") {
+                    "webSearch done: count=${searchItems.size}, blank=${searchResults.isBlank()}"
+                }
+
+                if (searchItems.isEmpty()) {
+                    AppLogger.logger.w(tag = "AiVM") { "search failed, not calling AI" }
+                    _state.update { it.copy(error = "联网搜索未返回结果,请关闭联网搜索后重试") }
+                    return@launch
+                }
+
+                AppLogger.logger.d(tag = "AiVM") { "inserting search results before user message" }
+                val searchMsg = AiMessage(
+                    role = AiRole.SYSTEM,
+                    content = "[联网搜索结果]\n关键词: $keywords\n\n$searchResults",
+                    searchQuery = keywords,
+                    searchResults = searchItems
+                )
+                _state.update {
+                    val conversations = it.conversations.map { conv ->
+                        if (conv.id == currentId) {
+                            val msgs = conv.messages.toMutableList()
+                            val userIdx = msgs.indexOfLast { m -> m.id == userMessage.id }
+                            if (userIdx >= 0) {
+                                msgs.add(userIdx, searchMsg)
+                            } else {
+                                msgs.add(searchMsg)
+                            }
+                            conv.copy(messages = msgs)
+                        } else {
+                            conv
+                        }
+                    }
+                    it.copy(conversations = conversations)
+                }
+                saveConversations()
+
+                streamResponse(currentId, selectedModel)
+            }
+        } else {
+            AppLogger.logger.d(tag = "AiVM") { "webSearch disabled, direct streamResponse" }
+            streamResponse(currentId, selectedModel)
+        }
     }
 
     private fun streamResponse(conversationId: String, modelConfig: AiModelConfig?) {
-        val conversation = _state.value.conversations.find { it.id == conversationId } ?: return
+        if (_state.value.conversations.none { it.id == conversationId }) return
 
         if (modelConfig == null) {
             AppLogger.logger.w(tag = "AiVM") { "streamResponse: no model config" }
@@ -449,7 +763,16 @@ class AiViewModel : ViewModel() {
         viewModelScope.launch {
             var streamingError: String? = null
             try {
-                val allMessages = conversation.messages
+                val allMessages = _state.value.conversations
+                    .find { it.id == conversationId }
+                    ?.messages
+                    ?.filter { it.id != assistantMessage.id }
+                    ?: return@launch
+                AppLogger.logger.d(tag = "AiVM") {
+                    "messages to AI: " + allMessages.joinToString(" | ") {
+                        "${it.role}:${it.content.take(40).replace("\n", " ")}"
+                    }
+                }
                 val aiConfig = AiConfig(
                     temperature = 0.7f,
                     topP = 1.0f,
@@ -525,12 +848,223 @@ class AiViewModel : ViewModel() {
                     }
                 }
                 AppLogger.logger.d(tag = "AiVM") { "streamResponse: state updated, isStreaming should be false now" }
+                saveConversations()
             }
         }
     }
 
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    fun toggleWebSearch() {
+        val newValue = !_state.value.webSearchEnabled
+        _state.update { it.copy(webSearchEnabled = newValue) }
+        viewModelScope.launch {
+            try {
+                SettingsPersistence.save(KEY_WEB_SEARCH_ENABLED, newValue.toString())
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun loadWebSearchSetting() {
+        viewModelScope.launch {
+            try {
+                val settings = SettingsPersistence.load()
+                val enabled = settings[KEY_WEB_SEARCH_ENABLED]?.toBoolean() ?: false
+                _state.update { it.copy(webSearchEnabled = enabled) }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun loadDebugModeSetting() {
+        viewModelScope.launch {
+            try {
+                val settings = SettingsPersistence.load()
+                val enabled = settings[KEY_DEBUG_MODE_ENABLED]?.toBoolean() ?: false
+                _state.update { it.copy(debugModeEnabled = enabled) }
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun toggleDebugMode() {
+        val newValue = !_state.value.debugModeEnabled
+        _state.update { it.copy(debugModeEnabled = newValue) }
+        viewModelScope.launch {
+            try {
+                SettingsPersistence.save(KEY_DEBUG_MODE_ENABLED, newValue.toString())
+            } catch (_: Exception) { }
+        }
+    }
+
+    private suspend fun webSearchItems(query: String) = try {
+        NewsUtil.searchItems(query)
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun buildSearchQuery(text: String): String {
+        var query = text.trim()
+        val prefixes = listOf(
+            "请帮我查一下", "请帮我搜索", "请帮我", "帮我查一下", "帮我搜索", "帮我",
+            "请问", "能不能", "可以", "我想知道", "我想了解", "我想", "告诉我",
+            "查一下", "搜索一下", "搜一下", "联网查", "联网搜索"
+        )
+        val suffixes = listOf("吗", "呢", "吧", "？", "?")
+        for (prefix in prefixes.sortedByDescending { it.length }) {
+            if (query.startsWith(prefix)) {
+                query = query.removePrefix(prefix).trim()
+                break
+            }
+        }
+        for (suffix in suffixes) {
+            if (query.endsWith(suffix)) {
+                query = query.removeSuffix(suffix).trim()
+            }
+        }
+        return query.ifBlank { text.trim() }
+    }
+
+    fun optimizePrompt() {
+        val text = _inputText.value.trim()
+        if (text.isEmpty()) return
+        if (_state.value.isOptimizingPrompt) return
+
+        val candidates = _state.value.existingModelConfigs
+        if (candidates.isEmpty()) {
+            _state.update { it.copy(error = "请先在设置中添加模型") }
+            return
+        }
+
+        val fastestIdx = _state.value.fastestModelIndex
+        val modelConfig = if (fastestIdx in candidates.indices) candidates[fastestIdx] else candidates[_state.value.selectedModelIndex]
+        if (modelConfig == null || modelConfig.apiKey.isBlank()) {
+            _state.update { it.copy(error = "当前模型不可用，请检查配置") }
+            return
+        }
+
+        AppLogger.logger.d(tag = "AiVM") { "optimizePrompt: text='$text', model=${modelConfig.modelName}" }
+        _state.update { it.copy(isOptimizingPrompt = true) }
+
+        viewModelScope.launch {
+            try {
+                val prompt = """请改写下面的输入为一条更清晰、更完整的 AI 助手提示词，要求：
+1. 只输出改写后的提示词本身，不要加引号、编号、解释或前后缀文字
+2. 保留原意，补充必要的上下文和细节，让 AI 更好理解
+3. 如果原文已经是清晰的指令，可以微调措辞后返回
+4. 长度适中，不要过度扩展
+5. 用中文输出
+
+原始输入：$text"""
+                val aiConfig = AiConfig(
+                    temperature = 0.7f,
+                    maxTokens = 512,
+                    stream = false,
+                    timeoutSeconds = 30
+                )
+                val provider = when (modelConfig.apiFormat) {
+                    "Anthropic" -> AnthropicProvider()
+                    else -> OpenAiProvider()
+                }
+                val result = provider.chat(
+                    messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
+                    model = modelConfig.modelName,
+                    baseUrl = modelConfig.baseUrl,
+                    apiKey = modelConfig.apiKey,
+                    systemPrompt = null,
+                    config = aiConfig
+                )
+                result.fold(
+                    onSuccess = { response ->
+                        val optimized = response.trim().lines().joinToString(" ").trim()
+                        AppLogger.logger.d(tag = "AiVM") { "optimizePrompt success: '$optimized'" }
+                        if (optimized.isNotBlank()) {
+                            _inputText.value = optimized
+                        }
+                    },
+                    onFailure = { e ->
+                        AppLogger.logger.w(tag = "AiVM") { "optimizePrompt failed: ${e.message}" }
+                        _state.update { it.copy(error = "优化失败：${e.message}") }
+                    }
+                )
+            } catch (e: Exception) {
+                AppLogger.logger.w(tag = "AiVM") { "optimizePrompt error: ${e.message}" }
+                _state.update { it.copy(error = "优化失败：${e.message}") }
+            } finally {
+                _state.update { it.copy(isOptimizingPrompt = false) }
+            }
+        }
+    }
+
+    private fun detectFastestModel() {
+        val configs = _state.value.existingModelConfigs.filter { it.apiKey.isNotBlank() }
+        if (configs.isEmpty()) return
+        if (_state.value.fastestModelIndex >= 0) return
+
+        AppLogger.logger.d(tag = "AiVM") { "detectFastestModel: testing ${configs.size} models" }
+        viewModelScope.launch {
+            try {
+                val aiConfig = AiConfig(
+                    maxTokens = 8,
+                    stream = false,
+                    timeoutSeconds = 15
+                )
+                val testMsg = listOf(AiMessage(role = AiRole.USER, content = "Hi"))
+
+                val winnerLocalIdx = coroutineScope {
+                    val deferreds = configs.map { config ->
+                        async {
+                            val provider = when (config.apiFormat) {
+                                "Anthropic" -> AnthropicProvider()
+                                else -> OpenAiProvider()
+                            }
+                            val start = System.currentTimeMillis()
+                            val res = provider.chat(
+                                messages = testMsg,
+                                model = config.modelName,
+                                baseUrl = config.baseUrl,
+                                apiKey = config.apiKey,
+                                systemPrompt = null,
+                                config = aiConfig
+                            )
+                            val elapsed = System.currentTimeMillis() - start
+                            AppLogger.logger.d(tag = "AiVM") {
+                                "detectFastestModel: ${config.modelName} done in ${elapsed}ms, success=${res.isSuccess}"
+                            }
+                            res
+                        }
+                    }
+                    val pending = deferreds.toMutableList()
+                    val pendingOrigIndices = (deferreds.indices).toMutableList()
+                    var winIdx = -1
+                    while (pending.isNotEmpty() && winIdx < 0) {
+                        val (localIdx, result) = select<Pair<Int, Result<String>>> {
+                            pending.forEachIndexed { i, deferred ->
+                                deferred.onAwait { res -> i to res }
+                            }
+                        }
+                        if (result.isSuccess) {
+                            winIdx = pendingOrigIndices[localIdx]
+                        }
+                        pending.removeAt(localIdx)
+                        pendingOrigIndices.removeAt(localIdx)
+                    }
+                    winIdx
+                }
+
+                if (winnerLocalIdx >= 0) {
+                    val realIndex = _state.value.existingModelConfigs.indexOf(configs[winnerLocalIdx])
+                    AppLogger.logger.d(tag = "AiVM") { "detectFastestModel: winner index=$realIndex (${configs[winnerLocalIdx].modelName})" }
+                    if (realIndex >= 0) {
+                        _state.update { it.copy(fastestModelIndex = realIndex) }
+                    }
+                } else {
+                    AppLogger.logger.w(tag = "AiVM") { "detectFastestModel: no winner" }
+                }
+            } catch (e: Exception) {
+                AppLogger.logger.w(tag = "AiVM") { "detectFastestModel error: ${e.message}" }
+            }
+        }
     }
 
     fun fetchRemoteModels(baseUrl: String) {

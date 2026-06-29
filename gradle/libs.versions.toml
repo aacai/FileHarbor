@@ -43,6 +43,7 @@ sshdSftp = "2.12.1"
 zxing = "3.5.3"
 cameraX = "1.4.1"
 cameraxScanner = "1.4.1"
+markdownRenderer = "0.43.0"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -96,6 +97,8 @@ cameraXCamera2 = { module = "androidx.camera:camera-camera2", version.ref = "cam
 cameraXLifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
 cameraXView = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
 cameraXScanning = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+multiplatformMarkdownRenderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
+multiplatformMarkdownRendererM3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 room3-runtime = { module = "androidx.room:room-runtime", version.ref = "room3" }
 room3-compiler = { module = "androidx.room:room-compiler", version.ref = "room3" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }

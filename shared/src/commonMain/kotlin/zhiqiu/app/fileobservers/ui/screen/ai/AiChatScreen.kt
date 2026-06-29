@@ -1,11 +1,14 @@
 package zhiqiu.app.fileobservers.ui.screen.ai
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +28,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,8 +66,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -112,22 +126,18 @@ fun AiChatScreenContent(
     }
 
     if (showSettingsHint) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showSettingsHint = false },
             title = { Text("提示") },
             text = { Text("暂无可用模型，请先在设置中添加模型") },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     showSettingsHint = false
                     onSettings()
-                }) {
-                    Text("去设置")
-                }
+                }) { Text("去设置") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showSettingsHint = false }) {
-                    Text("取消")
-                }
+                TextButton(onClick = { showSettingsHint = false }) { Text("取消") }
             }
         )
     }
@@ -139,18 +149,27 @@ fun AiChatScreenContent(
         }
     }
 
-    LaunchedEffect(currentConversation?.messages?.size) {
-        currentConversation?.messages?.let { messages ->
-            if (messages.isNotEmpty()) {
-                listState.animateScrollToItem(messages.size - 1)
-            }
+    val messageCount = currentConversation?.messages?.size ?: 0
+    val lastContentLength = currentConversation?.messages?.lastOrNull()?.content?.length ?: 0
+
+    LaunchedEffect(messageCount) {
+        if (messageCount > 0) {
+            listState.animateScrollToItem(messageCount - 1)
+        }
+    }
+
+    LaunchedEffect(lastContentLength) {
+        if (messageCount == 0) return@LaunchedEffect
+        val firstVisible = listState.firstVisibleItemIndex
+        if (firstVisible >= messageCount - 2) {
+            listState.animateScrollToItem(messageCount - 1)
         }
     }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.82f)) {
                 ConversationList(
                     conversations = state.conversations,
                     currentConversationId = state.currentConversationId,
@@ -168,137 +187,39 @@ fun AiChatScreenContent(
         }
     ) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text("AI 助手")
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Surface(
-                                modifier = Modifier
-                                    .clickable {
-                                        if (hasExistingModels) {
-                                            showModelSelector = true
-                                        } else {
-                                            showSettingsHint = true
-                                        }
-                                    },
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (hasExistingModels) {
-                                            currentModel?.modelName ?: "选择模型"
-                                        } else {
-                                            "暂无模型, 点击添加"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Icon(
-                                        Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-        }
-    }
-}
-
-@Composable
-fun ModelSelectionDialog(
-    models: List<AiModelConfig>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择模型") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                if (models.isEmpty()) {
-                    Text(
-                        text = "暂无可用模型",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    models.forEachIndexed { index, config ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(index) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (index == selectedIndex) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                            } else {
-                                MaterialTheme.colorScheme.surface
+                        ModelSelectorChip(
+                            modelName = if (hasExistingModels) currentModel?.modelName ?: "选择模型" else "暂无模型",
+                            onClick = {
+                                if (hasExistingModels) showModelSelector = true else showSettingsHint = true
                             }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = config.modelName,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = "${config.providerName} · ${config.apiFormat}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (index == selectedIndex) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("关闭")
-            }
-        }
-    )
-}
+                        )
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回"
-                            )
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                         }
                     },
                     actions = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = "对话列表"
-                            )
+                        IconButton(onClick = {
+                            if (hasExistingModels) {
+                                viewModel.createConversation()
+                            } else {
+                                showSettingsHint = true
+                            }
+                        }) {
+                            Icon(Icons.Default.Add, contentDescription = "新建对话")
+                        }
+                        IconButton(onClick = {
+                            scope.launch { drawerState.open() }
+                        }) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "对话列表")
                         }
                         IconButton(onClick = onSettings) {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = "设置"
-                            )
+                            Icon(Icons.Default.Settings, contentDescription = "设置")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -315,38 +236,38 @@ fun ModelSelectionDialog(
                     .imePadding()
             ) {
                 if (currentConversation == null || currentConversation.messages.isEmpty()) {
-                    // 欢迎界面
                     WelcomeScreen(
                         modifier = Modifier.weight(1f),
                         hasExistingModels = hasExistingModels,
+                        suggestions = state.suggestions,
+                        isGeneratingSuggestions = state.isGeneratingSuggestions,
                         onSuggestionClick = { suggestion ->
                             if (state.currentConversationId == null) {
                                 viewModel.createConversation()
                             }
                             viewModel.onInputTextChange(suggestion)
                             viewModel.sendMessage()
-                        }
+                        },
+                        onRefreshSuggestions = { viewModel.generateSuggestions() }
                     )
                 } else {
-                    // 消息列表
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
-                        items(currentConversation.messages) { message ->
+                        items(currentConversation.messages, key = { it.id }) { message ->
                             ChatMessageBubble(
                                 message = message,
-                                onRegenerate = {
-                                    // TODO: 重新生成
-                                }
+                                debugModeEnabled = state.debugModeEnabled,
+                                onRegenerate = { viewModel.sendMessage() }
                             )
                         }
                     }
                 }
 
-                // 输入框
                 ChatInputBar(
                     inputText = inputText,
                     onInputChange = viewModel::onInputTextChange,
@@ -356,9 +277,62 @@ fun ModelSelectionDialog(
                         }
                         viewModel.sendMessage()
                     },
-                    isLoading = state.isStreaming
+                    isLoading = state.isStreaming || state.isSearching,
+                    isSearching = state.isSearching,
+                    webSearchEnabled = state.webSearchEnabled,
+                    onToggleWebSearch = { viewModel.toggleWebSearch() },
+                    isOptimizingPrompt = state.isOptimizingPrompt,
+                    onOptimizePrompt = { viewModel.optimizePrompt() }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ModelSelectorChip(
+    modelName: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .background(
+                        brush = Brush.linearGradient(
+                            listOf(Color(0xFF6CA8FF), Color(0xFF9B6BFF))
+                        ),
+                        shape = RoundedCornerShape(6.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.SmartToy,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = Color.White
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = modelName,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -368,46 +342,65 @@ fun ModelSelectionDialog(
 private fun WelcomeScreen(
     modifier: Modifier = Modifier,
     hasExistingModels: Boolean,
-    onSuggestionClick: (String) -> Unit
+    suggestions: List<String> = emptyList(),
+    isGeneratingSuggestions: Boolean = false,
+    onSuggestionClick: (String) -> Unit,
+    onRefreshSuggestions: () -> Unit = {}
 ) {
-    val suggestions = listOf(
-        "帮我写一段代码",
-        "解释一下量子计算",
-        "写一首关于春天的诗",
-        "如何学习编程？",
-        "推荐几本好书",
-        "翻译这段话成英文"
+    val iconList = listOf(
+        Icons.Default.Code,
+        Icons.Default.Bolt,
+        Icons.Default.Palette,
+        Icons.Default.MenuBook,
+        Icons.Default.Translate,
+        Icons.Default.AutoAwesome
+    )
+    val titleList = listOf(
+        "帮我写代码",
+        "调试分析",
+        "写作创作",
+        "学习教育",
+        "翻译润色",
+        "生活助手"
     )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // AI 图标
-        Surface(
-            modifier = Modifier.size(80.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+        // 渐变 AI 图标
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .background(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFF6CA8FF), Color(0xFF9B6BFF))
+                    ),
+                    shape = RoundedCornerShape(28.dp)
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.SmartToy,
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+            Icon(
+                Icons.Default.SmartToy,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                tint = Color.White
+            )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = "你好，我是 AI 助手",
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.SemiBold
+            ),
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -422,33 +415,112 @@ private fun WelcomeScreen(
         if (hasExistingModels) {
             Spacer(modifier = Modifier.height(32.dp))
 
-            // 推荐问题
-            Text(
-                text = "试试问我",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                suggestions.forEach { suggestion ->
-                    Surface(
-                        modifier = Modifier.clickable { onSuggestionClick(suggestion) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    ) {
-                        Text(
-                            text = suggestion,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+            if (suggestions.isEmpty() && isGeneratingSuggestions) {
+                Text(
+                    text = "正在生成推荐...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            } else if (suggestions.isEmpty()) {
+                TextButton(onClick = onRefreshSuggestions) {
+                    Text("点击生成推荐")
+                }
+            } else {
+                // 2 列卡片网格
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    maxItemsInEachRow = 2
+                ) {
+                    suggestions.forEachIndexed { index, prompt ->
+                        val icon = iconList[index % iconList.size]
+                        val title = titleList[index % titleList.size]
+                        SuggestionCard(
+                            item = SuggestionItem(icon, title, "", prompt),
+                            modifier = Modifier.weight(1f),
+                            onClick = { onSuggestionClick(prompt) }
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                IconButton(
+                    onClick = onRefreshSuggestions,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = "刷新推荐",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class SuggestionItem(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val desc: String,
+    val prompt: String,
+)
+
+@Composable
+private fun SuggestionCard(
+    item: SuggestionItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(96.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(8.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    item.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            Column {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = item.desc,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -480,9 +552,9 @@ fun ModelSelectionDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelect(index) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = if (index == selectedIndex) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
                             } else {
                                 MaterialTheme.colorScheme.surface
                             }
@@ -491,6 +563,25 @@ fun ModelSelectionDialog(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(
+                                            brush = Brush.linearGradient(
+                                                listOf(Color(0xFF6CA8FF), Color(0xFF9B6BFF))
+                                            ),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.SmartToy,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.White
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = config.modelName,
@@ -512,14 +603,15 @@ fun ModelSelectionDialog(
                                 }
                             }
                         }
+                        if (index < models.size - 1) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("关闭")
-            }
+            TextButton(onClick = onDismiss) { Text("关闭") }
         }
     )
 }

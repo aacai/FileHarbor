@@ -97,6 +97,8 @@ kotlin {
             implementation(libs.zxingCore)
             implementation(libs.room3.runtime)
             implementation(libs.sqlite.bundled)
+            implementation(libs.multiplatformMarkdownRenderer)
+            implementation(libs.multiplatformMarkdownRendererM3)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
