@@ -2,9 +2,11 @@ package zhiqiu.app.fileobservers.ui.screen.texteditor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -224,7 +226,7 @@ class TextEditorViewModel(
         val s = _state.value
         if (s.isContentPushed) return
 
-        val contentJson = Gson().toJson(originalContent)
+        val contentJson = JsonPrimitive(originalContent).toString()
         val js = buildString {
             append("editorSetContent(JSON.stringify({c:$contentJson}));")
             append("editorSetLanguage('${getFileExtension()}');")

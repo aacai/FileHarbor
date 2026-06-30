@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,11 +48,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.serialization.Serializable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import org.jetbrains.compose.resources.stringResource
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.ai_settings_title
+import fileobserverskm.shared.generated.resources.ai_settings_added_models
+import fileobserverskm.shared.generated.resources.ai_settings_no_models
+import fileobserverskm.shared.generated.resources.ai_settings_chat_models
+import fileobserverskm.shared.generated.resources.ai_settings_image_models
+import fileobserverskm.shared.generated.resources.ai_settings_asr_models
+import fileobserverskm.shared.generated.resources.ai_settings_tts_models
+import fileobserverskm.shared.generated.resources.ai_settings_embedding_models
+import fileobserverskm.shared.generated.resources.ai_settings_debug
+import fileobserverskm.shared.generated.resources.ai_settings_debug_mode
+import fileobserverskm.shared.generated.resources.ai_settings_debug_mode_desc
+import fileobserverskm.shared.generated.resources.ai_settings_system_prompt
+import fileobserverskm.shared.generated.resources.ai_settings_system_prompt_desc
 
 class AiSettingsScreen : Screen {
 
@@ -64,13 +81,16 @@ class AiSettingsScreen : Screen {
     }
 }
 
+@Serializable
 data class AiModelConfig(
     val providerId: String,
     val providerName: String,
     val baseUrl: String,
     val apiKey: String,
     val modelName: String,
-    val apiFormat: String
+    val apiFormat: String,
+    val supportsVision: Boolean = false,
+    val category: String = "chat"
 )
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -104,7 +124,7 @@ fun AiSettingsScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("AI 设置") },
+                title = { Text(stringResource(Res.string.ai_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -129,7 +149,7 @@ fun AiSettingsScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "已添加的模型",
+                    text = stringResource(Res.string.ai_settings_added_models),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -146,56 +166,84 @@ fun AiSettingsScreenContent(
 
             if (state.existingModelConfigs.isEmpty()) {
                 Text(
-                    text = "暂无模型，点击 + 添加",
+                    text = stringResource(Res.string.ai_settings_no_models),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                state.existingModelConfigs.forEachIndexed { index, config ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilterChip(
-                            selected = config.modelName == providerConfig?.selectedModel,
-                            onClick = {
-                                viewModel.selectModelConfig(config)
-                            },
-                            label = {
-                                Column {
-                                    Text(
-                                        text = config.modelName,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = "${config.providerName} · ${config.apiFormat}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            leadingIcon = if (config.modelName == providerConfig?.selectedModel) {
-                                {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else null,
-                            modifier = Modifier.padding(end = 4.dp)
+                val categories = listOf(
+                    "chat" to stringResource(Res.string.ai_settings_chat_models),
+                    "image" to stringResource(Res.string.ai_settings_image_models),
+                    "asr" to stringResource(Res.string.ai_settings_asr_models),
+                    "tts" to stringResource(Res.string.ai_settings_tts_models),
+                    "embedding" to stringResource(Res.string.ai_settings_embedding_models)
+                )
+                categories.forEach { (catKey, catLabel) ->
+                    val modelsInCat = state.existingModelConfigs.filter { it.category == catKey }
+                    if (modelsInCat.isNotEmpty()) {
+                        Text(
+                            text = catLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                         )
-                        IconButton(
-                            onClick = { viewModel.removeModelConfig(index) },
-                            modifier = Modifier.size(24.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "删除",
-                                modifier = Modifier.size(16.dp)
-                            )
+                            modelsInCat.forEach { config ->
+                                val globalIndex = state.existingModelConfigs.indexOf(config)
+                                val shortName = config.modelName
+                                    .removePrefix("@cf/")
+                                    .let { if (it.length > 26) it.take(26) + "…" else it }
+                                FilterChip(
+                                    selected = config.modelName == providerConfig?.selectedModel,
+                                    onClick = { viewModel.selectModelConfig(config) },
+                                    label = {
+                                        Column {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = shortName,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1
+                                                )
+                                                if (config.supportsVision) {
+                                                    Spacer(modifier = Modifier.width(3.dp))
+                                                    Icon(
+                                                        Icons.Default.Visibility,
+                                                        contentDescription = "支持图像",
+                                                        modifier = Modifier.size(11.dp),
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = config.providerName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = if (config.modelName == providerConfig?.selectedModel) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "删除",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { viewModel.removeModelConfig(globalIndex) }
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -208,7 +256,7 @@ fun AiSettingsScreenContent(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "调试",
+                text = stringResource(Res.string.ai_settings_debug),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -221,11 +269,11 @@ fun AiSettingsScreenContent(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "调试模式",
+                        text = stringResource(Res.string.ai_settings_debug_mode),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Text(
-                        text = "开启后在对话中显示联网搜索详情，可点击查看页面预览",
+                        text = stringResource(Res.string.ai_settings_debug_mode_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -244,14 +292,14 @@ fun AiSettingsScreenContent(
 
             // 系统提示词
             Text(
-                text = "系统提示词",
+                text = stringResource(Res.string.ai_settings_system_prompt),
                 style = MaterialTheme.typography.titleMedium
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "选择预设后可继续手动编辑，建议配合联网搜索使用",
+                text = stringResource(Res.string.ai_settings_system_prompt_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -15,8 +15,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.google.gson.Gson
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import com.multiplatform.webview.jsbridge.IJsMessageHandler
 import com.multiplatform.webview.jsbridge.JsMessage
 import com.multiplatform.webview.jsbridge.WebViewJsBridge
@@ -33,7 +37,7 @@ import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
-private val gson = Gson()
+private val json = Json { ignoreUnknownKeys = true }
 
 private fun resolveEditorUrl(): String {
     return runCatching {
@@ -296,11 +300,11 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onHistoryChanged"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
             viewModel.bridge.onHistoryChanged(
-                p?.get("canUndo")?.asBoolean ?: false,
-                p?.get("canRedo")?.asBoolean ?: false
+                p?.get("canUndo")?.jsonPrimitive?.boolean ?: false,
+                p?.get("canRedo")?.jsonPrimitive?.boolean ?: false
             )
             callback("")
         }
@@ -316,14 +320,14 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onCursorInfo"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
             viewModel.bridge.onCursorInfo(
-                p?.get("line")?.asInt ?: 0,
-                p?.get("column")?.asInt ?: 0,
-                p?.get("lineCount")?.asInt ?: 0,
-                p?.get("charCount")?.asInt ?: 0,
-                p?.get("languageName")?.asString ?: ""
+                p?.get("line")?.jsonPrimitive?.int ?: 0,
+                p?.get("column")?.jsonPrimitive?.int ?: 0,
+                p?.get("lineCount")?.jsonPrimitive?.int ?: 0,
+                p?.get("charCount")?.jsonPrimitive?.int ?: 0,
+                p?.get("languageName")?.jsonPrimitive?.content ?: ""
             )
             callback("")
         }
@@ -332,15 +336,15 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onSelectionChanged"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
             viewModel.bridge.onSelectionChanged(
-                p?.get("hasSelection")?.asBoolean ?: false,
-                p?.get("selectedText")?.asString ?: "",
-                p?.get("startLine")?.asInt ?: 0,
-                p?.get("startColumn")?.asInt ?: 0,
-                p?.get("endLine")?.asInt ?: 0,
-                p?.get("endColumn")?.asInt ?: 0
+                p?.get("hasSelection")?.jsonPrimitive?.boolean ?: false,
+                p?.get("selectedText")?.jsonPrimitive?.content ?: "",
+                p?.get("startLine")?.jsonPrimitive?.int ?: 0,
+                p?.get("startColumn")?.jsonPrimitive?.int ?: 0,
+                p?.get("endLine")?.jsonPrimitive?.int ?: 0,
+                p?.get("endColumn")?.jsonPrimitive?.int ?: 0
             )
             callback("")
         }
@@ -349,11 +353,11 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onSearchResult"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
             viewModel.bridge.onSearchResult(
-                p?.get("count")?.asInt ?: 0,
-                p?.get("currentIndex")?.asInt ?: 0
+                p?.get("count")?.jsonPrimitive?.int ?: 0,
+                p?.get("currentIndex")?.jsonPrimitive?.int ?: 0
             )
             callback("")
         }
@@ -362,9 +366,9 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onTranslateRequest"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
-            viewModel.bridge.onTranslateRequest(p?.get("selectedText")?.asString ?: "")
+            viewModel.bridge.onTranslateRequest(p?.get("selectedText")?.jsonPrimitive?.content ?: "")
             callback("")
         }
     })
@@ -372,9 +376,9 @@ private fun registerEditorHandlers(
         override fun methodName(): String = "onCopyRequest"
         override fun handle(message: JsMessage, navigator: WebViewNavigator?, callback: (String) -> Unit) {
             val p = message.params.takeIf { it.isNotBlank() }?.let {
-                runCatching { gson.fromJson(it, JsonObject::class.java) }.getOrNull()
+                runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
             }
-            val text = p?.get("selectedText")?.asString ?: ""
+            val text = p?.get("selectedText")?.jsonPrimitive?.content ?: ""
             if (text.isNotBlank()) {
                 val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
                 val selection = java.awt.datatransfer.StringSelection(text)

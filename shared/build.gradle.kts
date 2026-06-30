@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlinxSerialization)
 }
 
 kotlin {
@@ -77,6 +78,7 @@ kotlin {
             implementation(libs.voyager.transitions)
             implementation(libs.voyager.screenmodel)
             implementation(libs.gson)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.commons.compress)
             implementation(libs.zstd.jni)
             implementation(libs.zip4j)

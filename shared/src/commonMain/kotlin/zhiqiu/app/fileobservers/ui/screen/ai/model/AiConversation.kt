@@ -1,7 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.model
 
 import java.util.UUID
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class AiConversation(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "新对话",

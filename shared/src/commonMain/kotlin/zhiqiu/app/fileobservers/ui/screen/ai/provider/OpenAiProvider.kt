@@ -1,12 +1,20 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.provider
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import zhiqiu.app.fileobservers.core.util.extractMessageText
+import zhiqiu.app.fileobservers.core.util.extractStreamText
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.io.OutputStreamWriter
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -49,20 +57,10 @@ class OpenAiProvider : AiChatProvider {
         val headers = mapOf("Authorization" to "Bearer $apiKey")
         return sendStreamRequest("$baseUrl/chat/completions", body, headers, config.timeoutSeconds)
             .mapNotNull { value ->
-                val json = JsonParser.parseString(value).asJsonObject
-                val choices = json.getAsJsonArray("choices")
-                if (choices.size() > 0) {
-                    val delta = choices[0].asJsonObject.getAsJsonObject("delta")
-                    val content = delta?.get("content")?.let {
-                        if (it.isJsonNull) null else it.asString
-                    }?.takeIf { it.isNotEmpty() }
-                    if (content != null) return@mapNotNull content
-                    delta?.get("reasoning_content")?.let {
-                        if (it.isJsonNull) null else it.asString
-                    }?.takeIf { it.isNotEmpty() }
-                } else {
-                    null
-                }
+                val json = Json.parseToJsonElement(value).jsonObject
+                val choices = json["choices"]?.jsonArray ?: return@mapNotNull null
+                if (choices.isEmpty()) return@mapNotNull null
+                choices[0].jsonObject["delta"]?.jsonObject?.extractStreamText()
             }
     }
 
@@ -72,69 +70,61 @@ class OpenAiProvider : AiChatProvider {
         systemPrompt: String?,
         config: AiConfig
     ): String {
-        val json = JsonObject().apply {
-            addProperty("model", model)
-            addProperty("stream", config.stream)
-            addProperty("max_tokens", config.maxTokens)
-            addProperty("temperature", config.temperature.toDouble())
-            addProperty("top_p", config.topP.toDouble())
-            addProperty("frequency_penalty", config.frequencyPenalty.toDouble())
-            addProperty("presence_penalty", config.presencePenalty.toDouble())
+        val json = buildJsonObject {
+            put("model", model)
+            put("stream", config.stream)
+            put("max_tokens", config.maxTokens)
+            put("temperature", config.temperature)
+            put("top_p", config.topP)
+            put("frequency_penalty", config.frequencyPenalty)
+            put("presence_penalty", config.presencePenalty)
 
-            val messagesArray = JsonArray()
-
-            systemPrompt?.let { prompt ->
-                messagesArray.add(JsonObject().apply {
-                    addProperty("role", "system")
-                    addProperty("content", prompt)
-                })
-            }
-
-            messages.forEach { msg ->
-                messagesArray.add(JsonObject().apply {
-                    addProperty("role", when (msg.role) {
-                        AiRole.USER -> "user"
-                        AiRole.ASSISTANT -> "assistant"
-                        AiRole.SYSTEM -> "system"
+            val messagesArray = buildJsonArray {
+                systemPrompt?.let { prompt ->
+                    add(buildJsonObject {
+                        put("role", "system")
+                        put("content", prompt)
                     })
-                    if (msg.images.isNotEmpty()) {
-                        val contentArray = JsonArray()
-                        contentArray.add(JsonObject().apply {
-                            addProperty("type", "text")
-                            addProperty("text", msg.content)
+                }
+
+                messages.forEach { msg ->
+                    add(buildJsonObject {
+                        put("role", when (msg.role) {
+                            AiRole.USER -> "user"
+                            AiRole.ASSISTANT -> "assistant"
+                            AiRole.SYSTEM -> "system"
                         })
-                        msg.images.forEach { imageUrl ->
-                            contentArray.add(JsonObject().apply {
-                                addProperty("type", "image_url")
-                                add("image_url", JsonObject().apply {
-                                    addProperty("url", imageUrl)
+                        if (msg.images.isNotEmpty()) {
+                            put("content", buildJsonArray {
+                                add(buildJsonObject {
+                                    put("type", "text")
+                                    put("text", msg.content)
                                 })
+                                msg.images.forEach { imageUrl ->
+                                    add(buildJsonObject {
+                                        put("type", "image_url")
+                                        put("image_url", buildJsonObject {
+                                            put("url", imageUrl)
+                                        })
+                                    })
+                                }
                             })
+                        } else {
+                            put("content", msg.content)
                         }
-                        add("content", contentArray)
-                    } else {
-                        addProperty("content", msg.content)
-                    }
-                })
+                    })
+                }
             }
-            add("messages", messagesArray)
+            put("messages", messagesArray)
         }
         return json.toString()
     }
 
     override fun parseResponse(response: String): String {
-        val json = JsonParser.parseString(response).asJsonObject
-        val choices = json.getAsJsonArray("choices")
-        if (choices.size() > 0) {
-            val message = choices[0].asJsonObject.getAsJsonObject("message")
-            val content = message.get("content")?.let {
-                if (it.isJsonNull) null else it.asString
-            }?.takeIf { it.isNotEmpty() }
-            if (content != null) return content
-            val reasoning = message.get("reasoning_content")?.let {
-                if (it.isJsonNull) null else it.asString
-            }?.takeIf { it.isNotEmpty() }
-            if (reasoning != null) return reasoning
+        val json = Json.parseToJsonElement(response).jsonObject
+        val choices = json["choices"]?.jsonArray
+        if (choices != null && choices.isNotEmpty()) {
+            return choices[0].jsonObject["message"]?.jsonObject?.extractMessageText() ?: ""
         }
         return ""
     }

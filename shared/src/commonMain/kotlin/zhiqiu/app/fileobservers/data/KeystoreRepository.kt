@@ -1,16 +1,20 @@
 package zhiqiu.app.fileobservers.data
 
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.decodeFromString
 
+@Serializable
 enum class KeystoreType {
     JKS,
     PK8_PEM
 }
 
+@Serializable
 data class KeystoreInfo(
     val id: String,
     val name: String,
@@ -29,7 +33,7 @@ class KeystoreRepository {
         private const val KEY_ACTIVE_KEYSTORE = "active_keystore"
     }
 
-    private val gson = Gson()
+    private val json = Json { ignoreUnknownKeys = true }
     private val store = mutableMapOf<String, String>()
 
     private val _keystores = MutableStateFlow<List<KeystoreInfo>>(emptyList())
@@ -39,10 +43,9 @@ class KeystoreRepository {
     val activeKeystore: StateFlow<KeystoreInfo?> = _activeKeystore.asStateFlow()
 
     suspend fun loadKeystores() {
-        val json = store[KEY_KEYSTORES]
-        val list: List<KeystoreInfo> = if (json != null) {
-            val type = object : TypeToken<List<KeystoreInfo>>() {}.type
-            runCatching { gson.fromJson<List<KeystoreInfo>>(json, type) }.getOrDefault(emptyList())
+        val jsonString = store[KEY_KEYSTORES]
+        val list: List<KeystoreInfo> = if (jsonString != null) {
+            runCatching { json.decodeFromString<List<KeystoreInfo>>(jsonString) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
@@ -88,7 +91,7 @@ class KeystoreRepository {
     }
 
     private fun saveKeystores() {
-        val json = gson.toJson(_keystores.value)
-        store[KEY_KEYSTORES] = json
+        val jsonString = json.encodeToString(_keystores.value)
+        store[KEY_KEYSTORES] = jsonString
     }
 }

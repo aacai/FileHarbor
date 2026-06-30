@@ -79,6 +79,33 @@ import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.ui.screen.ai.components.ChatInputBar
 import zhiqiu.app.fileobservers.ui.screen.ai.components.ChatMessageBubble
 import zhiqiu.app.fileobservers.ui.screen.ai.components.ConversationList
+import zhiqiu.app.fileobservers.ui.screen.ai.components.ImagePickerSheet
+import zhiqiu.app.fileobservers.ui.screen.ai.components.rememberCameraLauncher
+import zhiqiu.app.fileobservers.ui.screen.ai.components.rememberImagePickerLauncher
+import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
+import zhiqiu.app.fileobservers.ui.screen.ai.model.AiRole
+import zhiqiu.app.fileobservers.ui.screen.ai.model.MessageDeleteHelper
+import org.jetbrains.compose.resources.stringResource
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.ai_chat_hello
+import fileobserverskm.shared.generated.resources.ai_chat_how_can_help
+import fileobserverskm.shared.generated.resources.ai_chat_no_models
+import fileobserverskm.shared.generated.resources.ai_chat_add_model_hint
+import fileobserverskm.shared.generated.resources.ai_chat_go_settings
+import fileobserverskm.shared.generated.resources.ai_chat_thinking
+import fileobserverskm.shared.generated.resources.ai_chat_sending
+import fileobserverskm.shared.generated.resources.ai_chat_delete_confirm
+import fileobserverskm.shared.generated.resources.ai_chat_delete_single
+import fileobserverskm.shared.generated.resources.ai_chat_delete_pair
+import fileobserverskm.shared.generated.resources.ai_chat_delete_message
+import fileobserverskm.shared.generated.resources.ai_chat_select_model
+import fileobserverskm.shared.generated.resources.ai_chat_you_may_also_ask
+import fileobserverskm.shared.generated.resources.ai_chat_batch_change
+import fileobserverskm.shared.generated.resources.ai_chat_generating_suggestions
+import fileobserverskm.shared.generated.resources.ai_chat_click_to_generate
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.delete
+import fileobserverskm.shared.generated.resources.close
 
 class AiChatScreen : Screen {
 
@@ -108,10 +135,29 @@ fun AiChatScreenContent(
 
     var showModelSelector by remember { mutableStateOf(false) }
     var showSettingsHint by remember { mutableStateOf(false) }
+    var pendingDeleteMessage by remember { mutableStateOf<AiMessage?>(null) }
+    var showImagePickerSheet by remember { mutableStateOf(false) }
+
+    // 图片选择器
+    val imagePickerLauncher = rememberImagePickerLauncher(
+        onImageSelected = { imageUrl ->
+            viewModel.addImage(imageUrl)
+        }
+    )
+
+    // 拍照选择器
+    val cameraLauncher = rememberCameraLauncher(
+        onImageCaptured = { imageUrl ->
+            viewModel.addImage(imageUrl)
+        }
+    )
+
+    // 判断当前模型是否支持图片选择
+    val currentModel = state.existingModelConfigs.getOrNull(state.selectedModelIndex)
+    val showImagePicker = currentModel?.supportsVision == true || currentModel?.category == "image"
 
     val currentConversation = state.conversations.find { it.id == state.currentConversationId }
     val hasExistingModels = state.existingModelConfigs.isNotEmpty()
-    val currentModel = state.existingModelConfigs.getOrNull(state.selectedModelIndex)
 
     if (showModelSelector) {
         ModelSelectionDialog(
@@ -128,16 +174,85 @@ fun AiChatScreenContent(
     if (showSettingsHint) {
         AlertDialog(
             onDismissRequest = { showSettingsHint = false },
-            title = { Text("提示") },
-            text = { Text("暂无可用模型，请先在设置中添加模型") },
+            title = { Text(stringResource(Res.string.ai_chat_no_models)) },
+            text = { Text(stringResource(Res.string.ai_chat_add_model_hint)) },
             confirmButton = {
                 TextButton(onClick = {
                     showSettingsHint = false
                     onSettings()
-                }) { Text("去设置") }
+                }) { Text(stringResource(Res.string.ai_chat_go_settings)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSettingsHint = false }) { Text("取消") }
+                TextButton(onClick = { showSettingsHint = false }) { Text(stringResource(Res.string.cancel)) }
+            }
+        )
+    }
+
+    // 图片选择 BottomSheet
+    ImagePickerSheet(
+        show = showImagePickerSheet,
+        onDismiss = { showImagePickerSheet = false },
+        onPickFromGallery = { imagePickerLauncher.launch() },
+        onTakePhoto = { cameraLauncher.launch() }
+    )
+
+    pendingDeleteMessage?.let { message ->
+        val conversationId = state.currentConversationId
+        val messages = currentConversation?.messages.orEmpty()
+        val canDeletePair = MessageDeleteHelper.canDeleteAsQaPair(messages, message.id)
+        val pairCount = MessageDeleteHelper.qaTurnMessageIds(messages, message.id).size
+
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMessage = null },
+            title = { Text(stringResource(Res.string.ai_chat_delete_message)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (canDeletePair) stringResource(Res.string.ai_chat_delete_confirm) else stringResource(Res.string.ai_chat_delete_confirm)
+                    )
+                    if (canDeletePair) {
+                        TextButton(
+                            onClick = {
+                                conversationId?.let {
+                                    viewModel.deleteMessages(it, message.id, includeQaPair = false)
+                                }
+                                pendingDeleteMessage = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(Res.string.ai_chat_delete_single))
+                        }
+                        TextButton(
+                            onClick = {
+                                conversationId?.let {
+                                    viewModel.deleteMessages(it, message.id, includeQaPair = true)
+                                }
+                                pendingDeleteMessage = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(Res.string.ai_chat_delete_pair, pairCount),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!canDeletePair) {
+                    TextButton(onClick = {
+                        conversationId?.let {
+                            viewModel.deleteMessages(it, message.id, includeQaPair = false)
+                        }
+                        pendingDeleteMessage = null
+                    }) {
+                        Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMessage = null }) { Text(stringResource(Res.string.cancel)) }
             }
         )
     }
@@ -151,6 +266,8 @@ fun AiChatScreenContent(
 
     val messageCount = currentConversation?.messages?.size ?: 0
     val lastContentLength = currentConversation?.messages?.lastOrNull()?.content?.length ?: 0
+    val hasFollowUpSection = state.followUpSuggestions.isNotEmpty() || state.isGeneratingFollowUpSuggestions
+    val listItemCount = messageCount + if (hasFollowUpSection) 1 else 0
 
     LaunchedEffect(messageCount) {
         if (messageCount > 0) {
@@ -166,6 +283,12 @@ fun AiChatScreenContent(
         }
     }
 
+    LaunchedEffect(state.followUpSuggestions, state.isGeneratingFollowUpSuggestions) {
+        if (hasFollowUpSection && listItemCount > 0) {
+            listState.animateScrollToItem(listItemCount - 1)
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -177,7 +300,7 @@ fun AiChatScreenContent(
                         viewModel.selectConversation(id)
                         scope.launch { drawerState.close() }
                     },
-                    onDeleteConversation = { viewModel.deleteConversation(it) },
+                    onDeleteConversations = { viewModel.deleteConversations(it) },
                     onNewConversation = {
                         viewModel.createConversation()
                         scope.launch { drawerState.close() }
@@ -248,7 +371,7 @@ fun AiChatScreenContent(
                             viewModel.onInputTextChange(suggestion)
                             viewModel.sendMessage()
                         },
-                        onRefreshSuggestions = { viewModel.generateSuggestions() }
+                        onRefreshSuggestions = { viewModel.refreshSuggestions() }
                     )
                 } else {
                     LazyColumn(
@@ -259,11 +382,42 @@ fun AiChatScreenContent(
                         contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         items(currentConversation.messages, key = { it.id }) { message ->
+                            val ttsModels = state.existingModelConfigs.filter { it.category == "tts" }
                             ChatMessageBubble(
                                 message = message,
                                 debugModeEnabled = state.debugModeEnabled,
-                                onRegenerate = { viewModel.sendMessage() }
+                                onRegenerate = if (!message.isStreaming) {
+                                    { viewModel.sendMessage() }
+                                } else null,
+                                onDelete = if (
+                                    !message.isStreaming &&
+                                    !state.isStreaming &&
+                                    (message.role == AiRole.USER || message.role == AiRole.ASSISTANT)
+                                ) {
+                                    { pendingDeleteMessage = message }
+                                } else null,
+                                onReadAloud = if (!message.isStreaming && message.content.isNotEmpty()) {
+                                    { text -> viewModel.readAloud(text) }
+                                } else null,
+                                ttsModels = ttsModels,
+                                selectedTtsModel = state.selectedTtsModelName,
+                                onSelectTtsModel = { model ->
+                                    viewModel.selectTtsModel(model.modelName)
+                                }
                             )
+                        }
+                        if (hasFollowUpSection) {
+                            item(key = "follow_up_suggestions") {
+                                FollowUpSuggestionsBar(
+                                    suggestions = state.followUpSuggestions,
+                                    isLoading = state.isGeneratingFollowUpSuggestions,
+                                    onSuggestionClick = { suggestion ->
+                                        viewModel.onInputTextChange(suggestion)
+                                        viewModel.sendMessage()
+                                    },
+                                    onRefresh = { viewModel.refreshFollowUpSuggestions() }
+                                )
+                            }
                         }
                     }
                 }
@@ -282,7 +436,11 @@ fun AiChatScreenContent(
                     webSearchEnabled = state.webSearchEnabled,
                     onToggleWebSearch = { viewModel.toggleWebSearch() },
                     isOptimizingPrompt = state.isOptimizingPrompt,
-                    onOptimizePrompt = { viewModel.optimizePrompt() }
+                    onOptimizePrompt = { viewModel.optimizePrompt() },
+                    selectedImages = state.selectedImages,
+                    onAddImage = { showImagePickerSheet = true },
+                    onRemoveImage = { viewModel.removeImage(it) },
+                    showImagePicker = showImagePicker
                 )
             }
         }
@@ -355,14 +513,6 @@ private fun WelcomeScreen(
         Icons.Default.Translate,
         Icons.Default.AutoAwesome
     )
-    val titleList = listOf(
-        "帮我写代码",
-        "调试分析",
-        "写作创作",
-        "学习教育",
-        "翻译润色",
-        "生活助手"
-    )
 
     Column(
         modifier = modifier
@@ -395,7 +545,7 @@ private fun WelcomeScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "你好，我是 AI 助手",
+            text = stringResource(Res.string.ai_chat_hello),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.SemiBold
             ),
@@ -406,7 +556,7 @@ private fun WelcomeScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = if (hasExistingModels) "有什么可以帮你的？" else "请先在设置中添加模型",
+            text = if (hasExistingModels) stringResource(Res.string.ai_chat_how_can_help) else stringResource(Res.string.ai_chat_add_model_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -417,14 +567,14 @@ private fun WelcomeScreen(
 
             if (suggestions.isEmpty() && isGeneratingSuggestions) {
                 Text(
-                    text = "正在生成推荐...",
+                    text = stringResource(Res.string.ai_chat_generating_suggestions),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
             } else if (suggestions.isEmpty()) {
                 TextButton(onClick = onRefreshSuggestions) {
-                    Text("点击生成推荐")
+                    Text(stringResource(Res.string.ai_chat_click_to_generate))
                 }
             } else {
                 // 2 列卡片网格
@@ -436,9 +586,8 @@ private fun WelcomeScreen(
                 ) {
                     suggestions.forEachIndexed { index, prompt ->
                         val icon = iconList[index % iconList.size]
-                        val title = titleList[index % titleList.size]
                         SuggestionCard(
-                            item = SuggestionItem(icon, title, "", prompt),
+                            item = SuggestionItem(icon, prompt, "", prompt),
                             modifier = Modifier.weight(1f),
                             onClick = { onSuggestionClick(prompt) }
                         )
@@ -469,6 +618,88 @@ private data class SuggestionItem(
     val prompt: String,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FollowUpSuggestionsBar(
+    suggestions: List<String>,
+    isLoading: Boolean,
+    onSuggestionClick: (String) -> Unit,
+    onRefresh: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(Res.string.ai_chat_you_may_also_ask),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!isLoading && suggestions.isNotEmpty()) {
+                IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = stringResource(Res.string.ai_chat_batch_change),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (isLoading) {
+            Text(
+                text = "正在生成推荐...",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                suggestions.forEach { suggestion ->
+                    FollowUpSuggestionChip(
+                        text = suggestion,
+                        onClick = { onSuggestionClick(suggestion) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowUpSuggestionChip(
+    text: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
 @Composable
 private fun SuggestionCard(
     item: SuggestionItem,
@@ -477,7 +708,7 @@ private fun SuggestionCard(
 ) {
     Surface(
         modifier = modifier
-            .height(96.dp)
+            .height(88.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -510,16 +741,12 @@ private fun SuggestionCard(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = item.desc,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    lineHeight = 18.sp
                 )
             }
         }
@@ -535,14 +762,14 @@ fun ModelSelectionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择模型") },
+        title = { Text(stringResource(Res.string.ai_chat_select_model)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 if (models.isEmpty()) {
                     Text(
-                        text = "暂无可用模型",
+                        text = stringResource(Res.string.ai_chat_no_models),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -611,7 +838,7 @@ fun ModelSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
         }
     )
 }

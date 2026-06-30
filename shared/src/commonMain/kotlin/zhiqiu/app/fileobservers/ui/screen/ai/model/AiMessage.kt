@@ -1,7 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.model
 
 import java.util.UUID
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class AiMessage(
     val id: String = UUID.randomUUID().toString(),
     val role: AiRole,
@@ -13,6 +15,7 @@ data class AiMessage(
     val searchResults: List<WebSearchResultItem>? = null
 )
 
+@Serializable
 enum class AiRole {
     USER,
     ASSISTANT,

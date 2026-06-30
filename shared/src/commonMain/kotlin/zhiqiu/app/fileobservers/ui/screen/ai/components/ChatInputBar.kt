@@ -1,7 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,8 +42,18 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import org.jetbrains.compose.resources.stringResource
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.ai_chat_send_message
+import fileobserverskm.shared.generated.resources.ai_chat_optimizing_prompt
+import fileobserverskm.shared.generated.resources.ai_chat_searching
+import fileobserverskm.shared.generated.resources.ai_chat_web_search_enabled
+import fileobserverskm.shared.generated.resources.image_picker_remove_image
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatInputBar(
     inputText: String,
@@ -47,6 +65,10 @@ fun ChatInputBar(
     onToggleWebSearch: () -> Unit = {},
     isOptimizingPrompt: Boolean = false,
     onOptimizePrompt: () -> Unit = {},
+    selectedImages: List<String> = emptyList(),
+    onAddImage: () -> Unit = {},
+    onRemoveImage: (String) -> Unit = {},
+    showImagePicker: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -54,6 +76,53 @@ fun ChatInputBar(
             .fillMaxWidth()
             .imePadding()
     ) {
+        // 图片预览区域
+        if (selectedImages.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                selectedImages.forEach { imageUrl ->
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = "已选择的图片",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        // 删除按钮
+                        IconButton(
+                            onClick = { onRemoveImage(imageUrl) },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(24.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(Res.string.image_picker_remove_image),
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onError
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -66,7 +135,7 @@ fun ChatInputBar(
                     .fillMaxWidth()
                     .onKeyEvent { keyEvent ->
                         if (keyEvent.key == Key.Enter && !keyEvent.isShiftPressed) {
-                            if (keyEvent.type == KeyEventType.KeyUp && inputText.isNotBlank() && !isLoading && !isOptimizingPrompt) {
+                            if (keyEvent.type == KeyEventType.KeyUp && (inputText.isNotBlank() || selectedImages.isNotEmpty()) && !isLoading && !isOptimizingPrompt) {
                                 onSend()
                             }
                             true
@@ -77,10 +146,10 @@ fun ChatInputBar(
                 placeholder = {
                     Text(
                         text = when {
-                            isOptimizingPrompt -> "正在优化提示词..."
-                            isSearching -> "正在联网搜索..."
-                            webSearchEnabled -> "联网搜索已开启..."
-                            else -> "给 AI 助手发送消息..."
+                            isOptimizingPrompt -> stringResource(Res.string.ai_chat_optimizing_prompt)
+                            isSearching -> stringResource(Res.string.ai_chat_searching)
+                            webSearchEnabled -> stringResource(Res.string.ai_chat_web_search_enabled)
+                            else -> stringResource(Res.string.ai_chat_send_message)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -94,17 +163,34 @@ fun ChatInputBar(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                 ),
                 leadingIcon = {
-                    IconButton(
-                        onClick = onToggleWebSearch,
-                        modifier = Modifier.size(36.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.Language,
-                            contentDescription = "联网搜索",
-                            modifier = Modifier.size(20.dp),
-                            tint = if (webSearchEnabled) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
+                        if (showImagePicker) {
+                            IconButton(
+                                onClick = onAddImage,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Image,
+                                    contentDescription = stringResource(Res.string.ai_chat_send_message),
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onToggleWebSearch,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Language,
+                                contentDescription = "联网搜索",
+                                modifier = Modifier.size(20.dp),
+                                tint = if (webSearchEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
                     }
                 },
                 trailingIcon = {
@@ -118,7 +204,7 @@ fun ChatInputBar(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         SendButton(
-                            enabled = inputText.isNotBlank() && !isLoading && !isOptimizingPrompt,
+                            enabled = (inputText.isNotBlank() || selectedImages.isNotEmpty()) && !isLoading && !isOptimizingPrompt,
                             isLoading = isLoading,
                             onClick = onSend
                         )

@@ -1,9 +1,15 @@
 package zhiqiu.app.fileobservers.core.util
 
-import com.google.gson.Gson
-import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 object AiUtils {
 
@@ -30,10 +36,17 @@ object AiUtils {
         maxTokens: Int = 2048
     ): Result<AiResponse> = withContext(Dispatchers.IO) {
         runCatching {
-            val body = Gson().toJson(mapOf(
-                "messages" to messages.map { mapOf("role" to it.role, "content" to it.content) },
-                "max_tokens" to maxTokens
-            ))
+            val body = Json.encodeToString(buildJsonObject {
+                put("messages", kotlinx.serialization.json.JsonArray(
+                    messages.map { msg ->
+                        buildJsonObject {
+                            put("role", msg.role)
+                            put("content", msg.content)
+                        }
+                    }
+                ))
+                put("max_tokens", maxTokens)
+            })
             val headers = mapOf(
                 "Authorization" to "Bearer $API_TOKEN",
                 "Content-Type" to "application/json",
@@ -94,20 +107,23 @@ object AiUtils {
     }
 
     private fun parseResponse(json: String): AiResponse {
-        val root = JsonParser.parseString(json).asJsonObject
-        val success = root.get("success")?.asBoolean ?: false
+        val root = Json.parseToJsonElement(json).jsonObject
+        val success = root["success"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
         if (!success) {
-            val errors = root.getAsJsonArray("errors")
-            val errorMsg = if (errors != null && errors.size() > 0) {
-                errors[0].asJsonObject.get("message")?.asString ?: "Unknown error"
+            val errors = root["errors"]?.jsonArray
+            val errorMsg = if (errors != null && errors.size > 0) {
+                errors[0].jsonObject["message"]?.jsonPrimitive?.content ?: "Unknown error"
             } else "Unknown error"
             throw Exception("AI API error: $errorMsg")
         }
-        val result = root.getAsJsonObject("result")
-        val choices = result.getAsJsonArray("choices")
-        val message = choices[0].asJsonObject.getAsJsonObject("message")
-        val content = message.get("content")?.asString ?: ""
-        val reasoning = message.get("reasoning_content")?.asString
-        return AiResponse(content, reasoning)
+        val result = root["result"]?.jsonObject
+        val choices = result?.get("choices")?.jsonArray
+        val message = choices?.get(0)?.jsonObject?.get("message")?.jsonObject
+        val content = message?.stringFieldOrNull("content") ?: ""
+        val reasoning = message?.stringFieldOrNull("reasoning_content")
+        return AiResponse(
+            content = content.ifBlank { reasoning ?: "" },
+            reasoningContent = reasoning?.takeIf { content.isNotBlank() }
+        )
     }
 }

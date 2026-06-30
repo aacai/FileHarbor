@@ -1,12 +1,18 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.provider
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.io.OutputStreamWriter
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -55,11 +61,11 @@ class AnthropicProvider : AiChatProvider {
         )
         return sendStreamRequest("$baseUrl/messages", body, headers, config.timeoutSeconds)
             .mapNotNull { value ->
-                val json = JsonParser.parseString(value).asJsonObject
-                val type = json.get("type")?.asString ?: ""
+                val json = Json.parseToJsonElement(value).jsonObject
+                val type = json["type"]?.jsonPrimitive?.content ?: ""
                 if (type == "content_block_delta") {
-                    val delta = json.getAsJsonObject("delta")
-                    delta?.get("text")?.asString?.takeIf { it.isNotEmpty() }
+                    val delta = json["delta"]?.jsonObject
+                    delta?.get("text")?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }
                 } else {
                     null
                 }
@@ -72,58 +78,59 @@ class AnthropicProvider : AiChatProvider {
         systemPrompt: String?,
         config: AiConfig
     ): String {
-        val json = JsonObject().apply {
-            addProperty("model", model)
-            addProperty("stream", config.stream)
-            addProperty("max_tokens", config.maxTokens)
-            addProperty("temperature", config.temperature.toDouble())
-            addProperty("top_p", config.topP.toDouble())
+        val json = buildJsonObject {
+            put("model", model)
+            put("stream", config.stream)
+            put("max_tokens", config.maxTokens)
+            put("temperature", config.temperature)
+            put("top_p", config.topP)
 
             systemPrompt?.let { prompt ->
-                addProperty("system", prompt)
+                put("system", prompt)
             }
 
-            val messagesArray = JsonArray()
-            messages.forEach { msg ->
-                if (msg.role != AiRole.SYSTEM) {
-                    messagesArray.add(JsonObject().apply {
-                        addProperty("role", when (msg.role) {
-                            AiRole.USER -> "user"
-                            AiRole.ASSISTANT -> "assistant"
-                            AiRole.SYSTEM -> "user"
-                        })
-                        if (msg.images.isNotEmpty()) {
-                            val contentArray = JsonArray()
-                            contentArray.add(JsonObject().apply {
-                                addProperty("type", "text")
-                                addProperty("text", msg.content)
+            val messagesArray = buildJsonArray {
+                messages.forEach { msg ->
+                    if (msg.role != AiRole.SYSTEM) {
+                        add(buildJsonObject {
+                            put("role", when (msg.role) {
+                                AiRole.USER -> "user"
+                                AiRole.ASSISTANT -> "assistant"
+                                AiRole.SYSTEM -> "user"
                             })
-                            msg.images.forEach { imageUrl ->
-                                contentArray.add(JsonObject().apply {
-                                    addProperty("type", "image")
-                                    add("source", JsonObject().apply {
-                                        addProperty("type", "url")
-                                        addProperty("url", imageUrl)
+                            if (msg.images.isNotEmpty()) {
+                                put("content", buildJsonArray {
+                                    add(buildJsonObject {
+                                        put("type", "text")
+                                        put("text", msg.content)
                                     })
+                                    msg.images.forEach { imageUrl ->
+                                        add(buildJsonObject {
+                                            put("type", "image")
+                                            put("source", buildJsonObject {
+                                                put("type", "url")
+                                                put("url", imageUrl)
+                                            })
+                                        })
+                                    }
                                 })
+                            } else {
+                                put("content", msg.content)
                             }
-                            add("content", contentArray)
-                        } else {
-                            addProperty("content", msg.content)
-                        }
-                    })
+                        })
+                    }
                 }
             }
-            add("messages", messagesArray)
+            put("messages", messagesArray)
         }
         return json.toString()
     }
 
     override fun parseResponse(response: String): String {
-        val json = JsonParser.parseString(response).asJsonObject
-        val content = json.getAsJsonArray("content")
-        if (content.size() > 0) {
-            return content[0].asJsonObject.get("text").asString
+        val json = Json.parseToJsonElement(response).jsonObject
+        val content = json["content"]?.jsonArray
+        if (content != null && content.size > 0) {
+            return content[0].jsonObject["text"]?.jsonPrimitive?.content ?: ""
         }
         return ""
     }

@@ -2,9 +2,6 @@ package zhiqiu.app.fileobservers.ui.screen.ai
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,17 +11,29 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.decodeFromString
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.NewsUtil
+import zhiqiu.app.fileobservers.core.util.SearchQueryBuilder
 import zhiqiu.app.fileobservers.data.SettingsPersistence
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiConversation
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiRole
+import zhiqiu.app.fileobservers.ui.screen.ai.model.MessageDeleteHelper
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.AiChatProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.AiConfig
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.AnthropicProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.OpenAiProvider
+import zhiqiu.app.fileobservers.core.media.createAudioPlayer
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -34,6 +43,7 @@ data class AiChatState(
     val isStreaming: Boolean = false,
     val error: String? = null,
     val systemPrompt: String = "You are a helpful assistant.",
+    val selectedImages: List<String> = emptyList(),
     val providers: List<AiChatProvider> = listOf(
         OpenAiProvider(),
         AnthropicProvider()
@@ -43,21 +53,234 @@ data class AiChatState(
     val isTestingConnection: Boolean = false,
     val testResult: String? = null,
     val existingModelConfigs: List<AiModelConfig> = listOf(
+        // ══════════════════════════════════════════
+        // 💬 对话模型 (Chat)
+        // ══════════════════════════════════════════
         AiModelConfig(
-            providerId = "zhipu",
-            providerName = "智谱 AI (GLM)",
+            providerId = "zhipu", providerName = "智谱 AI",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4",
             apiKey = "ae9ee004546d4285a90e968a74dc12d4.oMbzXUEnjB8RHIUd",
-            modelName = "glm-4.7-flash",
-            apiFormat = "OpenAI"
+            modelName = "glm-4.7-flash", apiFormat = "OpenAI",
+            supportsVision = true, category = "chat"
         ),
         AiModelConfig(
-            providerId = "cloudflare",
-            providerName = "Cloudflare Workers AI",
+            providerId = "cloudflare", providerName = "Cloudflare",
             baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
             apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/moonshotai/kimi-k2.6",
-            apiFormat = "OpenAI"
+            modelName = "@cf/openai/gpt-oss-120b", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/openai/gpt-oss-20b", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/moonshotai/kimi-k2.6", apiFormat = "OpenAI",
+            supportsVision = true, category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/moonshotai/kimi-k2.7-code", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/qwen/qwen2.5-coder-32b-instruct", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/qwen/qwen3-30b-a3b-fp8", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/qwen/qwq-32b", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/mistralai/mistral-small-3.1-24b-instruct", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/google/gemma-4-26b-a4b-it", apiFormat = "OpenAI",
+            supportsVision = true, category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/google/gemma-2b-it-lora", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/nvidia/nemotron-3-120b-a12b", apiFormat = "OpenAI", category = "chat"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/z-ai/glm-5.2", apiFormat = "OpenAI",
+            supportsVision = true, category = "chat"
+        ),
+        // ══════════════════════════════════════════
+        // 🖼️ 文生图 (Image Generation)
+        // ══════════════════════════════════════════
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/black-forest-labs/flux-2-klein-9b", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/black-forest-labs/flux-2-klein-4b", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/black-forest-labs/flux-2-dev", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/black-forest-labs/flux-1-schnell", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/stabilityai/stable-diffusion-xl-base-1.0", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/bytedance/stable-diffusion-xl-lightning", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/leonardo/phoenix-1.0", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/leonardo/lucid-origin", apiFormat = "OpenAI", category = "image"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/lykon/dreamshaper-8-lcm", apiFormat = "OpenAI", category = "image"
+        ),
+        // ══════════════════════════════════════════
+        // 🎤 语音识别 (ASR)
+        // ══════════════════════════════════════════
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/openai/whisper", apiFormat = "OpenAI", category = "asr"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/openai/whisper-large-v3-turbo", apiFormat = "OpenAI", category = "asr"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/openai/whisper-tiny-en", apiFormat = "OpenAI", category = "asr"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepgram/nova-3", apiFormat = "OpenAI", category = "asr"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepgram/flux", apiFormat = "OpenAI", category = "asr"
+        ),
+        // ══════════════════════════════════════════
+        // 🔊 文本转语音 (TTS)
+        // ══════════════════════════════════════════
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/myshell-ai/melotts", apiFormat = "OpenAI", category = "tts"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepgram/aura-2-en", apiFormat = "OpenAI", category = "tts"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepgram/aura-2-es", apiFormat = "OpenAI", category = "tts"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/deepgram/aura-1", apiFormat = "OpenAI", category = "tts"
+        ),
+        // ══════════════════════════════════════════
+        // 🔢 文本嵌入 (Embeddings)
+        // ══════════════════════════════════════════
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/baai/bge-m3", apiFormat = "OpenAI", category = "embedding"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/baai/bge-small-en-v1.5", apiFormat = "OpenAI", category = "embedding"
+        ),
+        AiModelConfig(
+            providerId = "cloudflare", providerName = "Cloudflare",
+            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
+            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
+            modelName = "@cf/baai/bge-base-en-v1.5", apiFormat = "OpenAI", category = "embedding"
         )
     ),
     val selectedModelIndex: Int = 0,
@@ -66,11 +289,14 @@ data class AiChatState(
     val remoteModelsError: String? = null,
     val suggestions: List<String> = emptyList(),
     val isGeneratingSuggestions: Boolean = false,
+    val followUpSuggestions: List<String> = emptyList(),
+    val isGeneratingFollowUpSuggestions: Boolean = false,
     val webSearchEnabled: Boolean = false,
     val debugModeEnabled: Boolean = false,
     val isSearching: Boolean = false,
     val isOptimizingPrompt: Boolean = false,
-    val fastestModelIndex: Int = -1
+    val fastestModelIndex: Int = -1,
+    val selectedTtsModelName: String? = null
 )
 
 data class ProviderConfig(
@@ -188,9 +414,15 @@ private const val KEY_SELECTED_MODEL_INDEX = "ai_selected_model_index"
 private const val KEY_CONVERSATIONS = "ai_conversations"
 private const val KEY_CURRENT_CONVERSATION_ID = "ai_current_conversation_id"
 private const val KEY_SUGGESTIONS = "ai_suggestions"
+private const val KEY_SUGGESTIONS_DATE = "ai_suggestions_date"
 private const val KEY_SUGGESTIONS_UPDATED_AT = "ai_suggestions_updated_at"
+private const val MAX_SUGGESTIONS_POOL = 100
+private const val SUGGESTIONS_BATCH_SIZE = 20
+private const val DISPLAY_SUGGESTIONS_COUNT = 6
+private const val FOLLOW_UP_SUGGESTIONS_COUNT = 4
 private const val KEY_WEB_SEARCH_ENABLED = "ai_web_search_enabled"
 private const val KEY_DEBUG_MODE_ENABLED = "ai_debug_mode_enabled"
+private const val KEY_SELECTED_TTS_MODEL = "ai_selected_tts_model"
 
 class AiViewModel : ViewModel() {
 
@@ -200,17 +432,21 @@ class AiViewModel : ViewModel() {
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
 
+    private var suggestionPool: List<String> = emptyList()
+
     init {
         loadConfigs()
         loadModelConfigs()
         loadConversations()
-        loadSuggestions()
         loadWebSearchSetting()
         loadDebugModeSetting()
         viewModelScope.launch {
             kotlinx.coroutines.delay(1000)
+            initSuggestionPool()
             if (shouldRefreshSuggestions()) {
                 generateSuggestions()
+            } else if (suggestionPool.isNotEmpty() && _state.value.suggestions.isEmpty()) {
+                _state.update { it.copy(suggestions = pickDisplaySuggestions(suggestionPool)) }
             }
         }
         viewModelScope.launch {
@@ -244,8 +480,7 @@ class AiViewModel : ViewModel() {
                 val settings = SettingsPersistence.load()
                 val json = settings[KEY_MODEL_CONFIGS]
                 if (!json.isNullOrEmpty()) {
-                    val type = object : TypeToken<List<AiModelConfig>>() {}.type
-                    val configs: List<AiModelConfig> = Gson().fromJson(json, type)
+                    val configs: List<AiModelConfig> = Json.decodeFromString(json)
                     val current = _state.value.existingModelConfigs
                     // 合并保存的配置和内置默认配置，去重
                     val merged = (current + configs).distinctBy { it.modelName }
@@ -259,6 +494,10 @@ class AiViewModel : ViewModel() {
                 if (!savedIndex.isNullOrEmpty()) {
                     _state.update { it.copy(selectedModelIndex = savedIndex.toIntOrNull() ?: 0) }
                 }
+                val savedTtsModel = settings[KEY_SELECTED_TTS_MODEL]
+                if (!savedTtsModel.isNullOrEmpty()) {
+                    _state.update { it.copy(selectedTtsModelName = savedTtsModel) }
+                }
             } catch (_: Exception) { }
         }
     }
@@ -266,7 +505,7 @@ class AiViewModel : ViewModel() {
     private fun saveModelConfigs() {
         viewModelScope.launch {
             try {
-                val json = Gson().toJson(_state.value.existingModelConfigs)
+                val json = Json.encodeToString(_state.value.existingModelConfigs)
                 SettingsPersistence.save(KEY_MODEL_CONFIGS, json)
                 SettingsPersistence.save(KEY_SYSTEM_PROMPT, _state.value.systemPrompt)
             } catch (e: Exception) {
@@ -281,8 +520,7 @@ class AiViewModel : ViewModel() {
                 val settings = SettingsPersistence.load()
                 val json = settings[KEY_CONVERSATIONS]
                 if (!json.isNullOrEmpty()) {
-                    val type = object : TypeToken<List<AiConversation>>() {}.type
-                    val conversations: List<AiConversation> = Gson().fromJson(json, type)
+                    val conversations: List<AiConversation> = Json.decodeFromString(json)
                     val currentId = settings[KEY_CURRENT_CONVERSATION_ID]
                     _state.update {
                         it.copy(
@@ -298,49 +536,99 @@ class AiViewModel : ViewModel() {
     private fun saveConversations() {
         viewModelScope.launch {
             try {
-                val json = Gson().toJson(_state.value.conversations)
+                val json = Json.encodeToString(_state.value.conversations)
                 SettingsPersistence.save(KEY_CONVERSATIONS, json)
                 SettingsPersistence.save(KEY_CURRENT_CONVERSATION_ID, _state.value.currentConversationId ?: "")
             } catch (_: Exception) { }
         }
     }
 
-    private fun loadSuggestions() {
-        viewModelScope.launch {
-            try {
-                val settings = SettingsPersistence.load()
-                val json = settings[KEY_SUGGESTIONS]
-                if (!json.isNullOrEmpty()) {
-                    val type = object : TypeToken<List<String>>() {}.type
-                    val list: List<String> = Gson().fromJson(json, type)
-                    if (list.isNotEmpty()) {
-                        _state.update { it.copy(suggestions = list.shuffled().take(6)) }
-                    }
-                }
-            } catch (_: Exception) { }
-        }
+    private suspend fun initSuggestionPool() {
+        try {
+            val settings = SettingsPersistence.load()
+            val savedDate = settings[KEY_SUGGESTIONS_DATE].orEmpty()
+            val today = todayDateString()
+            suggestionPool = if (savedDate == today) {
+                settings[KEY_SUGGESTIONS]?.let { json ->
+                    Json.decodeFromString<List<String>>(json)
+                } ?: emptyList()
+            } else {
+                emptyList()
+            }
+            if (suggestionPool.isNotEmpty()) {
+                _state.update { it.copy(suggestions = pickDisplaySuggestions(suggestionPool)) }
+            }
+        } catch (_: Exception) { }
     }
+
+    private fun todayDateString(): String {
+        val cal = java.util.Calendar.getInstance()
+        val year = cal.get(java.util.Calendar.YEAR)
+        val month = cal.get(java.util.Calendar.MONTH) + 1
+        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        return "$year-$month-$day"
+    }
+
+    private fun pickDisplaySuggestions(pool: List<String>): List<String> =
+        pool.shuffled().take(DISPLAY_SUGGESTIONS_COUNT)
+
+    private fun parseAiLineList(response: String, minLength: Int = 4): List<String> =
+        response.trim().lines()
+            .map { it.trim().removePrefix("-").trim() }
+            .map { it.replace(Regex("^[\\d]+[.)、]\\s*"), "") }
+            .filter { it.isNotBlank() && it.length >= minLength }
 
     private fun saveSuggestions(list: List<String>) {
         viewModelScope.launch {
             try {
-                val json = Gson().toJson(list)
-                SettingsPersistence.save(KEY_SUGGESTIONS, json)
+                SettingsPersistence.save(KEY_SUGGESTIONS, Json.encodeToString(list))
+                SettingsPersistence.save(KEY_SUGGESTIONS_DATE, todayDateString())
                 SettingsPersistence.save(KEY_SUGGESTIONS_UPDATED_AT, System.currentTimeMillis().toString())
             } catch (_: Exception) { }
         }
     }
 
+    private fun appendToSuggestionPool(newItems: List<String>) {
+        val merged = (suggestionPool + newItems)
+            .distinctBy { it.trim() }
+            .take(MAX_SUGGESTIONS_POOL)
+        suggestionPool = merged
+        saveSuggestions(merged)
+        _state.update {
+            it.copy(
+                suggestions = pickDisplaySuggestions(merged),
+                isGeneratingSuggestions = false
+            )
+        }
+    }
+
     private fun shouldRefreshSuggestions(): Boolean {
-        if (_state.value.suggestions.isEmpty()) return true
         val settings = runBlocking { SettingsPersistence.load() }
-        val lastUpdate = settings[KEY_SUGGESTIONS_UPDATED_AT]?.toLongOrNull() ?: 0L
-        val now = System.currentTimeMillis()
-        val oneDay = 24 * 60 * 60 * 1000L
-        return now - lastUpdate > oneDay
+        val savedDate = settings[KEY_SUGGESTIONS_DATE].orEmpty()
+        if (savedDate != todayDateString()) return true
+        return suggestionPool.isEmpty()
+    }
+
+    fun refreshSuggestions() {
+        if (_state.value.isGeneratingSuggestions) return
+        if (suggestionPool.isNotEmpty()) {
+            _state.update { it.copy(suggestions = pickDisplaySuggestions(suggestionPool)) }
+        }
+        if (suggestionPool.size < MAX_SUGGESTIONS_POOL) {
+            generateSuggestionsBatch()
+        }
     }
 
     fun generateSuggestions() {
+        if (_state.value.isGeneratingSuggestions) return
+        if (suggestionPool.size >= MAX_SUGGESTIONS_POOL) {
+            _state.update { it.copy(suggestions = pickDisplaySuggestions(suggestionPool)) }
+            return
+        }
+        generateSuggestionsBatch()
+    }
+
+    private fun generateSuggestionsBatch() {
         if (_state.value.isGeneratingSuggestions) return
 
         val model = _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex) ?: return
@@ -355,23 +643,108 @@ class AiViewModel : ViewModel() {
                     "\n\n当前热门话题供参考（可以结合这些热点生成更贴近时事的提示词）：\n${trendingTopics.take(10).joinToString("\n")}"
                 } else ""
 
-                val prompt = """请生成15条实用的中文AI对话提示词，涵盖以下类别，每类2-3条：
+                val existingHint = if (suggestionPool.isNotEmpty()) {
+                    "\n\n以下提示词已存在，请勿重复：\n${suggestionPool.takeLast(15).joinToString("\n")}"
+                } else ""
+
+                val prompt = """请生成${SUGGESTIONS_BATCH_SIZE}条实用的中文AI对话引导提问，涵盖以下类别，每类3-4条：
 写代码（如写脚本、写SQL、写正则）
 调试分析（如分析报错、代码审查）
 写作创作（如写文案、写诗、写故事）
 学习教育（如学习计划、概念解释）
 翻译润色（如翻译、润色文章）
 生活助手（如旅行规划、美食推荐、起名）
-$trendingContext
+$trendingContext$existingHint
 
 要求：
-- 每条一行，只输出提示词本身，不要编号，不要分类标签
-- 简洁实用，贴近日常使用场景
+- 每条一行，只输出问题本身，不要编号，不要分类标签
+- 简洁实用，像用户会直接点击发送的自然提问
 - 不要加任何前缀或说明文字"""
 
                 val aiConfig = AiConfig(
                     temperature = 0.9f,
-                    maxTokens = 1024,
+                    maxTokens = 2048,
+                    stream = false,
+                    timeoutSeconds = 45
+                )
+
+                val provider = when (model.apiFormat) {
+                    "Anthropic" -> AnthropicProvider()
+                    else -> OpenAiProvider()
+                }
+
+                val result = provider.chat(
+                    messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
+                    model = model.modelName,
+                    baseUrl = model.baseUrl,
+                    apiKey = model.apiKey,
+                    systemPrompt = null,
+                    config = aiConfig
+                )
+
+                result.fold(
+                    onSuccess = { response ->
+                        val list = parseAiLineList(response)
+                        val beforeSize = suggestionPool.size
+                        if (list.isNotEmpty()) {
+                            appendToSuggestionPool(list)
+                            if (suggestionPool.size < MAX_SUGGESTIONS_POOL && suggestionPool.size > beforeSize) {
+                                kotlinx.coroutines.delay(500)
+                                generateSuggestionsBatch()
+                            }
+                        } else {
+                            _state.update { it.copy(isGeneratingSuggestions = false) }
+                        }
+                    },
+                    onFailure = {
+                        _state.update { it.copy(isGeneratingSuggestions = false) }
+                    }
+                )
+            } catch (_: Exception) {
+                _state.update { it.copy(isGeneratingSuggestions = false) }
+            }
+        }
+    }
+
+    private fun generateFollowUpSuggestions(conversationId: String) {
+        if (_state.value.isGeneratingFollowUpSuggestions || _state.value.isStreaming) return
+
+        val conv = _state.value.conversations.find { it.id == conversationId } ?: return
+        val dialogMessages = conv.messages.filter {
+            (it.role == AiRole.USER || it.role == AiRole.ASSISTANT) &&
+                !it.isStreaming &&
+                it.content.isNotBlank()
+        }
+        if (dialogMessages.size < 2) return
+
+        val lastUser = dialogMessages.lastOrNull { it.role == AiRole.USER } ?: return
+        val lastAssistant = dialogMessages.lastOrNull { it.role == AiRole.ASSISTANT } ?: return
+
+        val model = _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex) ?: return
+        if (model.apiKey.isBlank()) return
+
+        _state.update {
+            it.copy(
+                followUpSuggestions = emptyList(),
+                isGeneratingFollowUpSuggestions = true
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val prompt = """根据以下对话，生成${FOLLOW_UP_SUGGESTIONS_COUNT}条用户可能感兴趣的后续引导提问。
+要求：
+- 每条一行，只输出问题本身
+- 不要编号，不要前缀或说明
+- 问题要具体、有针对性，能自然延续对话
+- 用中文
+
+用户：${lastUser.content.take(500)}
+助手：${lastAssistant.content.take(1000)}"""
+
+                val aiConfig = AiConfig(
+                    temperature = 0.8f,
+                    maxTokens = 512,
                     stream = false,
                     timeoutSeconds = 30
                 )
@@ -392,24 +765,28 @@ $trendingContext
 
                 result.fold(
                     onSuccess = { response ->
-                        val list = response.trim().lines()
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() && it.length > 4 }
-                        if (list.isNotEmpty()) {
-                            saveSuggestions(list)
-                            _state.update { it.copy(suggestions = list.shuffled().take(6), isGeneratingSuggestions = false) }
-                        } else {
-                            _state.update { it.copy(isGeneratingSuggestions = false) }
+                        val list = parseAiLineList(response, minLength = 3)
+                            .take(FOLLOW_UP_SUGGESTIONS_COUNT)
+                        _state.update {
+                            it.copy(
+                                followUpSuggestions = list,
+                                isGeneratingFollowUpSuggestions = false
+                            )
                         }
                     },
                     onFailure = {
-                        _state.update { it.copy(isGeneratingSuggestions = false) }
+                        _state.update { it.copy(isGeneratingFollowUpSuggestions = false) }
                     }
                 )
             } catch (_: Exception) {
-                _state.update { it.copy(isGeneratingSuggestions = false) }
+                _state.update { it.copy(isGeneratingFollowUpSuggestions = false) }
             }
         }
+    }
+
+    fun refreshFollowUpSuggestions() {
+        val conversationId = _state.value.currentConversationId ?: return
+        generateFollowUpSuggestions(conversationId)
     }
 
     private suspend fun fetchTrendingTopics(): List<String> {
@@ -457,12 +834,12 @@ $trendingContext
 
             if (connection.responseCode == 200) {
                 val response = connection.inputStream.bufferedReader().readText()
-                val jsonResponse = JsonParser.parseString(response).asJsonObject
-                val data = jsonResponse.getAsJsonArray(arrayKey)
+                val jsonResponse = Json.parseToJsonElement(response).jsonObject
+                val data = jsonResponse[arrayKey]?.jsonArray
                 val topics = mutableListOf<String>()
                 data?.forEach { element ->
-                    val obj = element.asJsonObject
-                    val name = obj.get(nameKey)?.asString
+                    val obj = element.jsonObject
+                    val name = obj[nameKey]?.jsonPrimitive?.content
                     if (name != null) {
                         topics.add(name)
                     }
@@ -480,6 +857,30 @@ $trendingContext
         _inputText.value = text
     }
 
+    fun addImage(imageUrl: String) {
+        _state.update { it.copy(selectedImages = it.selectedImages + imageUrl) }
+    }
+
+    fun removeImage(imageUrl: String) {
+        _state.update { it.copy(selectedImages = it.selectedImages - imageUrl) }
+    }
+
+    fun clearImages() {
+        _state.update { it.copy(selectedImages = emptyList()) }
+    }
+
+    fun getCurrentModel(): AiModelConfig? {
+        return _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex)
+    }
+
+    fun isImageGenerationModel(): Boolean {
+        return getCurrentModel()?.category == "image"
+    }
+
+    fun supportsVision(): Boolean {
+        return getCurrentModel()?.supportsVision == true
+    }
+
     fun createConversation() {
         val selectedModel = _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex)
         val conversation = AiConversation(
@@ -489,22 +890,41 @@ $trendingContext
         _state.update {
             it.copy(
                 conversations = it.conversations + conversation,
-                currentConversationId = conversation.id
+                currentConversationId = conversation.id,
+                followUpSuggestions = emptyList(),
+                isGeneratingFollowUpSuggestions = false
             )
         }
         saveConversations()
     }
 
     fun selectConversation(id: String) {
-        _state.update { it.copy(currentConversationId = id) }
+        _state.update {
+            it.copy(
+                currentConversationId = id,
+                followUpSuggestions = emptyList(),
+                isGeneratingFollowUpSuggestions = false
+            )
+        }
         saveConversations()
+        val conv = _state.value.conversations.find { it.id == id }
+        val hasCompleteReply = conv?.messages?.any { it.role == AiRole.ASSISTANT && !it.isStreaming && it.content.isNotBlank() } == true
+        if (hasCompleteReply && !_state.value.isStreaming) {
+            generateFollowUpSuggestions(id)
+        }
     }
 
     fun deleteConversation(id: String) {
+        deleteConversations(listOf(id))
+    }
+
+    fun deleteConversations(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        val idSet = ids.toSet()
         _state.update {
-            val newConversations = it.conversations.filter { conv -> conv.id != id }
-            val newCurrentId = if (it.currentConversationId == id) {
-                newConversations.firstOrNull()?.id
+            val newConversations = it.conversations.filter { conv -> conv.id !in idSet }
+            val newCurrentId = if (it.currentConversationId in idSet) {
+                newConversations.maxByOrNull { conv -> conv.updatedAt }?.id
             } else {
                 it.currentConversationId
             }
@@ -512,6 +932,28 @@ $trendingContext
                 conversations = newConversations,
                 currentConversationId = newCurrentId
             )
+        }
+        saveConversations()
+    }
+
+    fun deleteMessages(conversationId: String, messageId: String, includeQaPair: Boolean) {
+        val conversation = _state.value.conversations.find { it.id == conversationId } ?: return
+        val idsToRemove = if (includeQaPair) {
+            MessageDeleteHelper.qaTurnMessageIds(conversation.messages, messageId).toSet()
+        } else {
+            setOf(messageId)
+        }
+        if (idsToRemove.isEmpty()) return
+
+        _state.update { state ->
+            val conversations = state.conversations.map { conv ->
+                if (conv.id != conversationId) conv
+                else conv.copy(
+                    messages = conv.messages.filter { it.id !in idsToRemove },
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
+            state.copy(conversations = conversations)
         }
         saveConversations()
     }
@@ -550,6 +992,15 @@ $trendingContext
         viewModelScope.launch {
             try {
                 SettingsPersistence.save(KEY_SELECTED_MODEL_INDEX, index.toString())
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun selectTtsModel(modelName: String) {
+        _state.update { it.copy(selectedTtsModelName = modelName) }
+        viewModelScope.launch {
+            try {
+                SettingsPersistence.save(KEY_SELECTED_TTS_MODEL, modelName)
             } catch (_: Exception) { }
         }
     }
@@ -639,7 +1090,8 @@ $trendingContext
 
     fun sendMessage() {
         val text = _inputText.value.trim()
-        if (text.isEmpty()) return
+        val images = _state.value.selectedImages
+        if (text.isEmpty() && images.isEmpty()) return
 
         val currentId = _state.value.currentConversationId ?: run {
             createConversation()
@@ -647,11 +1099,20 @@ $trendingContext
         } ?: return
 
         val selectedModel = _state.value.existingModelConfigs.getOrNull(_state.value.selectedModelIndex)
-        AppLogger.logger.d(tag = "AiVM") { "sendMessage: text=$text, model=${selectedModel?.modelName}" }
+        AppLogger.logger.d(tag = "AiVM") { "sendMessage: text=$text, model=${selectedModel?.modelName}, images=${images.size}" }
+
+        // 如果是文生图模型，调用图片生成 API
+        if (selectedModel?.category == "image" && text.isNotEmpty()) {
+            generateImage(text, currentId, selectedModel)
+            _inputText.value = ""
+            _state.update { it.copy(selectedImages = emptyList()) }
+            return
+        }
 
         val userMessage = AiMessage(
             role = AiRole.USER,
-            content = text
+            content = text,
+            images = images
         )
 
         _state.update {
@@ -665,18 +1126,31 @@ $trendingContext
                     conv
                 }
             }
-            it.copy(conversations = conversations)
+            it.copy(
+                conversations = conversations,
+                followUpSuggestions = emptyList(),
+                isGeneratingFollowUpSuggestions = false
+            )
         }
 
         _inputText.value = ""
+        _state.update { it.copy(selectedImages = emptyList()) }
         saveConversations()
 
         if (_state.value.webSearchEnabled) {
             AppLogger.logger.d(tag = "AiVM") { "webSearch enabled, starting search for: $text" }
             _state.update { it.copy(isSearching = true) }
             viewModelScope.launch {
-                val keywords = buildSearchQuery(text)
-                AppLogger.logger.d(tag = "AiVM") { "search query: '$keywords' (original: '$text')" }
+                val priorMessages = _state.value.conversations
+                    .find { it.id == currentId }
+                    ?.messages
+                    ?.filter { it.id != userMessage.id }
+                    ?.filter { !(it.role == AiRole.SYSTEM && it.content.startsWith("[联网搜索结果]")) }
+                    ?: emptyList()
+                val keywords = SearchQueryBuilder.build(text, priorMessages)
+                AppLogger.logger.d(tag = "AiVM") {
+                    "search query: '$keywords' (original: '$text', priorTurns=${priorMessages.size})"
+                }
                 val searchItems = webSearchItems(keywords)
                 _state.update { it.copy(isSearching = false) }
                 val searchResults = NewsUtil.formatResults(searchItems)
@@ -849,6 +1323,9 @@ $trendingContext
                 }
                 AppLogger.logger.d(tag = "AiVM") { "streamResponse: state updated, isStreaming should be false now" }
                 saveConversations()
+                if (streamingError == null) {
+                    generateFollowUpSuggestions(conversationId)
+                }
             }
         }
     }
@@ -901,28 +1378,6 @@ $trendingContext
         NewsUtil.searchItems(query)
     } catch (_: Exception) {
         emptyList()
-    }
-
-    private fun buildSearchQuery(text: String): String {
-        var query = text.trim()
-        val prefixes = listOf(
-            "请帮我查一下", "请帮我搜索", "请帮我", "帮我查一下", "帮我搜索", "帮我",
-            "请问", "能不能", "可以", "我想知道", "我想了解", "我想", "告诉我",
-            "查一下", "搜索一下", "搜一下", "联网查", "联网搜索"
-        )
-        val suffixes = listOf("吗", "呢", "吧", "？", "?")
-        for (prefix in prefixes.sortedByDescending { it.length }) {
-            if (query.startsWith(prefix)) {
-                query = query.removePrefix(prefix).trim()
-                break
-            }
-        }
-        for (suffix in suffixes) {
-            if (query.endsWith(suffix)) {
-                query = query.removeSuffix(suffix).trim()
-            }
-        }
-        return query.ifBlank { text.trim() }
     }
 
     fun optimizePrompt() {
@@ -1081,12 +1536,12 @@ $trendingContext
                 val responseCode = connection.responseCode
                 if (responseCode == 200) {
                     val response = connection.inputStream.bufferedReader().readText()
-                    val jsonResponse = JsonParser.parseString(response).asJsonObject
-                    val data = jsonResponse.getAsJsonArray("data")
+                    val jsonResponse = Json.parseToJsonElement(response).jsonObject
+                    val data = jsonResponse["data"]?.jsonArray
                     val models = mutableListOf<String>()
                     data?.forEach { element ->
-                        val modelObj = element.asJsonObject
-                        val id = modelObj.get("id")?.asString
+                        val modelObj = element.jsonObject
+                        val id = modelObj["id"]?.jsonPrimitive?.content
                         if (id != null) {
                             models.add(id)
                         }
@@ -1107,5 +1562,210 @@ $trendingContext
 
     fun getCurrentConversation(): AiConversation? {
         return _state.value.conversations.find { it.id == _state.value.currentConversationId }
+    }
+
+    fun readAloud(text: String) {
+        if (text.isBlank()) return
+
+        val selectedName = _state.value.selectedTtsModelName
+        val ttsModel = if (selectedName != null) {
+            _state.value.existingModelConfigs.find { it.modelName == selectedName && it.category == "tts" }
+        } else {
+            _state.value.existingModelConfigs.find { it.category == "tts" }
+        }
+        if (ttsModel == null) {
+            _state.update { it.copy(error = "未找到语音合成模型，请在设置中添加 TTS 模型") }
+            return
+        }
+
+        AppLogger.logger.d(tag = "AiVM") { "readAloud: text='${text.take(50)}...', model=${ttsModel.modelName}" }
+
+        viewModelScope.launch {
+            try {
+                val truncated = if (text.length > 3000) text.take(3000) else text
+                val body = buildString {
+                    append("{")
+                    append("\"text\":")
+                    append("\"${truncated.replace("\"", "\\\"").replace("\n", "\\n")}\"")
+                    append(",")
+                    append("\"lang\": \"zh\"")
+                    append("}")
+                }
+
+                val url = URL("${ttsModel.baseUrl}/run/${ttsModel.modelName}")
+                val connection = url.openConnection() as java.net.HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.setRequestProperty("Authorization", "Bearer ${ttsModel.apiKey}")
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.doOutput = true
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 60_000
+
+                connection.outputStream.use { os ->
+                    os.write(body.toByteArray(Charsets.UTF_8))
+                }
+
+                val responseCode = connection.responseCode
+                if (responseCode == 200) {
+                    val audioBytes = connection.inputStream.readBytes()
+                    AppLogger.logger.d(tag = "AiVM") { "readAloud: got ${audioBytes.size} bytes audio" }
+
+                    val tempFile = File.createTempFile("tts_", ".wav")
+                    tempFile.deleteOnExit()
+                    tempFile.writeBytes(audioBytes)
+
+                    withContext(Dispatchers.Main) {
+                        val player = createAudioPlayer()
+                        player.setOnCompletionListener {
+                            AppLogger.logger.d(tag = "AiVM") { "readAloud: playback completed" }
+                            tempFile.delete()
+                        }
+                        player.play(tempFile.absolutePath)
+                    }
+                } else {
+                    val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
+                    AppLogger.logger.w(tag = "AiVM") { "readAloud failed: HTTP $responseCode, $errorBody" }
+                    _state.update { it.copy(error = "语音合成失败: HTTP $responseCode") }
+                }
+            } catch (e: Exception) {
+                AppLogger.logger.w(tag = "AiVM") { "readAloud error: ${e.message}" }
+                _state.update { it.copy(error = "语音合成失败: ${e.message}") }
+            }
+        }
+    }
+
+    private fun generateImage(prompt: String, conversationId: String, modelConfig: AiModelConfig) {
+        _state.update { it.copy(isStreaming = true, error = null) }
+
+        val userMessage = AiMessage(
+            role = AiRole.USER,
+            content = prompt
+        )
+
+        _state.update {
+            val conversations = it.conversations.map { conv ->
+                if (conv.id == conversationId) {
+                    conv.copy(
+                        messages = conv.messages + userMessage,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else {
+                    conv
+                }
+            }
+            it.copy(conversations = conversations)
+        }
+        saveConversations()
+
+        val assistantMessage = AiMessage(
+            role = AiRole.ASSISTANT,
+            content = "正在生成图片...",
+            isStreaming = true
+        )
+
+        _state.update {
+            val conversations = it.conversations.map { conv ->
+                if (conv.id == conversationId) {
+                    conv.copy(messages = conv.messages + assistantMessage)
+                } else {
+                    conv
+                }
+            }
+            it.copy(conversations = conversations)
+        }
+
+        viewModelScope.launch {
+            try {
+                val body = buildString {
+                    append("{")
+                    append("\"prompt\":")
+                    append("\"${prompt.replace("\"", "\\\"").replace("\n", "\\n")}\"")
+                    append("}")
+                }
+
+                val url = URL("${modelConfig.baseUrl}/run/${modelConfig.modelName}")
+                val connection = url.openConnection() as java.net.HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.setRequestProperty("Authorization", "Bearer ${modelConfig.apiKey}")
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.doOutput = true
+                connection.connectTimeout = 60_000
+                connection.readTimeout = 120_000
+
+                connection.outputStream.use { os ->
+                    os.write(body.toByteArray(Charsets.UTF_8))
+                }
+
+                val responseCode = connection.responseCode
+                if (responseCode == 200) {
+                    val imageBytes = connection.inputStream.readBytes()
+                    AppLogger.logger.d(tag = "AiVM") { "generateImage: got ${imageBytes.size} bytes" }
+
+                    // 将图片保存为临时文件并获取 URI
+                    val tempFile = File.createTempFile("ai_image_", ".png")
+                    tempFile.deleteOnExit()
+                    tempFile.writeBytes(imageBytes)
+                    val imageUri = tempFile.toURI().toString()
+
+                    _state.update {
+                        val conversations = it.conversations.map { conv ->
+                            if (conv.id == conversationId) {
+                                val messages = conv.messages.map { msg ->
+                                    if (msg.id == assistantMessage.id) {
+                                        msg.copy(
+                                            content = "",
+                                            images = listOf(imageUri),
+                                            isStreaming = false
+                                        )
+                                    } else {
+                                        msg
+                                    }
+                                }
+                                conv.copy(messages = messages)
+                            } else {
+                                conv
+                            }
+                        }
+                        it.copy(conversations = conversations, isStreaming = false)
+                    }
+                    saveConversations()
+                } else {
+                    val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
+                    AppLogger.logger.w(tag = "AiVM") { "generateImage failed: HTTP $responseCode, $errorBody" }
+                    _state.update {
+                        val conversations = it.conversations.map { conv ->
+                            if (conv.id == conversationId) {
+                                val messages = conv.messages.filter { msg -> msg.id != assistantMessage.id }
+                                conv.copy(messages = messages)
+                            } else {
+                                conv
+                            }
+                        }
+                        it.copy(
+                            conversations = conversations,
+                            isStreaming = false,
+                            error = "图片生成失败: HTTP $responseCode"
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                AppLogger.logger.w(tag = "AiVM") { "generateImage error: ${e.message}" }
+                _state.update {
+                    val conversations = it.conversations.map { conv ->
+                        if (conv.id == conversationId) {
+                            val messages = conv.messages.filter { msg -> msg.id != assistantMessage.id }
+                            conv.copy(messages = messages)
+                        } else {
+                            conv
+                        }
+                    }
+                    it.copy(
+                        conversations = conversations,
+                        isStreaming = false,
+                        error = "图片生成失败: ${e.message}"
+                    )
+                }
+            }
+        }
     }
 }
