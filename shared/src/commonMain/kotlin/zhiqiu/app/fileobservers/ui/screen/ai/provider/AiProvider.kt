@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -22,6 +26,35 @@ data class AiConfig(
     val stream: Boolean = true,
     val timeoutSeconds: Int = 300
 )
+
+fun parseAiErrorBody(code: Int, errorBody: String): String {
+    val rawMessage = try {
+        val json = Json.parseToJsonElement(errorBody).jsonObject
+        json["error"]?.jsonObject?.let { errorObj ->
+            errorObj["message"]?.jsonPrimitive?.content
+        } ?: json["errors"]?.jsonArray?.firstOrNull()?.jsonObject?.let { errorObj ->
+            errorObj["message"]?.jsonPrimitive?.content
+        } ?: json["message"]?.jsonPrimitive?.content
+    } catch (_: Exception) {
+        null
+    }
+
+    val cleaned = rawMessage
+        ?.replace(Regex("^AiError:\\s*"), "")
+        ?.replace(Regex("^Error:\\s*"), "")
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+
+    return when {
+        code == 429 -> cleaned ?: "请求过于频繁，请稍后再试"
+        code == 401 -> cleaned ?: "API Key 无效或已过期"
+        code == 403 -> cleaned ?: "没有访问权限"
+        code == 404 -> cleaned ?: "请求的模型或接口不存在"
+        code in 500..599 -> cleaned ?: "服务器错误，请稍后再试"
+        cleaned != null -> cleaned
+        else -> "HTTP $code"
+    }
+}
 
 interface AiChatProvider {
 
@@ -83,7 +116,7 @@ interface AiChatProvider {
         val response = stream.bufferedReader().use { it.readText() }
         connection.disconnect()
         AppLogger.logger.d(tag = "AiProvider") { "sendRequest << code=$code, response=${response.take(500)}" }
-        if (code in 200..299) response else throw Exception("HTTP $code: $response")
+        if (code in 200..299) response else throw Exception(parseAiErrorBody(code, response))
     }
 
     fun sendStreamRequest(
@@ -114,7 +147,7 @@ interface AiChatProvider {
             val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: "no error body"
             AppLogger.logger.e(tag = "AiProvider") { "sendStreamRequest error: HTTP $code, body=$errorBody" }
             connection.disconnect()
-            throw Exception("HTTP $code: $errorBody")
+            throw Exception(parseAiErrorBody(code, errorBody))
         }
         try {
             val reader = BufferedReader(InputStreamReader(connection.inputStream))

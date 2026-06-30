@@ -37,7 +37,6 @@ import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
@@ -45,12 +44,12 @@ import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 @Composable
 fun SmaliEditorTopBar(
     editorState: TextEditorState,
-    smaliState: SmaliEditorState,
     editorViewModel: TextEditorViewModel,
     onBackClick: () -> Unit,
     onDecompileClick: () -> Unit,
     onDecompileLongClick: () -> Unit,
-    onIrAnalysisClick: () -> Unit = {}
+    onIrAnalysisClick: () -> Unit = {},
+    onTitleClick: () -> Unit = {}
 ) {
     var showCodeMenu by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
@@ -62,7 +61,10 @@ fun SmaliEditorTopBar(
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onTitleClick)
             )
         },
         navigationIcon = {

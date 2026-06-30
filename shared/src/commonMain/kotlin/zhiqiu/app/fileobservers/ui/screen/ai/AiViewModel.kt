@@ -32,6 +32,7 @@ import zhiqiu.app.fileobservers.ui.screen.ai.provider.AiChatProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.AiConfig
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.AnthropicProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.OpenAiProvider
+import zhiqiu.app.fileobservers.ui.screen.ai.provider.parseAiErrorBody
 import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import java.io.File
 import java.net.HttpURLConnection
@@ -1625,7 +1626,8 @@ $trendingContext$existingHint
                 } else {
                     val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
                     AppLogger.logger.w(tag = "AiVM") { "readAloud failed: HTTP $responseCode, $errorBody" }
-                    _state.update { it.copy(error = "语音合成失败: HTTP $responseCode") }
+                    val errorMsg = parseAiErrorBody(responseCode, errorBody)
+                    _state.update { it.copy(error = "语音合成失败: $errorMsg") }
                 }
             } catch (e: Exception) {
                 AppLogger.logger.w(tag = "AiVM") { "readAloud error: ${e.message}" }
@@ -1732,6 +1734,7 @@ $trendingContext$existingHint
                 } else {
                     val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
                     AppLogger.logger.w(tag = "AiVM") { "generateImage failed: HTTP $responseCode, $errorBody" }
+                    val errorMsg = parseAiErrorBody(responseCode, errorBody)
                     _state.update {
                         val conversations = it.conversations.map { conv ->
                             if (conv.id == conversationId) {
@@ -1744,7 +1747,7 @@ $trendingContext$existingHint
                         it.copy(
                             conversations = conversations,
                             isStreaming = false,
-                            error = "图片生成失败: HTTP $responseCode"
+                            error = "图片生成失败: $errorMsg"
                         )
                     }
                 }

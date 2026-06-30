@@ -5,6 +5,7 @@ import fileobserverskm.shared.generated.resources.dex_parse_error
 import fileobserverskm.shared.generated.resources.dex_parsing
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,13 +27,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.dp
+import java.io.File
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSearchContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
@@ -74,6 +86,8 @@ fun DexViewerScreenContent(
         )
     ) { mutableStateOf(setOf<String>()) }
 
+    val focusRequester = remember { FocusRequester() }
+
     LaunchedEffect(dexFiles) {
         if (dexFiles.isNotEmpty() && viewModel.state.value.packageTree == null) {
             viewModel.setDexFiles(dexFiles)
@@ -99,6 +113,18 @@ fun DexViewerScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .focusRequester(focusRequester)
+                .focusable()
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val isMeta = keyEvent.isMetaPressed || keyEvent.isCtrlPressed
+                    if (isMeta && keyEvent.key == Key.F) {
+                        viewModel.setTab(DexTab.SEARCH)
+                        true
+                    } else {
+                        false
+                    }
+                }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 DexTabBar(
@@ -141,14 +167,32 @@ fun DexViewerScreenContent(
                             Text("Recent", style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                    DexTab.SEARCH -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Search", style = MaterialTheme.typography.bodyLarge)
+                    DexTab.SEARCH -> DexSearchContent(
+                        searchQuery = state.searchQuery,
+                        searchResults = state.searchResults,
+                        selectedSearchTypes = state.selectedSearchTypes,
+                        selectedDexFiles = state.selectedDexFiles,
+                        dexFileList = state.dexFiles,
+                        searchHistory = state.searchHistory,
+                        isCaseSensitive = state.isCaseSensitive,
+                        isUseRegex = state.isUseRegex,
+                        onQueryChanged = { viewModel.setSearchQuery(it) },
+                        onSearch = { query, types, caseSensitive, useRegex ->
+                            viewModel.setCaseSensitive(caseSensitive)
+                            viewModel.setUseRegex(useRegex)
+                            viewModel.performSearch(query, types, caseSensitive, useRegex)
+                        },
+                        onToggleSearchType = { viewModel.toggleSearchType(it) },
+                        onToggleDexFileSelection = { viewModel.toggleDexFileSelection(it) },
+                        onSetCaseSensitive = { viewModel.setCaseSensitive(it) },
+                        onSetUseRegex = { viewModel.setUseRegex(it) },
+                        onAddSearchHistory = { viewModel.addSearchHistory(it) },
+                        onClassSelected = { cls ->
+                            val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
+                            val className = cls.fullName.ifBlank { cls.name }
+                            onOpenSmaliCode(dexPath, className)
                         }
-                    }
+                    )
                 }
             }
 

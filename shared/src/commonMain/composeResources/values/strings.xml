@@ -230,6 +230,32 @@
     <string name="editor_option_on">%1$s: ON</string>
     <string name="editor_option_off">%1$s: OFF</string>
 
+    <!-- DEX Search -->
+    <string name="dex_search_hint">Search class, package, method…</string>
+    <string name="dex_search_no_results">No results</string>
+    <string name="dex_search_result_count">%1$d result(s)</string>
+    <string name="dex_search_type_all">All</string>
+    <string name="dex_search_type_class">Class</string>
+    <string name="dex_search_type_package">Package</string>
+    <string name="dex_search_type_method">Method</string>
+    <string name="dex_search_type_field">Field</string>
+    <string name="dex_search_method_prefix">method: %1$s</string>
+    <string name="dex_search_field_prefix">field: %1$s</string>
+    <string name="dex_search_package_prefix">package: %1$s</string>
+    <string name="dex_search_class_suffix">.class</string>
+    <string name="dex_search_filter_title">Search Filter</string>
+    <string name="dex_search_input_label">Search for</string>
+    <string name="dex_search_history">History</string>
+    <string name="dex_search_history_empty">No history</string>
+    <string name="dex_search_path_label">Search in</string>
+    <string name="dex_search_path_count">%1$d file(s)</string>
+    <string name="dex_search_options">Options</string>
+    <string name="dex_search_case_sensitive">Case sensitive</string>
+    <string name="dex_search_regex">Regular expression</string>
+    <string name="dex_search_invalid_regex">Invalid regular expression</string>
+    <string name="dex_search_button">Open Search</string>
+    <string name="dex_search_path_dialog_title">Select Search Path</string>
+
     <!-- DEX Viewer -->
     <string name="dex_action_title">DEX File Actions</string>
     <string name="dex_action_viewer">Viewer</string>

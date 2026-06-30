@@ -14,9 +14,21 @@ import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 import java.io.File
 import kotlin.coroutines.resume
 
+data class SmaliMember(
+    val name: String,
+    val type: SmaliMemberType,
+    val line: Int
+)
+
+enum class SmaliMemberType {
+    FIELD,
+    METHOD
+}
+
 data class SmaliEditorState(
     val dexPath: String = "",
-    val className: String = ""
+    val className: String = "",
+    val members: List<SmaliMember> = emptyList()
 )
 
 class SmaliEditorViewModel(
@@ -37,10 +49,43 @@ class SmaliEditorViewModel(
             result.onSuccess { content ->
                 val simpleName = className.removePrefix("L").removeSuffix(";").substringAfterLast('/')
                 editorViewModel.loadContent(content, "$simpleName.smali", readOnly = false)
+                parseMembers(content)
             }.onFailure {
                 editorViewModel.loadContent("", "error.smali", readOnly = true)
+                _state.value = _state.value.copy(members = emptyList())
             }
         }
+    }
+
+    private fun parseMembers(content: String) {
+        val members = mutableListOf<SmaliMember>()
+        val lines = content.lines()
+
+        for ((index, line) in lines.withIndex()) {
+            val trimmedLine = line.trim()
+            
+            if (trimmedLine.startsWith(".field ")) {
+                val fieldName = trimmedLine
+                    .removePrefix(".field ")
+                    .split("\\s+".toRegex())
+                    .firstOrNull()
+                    ?.substringBeforeLast(':')
+                    ?: trimmedLine.removePrefix(".field ")
+                members.add(SmaliMember(fieldName, SmaliMemberType.FIELD, index + 1))
+            }
+            
+            if (trimmedLine.startsWith(".method ")) {
+                val methodName = trimmedLine
+                    .removePrefix(".method ")
+                    .split("\\s+".toRegex())
+                    .filter { !it.startsWith("(") && it !in listOf("constructor", "bridge", "varargs", "native", "public", "private", "protected", "static", "final", "synchronized", "volatile", "strictfp", "synthetic", "abstract", "interface", "declared-synchronized", "enum") }
+                    .lastOrNull()
+                    ?: trimmedLine.removePrefix(".method ")
+                members.add(SmaliMember(methodName, SmaliMemberType.METHOD, index + 1))
+            }
+        }
+        
+        _state.value = _state.value.copy(members = members)
     }
 
     fun saveSmaliToDex(onComplete: (Boolean) -> Unit) {

@@ -428,6 +428,7 @@ class TextEditorViewModel(
     }
 
     fun jumpToLine() { postJs("editorJumpToLine()") }
+    fun goToLine(line: Int) { postJs("editorGoToLine($line)") }
     fun toggleComment() { postJs("editorToggleComment()") }
 
     fun saveAndExit() {

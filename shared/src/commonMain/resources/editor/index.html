@@ -620,6 +620,15 @@ function editorJumpToLine() {
     if (editor) CodeMirror.commands.jumpToLine(editor);
 }
 
+function editorGoToLine(line) {
+    if (!editor) return;
+    var lineNum = parseInt(line, 10);
+    if (isNaN(lineNum) || lineNum < 1) return;
+    editor.setCursor({line: lineNum - 1, ch: 0});
+    editor.scrollIntoView({line: lineNum - 1, ch: 0}, 100);
+    editor.focus();
+}
+
 function editorToggleComment() {
     if (editor) editor.toggleComment();
 }

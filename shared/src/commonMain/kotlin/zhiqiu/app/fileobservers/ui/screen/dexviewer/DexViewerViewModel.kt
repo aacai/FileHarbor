@@ -12,6 +12,19 @@ import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.core.util.DexParser
 import java.io.File
 
+enum class DexSearchType(val label: String) {
+    CLASS("Class"),
+    PACKAGE("Package"),
+    METHOD("Method"),
+    FIELD("Field");
+}
+
+data class DexSearchResult(
+    val classInfo: DexClassInfo,
+    val matchType: DexSearchType,
+    val matchDetail: String = ""
+)
+
 data class DexViewerState(
     val dexFiles: List<String> = emptyList(),
     val selectedDexFiles: Set<String> = emptySet(),
@@ -21,7 +34,14 @@ data class DexViewerState(
     val currentTab: DexTab = DexTab.BROWSE,
     val error: String? = null,
     val isSelectionMode: Boolean = false,
-    val selectedClassNames: Set<String> = emptySet()
+    val selectedClassNames: Set<String> = emptySet(),
+    val searchQuery: String = "",
+    val searchResults: List<DexSearchResult> = emptyList(),
+    val selectedSearchTypes: Set<DexSearchType> = DexSearchType.entries.toSet(),
+    val isSearchFocused: Boolean = false,
+    val searchHistory: List<String> = emptyList(),
+    val isCaseSensitive: Boolean = false,
+    val isUseRegex: Boolean = false
 )
 
 enum class DexTab(val label: String) {
@@ -128,5 +148,118 @@ class DexViewerViewModel : ViewModel() {
             isSelectionMode = false,
             selectedClassNames = emptySet()
         )
+    }
+
+    fun setSearchQuery(query: String) {
+        _state.value = _state.value.copy(searchQuery = query)
+        if (query.isBlank()) {
+            _state.value = _state.value.copy(searchResults = emptyList())
+        }
+    }
+
+    fun toggleSearchType(type: DexSearchType) {
+        val current = _state.value.selectedSearchTypes.toMutableSet()
+        if (current.contains(type)) {
+            if (current.size > 1) current.remove(type)
+        } else {
+            current.add(type)
+        }
+        _state.value = _state.value.copy(selectedSearchTypes = current)
+    }
+
+    fun performSearch(
+        query: String = _state.value.searchQuery,
+        types: Set<DexSearchType> = _state.value.selectedSearchTypes,
+        caseSensitive: Boolean = _state.value.isCaseSensitive,
+        useRegex: Boolean = _state.value.isUseRegex
+    ) {
+        val classes = _state.value.classes
+        if (query.isBlank() || classes.isEmpty() || types.isEmpty()) {
+            _state.value = _state.value.copy(searchResults = emptyList())
+            return
+        }
+
+        val results = mutableListOf<DexSearchResult>()
+
+        for (cls in classes) {
+            val packageName = cls.fullName
+                .removePrefix("L")
+                .removeSuffix(";")
+                .replace('/', '.')
+                .substringBeforeLast('.', missingDelimiterValue = "")
+
+            if (DexSearchType.CLASS in types) {
+                if (matches(cls.name, query, caseSensitive, useRegex) ||
+                    matches(cls.fullName, query, caseSensitive, useRegex)
+                ) {
+                    results.add(DexSearchResult(cls, DexSearchType.CLASS, cls.fullName))
+                }
+            }
+            if (DexSearchType.PACKAGE in types) {
+                if (matches(packageName, query, caseSensitive, useRegex)) {
+                    results.add(DexSearchResult(cls, DexSearchType.PACKAGE, packageName))
+                }
+            }
+            if (DexSearchType.METHOD in types) {
+                for (method in cls.methods) {
+                    if (matches(method.name, query, caseSensitive, useRegex)) {
+                        results.add(DexSearchResult(cls, DexSearchType.METHOD, method.name))
+                    }
+                }
+            }
+            if (DexSearchType.FIELD in types) {
+                for (field in cls.fields) {
+                    if (matches(field.name, query, caseSensitive, useRegex)) {
+                        results.add(DexSearchResult(cls, DexSearchType.FIELD, field.name))
+                    }
+                }
+            }
+        }
+
+        _state.value = _state.value.copy(searchResults = results)
+    }
+
+    fun setSearchFocused(focused: Boolean) {
+        _state.value = _state.value.copy(isSearchFocused = focused)
+    }
+
+    fun setCaseSensitive(caseSensitive: Boolean) {
+        _state.value = _state.value.copy(isCaseSensitive = caseSensitive)
+    }
+
+    fun setUseRegex(useRegex: Boolean) {
+        _state.value = _state.value.copy(isUseRegex = useRegex)
+    }
+
+    fun addSearchHistory(query: String) {
+        if (query.isBlank()) return
+        val current = _state.value.searchHistory.toMutableList()
+        current.remove(query)
+        current.add(0, query)
+        _state.value = _state.value.copy(searchHistory = current.take(20))
+    }
+
+    fun validateRegex(pattern: String): Boolean {
+        return try {
+            Regex(pattern)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
+
+private fun matches(target: String, query: String, caseSensitive: Boolean, useRegex: Boolean): Boolean {
+    return if (useRegex) {
+        try {
+            val regex = if (caseSensitive) Regex(query) else Regex("(?i)$query")
+            regex.containsMatchIn(target)
+        } catch (e: Exception) {
+            false
+        }
+    } else if (caseSensitive) {
+        target.contains(query)
+    } else {
+        target.contains(query, ignoreCase = true)
     }
 }

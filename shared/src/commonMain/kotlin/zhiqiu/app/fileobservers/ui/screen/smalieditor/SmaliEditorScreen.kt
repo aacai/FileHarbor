@@ -38,6 +38,7 @@ import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileModeDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SavingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliEditorTopBar
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorError
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
@@ -103,6 +104,7 @@ fun SmaliEditorScreenContent(
     val smaliState by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDecompileDialog by remember { mutableStateOf(false) }
+    var showMembersDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -181,12 +183,19 @@ fun SmaliEditorScreenContent(
         )
     }
 
+    if (showMembersDialog) {
+        SmaliMembersDialog(
+            members = smaliState.members,
+            onDismiss = { showMembersDialog = false },
+            onMemberClick = { line -> editorViewModel.goToLine(line) }
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             SmaliEditorTopBar(
                 editorState = editorState,
-                smaliState = smaliState,
                 editorViewModel = editorViewModel,
                 onBackClick = handleBack,
                 onDecompileClick = {
@@ -203,7 +212,8 @@ fun SmaliEditorScreenContent(
                     onNavigateToDecompile(type, jadxMode)
                 },
                 onDecompileLongClick = { showDecompileDialog = true },
-                onIrAnalysisClick = onNavigateToIrAnalysis
+                onIrAnalysisClick = onNavigateToIrAnalysis,
+                onTitleClick = { showMembersDialog = true }
             )
         },
         bottomBar = {
