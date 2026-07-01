@@ -22,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexRecentContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSearchContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
@@ -87,6 +89,19 @@ fun DexViewerScreenContent(
     ) { mutableStateOf(setOf<String>()) }
 
     val focusRequester = remember { FocusRequester() }
+    val recentClassEntries by RecentClassEntry.entriesFlow.collectAsState()
+    var recentSortOrder by remember { mutableStateOf(RecentSortOrder.TIME) }
+    var currentTab by rememberSaveable(
+        stateSaver = Saver<DexTab, String>(
+            save = { it.name },
+            restore = { DexTab.valueOf(it) }
+        )
+    ) { mutableStateOf(DexTab.BROWSE) }
+
+    val handleOpenSmaliCode: (String, String) -> Unit = { dexPath, className ->
+        RecentClassEntry.addEntry(className, dexPath)
+        onOpenSmaliCode(dexPath, className)
+    }
 
     LaunchedEffect(dexFiles) {
         if (dexFiles.isNotEmpty() && viewModel.state.value.packageTree == null) {
@@ -119,7 +134,7 @@ fun DexViewerScreenContent(
                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val isMeta = keyEvent.isMetaPressed || keyEvent.isCtrlPressed
                     if (isMeta && keyEvent.key == Key.F) {
-                        viewModel.setTab(DexTab.SEARCH)
+                        currentTab = DexTab.SEARCH
                         true
                     } else {
                         false
@@ -128,11 +143,11 @@ fun DexViewerScreenContent(
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 DexTabBar(
-                    currentTab = state.currentTab,
-                    onTabSelected = { viewModel.setTab(it) }
+                    currentTab = currentTab,
+                    onTabSelected = { currentTab = it }
                 )
 
-                when (state.currentTab) {
+                when (currentTab) {
                     DexTab.BROWSE -> DexBrowseContent(
                         isLoading = state.isLoading,
                         error = state.error,
@@ -150,7 +165,7 @@ fun DexViewerScreenContent(
                         onClassSelected = { cls ->
                             val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
                             val className = cls.fullName.ifBlank { cls.name }
-                            onOpenSmaliCode(dexPath, className)
+                            handleOpenSmaliCode(dexPath, className)
                         },
                         onClassLongClicked = { cls ->
                             viewModel.enterSelectionMode(cls)
@@ -159,14 +174,15 @@ fun DexViewerScreenContent(
                             viewModel.toggleClassSelection(cls)
                         }
                     )
-                    DexTab.RECENT -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Recent", style = MaterialTheme.typography.bodyLarge)
+                    DexTab.RECENT -> DexRecentContent(
+                        recentClasses = recentClassEntries,
+                        sortOrder = recentSortOrder,
+                        onSortOrderChanged = { recentSortOrder = it },
+                        onClearAll = { RecentClassEntry.clearEntries() },
+                        onClassSelected = { dexPath, className ->
+                            handleOpenSmaliCode(dexPath, className)
                         }
-                    }
+                    )
                     DexTab.SEARCH -> DexSearchContent(
                         searchQuery = state.searchQuery,
                         searchResults = state.searchResults,
@@ -190,7 +206,7 @@ fun DexViewerScreenContent(
                         onClassSelected = { cls ->
                             val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
                             val className = cls.fullName.ifBlank { cls.name }
-                            onOpenSmaliCode(dexPath, className)
+                            handleOpenSmaliCode(dexPath, className)
                         }
                     )
                 }

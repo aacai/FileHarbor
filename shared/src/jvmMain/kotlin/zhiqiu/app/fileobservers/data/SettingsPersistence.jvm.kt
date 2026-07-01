@@ -18,4 +18,12 @@ actual object SettingsPersistence {
         val dao = database.settingsDao()
         dao.upsert(SettingsEntity(key = key, value = value))
     }
+
+    actual suspend fun delete(key: String) {
+        database.settingsDao().delete(key)
+    }
+
+    actual suspend fun deleteByPrefix(prefix: String) {
+        database.settingsDao().deleteByPrefix(prefix)
+    }
 }

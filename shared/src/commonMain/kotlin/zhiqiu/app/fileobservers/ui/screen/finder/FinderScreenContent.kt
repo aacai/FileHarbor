@@ -131,10 +131,8 @@ internal fun FinderScreenContent(
         if (panelState.path.isBlank()) {
             val saved = PanelStateManager.loadState()
             if (saved.isNotBlank()) {
-                // 格式：panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
-                val first = saved.split("\t").firstOrNull()?.split("|")
-                if (first != null && first.size >= 2 && first[1].isNotBlank()) {
-                    fileManagerViewModel.navigateTo(PANEL_INDEX, first[1])
+                PanelStateManager.parsePanelStateSegment(saved.split("\t").firstOrNull().orEmpty())?.let { parsed ->
+                    fileManagerViewModel.navigateTo(PANEL_INDEX, parsed.path)
                     return@LaunchedEffect
                 }
             }
@@ -145,13 +143,10 @@ internal fun FinderScreenContent(
     // 路径变化时持久化（仅在 panel 0，与双面板模式共享同一份持久化）
     LaunchedEffect(panelState.path, panelState.archivePreview) {
         if (panelState.path.isBlank()) return@LaunchedEffect
-        val preview = panelState.archivePreview
-        val state = if (preview != null) {
-            "$PANEL_INDEX|${panelState.path}|${preview.archivePath}|${preview.innerPath}|${preview.originPath}|${preview.tempExtractDir}"
-        } else {
-            "$PANEL_INDEX|${panelState.path}||||"
+        val state = PanelStateManager.serializePanelState(PANEL_INDEX, panelState.path, panelState.archivePreview)
+        if (state.isNotBlank()) {
+            PanelStateManager.saveState(state)
         }
-        PanelStateManager.saveState(state)
     }
 
     // 跟踪最近使用（当路径变化且非空时记录）

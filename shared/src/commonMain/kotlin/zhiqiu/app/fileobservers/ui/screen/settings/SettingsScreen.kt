@@ -8,6 +8,11 @@ import fileobserverskm.shared.generated.resources.settings_dark_mode_follow_syst
 import fileobserverskm.shared.generated.resources.settings_dark_mode_light
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex_summary
+import fileobserverskm.shared.generated.resources.settings_clear_data
+import fileobserverskm.shared.generated.resources.settings_clear_data_confirm
+import fileobserverskm.shared.generated.resources.settings_clear_data_success
+import fileobserverskm.shared.generated.resources.settings_clear_data_summary
+import fileobserverskm.shared.generated.resources.settings_data
 import fileobserverskm.shared.generated.resources.settings_decompiler
 import fileobserverskm.shared.generated.resources.settings_default_decompiler
 import fileobserverskm.shared.generated.resources.settings_file_browser
@@ -24,6 +29,8 @@ import fileobserverskm.shared.generated.resources.settings_ui_style_mobile
 import fileobserverskm.shared.generated.resources.settings_ui_style_desktop
 import fileobserverskm.shared.generated.resources.settings_ui_style_finder
 import fileobserverskm.shared.generated.resources.settings_title
+import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.parent_dir
 import fileobserverskm.shared.generated.resources.settings
 import org.jetbrains.compose.resources.stringResource
@@ -73,7 +80,14 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.data.AppDataCleaner
+import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -107,6 +121,10 @@ fun SettingsScreenContent(
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
     val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    var showClearDataConfirm by remember { mutableStateOf(false) }
+    var isClearingData by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val clearDataSuccessMessage = stringResource(Res.string.settings_clear_data_success)
     val scope = rememberCoroutineScope()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
@@ -115,6 +133,7 @@ fun SettingsScreenContent(
     val isSystemDark = isSystemInDarkTheme()
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.settings_title)) },
@@ -295,7 +314,52 @@ fun SettingsScreenContent(
             )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text(
+                text = stringResource(Res.string.settings_data),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+
+            SettingItem(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                title = stringResource(Res.string.settings_clear_data),
+                summary = stringResource(Res.string.settings_clear_data_summary),
+                onClick = { showClearDataConfirm = true }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         }
+    }
+
+    if (showClearDataConfirm) {
+        ConfirmDialog(
+            title = stringResource(Res.string.settings_clear_data),
+            message = stringResource(Res.string.settings_clear_data_confirm),
+            confirmLabel = stringResource(Res.string.confirm),
+            isDestructive = true,
+            onConfirm = {
+                showClearDataConfirm = false
+                if (isClearingData) return@ConfirmDialog
+                scope.launch {
+                    isClearingData = true
+                    runCatching {
+                        withContext(Dispatchers.IO) { AppDataCleaner.clearCachedData() }
+                    }.onSuccess {
+                        snackbarHostState.showSnackbar(clearDataSuccessMessage)
+                    }
+                    isClearingData = false
+                }
+            },
+            onDismiss = { showClearDataConfirm = false }
+        )
     }
 
     if (showDarkModeSheet) {

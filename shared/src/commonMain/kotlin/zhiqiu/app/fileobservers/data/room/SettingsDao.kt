@@ -17,4 +17,7 @@ interface SettingsDao {
 
     @Query("DELETE FROM settings WHERE `key` = :key")
     suspend fun delete(key: String)
+
+    @Query("DELETE FROM settings WHERE `key` LIKE :prefix || '%'")
+    suspend fun deleteByPrefix(prefix: String)
 }

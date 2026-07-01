@@ -377,29 +377,12 @@ fun FileListScreenContent(
         if (anyPanelBlank && hasSavedState) {
             AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
             val parts = savedPanelState.split("\t")
-            // Track which panels were restored so we don't overwrite them
-            // previewArchive() is async (runs on Dispatchers.IO), so panel.path
-            // is still blank when we check it below. Without this tracking,
-            // navigateTo() would clear archivePreview = null.
             val restoredPanels = mutableSetOf<Int>()
-            // Format: panelIndex|path|archivePath|innerPath|originPath|tempExtractDir
             parts.forEach { part ->
-                if (part.isBlank()) return@forEach
-                val segments = part.split("|", limit = 6)
-                if (segments.size >= 2) {
-                    val index = segments[0].toIntOrNull() ?: return@forEach
-                    val path = segments[1]
-                    val archivePath = segments.getOrNull(2)?.takeIf { it.isNotBlank() }
-                    val innerPath = segments.getOrNull(3) ?: ""
-                    val originPath = segments.getOrNull(4) ?: ""
-                    val tempExtractDir = segments.getOrNull(5) ?: ""
-                    AppLogger.logger.i(tag = "FileListScreen") { "Restore panel $index: path=$path, archive=$archivePath, inner=$innerPath" }
-                    restoredPanels.add(index)
-                    if (archivePath != null) {
-                        viewModel.previewArchive(index, archivePath, innerPath, originPath)
-                    } else if (path.isNotBlank()) {
-                        viewModel.navigateTo(index, path)
-                    }
+                PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
+                    AppLogger.logger.i(tag = "FileListScreen") { "Restore panel ${parsed.index}: path=${parsed.path}" }
+                    restoredPanels.add(parsed.index)
+                    viewModel.navigateTo(parsed.index, parsed.path)
                 }
             }
             // For any panel that was NOT restored from saved state, load initial path
@@ -420,16 +403,9 @@ fun FileListScreenContent(
     // Save panel state when it changes (skip FTP paths, they should not be remembered)
     LaunchedEffect(panels.map { it.path }) {
         val state = panels.mapIndexed { index, panel ->
-            val preview = panel.archivePreview
             // Skip FTP paths - they should not persist across restarts
             if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
-            if (preview != null) {
-                "$index|${panel.path}|${preview.archivePath}|${preview.innerPath}|${preview.originPath}|${preview.tempExtractDir}"
-            } else if (panel.path.isNotBlank()) {
-                "$index|${panel.path}||||"
-            } else {
-                ""
-            }
+            PanelStateManager.serializePanelState(index, panel.path, panel.archivePreview)
         }.filter { it.isNotBlank() }.joinToString("\t")
         AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
         // Only save non-empty state to avoid overwriting valid saved state

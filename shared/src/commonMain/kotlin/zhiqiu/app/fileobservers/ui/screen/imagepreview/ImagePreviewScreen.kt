@@ -3,8 +3,11 @@ package zhiqiu.app.fileobservers.ui.screen.imagepreview
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +24,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +99,7 @@ fun ImagePreviewContent(
         pageCount = { imagePaths.size }
     )
     var systemBarsVisible by remember { mutableStateOf(true) }
+    var isZoomed by remember { mutableStateOf(false) }
     val barsAlpha by animateFloatAsState(
         targetValue = if (systemBarsVisible) 1f else 0f,
         animationSpec = tween(250),
@@ -107,14 +113,18 @@ fun ImagePreviewContent(
     ) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !isZoomed,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val imagePath = imagePaths[page]
-            ZoomableImage(
-                imagePath = imagePath,
-                onSingleTap = { systemBarsVisible = !systemBarsVisible },
-                modifier = Modifier.fillMaxSize()
-            )
+            key(imagePath) {
+                ZoomableImage(
+                    imagePath = imagePath,
+                    onSingleTap = { systemBarsVisible = !systemBarsVisible },
+                    onZoomChanged = { isZoomed = it },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // Top bar content
@@ -178,11 +188,16 @@ fun ImagePreviewContent(
 private fun ZoomableImage(
     imagePath: String,
     onSingleTap: () -> Unit,
+    onZoomChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
+    var scale by remember(imagePath) { mutableFloatStateOf(1f) }
+    var offsetX by remember(imagePath) { mutableFloatStateOf(0f) }
+    var offsetY by remember(imagePath) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(scale) {
+        onZoomChanged(scale > 1.01f)
+    }
 
     val animatedScale by animateFloatAsState(
         targetValue = scale,
@@ -203,22 +218,47 @@ private fun ZoomableImage(
     Box(
         modifier = modifier
             .clipToBounds()
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val newScale = (scale * zoom).coerceIn(1f, 5f)
-                    if (newScale > 1f) {
-                        val maxOffsetX = (newScale - 1f) * size.width / 2f
-                        val maxOffsetY = (newScale - 1f) * size.height / 2f
-                        offsetX = (offsetX + pan.x * newScale).coerceIn(-maxOffsetX, maxOffsetX)
-                        offsetY = (offsetY + pan.y * newScale).coerceIn(-maxOffsetY, maxOffsetY)
-                    } else {
-                        offsetX = 0f
-                        offsetY = 0f
-                    }
-                    scale = newScale
+            .pointerInput(imagePath) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.isConsumed }) continue
+
+                        val pressedCount = event.changes.count { it.pressed }
+                        when {
+                            pressedCount >= 2 -> {
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+                                if (newScale > 1f) {
+                                    val maxOffsetX = (newScale - 1f) * size.width / 2f
+                                    val maxOffsetY = (newScale - 1f) * size.height / 2f
+                                    offsetX = (offsetX + panChange.x * newScale)
+                                        .coerceIn(-maxOffsetX, maxOffsetX)
+                                    offsetY = (offsetY + panChange.y * newScale)
+                                        .coerceIn(-maxOffsetY, maxOffsetY)
+                                } else {
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                }
+                                scale = newScale
+                                event.changes.forEach { if (it.pressed) it.consume() }
+                            }
+                            pressedCount == 1 && scale > 1f -> {
+                                val change = event.changes.first { it.pressed }
+                                val pan = change.position - change.previousPosition
+                                val maxOffsetX = (scale - 1f) * size.width / 2f
+                                val maxOffsetY = (scale - 1f) * size.height / 2f
+                                offsetX = (offsetX + pan.x * scale).coerceIn(-maxOffsetX, maxOffsetX)
+                                offsetY = (offsetY + pan.y * scale).coerceIn(-maxOffsetY, maxOffsetY)
+                                change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(imagePath) {
                 detectTapGestures(
                     onDoubleTap = { tapOffset ->
                         if (scale > 1.01f) {

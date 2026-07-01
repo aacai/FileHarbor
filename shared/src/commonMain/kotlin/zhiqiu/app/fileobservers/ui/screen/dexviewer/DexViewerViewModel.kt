@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.currentTimeMillis
 import java.io.File
 
 enum class DexSearchType(val label: String) {
@@ -25,13 +26,40 @@ data class DexSearchResult(
     val matchDetail: String = ""
 )
 
+data class RecentClassEntry(
+    val className: String,
+    val dexPath: String,
+    val openTime: Long = currentTimeMillis()
+) {
+    companion object {
+        private val _entries = mutableListOf<RecentClassEntry>()
+        private val _flow = MutableStateFlow<List<RecentClassEntry>>(emptyList())
+
+        val entriesFlow: StateFlow<List<RecentClassEntry>> = _flow.asStateFlow()
+
+        fun addEntry(className: String, dexPath: String) {
+            _entries.removeAll { it.className == className && it.dexPath == dexPath }
+            _entries.add(0, RecentClassEntry(className = className, dexPath = dexPath))
+            while (_entries.size > 50) _entries.removeAt(_entries.lastIndex)
+            _flow.value = _entries.toList()
+        }
+
+        fun clearEntries() {
+            _entries.clear()
+            _flow.value = emptyList()
+        }
+    }
+}
+
+enum class RecentSortOrder { TIME, NAME }
+
 data class DexViewerState(
     val dexFiles: List<String> = emptyList(),
     val selectedDexFiles: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val packageTree: DexPackageNode? = null,
     val classes: List<DexClassInfo> = emptyList(),
-    val currentTab: DexTab = DexTab.BROWSE,
+
     val error: String? = null,
     val isSelectionMode: Boolean = false,
     val selectedClassNames: Set<String> = emptySet(),
@@ -94,10 +122,6 @@ class DexViewerViewModel : ViewModel() {
                 )
             }
         }
-    }
-
-    fun setTab(tab: DexTab) {
-        _state.value = _state.value.copy(currentTab = tab)
     }
 
     fun saveDecompiled() {

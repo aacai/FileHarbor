@@ -131,6 +131,11 @@
     <string name="settings_decompiler">Decompiler</string>
     <string name="settings_auto_load_all_dex">Auto-load all DEX files</string>
     <string name="settings_auto_load_all_dex_summary">When opening a DEX file, automatically load all DEX files in the same directory without showing the selection dialog</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_clear_data">Clear cached data</string>
+    <string name="settings_clear_data_summary">Clear file browser paths, AI chat history, and temp cache</string>
+    <string name="settings_clear_data_confirm">Clear all cached data? App settings will be kept.</string>
+    <string name="settings_clear_data_success">Cached data cleared</string>
 
     <!-- Desktop Toolbar -->
     <string name="up">Up</string>

@@ -131,6 +131,11 @@
     <string name="settings_decompiler">反编译器</string>
     <string name="settings_auto_load_all_dex">自动加载所有 DEX 文件</string>
     <string name="settings_auto_load_all_dex_summary">打开 DEX 文件时，自动加载同目录下所有 DEX 文件，无需手动选择</string>
+    <string name="settings_data">数据</string>
+    <string name="settings_clear_data">清除缓存数据</string>
+    <string name="settings_clear_data_summary">清除文件浏览路径、AI 对话记录和临时缓存</string>
+    <string name="settings_clear_data_confirm">确定清除所有缓存数据吗？应用设置不会被清除。</string>
+    <string name="settings_clear_data_success">缓存数据已清除</string>
     <string name="settings_default_decompiler">默认反编译器</string>
 
     <!-- APK Info -->
