@@ -1,8 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,12 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.getPlatform
-import zhiqiu.app.fileobservers.ui.component.AppDialog
-import zhiqiu.app.fileobservers.ui.component.DialogTextButton
-import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 
@@ -49,7 +43,8 @@ fun SmaliEditorTopBar(
     onDecompileClick: () -> Unit,
     onDecompileLongClick: () -> Unit,
     onIrAnalysisClick: () -> Unit = {},
-    onTitleClick: () -> Unit = {}
+    onTitleClick: () -> Unit = {},
+    onCodeMenuClick: () -> Unit = {}
 ) {
     var showCodeMenu by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
@@ -62,9 +57,7 @@ fun SmaliEditorTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 fontSize = 14.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onTitleClick)
+                modifier = Modifier.clickable(onClick = onTitleClick)
             )
         },
         navigationIcon = {
@@ -109,38 +102,12 @@ fun SmaliEditorTopBar(
                 )
             }
 
-            // Code 功能菜单：反编译 + 分析 + 编辑器设置
             if (isDesktop) {
-                IconButton(onClick = { showCodeMenu = true }) {
+                IconButton(onClick = onCodeMenuClick) {
                     Icon(
                         Icons.Default.Code,
                         contentDescription = "Code",
                         tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                if (showCodeMenu) {
-                    SmaliCodeMenuDialog(
-                        onDismiss = { showCodeMenu = false },
-                        onDecompileClick = {
-                            showCodeMenu = false
-                            onDecompileClick()
-                        },
-                        onDecompileLongClick = {
-                            showCodeMenu = false
-                            onDecompileLongClick()
-                        },
-                        onIrAnalysisClick = {
-                            showCodeMenu = false
-                            onIrAnalysisClick()
-                        },
-                        onCopySelection = {
-                            showCodeMenu = false
-                            editorViewModel.copySelection()
-                        },
-                        onJumpToLine = {
-                            showCodeMenu = false
-                            editorViewModel.jumpToLine()
-                        }
                     )
                 }
             } else {
@@ -208,41 +175,5 @@ private fun SmaliCodeMenuItems(
         text = { Text("Go to Line") },
         onClick = { onDismiss(); onJumpToLine() },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) }
-    )
-}
-
-@Composable
-private fun SmaliCodeMenuDialog(
-    onDismiss: () -> Unit,
-    onDecompileClick: () -> Unit,
-    onDecompileLongClick: () -> Unit,
-    onIrAnalysisClick: () -> Unit,
-    onCopySelection: () -> Unit,
-    onJumpToLine: () -> Unit
-) {
-    AppDialog(
-        onDismiss = onDismiss,
-        title = { DialogTitle("Code") },
-        buttons = {
-            DialogTextButton(label = "Cancel", onClick = onDismiss)
-        },
-        content = {
-            listOf(
-                "Java" to onDecompileClick,
-                "Decompile Options" to onDecompileLongClick,
-                "IR Analysis" to onIrAnalysisClick,
-                "Copy Selection" to onCopySelection,
-                "Go to Line" to onJumpToLine
-            ).forEach { (label, action) ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { action() }
-                        .padding(vertical = 10.dp)
-                )
-            }
-        }
     )
 }

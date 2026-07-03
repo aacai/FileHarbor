@@ -131,6 +131,9 @@
     <string name="settings_decompiler">Decompiler</string>
     <string name="settings_auto_load_all_dex">Auto-load all DEX files</string>
     <string name="settings_auto_load_all_dex_summary">When opening a DEX file, automatically load all DEX files in the same directory without showing the selection dialog</string>
+    <string name="settings_apk">APK</string>
+    <string name="settings_apk_sign_scheme">Auto-sign scheme</string>
+    <string name="settings_apk_sign_scheme_summary">Signature schemes used when saving modified DEX back to APK</string>
     <string name="settings_data">Data</string>
     <string name="settings_clear_data">Clear cached data</string>
     <string name="settings_clear_data_summary">Clear file browser paths, AI chat history, and temp cache</string>
@@ -272,6 +275,14 @@
     <string name="dex_select_parse">Parse</string>
     <string name="dex_validate_error_title">Parse Failed</string>
     <string name="dex_viewer_title">DEX Viewer</string>
+    <string name="dex_unsaved_title">Unsaved DEX Changes</string>
+    <string name="dex_unsaved_message">The following DEX files have been modified. Save before exiting?</string>
+    <string name="dex_save_exit">Save &amp; Exit</string>
+    <string name="dex_discard_exit">Discard</string>
+    <string name="dex_save_success">DEX saved</string>
+    <string name="dex_save_failed">Failed to save DEX</string>
+    <string name="dex_save_updating_dex">Replacing DEX in archive…</string>
+    <string name="dex_save_signing_apk">Signing APK…</string>
     <string name="arsc_viewer_title">ARSC Viewer</string>
     <string name="dex_parsing">Parsing DEX files…</string>
     <string name="dex_parse_error">Error: %1$s</string>

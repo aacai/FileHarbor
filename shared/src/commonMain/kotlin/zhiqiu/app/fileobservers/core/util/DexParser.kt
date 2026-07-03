@@ -252,6 +252,7 @@ object DexParser {
      * 流程：将 smali 汇编成 dex → 替换原 DEX 中对应的类
      */
     fun saveSmaliToDex(dexFile: File, className: String, smaliContent: String) {
+        DexBackupManager.ensureBackup(dexFile)
         val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
 
         // 将 smali 写入临时目录（保持包目录结构）

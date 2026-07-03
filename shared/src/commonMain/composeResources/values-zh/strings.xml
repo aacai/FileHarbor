@@ -131,6 +131,9 @@
     <string name="settings_decompiler">反编译器</string>
     <string name="settings_auto_load_all_dex">自动加载所有 DEX 文件</string>
     <string name="settings_auto_load_all_dex_summary">打开 DEX 文件时，自动加载同目录下所有 DEX 文件，无需手动选择</string>
+    <string name="settings_apk">APK</string>
+    <string name="settings_apk_sign_scheme">自动签名方案</string>
+    <string name="settings_apk_sign_scheme_summary">将修改后的 DEX 写回 APK 时使用的签名方案</string>
     <string name="settings_data">数据</string>
     <string name="settings_clear_data">清除缓存数据</string>
     <string name="settings_clear_data_summary">清除文件浏览路径、AI 对话记录和临时缓存</string>
@@ -266,6 +269,14 @@
     <string name="dex_select_parse">解析</string>
     <string name="dex_validate_error_title">解析失败</string>
     <string name="dex_viewer_title">DEX 查看器</string>
+    <string name="dex_unsaved_title">DEX 未保存的更改</string>
+    <string name="dex_unsaved_message">以下 DEX 文件已修改，退出前是否保存？</string>
+    <string name="dex_save_exit">保存并退出</string>
+    <string name="dex_discard_exit">放弃更改</string>
+    <string name="dex_save_success">DEX 已保存</string>
+    <string name="dex_save_failed">DEX 保存失败</string>
+    <string name="dex_save_updating_dex">正在替换压缩包中的 DEX…</string>
+    <string name="dex_save_signing_apk">正在签名 APK…</string>
     <string name="arsc_viewer_title">ARSC 查看器</string>
     <string name="dex_parsing">正在解析 DEX 文件…</string>
     <string name="dex_parse_error">错误：%1$s</string>

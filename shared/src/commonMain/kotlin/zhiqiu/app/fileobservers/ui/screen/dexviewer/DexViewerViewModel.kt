@@ -7,11 +7,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.archive.ArchiveManager
+import zhiqiu.app.fileobservers.core.util.ApkSigner
+import zhiqiu.app.fileobservers.core.util.DexBackupManager
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
+import zhiqiu.app.fileobservers.data.KeystoreInfo
 import java.io.File
+
+data class DexSaveTaskState(
+    val title: String,
+    /** 0–100 为确定进度，-1 为不确定进度 */
+    val progress: Int = 0
+)
 
 enum class DexSearchType(val label: String) {
     CLASS("Class"),
@@ -59,6 +71,9 @@ data class DexViewerState(
     val isLoading: Boolean = false,
     val packageTree: DexPackageNode? = null,
     val classes: List<DexClassInfo> = emptyList(),
+    val archiveContext: DexArchiveContext? = null,
+    val modifiedDexFiles: Set<String> = emptySet(),
+    val saveTask: DexSaveTaskState? = null,
 
     val error: String? = null,
     val isSelectionMode: Boolean = false,
@@ -124,8 +139,144 @@ class DexViewerViewModel : ViewModel() {
         }
     }
 
-    fun saveDecompiled() {
-        // TODO: Implement save functionality
+    fun setArchiveContext(context: DexArchiveContext?) {
+        _state.value = _state.value.copy(archiveContext = context)
+    }
+
+    fun markDexModified(dexPath: String) {
+        if (dexPath !in _state.value.modifiedDexFiles) {
+            _state.value = _state.value.copy(modifiedDexFiles = _state.value.modifiedDexFiles + dexPath)
+        }
+    }
+
+    fun hasModifications(): Boolean = _state.value.modifiedDexFiles.isNotEmpty()
+
+    fun saveModifications(
+        signScheme: ApkSignSchemeConfig,
+        keystoreInfo: KeystoreInfo?,
+        updatingDexTitle: String,
+        signingApkTitle: String,
+        onComplete: (Boolean) -> Unit
+    ) {
+        val modified = _state.value.modifiedDexFiles
+        if (modified.isEmpty()) {
+            onComplete(true)
+            return
+        }
+        if (!signScheme.hasAnyEnabled && _state.value.archiveContext?.archivePath?.lowercase()?.endsWith(".apk") == true) {
+            onComplete(false)
+            return
+        }
+        val archiveContext = _state.value.archiveContext
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                saveTask = DexSaveTaskState(title = updatingDexTitle, progress = 0)
+            )
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    if (archiveContext != null) {
+                        val isApk = archiveContext.archivePath.lowercase().endsWith(".apk")
+                        val replacements = modified.mapNotNull { dexPath ->
+                            val entryPath = archiveContext.dexEntryPaths[dexPath] ?: return@mapNotNull null
+                            entryPath to File(dexPath)
+                        }.toMap()
+                        if (replacements.isNotEmpty()) {
+                            ArchiveManager.updateZipEntries(
+                                archiveFile = File(archiveContext.archivePath),
+                                replacements = replacements,
+                                onProgress = { zipProgress ->
+                                    val mapped = if (isApk) zipProgress * 65 / 100 else zipProgress
+                                    _state.value = _state.value.copy(
+                                        saveTask = DexSaveTaskState(
+                                            title = updatingDexTitle,
+                                            progress = mapped
+                                        )
+                                    )
+                                },
+                                shouldCancel = { false }
+                            )
+                        }
+                        if (isApk) {
+                            _state.value = _state.value.copy(
+                                saveTask = DexSaveTaskState(title = signingApkTitle, progress = -1)
+                            )
+                            signApkInPlace(
+                                apkFile = File(archiveContext.archivePath),
+                                signScheme = signScheme,
+                                keystoreInfo = keystoreInfo
+                            )
+                            _state.value = _state.value.copy(
+                                saveTask = DexSaveTaskState(title = signingApkTitle, progress = 100)
+                            )
+                        }
+                    }
+                }
+            }
+            _state.value = _state.value.copy(
+                saveTask = null,
+                modifiedDexFiles = if (result.isSuccess) emptySet() else modified
+            )
+            if (result.isSuccess) {
+                DexBackupManager.clear(modified)
+            }
+            onComplete(result.isSuccess)
+        }
+    }
+
+    fun discardModifications(onComplete: () -> Unit) {
+        val modified = _state.value.modifiedDexFiles
+        if (modified.isEmpty()) {
+            onComplete()
+            return
+        }
+        val archiveContext = _state.value.archiveContext
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                for (dexPath in modified) {
+                    if (!DexBackupManager.restore(dexPath) && archiveContext != null) {
+                        val entryPath = archiveContext.dexEntryPaths[dexPath] ?: continue
+                        ArchiveManager.extractSingleEntry(
+                            archiveFile = File(archiveContext.archivePath),
+                            entryPath = entryPath,
+                            outputFile = File(dexPath)
+                        )
+                    }
+                }
+                DexBackupManager.clear(modified)
+            }
+            _state.value = _state.value.copy(modifiedDexFiles = emptySet())
+            onComplete()
+        }
+    }
+
+    fun saveDecompiled(
+        signScheme: ApkSignSchemeConfig,
+        keystoreInfo: KeystoreInfo?,
+        updatingDexTitle: String,
+        signingApkTitle: String,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        saveModifications(signScheme, keystoreInfo, updatingDexTitle, signingApkTitle, onComplete)
+    }
+
+    private fun signApkInPlace(
+        apkFile: File,
+        signScheme: ApkSignSchemeConfig,
+        keystoreInfo: KeystoreInfo?
+    ) {
+        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
+        ApkSigner.signApk(
+            inputApk = apkFile.absolutePath,
+            outputApk = signedApk.absolutePath,
+            keystoreInfo = keystoreInfo,
+            v1SigningEnabled = signScheme.v1Enabled,
+            v2SigningEnabled = signScheme.v2Enabled,
+            v3SigningEnabled = signScheme.v3Enabled
+        )
+        val backup = File(apkFile.parentFile, "${apkFile.name}.bak")
+        apkFile.renameTo(backup)
+        signedApk.renameTo(apkFile)
+        backup.delete()
     }
 
     fun enterSelectionMode(initialClass: DexClassInfo) {

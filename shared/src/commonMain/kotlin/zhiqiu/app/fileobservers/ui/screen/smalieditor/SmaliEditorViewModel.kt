@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexEditSession
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 import java.io.File
 import kotlin.coroutines.resume
@@ -105,11 +106,16 @@ class SmaliEditorViewModel(
                     true
                 }
             }
-            result.onSuccess { onComplete(it) }
-                .onFailure {
-                    it.printStackTrace()
-                    onComplete(false)
+            result.onSuccess { success ->
+                if (success) {
+                    editorViewModel.markAsSaved()
+                    DexEditSession.notifyModified(dexPath)
                 }
+                onComplete(success)
+            }.onFailure {
+                it.printStackTrace()
+                onComplete(false)
+            }
         }
     }
 

@@ -49,10 +49,11 @@ import zhiqiu.app.fileobservers.core.util.AppLogger
 private val globalError = mutableStateOf<String?>(null)
 
 fun main() {
-    // Dialog 走独立窗口，不被 KCEF WebView 挡住
-//    System.setProperty("compose.layers.type", "WINDOW")
+    // Dialog/Popup 走独立窗口，不被 KCEF WebView 原生层挡住
+    // https://kotlinlang.org/docs/multiplatform/compose-desktop-swing-interoperability.html
+    System.setProperty("compose.layers.type", "WINDOW")
 
-    // macOS 上独立窗口弹不出/被挡住，强制置顶处理
+    // macOS 上独立窗口弹窗可能被 KCEF 挡住，短暂置顶拉到前台
     fixDialogWindowsOnMac()
 
     Runtime.getRuntime().addShutdownHook(Thread { AppLogger.flush() })

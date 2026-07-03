@@ -103,6 +103,9 @@ class TextEditorViewModel(
     internal var jsExecutor: ((String) -> Unit)? = null
     internal var jsEvaluator: ((String, (String?) -> Unit) -> Unit)? = null
 
+    /** 无 filePath 时（如 Smali 编辑器）由外部注入保存逻辑 */
+    var customSaveHandler: (() -> Unit)? = null
+
     val bridge = object : EditorJsBridge {
         override fun onEditorReady() {
             val s = _state.value
@@ -291,7 +294,10 @@ class TextEditorViewModel(
 
     fun saveFile() {
         val path = _state.value.filePath
-        if (path.isBlank()) return
+        if (path.isBlank()) {
+            customSaveHandler?.invoke()
+            return
+        }
 
         getCurrentContent { content ->
             if (content == null) {
@@ -344,6 +350,16 @@ class TextEditorViewModel(
     fun setTabSize(size: Int) {
         _state.value = _state.value.copy(tabSize = size)
         postJs("editorSetTabSize($size)")
+    }
+
+    fun markAsSaved() {
+        getCurrentContent { content ->
+            if (content != null) {
+                originalContent = content
+                _state.value = _state.value.copy(isModified = false)
+                postJs("editorMarkSaved()")
+            }
+        }
     }
 
     fun undo() { postJs("editorUndo()") }

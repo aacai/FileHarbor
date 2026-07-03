@@ -8,6 +8,12 @@ import fileobserverskm.shared.generated.resources.settings_dark_mode_follow_syst
 import fileobserverskm.shared.generated.resources.settings_dark_mode_light
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex_summary
+import fileobserverskm.shared.generated.resources.settings_apk
+import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme
+import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme_summary
+import fileobserverskm.shared.generated.resources.apk_sign_v1
+import fileobserverskm.shared.generated.resources.apk_sign_v2
+import fileobserverskm.shared.generated.resources.apk_sign_v3
 import fileobserverskm.shared.generated.resources.settings_clear_data
 import fileobserverskm.shared.generated.resources.settings_clear_data_confirm
 import fileobserverskm.shared.generated.resources.settings_clear_data_success
@@ -37,9 +43,11 @@ import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -81,13 +89,15 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material.icons.filled.Shield
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.AppDataCleaner
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -121,9 +131,19 @@ fun SettingsScreenContent(
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
     val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV1 by settingsRepository.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV3 by settingsRepository.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignSummary = remember(apkSignV1, apkSignV2, apkSignV3) {
+        ApkSignSchemeConfig(
+            v1Enabled = apkSignV1 == SettingsRepository.VALUE_TRUE,
+            v2Enabled = apkSignV2 == SettingsRepository.VALUE_TRUE,
+            v3Enabled = apkSignV3 == SettingsRepository.VALUE_TRUE
+        ).summaryLabel()
+    }
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var isClearingData by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     val clearDataSuccessMessage = stringResource(Res.string.settings_clear_data_success)
     val scope = rememberCoroutineScope()
     var showLanguageSheet by remember { mutableStateOf(false) }
@@ -132,8 +152,8 @@ fun SettingsScreenContent(
     var showUiStyleSheet by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.settings_title)) },
@@ -294,6 +314,51 @@ fun SettingsScreenContent(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Text(
+                text = stringResource(Res.string.settings_apk),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+
+            Text(
+                text = stringResource(Res.string.settings_apk_sign_scheme_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+
+            ApkSignSchemeSwitch(
+                label = stringResource(Res.string.apk_sign_v1),
+                checked = apkSignV1 == SettingsRepository.VALUE_TRUE,
+                onCheckedChange = { enabled ->
+                    scope.launch { settingsRepository.setApkSignV1(enabled) }
+                }
+            )
+            ApkSignSchemeSwitch(
+                label = stringResource(Res.string.apk_sign_v2),
+                checked = apkSignV2 == SettingsRepository.VALUE_TRUE,
+                onCheckedChange = { enabled ->
+                    scope.launch { settingsRepository.setApkSignV2(enabled) }
+                }
+            )
+            ApkSignSchemeSwitch(
+                label = stringResource(Res.string.apk_sign_v3),
+                checked = apkSignV3 == SettingsRepository.VALUE_TRUE,
+                onCheckedChange = { enabled ->
+                    scope.launch { settingsRepository.setApkSignV3(enabled) }
+                }
+            )
+
+            Text(
+                text = stringResource(Res.string.settings_apk_sign_scheme) + ": $apkSignSummary",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text(
                 text = stringResource(Res.string.settings_decompiler),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -353,7 +418,7 @@ fun SettingsScreenContent(
                     runCatching {
                         withContext(Dispatchers.IO) { AppDataCleaner.clearCachedData() }
                     }.onSuccess {
-                        snackbarHostState.showSnackbar(clearDataSuccessMessage)
+                        toastState.show(clearDataSuccessMessage)
                     }
                     isClearingData = false
                 }
@@ -411,6 +476,36 @@ fun SettingsScreenContent(
             },
             onDismiss = { showUiStyleSheet = false }
         )
+    }
+
+        CustomToastHost(toastState = toastState)
+    }
+}
+
+@Composable
+private fun ApkSignSchemeSwitch(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Shield,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

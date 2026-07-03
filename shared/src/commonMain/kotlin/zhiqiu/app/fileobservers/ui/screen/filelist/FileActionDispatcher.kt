@@ -79,6 +79,7 @@ import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.JksImportDialog
 import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import java.io.File
@@ -170,6 +171,22 @@ class FileActionDispatcher(
     private fun onOpenDexFile(file: FileInfo) {
         dexActionFile = File(file.path)
         dexFromArchive = viewModel.panels.value[panelIndex].archivePreview != null
+    }
+
+    private fun buildDexArchiveContext(dexDir: String): DexArchiveContext? {
+        if (!dexFromArchive) return null
+        val preview = viewModel.panels.value[panelIndex].archivePreview ?: return null
+        val innerPrefix = preview.innerPath.trim('/').let { if (it.isBlank()) "" else "$it/" }
+        return DexArchiveContext(
+            archivePath = preview.archivePath,
+            dexEntryPaths = DexParser.findDexFilesInDirectory(dexDir).associate { file ->
+                file.absolutePath to "$innerPrefix${file.name}".trim('/')
+            }
+        )
+    }
+
+    private fun openDexViewerFiles(files: List<String>, dexDir: String) {
+        navigator.openDexViewer(files, buildDexArchiveContext(dexDir))
     }
 
     private fun onOpenJksFile(file: FileInfo) {
@@ -470,7 +487,7 @@ class FileActionDispatcher(
                                             }
                                             isAutoLoadingDex = false
                                             if (result.validFiles.isNotEmpty()) {
-                                                navigator.openDexViewer(result.validFiles.map { it.absolutePath })
+                                                openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
                                             } else if (result.failedFiles.isNotEmpty()) {
                                                 dexDirectoryPath = dir
                                                 showDexSelectionDialog = true
@@ -487,7 +504,7 @@ class FileActionDispatcher(
                                         }
                                         isAutoLoadingDex = false
                                         if (result.validFiles.isNotEmpty()) {
-                                            navigator.openDexViewer(result.validFiles.map { it.absolutePath })
+                                            openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
                                         } else if (result.failedFiles.isNotEmpty()) {
                                             dexDirectoryPath = dir
                                             showDexSelectionDialog = true
@@ -547,7 +564,7 @@ class FileActionDispatcher(
                 onDismiss = { showDexSelectionDialog = false },
                 onConfirm = { files ->
                     showDexSelectionDialog = false
-                    navigator.openDexViewer(files)
+                    openDexViewerFiles(files, dexDirectoryPath)
                 }
             )
         }

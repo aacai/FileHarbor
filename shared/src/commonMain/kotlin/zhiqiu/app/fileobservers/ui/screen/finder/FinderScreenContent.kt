@@ -101,7 +101,10 @@ internal fun FinderScreenContent(
         object : FileNavigator {
             override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
             override fun openImageFile(directoryPath: String, initialIndex: Int) = navCallbacks.onOpenImageFile(directoryPath, initialIndex)
-            override fun openDexViewer(dexFiles: List<String>) = navCallbacks.onOpenDexViewer(dexFiles)
+            override fun openDexViewer(
+                dexFiles: List<String>,
+                archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext?
+            ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
             override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
             override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
             override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)

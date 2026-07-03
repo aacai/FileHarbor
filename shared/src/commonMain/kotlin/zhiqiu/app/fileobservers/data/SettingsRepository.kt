@@ -39,6 +39,9 @@ class SettingsRepository {
         const val VALUE_TRANSLATE_TARGET_LANG_DEFAULT = "zh-CN"
         const val KEY_WORK_DIR = "work_dir"
         const val KEY_AUTO_LOAD_ALL_DEX = "auto_load_all_dex"
+        const val KEY_APK_SIGN_V1 = "apk_sign_v1"
+        const val KEY_APK_SIGN_V2 = "apk_sign_v2"
+        const val KEY_APK_SIGN_V3 = "apk_sign_v3"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -84,6 +87,24 @@ class SettingsRepository {
     val autoLoadAllDex: Flow<String> = _autoLoadAllDex.asStateFlow()
     val autoLoadAllDexFirst: Boolean get() = _autoLoadAllDex.value == VALUE_TRUE
 
+    private val _apkSignV1 = MutableStateFlow(VALUE_TRUE)
+    val apkSignV1: Flow<String> = _apkSignV1.asStateFlow()
+    val apkSignV1First: Boolean get() = _apkSignV1.value == VALUE_TRUE
+
+    private val _apkSignV2 = MutableStateFlow(VALUE_TRUE)
+    val apkSignV2: Flow<String> = _apkSignV2.asStateFlow()
+    val apkSignV2First: Boolean get() = _apkSignV2.value == VALUE_TRUE
+
+    private val _apkSignV3 = MutableStateFlow(VALUE_TRUE)
+    val apkSignV3: Flow<String> = _apkSignV3.asStateFlow()
+    val apkSignV3First: Boolean get() = _apkSignV3.value == VALUE_TRUE
+
+    fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
+        v1Enabled = apkSignV1First,
+        v2Enabled = apkSignV2First,
+        v3Enabled = apkSignV3First
+    )
+
     private val _languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val languageChanged: Flow<Unit> = _languageChanged.asSharedFlow()
 
@@ -101,6 +122,9 @@ class SettingsRepository {
         _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
         _autoLoadAllDex.value = store[KEY_AUTO_LOAD_ALL_DEX] ?: VALUE_TRUE
+        _apkSignV1.value = store[KEY_APK_SIGN_V1] ?: VALUE_TRUE
+        _apkSignV2.value = store[KEY_APK_SIGN_V2] ?: VALUE_TRUE
+        _apkSignV3.value = store[KEY_APK_SIGN_V3] ?: VALUE_TRUE
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -163,5 +187,23 @@ class SettingsRepository {
         val value = if (auto) VALUE_TRUE else VALUE_FALSE
         _autoLoadAllDex.value = value
         SettingsPersistence.save(KEY_AUTO_LOAD_ALL_DEX, value)
+    }
+
+    suspend fun setApkSignV1(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _apkSignV1.value = value
+        SettingsPersistence.save(KEY_APK_SIGN_V1, value)
+    }
+
+    suspend fun setApkSignV2(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _apkSignV2.value = value
+        SettingsPersistence.save(KEY_APK_SIGN_V2, value)
+    }
+
+    suspend fun setApkSignV3(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _apkSignV3.value = value
+        SettingsPersistence.save(KEY_APK_SIGN_V3, value)
     }
 }

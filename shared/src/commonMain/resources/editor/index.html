@@ -279,6 +279,11 @@ function initEditor() {
             extraKeys: {
                 'Ctrl-S': function() { NativeBridge.onSaveRequest(); },
                 'Cmd-S': function() { NativeBridge.onSaveRequest(); },
+                'Ctrl-Z': function(cm) { cm.undo(); },
+                'Cmd-Z': function(cm) { cm.undo(); },
+                'Shift-Ctrl-Z': function(cm) { cm.redo(); },
+                'Shift-Cmd-Z': function(cm) { cm.redo(); },
+                'Ctrl-Y': function(cm) { cm.redo(); },
                 'Ctrl-F': function(cm) { CodeMirror.commands.find(cm); },
                 'Ctrl-H': function(cm) { CodeMirror.commands.replace(cm); },
                 'Ctrl-G': function(cm) { CodeMirror.commands.jumpToLine(cm); }
@@ -457,12 +462,24 @@ function editorSetTabSize(size) {
     editor.setOption('indentUnit', size);
 }
 
+function editorMarkSaved() {
+    if (!editor) return;
+    origContent = editor.getValue();
+    isModified = false;
+}
+
 function editorUndo() {
-    if (editor) editor.undo();
+    if (editor) {
+        editor.undo();
+        notifyHistoryState();
+    }
 }
 
 function editorRedo() {
-    if (editor) editor.redo();
+    if (editor) {
+        editor.redo();
+        notifyHistoryState();
+    }
 }
 
 function editorCanUndo() {

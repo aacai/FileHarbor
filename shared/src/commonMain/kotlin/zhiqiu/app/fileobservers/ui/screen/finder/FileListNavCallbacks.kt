@@ -1,5 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.finder
 
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext
+
 /**
  * 文件列表通用的导航回调，供 mobile/desktop/finder 三种模式复用
  */
@@ -11,7 +13,7 @@ data class FileListNavCallbacks(
     val onNavigateToAiChat: () -> Unit = {},
     val onOpenTextFile: (String) -> Unit,
     val onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit,
-    val onOpenDexViewer: (List<String>) -> Unit,
+    val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
     val onOpenArscFile: (String) -> Unit,
     val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit,

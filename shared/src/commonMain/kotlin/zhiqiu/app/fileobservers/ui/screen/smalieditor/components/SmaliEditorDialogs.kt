@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
 
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.dex_decompile_error
 import fileobserverskm.shared.generated.resources.dex_decompiling
 import fileobserverskm.shared.generated.resources.editor_saved
@@ -74,6 +75,41 @@ fun SavingDialog() {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.width(16.dp))
             Text(stringResource(Res.string.editor_saved))
+        }
+    }
+}
+
+@Composable
+fun SmaliCodeMenuDialog(
+    onDismiss: () -> Unit,
+    onDecompileClick: () -> Unit,
+    onDecompileLongClick: () -> Unit,
+    onIrAnalysisClick: () -> Unit,
+    onCopySelection: () -> Unit,
+    onJumpToLine: () -> Unit
+) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle("Code") },
+        buttons = {
+            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
+        }
+    ) {
+        listOf(
+            "Java" to onDecompileClick,
+            "Decompile Options" to onDecompileLongClick,
+            "IR Analysis" to onIrAnalysisClick,
+            "Copy Selection" to onCopySelection,
+            "Go to Line" to onJumpToLine
+        ).forEach { (label, action) ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { action() }
+                    .padding(vertical = 10.dp)
+            )
         }
     }
 }

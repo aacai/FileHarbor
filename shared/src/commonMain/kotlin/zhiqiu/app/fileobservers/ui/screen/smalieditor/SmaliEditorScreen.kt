@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,9 +32,13 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DecompilerUtils
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
+import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileModeDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SavingDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliCodeMenuDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliEditorTopBar
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
@@ -102,11 +104,28 @@ fun SmaliEditorScreenContent(
 ) {
     val editorState by editorViewModel.state.collectAsState()
     val smaliState by viewModel.state.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
+    var showCodeMenuDialog by remember { mutableStateOf(false) }
     var showDecompileDialog by remember { mutableStateOf(false) }
     var showMembersDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
-    var isSaving by remember { mutableStateOf(false) }
+    var isSavingAndExit by remember { mutableStateOf(false) }
+    val isDesktop = !getPlatform().name.startsWith("Android")
+    val settingsRepository = LocalSettingsRepository.current
+
+    val navigateWithCurrentDecompileSettings = {
+        val type = when (decompileType) {
+            SettingsRepository.VALUE_DECOMPILE_VINEFLOWER -> DecompilerUtils.DecompilerType.VINEFLOWER
+            else -> DecompilerUtils.DecompilerType.JADX
+        }
+        val jadxMode = when (decompileJadxMode) {
+            SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE -> DecompilerUtils.JadxMode.RESTRUCTURE
+            SettingsRepository.VALUE_JADX_MODE_SIMPLE -> DecompilerUtils.JadxMode.SIMPLE
+            SettingsRepository.VALUE_JADX_MODE_FALLBACK -> DecompilerUtils.JadxMode.FALLBACK
+            else -> DecompilerUtils.JadxMode.AUTO
+        }
+        onNavigateToDecompile(type, jadxMode)
+    }
 
     val savedMsg = stringResource(Res.string.editor_saved)
     val saveFailedMsg = stringResource(Res.string.editor_save_failed)
@@ -130,11 +149,20 @@ fun SmaliEditorScreenContent(
         editorViewModel.events.collect { event ->
             when (event) {
                 is TextEditorViewModel.EditorEvent.ShowSnackbar -> {
-                    snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
+                    toastState.show(event.message)
                 }
                 is TextEditorViewModel.EditorEvent.NavigateBack -> onBack()
             }
         }
+    }
+
+    DisposableEffect(viewModel, savedMsg, saveFailedMsg) {
+        editorViewModel.customSaveHandler = {
+            viewModel.saveSmaliToDex { success ->
+                toastState.show(if (success) savedMsg else saveFailedMsg)
+            }
+        }
+        onDispose { editorViewModel.customSaveHandler = null }
     }
 
     val handleBack = {
@@ -149,9 +177,9 @@ fun SmaliEditorScreenContent(
             onDismiss = { showUnsavedDialog = false },
             onSaveAndExit = {
                 showUnsavedDialog = false
-                isSaving = true
+                isSavingAndExit = true
                 viewModel.saveSmaliToDex { success ->
-                    isSaving = false
+                    isSavingAndExit = false
                     if (success) onBack()
                 }
             },
@@ -162,58 +190,22 @@ fun SmaliEditorScreenContent(
         )
     }
 
-    if (isSaving) {
+    if (isSavingAndExit) {
         SavingDialog()
     }
 
-    if (showDecompileDialog) {
-        val settingsRepository = LocalSettingsRepository.current
-        val currentType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
-        val currentJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
-        DecompileModeDialog(
-            className = smaliState.className.removePrefix("L").removeSuffix(";").replace('/', '.'),
-            currentType = currentType,
-            currentJadxMode = currentJadxMode,
-            settingsRepository = settingsRepository,
-            onDismiss = { showDecompileDialog = false },
-            onSelect = { type, mode ->
-                showDecompileDialog = false
-                onNavigateToDecompile(type, mode)
-            }
-        )
-    }
-
-    if (showMembersDialog) {
-        SmaliMembersDialog(
-            members = smaliState.members,
-            onDismiss = { showMembersDialog = false },
-            onMemberClick = { line -> editorViewModel.goToLine(line) }
-        )
-    }
-
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             SmaliEditorTopBar(
                 editorState = editorState,
                 editorViewModel = editorViewModel,
                 onBackClick = handleBack,
-                onDecompileClick = {
-                    val type = when (decompileType) {
-                        SettingsRepository.VALUE_DECOMPILE_VINEFLOWER -> DecompilerUtils.DecompilerType.VINEFLOWER
-                        else -> DecompilerUtils.DecompilerType.JADX
-                    }
-                    val jadxMode = when (decompileJadxMode) {
-                        SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE -> DecompilerUtils.JadxMode.RESTRUCTURE
-                        SettingsRepository.VALUE_JADX_MODE_SIMPLE -> DecompilerUtils.JadxMode.SIMPLE
-                        SettingsRepository.VALUE_JADX_MODE_FALLBACK -> DecompilerUtils.JadxMode.FALLBACK
-                        else -> DecompilerUtils.JadxMode.AUTO
-                    }
-                    onNavigateToDecompile(type, jadxMode)
-                },
+                onDecompileClick = navigateWithCurrentDecompileSettings,
                 onDecompileLongClick = { showDecompileDialog = true },
                 onIrAnalysisClick = onNavigateToIrAnalysis,
-                onTitleClick = { showMembersDialog = true }
+                onTitleClick = { showMembersDialog = true },
+                onCodeMenuClick = { showCodeMenuDialog = true }
             )
         },
         bottomBar = {
@@ -252,8 +244,56 @@ fun SmaliEditorScreenContent(
                         viewModel = editorViewModel,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
+                    if (isDesktop && showCodeMenuDialog) {
+                        SmaliCodeMenuDialog(
+                            onDismiss = { showCodeMenuDialog = false },
+                            onDecompileClick = {
+                                showCodeMenuDialog = false
+                                navigateWithCurrentDecompileSettings()
+                            },
+                            onDecompileLongClick = {
+                                showCodeMenuDialog = false
+                                showDecompileDialog = true
+                            },
+                            onIrAnalysisClick = {
+                                showCodeMenuDialog = false
+                                onNavigateToIrAnalysis()
+                            },
+                            onCopySelection = {
+                                showCodeMenuDialog = false
+                                editorViewModel.copySelection()
+                            },
+                            onJumpToLine = {
+                                showCodeMenuDialog = false
+                                editorViewModel.jumpToLine()
+                            }
+                        )
+                    }
+                    if (showDecompileDialog) {
+                        DecompileModeDialog(
+                            className = smaliState.className.removePrefix("L").removeSuffix(";").replace('/', '.'),
+                            currentType = decompileType,
+                            currentJadxMode = decompileJadxMode,
+                            settingsRepository = settingsRepository,
+                            onDismiss = { showDecompileDialog = false },
+                            onSelect = { type, mode ->
+                                showDecompileDialog = false
+                                onNavigateToDecompile(type, mode)
+                            }
+                        )
+                    }
+                    if (showMembersDialog) {
+                        SmaliMembersDialog(
+                            members = smaliState.members,
+                            onDismiss = { showMembersDialog = false },
+                            onMemberClick = { line -> editorViewModel.goToLine(line) }
+                        )
+                    }
                 }
             }
         }
+    }
+
+        CustomToastHost(toastState = toastState)
     }
 }

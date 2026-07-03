@@ -3,6 +3,10 @@ package zhiqiu.app.fileobservers.ui.screen.dexviewer
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_parse_error
 import fileobserverskm.shared.generated.resources.dex_parsing
+import fileobserverskm.shared.generated.resources.dex_save_failed
+import fileobserverskm.shared.generated.resources.dex_save_signing_apk
+import fileobserverskm.shared.generated.resources.dex_save_success
+import fileobserverskm.shared.generated.resources.dex_save_updating_dex
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.focusable
@@ -15,13 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,11 +59,19 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSearchContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSaveProgressDialog
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexUnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorScreen
+import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import kotlinx.coroutines.launch
 
 data class DexViewerScreen(
-    val dexFiles: List<String>
+    val dexFiles: List<String>,
+    val archiveContext: DexArchiveContext? = null
 ) : Screen {
 
     override val key = uniqueScreenKey
@@ -64,6 +81,7 @@ data class DexViewerScreen(
         val navigator = LocalNavigator.currentOrThrow
         DexViewerScreenContent(
             dexFiles = dexFiles,
+            archiveContext = archiveContext,
             onBack = { navigator.pop() },
             onOpenSmaliCode = { dexPath, className ->
                 navigator.push(SmaliEditorScreen(dexPath = dexPath, className = className))
@@ -75,11 +93,49 @@ data class DexViewerScreen(
 @Composable
 fun DexViewerScreenContent(
     dexFiles: List<String>,
+    archiveContext: DexArchiveContext? = null,
     onBack: () -> Unit,
     onOpenSmaliCode: (dexPath: String, className: String) -> Unit = { _, _ -> },
     viewModel: DexViewerViewModel = remember { DexViewerViewModel() }
 ) {
     val state by viewModel.state.collectAsState()
+    val settingsRepository = LocalSettingsRepository.current
+    val keystoreRepository = LocalKeystoreRepository.current
+    val activeKeystore by keystoreRepository.activeKeystore.collectAsState()
+    val apkSignV1 by settingsRepository.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV3 by settingsRepository.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val currentSignScheme = remember(apkSignV1, apkSignV2, apkSignV3) {
+        ApkSignSchemeConfig(
+            v1Enabled = apkSignV1 == SettingsRepository.VALUE_TRUE,
+            v2Enabled = apkSignV2 == SettingsRepository.VALUE_TRUE,
+            v3Enabled = apkSignV3 == SettingsRepository.VALUE_TRUE
+        )
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+    val saveSuccessMsg = stringResource(Res.string.dex_save_success)
+    val saveFailedMsg = stringResource(Res.string.dex_save_failed)
+    val updatingDexTitle = stringResource(Res.string.dex_save_updating_dex)
+    val signingApkTitle = stringResource(Res.string.dex_save_signing_apk)
+
+    fun runSave(onSuccess: () -> Unit = {}) {
+        viewModel.saveModifications(
+            signScheme = currentSignScheme,
+            keystoreInfo = activeKeystore,
+            updatingDexTitle = updatingDexTitle,
+            signingApkTitle = signingApkTitle
+        ) { success ->
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    if (success) saveSuccessMsg else saveFailedMsg,
+                    duration = SnackbarDuration.Short
+                )
+            }
+            if (success) onSuccess()
+        }
+    }
 
     val expandedPaths = rememberSaveable(
         stateSaver = listSaver<Set<String>, String>(
@@ -103,24 +159,60 @@ fun DexViewerScreenContent(
         onOpenSmaliCode(dexPath, className)
     }
 
-    LaunchedEffect(dexFiles) {
+    LaunchedEffect(dexFiles, archiveContext) {
         if (dexFiles.isNotEmpty() && viewModel.state.value.packageTree == null) {
             viewModel.setDexFiles(dexFiles)
+            viewModel.setArchiveContext(archiveContext)
             viewModel.startParsing()
         }
+    }
+
+    DisposableEffect(viewModel) {
+        DexEditSession.onDexModified = { path -> viewModel.markDexModified(path) }
+        onDispose { DexEditSession.onDexModified = null }
+    }
+
+    val handleBack = {
+        if (state.isSelectionMode) {
+            viewModel.exitSelectionMode()
+        } else if (viewModel.hasModifications()) {
+            showUnsavedDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    if (showUnsavedDialog) {
+        DexUnsavedChangesDialog(
+            modifiedDexPaths = state.modifiedDexFiles,
+            onDismiss = { showUnsavedDialog = false },
+            onSaveAndExit = {
+                showUnsavedDialog = false
+                runSave(onSuccess = onBack)
+            },
+            onDiscardAndExit = {
+                showUnsavedDialog = false
+                viewModel.discardModifications { onBack() }
+            }
+        )
+    }
+
+    if (state.saveTask != null) {
+        DexSaveProgressDialog(
+            title = state.saveTask!!.title,
+            progress = state.saveTask!!.progress
+        )
     }
 
     if (state.isSelectionMode) {    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             DexTopBar(
-                onBack = if (state.isSelectionMode) {
-                    { viewModel.exitSelectionMode() }
-                } else {
-                    onBack
-                },
-                onSave = { viewModel.saveDecompiled() }
+                onBack = handleBack,
+                onSave = { runSave() },
+                saveEnabled = viewModel.hasModifications() && state.saveTask == null
             )
         }
     ) { paddingValues ->

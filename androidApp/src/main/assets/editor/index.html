@@ -16,21 +16,52 @@ html.light,html.light body{background:#fff}
 <link rel="stylesheet" href="libs/foldgutter.min.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;overflow:hidden}
 body.light{background:#fff}
 body.dark{background:#282a36}
-.CodeMirror{height:100%!important;font-size:14px;line-height:1.5;font-family:system-ui,monospace;will-change:transform;-webkit-transform:translateZ(0)}
-.CodeMirror-scroll{will-change:transform;-webkit-transform:translateZ(0);overscroll-behavior:none}
-.CodeMirror-sizer{will-change:transform;-webkit-transform:translateZ(0)}
+.CodeMirror,.CodeMirror *{box-sizing:content-box}
+.CodeMirror{height:100%!important;font-size:14px;line-height:1.5;font-family:system-ui,monospace}
+.CodeMirror-scroll{
+  overflow:scroll!important;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+  margin-bottom:-50px;
+  padding-bottom:50px;
+  margin-right:0;
+  padding-right:14px;
+  height:100%;
+}
+.CodeMirror-scroll::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
+.CodeMirror-sizer{border-right:14px solid transparent!important}
+.CodeMirror-gutter{margin-bottom:-50px}
+.CodeMirror-gutters{
+  position:absolute!important;
+  left:0!important;
+  top:0!important;
+  min-height:100%!important;
+  border-right:1px solid #ddd;
+  background-color:#f7f7f7;
+  z-index:10;
+}
+.CodeMirror-gutter.CodeMirror-linenumbers{min-width:36px!important;width:36px!important}
+.CodeMirror-linenumber{
+  color:#999!important;
+  min-width:2em;
+  text-align:right;
+  padding:0 6px 0 4px;
+}
+.cm-s-dracula .CodeMirror-gutters{color:inherit!important;border-right:1px solid #44475a!important}
 .dark .CodeMirror{background:#282a36;color:#f8f8f2}
 .dark .CodeMirror-gutters{background:#282a36;border-right-color:#44475a}
-.dark .CodeMirror-linenumber{color:#6272a4}
+.dark .CodeMirror-linenumber{color:#6272a4!important}
+.cm-s-dracula .CodeMirror-linenumber{color:#6d8a88!important}
 .dark .CodeMirror-scrollbar-filler,.dark .CodeMirror-gutter-filler{background:#282a36}
 .cm-searching{background-color:rgba(255,200,0,0.4)!important}
 .dark .cm-searching{background-color:rgba(100,150,255,0.4)!important}
 #loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:sans-serif;color:#888}
 #scrollbar-track{position:fixed;right:0;top:0;bottom:0;width:14px;z-index:1000;pointer-events:none}
-#scrollbar-thumb{position:absolute;right:2px;width:8px;border-radius:4px;background:rgba(128,128,128,0.4);min-height:30px;pointer-events:auto;transition:background 0.15s;will-change:top,height;-webkit-transform:translateZ(0)}
+#scrollbar-thumb{position:absolute;right:2px;width:8px;border-radius:4px;background:rgba(128,128,128,0.4);min-height:30px;pointer-events:auto;transition:background 0.15s;z-index:1001}
+#scrollbar-thumb.dragging{transition:none}
 #scrollbar-thumb:hover,#scrollbar-thumb.dragging{background:rgba(128,128,128,0.7)}
 .dark #scrollbar-thumb{background:rgba(200,200,200,0.3)}
 .dark #scrollbar-thumb:hover,.dark #scrollbar-thumb.dragging{background:rgba(200,200,200,0.6)}
@@ -166,6 +197,7 @@ var editor = null;
 var isModified = false;
 var origContent = '';
 var isSettingContent = false;
+var updateScrollbarThumb = null;
 
 var MODE_MAP = {
     'js':'javascript','mjs':'javascript','cjs':'javascript','jsx':'javascript',
@@ -230,6 +262,8 @@ function initEditor() {
 
         editor = CodeMirror.fromTextArea(document.getElementById('editor'), {
             lineNumbers: true,
+            fixedGutter: true,
+            scrollbarStyle: 'null',
             matchBrackets: true,
             autoCloseBrackets: true,
             styleActiveLine: true,
@@ -240,10 +274,16 @@ function initEditor() {
             indentWithTabs: false,
             lineWrapping: false,
             mode: 'text/plain',
+            inputStyle: 'contenteditable',
             indentOnPaste: true,
             extraKeys: {
                 'Ctrl-S': function() { NativeBridge.onSaveRequest(); },
                 'Cmd-S': function() { NativeBridge.onSaveRequest(); },
+                'Ctrl-Z': function(cm) { cm.undo(); },
+                'Cmd-Z': function(cm) { cm.undo(); },
+                'Shift-Ctrl-Z': function(cm) { cm.redo(); },
+                'Shift-Cmd-Z': function(cm) { cm.redo(); },
+                'Ctrl-Y': function(cm) { cm.redo(); },
                 'Ctrl-F': function(cm) { CodeMirror.commands.find(cm); },
                 'Ctrl-H': function(cm) { CodeMirror.commands.replace(cm); },
                 'Ctrl-G': function(cm) { CodeMirror.commands.jumpToLine(cm); }
@@ -292,13 +332,17 @@ function initEditor() {
                 var _resizeTimer = null;
                 new ResizeObserver(function() {
                     if (_resizeTimer) clearTimeout(_resizeTimer);
-                    _resizeTimer = setTimeout(function() { editor.refresh(); _resizeTimer = null; }, 150);
+                    _resizeTimer = setTimeout(function() {
+                        refreshEditorLayout();
+                        _resizeTimer = null;
+                    }, 150);
                 }).observe(cmEl);
             }
         }
 
-        setTimeout(function() { editor.refresh(); }, 100);
-        setTimeout(function() { editor.refresh(); }, 300);
+        refreshEditorLayout();
+        setTimeout(refreshEditorLayout, 100);
+        setTimeout(refreshEditorLayout, 300);
     } catch(e) {
         document.getElementById('loading').textContent = 'Editor init error: ' + e.message;
         setTimeout(initEditor, 500);
@@ -332,10 +376,10 @@ function editorSetContent(jsonStr) {
     isModified = false;
     editor.clearHistory();
     notifyHistoryState();
-    setTimeout(function() { editor.refresh(); }, 0);
-    setTimeout(function() { editor.refresh(); }, 100);
-    setTimeout(function() { editor.refresh(); }, 300);
-    setTimeout(function() { initScrollbar(); }, 400);
+    refreshEditorLayout();
+    setTimeout(refreshEditorLayout, 100);
+    setTimeout(refreshEditorLayout, 300);
+    setTimeout(refreshEditorLayout, 500);
 }
 
 function editorGetContent() {
@@ -344,6 +388,27 @@ function editorGetContent() {
 
 function editorGetSelection() {
     return editor ? editor.getSelection() : '';
+}
+
+function editorCopySelection() {
+    return editor ? editor.getSelection() : '';
+}
+
+function refreshEditorLayout() {
+    if (!editor) return;
+    editor.setOption('lineNumbers', true);
+    editor.refresh();
+    var sizer = document.querySelector('.CodeMirror-sizer');
+    var gutters = document.querySelector('.CodeMirror-gutters');
+    if (sizer && gutters) {
+        var gw = Math.max(gutters.offsetWidth, 36);
+        sizer.style.paddingLeft = gw + 'px';
+    }
+    if (updateScrollbarThumb) {
+        updateScrollbarThumb(true);
+    } else {
+        initScrollbar();
+    }
 }
 
 function editorSetLanguage(ext) {
@@ -368,6 +433,7 @@ function editorSetTheme(isDark) {
         document.body.className = 'light';
         editor.setOption('theme', 'default');
     }
+    setTimeout(refreshEditorLayout, 0);
 }
 
 function editorIsModified() {
@@ -396,12 +462,24 @@ function editorSetTabSize(size) {
     editor.setOption('indentUnit', size);
 }
 
+function editorMarkSaved() {
+    if (!editor) return;
+    origContent = editor.getValue();
+    isModified = false;
+}
+
 function editorUndo() {
-    if (editor) editor.undo();
+    if (editor) {
+        editor.undo();
+        notifyHistoryState();
+    }
 }
 
 function editorRedo() {
-    if (editor) editor.redo();
+    if (editor) {
+        editor.redo();
+        notifyHistoryState();
+    }
 }
 
 function editorCanUndo() {
@@ -729,31 +807,44 @@ function initScrollbar() {
     var isDragging = false;
     var dragStartY = 0;
     var dragStartScrollRatio = 0;
-    var _thumbRafId = null;
 
-    function updateThumb() {
-        if (!editor || isDragging) return;
-        if (_thumbRafId) return;
-        _thumbRafId = requestAnimationFrame(function() {
-            _thumbRafId = null;
-            if (!editor || isDragging) return;
-            var info = editor.getScrollInfo();
-            var scrollH = info.height;
-            var clientH = info.clientHeight;
-            var scrollY = info.top;
-            if (scrollH <= clientH) {
-                thumb.style.display = 'none';
-                return;
-            }
-            thumb.style.display = '';
-            var trackH = track.clientHeight;
-            var thumbH = Math.max(30, (clientH / scrollH) * trackH);
-            var maxThumbTop = trackH - thumbH;
-            var scrollRatio = scrollY / (scrollH - clientH);
-            thumb.style.height = thumbH + 'px';
-            thumb.style.top = (scrollRatio * maxThumbTop) + 'px';
-        });
+    function updateThumb(force) {
+        if (!editor) return;
+        if (isDragging && !force) return;
+        var info = editor.getScrollInfo();
+        var scrollH = info.height;
+        var clientH = info.clientHeight;
+        var scrollY = info.top;
+        if (scrollH <= clientH) {
+            thumb.style.display = 'none';
+            return;
+        }
+        thumb.style.display = '';
+        var trackH = track.clientHeight;
+        var thumbH = Math.max(30, (clientH / scrollH) * trackH);
+        var maxThumbTop = trackH - thumbH;
+        var scrollRatio = scrollY / (scrollH - clientH);
+        thumb.style.height = thumbH + 'px';
+        thumb.style.top = (scrollRatio * maxThumbTop) + 'px';
     }
+
+    function updateThumbForRatio(ratio) {
+        if (!editor) return;
+        var info = editor.getScrollInfo();
+        if (info.height <= info.clientHeight) {
+            thumb.style.display = 'none';
+            return;
+        }
+        thumb.style.display = '';
+        var trackH = track.clientHeight;
+        var thumbH = Math.max(30, (info.clientHeight / info.height) * trackH);
+        var maxThumbTop = trackH - thumbH;
+        ratio = Math.max(0, Math.min(1, ratio));
+        thumb.style.height = thumbH + 'px';
+        thumb.style.top = (ratio * maxThumbTop) + 'px';
+    }
+
+    updateScrollbarThumb = updateThumb;
 
     editor.on('scroll', updateThumb);
     editor.on('change', function() { setTimeout(updateThumb, 0); });
@@ -792,11 +883,11 @@ function initScrollbar() {
         var thumbH = Math.max(30, (info.clientHeight / info.height) * trackH);
         var maxThumbTop = trackH - thumbH;
         var deltaY = clientY - dragStartY;
-        var deltaRatio = deltaY / maxThumbTop;
+        var deltaRatio = maxThumbTop > 0 ? deltaY / maxThumbTop : 0;
         var newRatio = Math.max(0, Math.min(1, dragStartScrollRatio + deltaRatio));
         var newScrollTop = newRatio * (info.height - info.clientHeight);
+        updateThumbForRatio(newRatio);
         editor.scrollTo(null, newScrollTop);
-        updateThumb();
     }
 
     document.addEventListener('touchmove', function(e) {
@@ -811,7 +902,7 @@ function initScrollbar() {
         if (isDragging) {
             isDragging = false;
             thumb.classList.remove('dragging');
-            updateThumb();
+            updateThumb(true);
         }
     }
 
