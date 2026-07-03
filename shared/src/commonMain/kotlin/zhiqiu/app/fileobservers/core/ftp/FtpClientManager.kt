@@ -12,6 +12,48 @@ import java.util.concurrent.TimeUnit
 
 object FtpClientManager {
 
+    fun testConnection(mount: FtpMountEntity): Result<Unit> {
+        return try {
+            when (mount.protocol) {
+                "sftp" -> testConnectionSftp(mount)
+                else -> testConnectionFtp(mount)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(IOException(getErrorMessage(e), e))
+        }
+    }
+
+    private fun testConnectionFtp(mount: FtpMountEntity) {
+        val client = FTPClient()
+        try {
+            client.connectTimeout = 5_000
+            client.connect(mount.host, mount.port)
+            if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
+                throw IOException("登录失败：用户名或密码错误")
+            }
+        } finally {
+            try { if (client.isConnected) client.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    private fun testConnectionSftp(mount: FtpMountEntity) {
+        val sshClient = SshClient.setUpDefaultClient()
+        sshClient.start()
+        try {
+            val session = sshClient.connect(
+                mount.username.ifBlank { "root" }, mount.host, mount.port
+            ).verify(5_000, TimeUnit.MILLISECONDS).session
+            if (mount.password.isNotBlank()) {
+                session.addPasswordIdentity(mount.password)
+            }
+            session.auth().verify(5_000, TimeUnit.MILLISECONDS)
+            session.close()
+        } finally {
+            sshClient.stop()
+        }
+    }
+
     fun listFiles(mount: FtpMountEntity, remotePath: String): Result<List<FileInfo>> {
         return try {
             val files = when (mount.protocol) {

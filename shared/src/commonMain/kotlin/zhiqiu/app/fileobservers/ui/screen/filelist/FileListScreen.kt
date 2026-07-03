@@ -6,6 +6,7 @@ import fileobserverskm.shared.generated.resources.apk_sign_action
 import fileobserverskm.shared.generated.resources.apk_sign_title
 import fileobserverskm.shared.generated.resources.apk_unsigned_install_anyway
 import fileobserverskm.shared.generated.resources.apk_unsigned_warning
+import fileobserverskm.shared.generated.resources.archive_preview
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.decoding_resource
@@ -93,6 +94,7 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
 import zhiqiu.app.fileobservers.ui.component.ApkSignDialog
+import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
 import zhiqiu.app.fileobservers.ui.component.ArchiveSaveConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ArchiveTaskDialog
 import zhiqiu.app.fileobservers.ui.component.AudioPlayerDialog
@@ -225,6 +227,7 @@ fun FileListScreenContent(
     val showApkUnsignedWarning by viewModel.showApkUnsignedWarning.collectAsState()
     val signatureMismatchInfo by viewModel.signatureMismatchInfo.collectAsState()
     val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
+    val archivePasswordRequest by viewModel.archivePasswordRequest.collectAsState()
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
 
     // DEX merge state (from ViewModel)
@@ -298,6 +301,14 @@ fun FileListScreenContent(
             title = task.title,
             progress = task.progress,
             onCancel = { viewModel.cancelArchiveTask() }
+        )
+    }
+
+    archivePasswordRequest?.let {
+        ArchivePasswordDialog(
+            title = stringResource(Res.string.archive_preview),
+            onConfirm = { password -> viewModel.submitArchivePassword(password) },
+            onDismiss = { viewModel.cancelArchivePasswordRequest() }
         )
     }
 
@@ -398,9 +409,13 @@ fun FileListScreenContent(
             val restoredPanels = mutableSetOf<Int>()
             parts.forEach { part ->
                 PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
-                    AppLogger.logger.i(tag = "FileListScreen") { "Restore panel ${parsed.index}: path=${parsed.path}" }
+                    AppLogger.logger.i(tag = "FileListScreen") { "Restore panel ${parsed.index}: path=${parsed.path}, archive=${parsed.archivePath}" }
                     restoredPanels.add(parsed.index)
-                    viewModel.navigateTo(parsed.index, parsed.path)
+                    if (parsed.archivePath != null) {
+                        viewModel.previewArchive(parsed.index, parsed.archivePath, parsed.innerPath, parsed.originPath)
+                    } else {
+                        viewModel.navigateTo(parsed.index, parsed.path)
+                    }
                 }
             }
             // For any panel that was NOT restored from saved state, load initial path
@@ -688,8 +703,15 @@ fun FileListScreenContent(
                     onFtpMountClick = { mount ->
                         scope.launch {
                             drawerState.close()
-                            val ftpPath = "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
-                            viewModel.navigateTo(activePanel, ftpPath)
+                            val result = withContext(Dispatchers.IO) {
+                                zhiqiu.app.fileobservers.core.ftp.FtpClientManager.testConnection(mount)
+                            }
+                            if (result.isSuccess) {
+                                val ftpPath = "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
+                                viewModel.navigateTo(activePanel, ftpPath)
+                            } else {
+                                toastState.show("FTP 不可达：${result.exceptionOrNull()?.message ?: "连接失败"}")
+                            }
                         }
                     },
                     onFtpMountRemove = { mount ->
@@ -701,13 +723,17 @@ fun FileListScreenContent(
             }
         }
     ) {
+        var showFileSearchDialog by remember { mutableStateOf(false) }
+        val fileSearchHistory by viewModel.fileSearchHistory.collectAsState()
+        val fileSearchCaseSensitive by viewModel.fileSearchCaseSensitive.collectAsState()
+
         Scaffold(
             topBar = {
                 FileListTopBar(
                     panelState = activePanelState,
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onNavigateUp = { viewModel.navigateUp(activePanel) },
-                    onSearch = { query -> viewModel.updateSearchQuery(activePanel, query) },
+                    onSearchClick = { showFileSearchDialog = true },
                     onSort = { viewModel.updateSortConfig(it) },
                     sortConfig = sortConfig,
                     onScanQrClick = onNavigateToQrScanner
@@ -796,6 +822,7 @@ fun FileListScreenContent(
                     panels.forEachIndexed { panelIndex, panelState ->
                         val dispatcher = dispatchers[panelIndex]
                         FilePanel(
+                            panelIndex = panelIndex,
                             panelState = panelState,
                             isActive = activePanel == panelIndex,
                             isMultiSelectMode = panelState.isMultiSelectMode,
@@ -813,6 +840,41 @@ fun FileListScreenContent(
                     }
                 }
             }
+        }
+
+        if (showFileSearchDialog) {
+            val fileSearchUseRegex by viewModel.fileSearchUseRegex.collectAsState()
+            val deepSearchResults by viewModel.deepSearchResults.collectAsState()
+            val deepSearchState by viewModel.deepSearchState.collectAsState()
+            FileSearchDialog(
+                initialQuery = activePanelState.searchQuery,
+                searchHistory = fileSearchHistory,
+                isCaseSensitive = fileSearchCaseSensitive,
+                isUseRegex = fileSearchUseRegex,
+                searchResults = deepSearchResults,
+                searchState = deepSearchState,
+                onDismiss = {
+                    viewModel.clearDeepSearch()
+                    showFileSearchDialog = false
+                },
+                onStartSearch = { query, caseSensitive, useRegex ->
+                    if (query.isNotBlank()) {
+                        viewModel.addFileSearchHistory(query)
+                    }
+                    viewModel.startDeepSearch(query, caseSensitive, useRegex)
+                },
+                onCancelSearch = { viewModel.cancelDeepSearch() },
+                onResultClick = { file ->
+                    viewModel.navigateToSearchResult(file)
+                    viewModel.clearDeepSearch()
+                    showFileSearchDialog = false
+                },
+                onClear = {
+                    viewModel.clearDeepSearch()
+                    viewModel.updateSearchQuery(activePanel, "", false, false)
+                    showFileSearchDialog = false
+                }
+            )
         }
     }
 }

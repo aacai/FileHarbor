@@ -25,11 +25,11 @@ data class DexSaveTaskState(
     val progress: Int = 0
 )
 
-enum class DexSearchType(val label: String) {
-    CLASS("Class"),
-    PACKAGE("Package"),
-    METHOD("Method"),
-    FIELD("Field");
+enum class DexSearchType {
+    CODE,
+    METHOD,
+    FIELD,
+    INTEGER;
 }
 
 data class DexSearchResult(
@@ -84,7 +84,8 @@ data class DexViewerState(
     val isSearchFocused: Boolean = false,
     val searchHistory: List<String> = emptyList(),
     val isCaseSensitive: Boolean = false,
-    val isUseRegex: Boolean = false
+    val isUseRegex: Boolean = false,
+    val selectedSearchPackages: Set<String> = emptySet()
 )
 
 enum class DexTab(val label: String) {
@@ -115,6 +116,14 @@ class DexViewerViewModel : ViewModel() {
         _state.value = _state.value.copy(selectedDexFiles = current)
     }
 
+    fun setSelectedSearchPackages(packages: Set<String>) {
+        _state.value = _state.value.copy(selectedSearchPackages = packages)
+    }
+
+    fun setSelectedSearchTypes(types: Set<DexSearchType>) {
+        _state.value = _state.value.copy(selectedSearchTypes = types)
+    }
+
     fun startParsing() {
         val selectedFiles = _state.value.selectedDexFiles
         if (selectedFiles.isEmpty()) return
@@ -125,10 +134,13 @@ class DexViewerViewModel : ViewModel() {
                 val files = selectedFiles.map { File(it) }
                 val classes = DexParser.parse(files)
                 val tree = DexParser.buildPackageTree(classes)
+                val allPackages = mutableListOf<String>()
+                collectAllSearchPackagePaths(tree, "", allPackages)
                 _state.value = _state.value.copy(
                     isLoading = false,
                     classes = classes,
-                    packageTree = tree
+                    packageTree = tree,
+                    selectedSearchPackages = allPackages.toSet()
                 )
             }.onFailure {
                 _state.value = _state.value.copy(
@@ -354,44 +366,59 @@ class DexViewerViewModel : ViewModel() {
             return
         }
 
-        val results = mutableListOf<DexSearchResult>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val selectedPackages = _state.value.selectedSearchPackages
+            val results = mutableListOf<DexSearchResult>()
+            val needsSmali = DexSearchType.CODE in types || DexSearchType.INTEGER in types
+            val integerTarget = if (DexSearchType.INTEGER in types) parseIntegerQuery(query) else null
 
-        for (cls in classes) {
-            val packageName = cls.fullName
-                .removePrefix("L")
-                .removeSuffix(";")
-                .replace('/', '.')
-                .substringBeforeLast('.', missingDelimiterValue = "")
+            for (cls in classes) {
+                val packageName = cls.fullName
+                    .removePrefix("L")
+                    .removeSuffix(";")
+                    .replace('/', '.')
+                    .substringBeforeLast('.', missingDelimiterValue = "")
 
-            if (DexSearchType.CLASS in types) {
-                if (matches(cls.name, query, caseSensitive, useRegex) ||
-                    matches(cls.fullName, query, caseSensitive, useRegex)
-                ) {
-                    results.add(DexSearchResult(cls, DexSearchType.CLASS, cls.fullName))
+                if (selectedPackages.isNotEmpty() && !isClassInSelectedSearchPackages(packageName, selectedPackages)) {
+                    continue
                 }
-            }
-            if (DexSearchType.PACKAGE in types) {
-                if (matches(packageName, query, caseSensitive, useRegex)) {
-                    results.add(DexSearchResult(cls, DexSearchType.PACKAGE, packageName))
+
+                val smali = if (needsSmali && cls.dexPath.isNotBlank()) {
+                    runCatching {
+                        DexParser.extractSmaliCode(File(cls.dexPath), cls.fullName.ifBlank { cls.name })
+                    }.getOrNull()
+                } else {
+                    null
                 }
-            }
-            if (DexSearchType.METHOD in types) {
-                for (method in cls.methods) {
-                    if (matches(method.name, query, caseSensitive, useRegex)) {
-                        results.add(DexSearchResult(cls, DexSearchType.METHOD, method.name))
+
+                if (DexSearchType.CODE in types && smali != null) {
+                    if (matches(smali, query, caseSensitive, useRegex)) {
+                        results.add(DexSearchResult(cls, DexSearchType.CODE, query))
+                    }
+                }
+                if (DexSearchType.METHOD in types) {
+                    for (method in cls.methods) {
+                        if (matches(method.name, query, caseSensitive, useRegex)) {
+                            results.add(DexSearchResult(cls, DexSearchType.METHOD, method.name))
+                        }
+                    }
+                }
+                if (DexSearchType.FIELD in types) {
+                    for (field in cls.fields) {
+                        if (matches(field.name, query, caseSensitive, useRegex)) {
+                            results.add(DexSearchResult(cls, DexSearchType.FIELD, field.name))
+                        }
+                    }
+                }
+                if (DexSearchType.INTEGER in types && smali != null && integerTarget != null) {
+                    findIntegerInSmali(smali, integerTarget)?.let { matchedLiteral ->
+                        results.add(DexSearchResult(cls, DexSearchType.INTEGER, matchedLiteral))
                     }
                 }
             }
-            if (DexSearchType.FIELD in types) {
-                for (field in cls.fields) {
-                    if (matches(field.name, query, caseSensitive, useRegex)) {
-                        results.add(DexSearchResult(cls, DexSearchType.FIELD, field.name))
-                    }
-                }
-            }
+
+            _state.value = _state.value.copy(searchResults = results)
         }
-
-        _state.value = _state.value.copy(searchResults = results)
     }
 
     fun setSearchFocused(focused: Boolean) {
@@ -422,6 +449,67 @@ class DexViewerViewModel : ViewModel() {
             false
         }
     }
+}
+
+private fun collectAllSearchPackagePaths(node: DexPackageNode, currentPath: String, result: MutableList<String>) {
+    for (child in node.children) {
+        val childPath = if (currentPath.isEmpty()) child.name else "$currentPath.${child.name}"
+        result.add(childPath)
+        collectAllSearchPackagePaths(child, childPath, result)
+    }
+}
+
+private fun isClassInSelectedSearchPackages(packageName: String, selectedPackages: Set<String>): Boolean {
+    if (packageName.isBlank()) return false
+    return selectedPackages.any { pkg ->
+        packageName == pkg || packageName.startsWith("$pkg.")
+    }
+}
+
+private fun parseIntegerQuery(query: String): Long? {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return null
+    return try {
+        when {
+            trimmed.startsWith("-0x", ignoreCase = true) ->
+                -trimmed.substring(3).toLong(16)
+            trimmed.startsWith("0x", ignoreCase = true) ->
+                trimmed.substring(2).toLong(16)
+            trimmed.startsWith('-') ->
+                trimmed.toLong()
+            else ->
+                trimmed.toLong()
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun parseSmaliLiteral(literal: String): Long? {
+    val value = literal.trim()
+    if (value.isEmpty()) return null
+    return try {
+        when {
+            value.startsWith("0x", ignoreCase = true) -> value.substring(2).toLong(16)
+            value.endsWith('L') || value.endsWith('l') -> value.dropLast(1).toLong()
+            else -> value.toLong()
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun findIntegerInSmali(smali: String, target: Long): String? {
+    for (line in smali.lines()) {
+        val trimmed = line.trim()
+        if (!trimmed.startsWith("const")) continue
+        val valuePart = trimmed.substringAfterLast(',', missingDelimiterValue = "").trim()
+        if (valuePart.isEmpty()) continue
+        if (parseSmaliLiteral(valuePart) == target) {
+            return valuePart
+        }
+    }
+    return null
 }
 
 private fun matches(target: String, query: String, caseSensitive: Boolean, useRegex: Boolean): Boolean {

@@ -10,21 +10,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.util.SmaliCodeHelper
+import zhiqiu.app.fileobservers.core.util.SmaliMember
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexEditSession
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 import java.io.File
 import kotlin.coroutines.resume
-
-data class SmaliMember(
-    val name: String,
-    val type: SmaliMemberType,
-    val line: Int
-)
-
-enum class SmaliMemberType {
-    FIELD,
-    METHOD
-}
 
 data class SmaliEditorState(
     val dexPath: String = "",
@@ -59,34 +50,7 @@ class SmaliEditorViewModel(
     }
 
     private fun parseMembers(content: String) {
-        val members = mutableListOf<SmaliMember>()
-        val lines = content.lines()
-
-        for ((index, line) in lines.withIndex()) {
-            val trimmedLine = line.trim()
-            
-            if (trimmedLine.startsWith(".field ")) {
-                val fieldName = trimmedLine
-                    .removePrefix(".field ")
-                    .split("\\s+".toRegex())
-                    .firstOrNull()
-                    ?.substringBeforeLast(':')
-                    ?: trimmedLine.removePrefix(".field ")
-                members.add(SmaliMember(fieldName, SmaliMemberType.FIELD, index + 1))
-            }
-            
-            if (trimmedLine.startsWith(".method ")) {
-                val methodName = trimmedLine
-                    .removePrefix(".method ")
-                    .split("\\s+".toRegex())
-                    .filter { !it.startsWith("(") && it !in listOf("constructor", "bridge", "varargs", "native", "public", "private", "protected", "static", "final", "synchronized", "volatile", "strictfp", "synthetic", "abstract", "interface", "declared-synchronized", "enum") }
-                    .lastOrNull()
-                    ?: trimmedLine.removePrefix(".method ")
-                members.add(SmaliMember(methodName, SmaliMemberType.METHOD, index + 1))
-            }
-        }
-        
-        _state.value = _state.value.copy(members = members)
+        _state.value = _state.value.copy(members = SmaliCodeHelper.parseMembers(content))
     }
 
     fun saveSmaliToDex(onComplete: (Boolean) -> Unit) {

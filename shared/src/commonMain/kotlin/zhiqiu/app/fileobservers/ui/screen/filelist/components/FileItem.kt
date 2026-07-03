@@ -49,36 +49,12 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractApkIcon
 import zhiqiu.app.fileobservers.extractVideoThumbnail
-
-internal val ARCHIVE_EXTENSIONS = setOf(
-    "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "lzma", "lz4", "zst",
-    "tgz", "tbz2", "txz", "jar", "dmg", "iso", "cab", "arj", "deb", "rpm",
-    "cpio", "wim", "pkg", "war", "ear"
-)
-
-internal val SPLIT_ARCHIVE_EXTENSIONS = setOf(
-    "001", "002", "003", "004", "005", "006", "007", "008", "009"
-)
-
-internal fun isArchiveFile(name: String): Boolean {
-    val lower = name.lowercase()
-    val lastDot = lower.lastIndexOf('.')
-    if (lastDot > 0) {
-        val lastExt = lower.substring(lastDot + 1)
-        if (lastExt in SPLIT_ARCHIVE_EXTENSIONS) {
-            val prevDot = lower.lastIndexOf('.', lastDot - 1)
-            if (prevDot > 0) {
-                val mainExt = lower.substring(prevDot + 1, lastDot)
-                if (mainExt in ARCHIVE_EXTENSIONS) return true
-            }
-        }
-    }
-    val ext = lower.substringAfterLast('.', "")
-    return ext in ARCHIVE_EXTENSIONS
-}
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
 
 internal fun getFileIcon(fileInfo: FileInfo): ImageVector {
     if (fileInfo.isDirectory) return Icons.Default.Folder
@@ -87,8 +63,8 @@ internal fun getFileIcon(fileInfo: FileInfo): ImageVector {
         fileInfo.mimeType.startsWith("video/") -> Icons.Default.Movie
         fileInfo.mimeType.startsWith("audio/") -> Icons.Default.MusicNote
         fileInfo.mimeType.startsWith("text/") -> Icons.Default.Description
-        isArchiveFile(fileInfo.name) -> Icons.Default.FolderZip
-        fileInfo.mimeType == "application/vnd.android.package-archive" -> Icons.Default.Description
+        FileTypeUtils.isArchiveFile(fileInfo.name) -> Icons.Default.FolderZip
+        fileInfo.mimeType == "application/vnd.android.package-archive" -> Icons.Default.FolderZip
         else -> Icons.Default.Description
     }
 }
@@ -99,11 +75,19 @@ internal fun FileItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onSwipeSelect: (() -> Unit)?
+    onSwipeSelect: (() -> Unit)?,
+    dragEnabled: Boolean = false,
+    dragPaths: List<String> = emptyList(),
+    sourcePanelIndex: Int = 0,
+    onExternalMoveCompleted: (List<String>) -> Unit = {},
+    archiveDropEnabled: Boolean = false,
+    onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit = { _, _ -> },
 ) {
     var swipeOffset by remember { mutableStateOf(0f) }
+    var isArchiveDragOver by remember { mutableStateOf(false) }
     val backgroundColor by animateColorAsState(
         targetValue = when {
+            isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
             isSelected && swipeOffset != 0f -> MaterialTheme.colorScheme.secondaryContainer
             isSelected -> MaterialTheme.colorScheme.primaryContainer
             swipeOffset != 0f -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -115,6 +99,27 @@ internal fun FileItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (archiveDropEnabled) {
+                    Modifier.fileArchiveDropTarget(
+                        enabled = true,
+                        archivePath = fileInfo.path,
+                        panelIndex = sourcePanelIndex,
+                        onDrop = onDropOntoArchive,
+                        onDragHighlightChange = { isArchiveDragOver = it },
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                Modifier.fileItemDragSource(
+                    enabled = dragEnabled,
+                    dragPaths = dragPaths,
+                    sourcePanelIndex = sourcePanelIndex,
+                    onExternalMoveCompleted = onExternalMoveCompleted,
+                )
+            )
             .pointerInput(Unit) {
                 if (onSwipeSelect != null) {
                     awaitEachGesture {

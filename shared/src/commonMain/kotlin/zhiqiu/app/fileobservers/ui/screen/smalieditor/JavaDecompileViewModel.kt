@@ -40,7 +40,6 @@ class JavaDecompileViewModel(
                     val dexFile = File(dexPath)
                     when (type) {
                         DecompilerUtils.DecompilerType.JADX -> DecompilerUtils.decompileWithJadx(dexFile, className, jadxMode)
-                        DecompilerUtils.DecompilerType.VINEFLOWER -> DecompilerUtils.decompileWithVineflower(dexFile, className)
                     }
                 }
             }

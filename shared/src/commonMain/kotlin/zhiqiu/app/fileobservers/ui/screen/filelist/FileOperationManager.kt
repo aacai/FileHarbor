@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
@@ -311,6 +312,131 @@ internal class FileOperationManager(
             provider.showSnackbar(failures.takeIf { it.isNotEmpty() }?.let {
                 "${it.size} 个文件移动失败：${it.joinToString("、")}"
             } ?: "移动完成")
+        }
+    }
+
+    fun dropFilesOntoPanel(
+        targetPanelIndex: Int,
+        paths: List<String>,
+        isCopy: Boolean,
+        sourcePanelIndex: Int?,
+    ) {
+        val targetPanel = provider.getPanel(targetPanelIndex)
+        if (targetPanel.archivePreview != null) return
+        dropFilesToPath(targetPanelIndex, targetPanel.path, paths, isCopy, sourcePanelIndex)
+    }
+
+    fun dropFilesToPath(
+        targetPanelIndex: Int,
+        targetDirectoryPath: String,
+        paths: List<String>,
+        isCopy: Boolean,
+        sourcePanelIndex: Int?,
+    ) {
+        if (paths.isEmpty()) return
+
+        val targetPanel = provider.getPanel(targetPanelIndex)
+        if (targetPanel.archivePreview != null) return
+
+        val destDir = File(targetDirectoryPath)
+        if (!destDir.isDirectory) return
+
+        val effectivePaths = paths.filter { path ->
+            File(path).parentFile?.absolutePath != destDir.absolutePath
+        }
+        if (effectivePaths.isEmpty()) return
+
+        scope.launch(Dispatchers.IO) {
+            val failures = mutableListOf<String>()
+            effectivePaths.forEach { path ->
+                val file = File(path)
+                if (!file.exists()) {
+                    failures.add("${file.name} (文件不存在)")
+                    return@forEach
+                }
+                val result = runCatching {
+                    if (isCopy) FileUtils.copyFile(file, destDir)
+                    else FileUtils.moveFile(file, destDir)
+                }
+                if (result.isFailure) {
+                    failures.add("${file.name} (${result.exceptionOrNull()?.message})")
+                }
+            }
+
+            cache.remove(destDir.absolutePath)
+            provider.reloadFiles(targetPanelIndex, destDir.absolutePath)
+
+            if (sourcePanelIndex != null) {
+                val sourcePanel = provider.getPanel(sourcePanelIndex)
+                cache.remove(sourcePanel.path)
+                provider.updatePanel(sourcePanelIndex) {
+                    it.copy(
+                        selectedFiles = it.selectedFiles - effectivePaths.toSet(),
+                        swipeAnchorPath = if (it.swipeAnchorPath in effectivePaths) null else it.swipeAnchorPath,
+                    )
+                }
+                provider.reloadFiles(sourcePanelIndex, sourcePanel.path)
+            }
+
+            val actionLabel = if (isCopy) "复制" else "移动"
+            provider.showSnackbar(
+                if (failures.isEmpty()) {
+                    "$actionLabel 完成"
+                } else {
+                    "${failures.size} 个文件${actionLabel}失败：${failures.joinToString("、")}"
+                }
+            )
+        }
+    }
+
+    fun refreshPanelAfterExternalMove(panelIndex: Int, movedPaths: List<String>) {
+        val panel = provider.getPanel(panelIndex)
+        cache.remove(panel.path)
+        provider.updatePanel(panelIndex) {
+            it.copy(
+                selectedFiles = it.selectedFiles - movedPaths.toSet(),
+                swipeAnchorPath = if (it.swipeAnchorPath in movedPaths) null else it.swipeAnchorPath,
+            )
+        }
+        provider.reloadFiles(panelIndex, panel.path)
+    }
+
+    fun dropFilesOntoArchive(
+        targetPanelIndex: Int,
+        archivePath: String,
+        paths: List<String>,
+    ) {
+        if (paths.isEmpty()) return
+
+        val archiveFile = File(archivePath)
+        if (!FileTypeUtils.isZipWritableArchive(archiveFile)) {
+            provider.showSnackbar("暂不支持写入该压缩包格式")
+            return
+        }
+
+        scope.launch(Dispatchers.IO) {
+            val sources = paths.mapNotNull { path ->
+                File(path).takeIf { it.exists() }
+            }
+            if (sources.isEmpty()) {
+                provider.showSnackbar("没有可添加的文件")
+                return@launch
+            }
+
+            val result = runCatching {
+                ArchiveManager.addFilesToArchive(archiveFile, sources)
+            }
+
+            val panel = provider.getPanel(targetPanelIndex)
+            cache.remove(panel.path)
+            provider.reloadFiles(targetPanelIndex, panel.path)
+
+            provider.showSnackbar(
+                result.fold(
+                    { "已添加 ${sources.size} 项到 ${archiveFile.name}" },
+                    { "添加到压缩包失败：${it.message}" },
+                )
+            )
         }
     }
 }

@@ -23,12 +23,21 @@ data class ArchivePreviewState(
     val archivePath: String,
     val innerPath: String = "",
     val originPath: String,
+    val password: String? = null,
     val deletedEntries: Set<String> = emptySet(),
     val extractedEntries: Map<String, ExtractedEntry> = emptyMap(),
     val tempExtractDir: String = ""
 ) {
     val hasChanges: Boolean get() = deletedEntries.isNotEmpty() || extractedEntries.values.any { it.hasChanged }
 }
+
+data class ArchivePasswordRequest(
+    val panelIndex: Int,
+    val archivePath: String,
+    val innerPath: String = "",
+    val originPath: String,
+    val wrongPassword: Boolean = false
+)
 
 data class ExtractedEntry(
     val entryPath: String,
@@ -75,6 +84,9 @@ internal class ArchiveTaskManager(
     private val _archiveExitRequest = MutableStateFlow<ArchiveExitRequest?>(null)
     val archiveExitRequest: StateFlow<ArchiveExitRequest?> = _archiveExitRequest.asStateFlow()
 
+    private val _archivePasswordRequest = MutableStateFlow<ArchivePasswordRequest?>(null)
+    val archivePasswordRequest: StateFlow<ArchivePasswordRequest?> = _archivePasswordRequest.asStateFlow()
+
     private var archiveTask: Job? = null
     @Volatile
     private var archiveTaskCancelled = false
@@ -90,7 +102,7 @@ internal class ArchiveTaskManager(
 
     fun openArchiveDirectory(panelIndex: Int, innerPath: String) {
         val preview = provider.getPanel(panelIndex).archivePreview ?: return
-        loadArchivePreview(panelIndex, preview.archivePath, innerPath, preview.originPath)
+        loadArchivePreview(panelIndex, preview.archivePath, innerPath, preview.originPath, preview.password)
     }
 
     fun openArchiveFile(panelIndex: Int, file: FileInfo, onResolved: (FileInfo) -> Unit) {
@@ -235,7 +247,7 @@ internal class ArchiveTaskManager(
             return true
         } else {
             val parent = preview.innerPath.trim('/').substringBeforeLast('/', "")
-            loadArchivePreview(panelIndex, preview.archivePath, parent, preview.originPath)
+            loadArchivePreview(panelIndex, preview.archivePath, parent, preview.originPath, preview.password)
             return true
         }
     }
@@ -328,7 +340,7 @@ internal class ArchiveTaskManager(
                 )
             )
         }
-        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
+        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
         provider.showSnackbar("已从压缩包中删除")
     }
 
@@ -344,14 +356,30 @@ internal class ArchiveTaskManager(
                 isMultiSelectMode = false
             )
         }
-        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
+        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
         provider.showSnackbar("已从压缩包中删除")
     }
 
     fun refreshArchivePanel(panelIndex: Int): Boolean {
         val preview = provider.getPanel(panelIndex).archivePreview ?: return false
-        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
+        loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
         return true
+    }
+
+    fun submitArchivePassword(password: String?) {
+        val request = _archivePasswordRequest.value ?: return
+        _archivePasswordRequest.value = null
+        loadArchivePreview(
+            request.panelIndex,
+            request.archivePath,
+            request.innerPath,
+            request.originPath,
+            password
+        )
+    }
+
+    fun cancelArchivePasswordRequest() {
+        _archivePasswordRequest.value = null
     }
 
     fun compressFile(panelIndex: Int, path: String, options: ArchiveCreateOptions) {
@@ -448,19 +476,20 @@ internal class ArchiveTaskManager(
         originPath: String,
         password: String? = null
     ) {
+        val resolvedPath = ArchiveManager.resolvePreviewArchiveFile(File(archivePath)).absolutePath
         scope.launch(Dispatchers.IO) {
             provider.updatePanel(panelIndex) {
                 it.copy(fileListState = FileListState.Loading)
             }
             val result = runCatching {
-                ArchiveManager.listZipEntries(File(archivePath), innerPath, password)
+                ArchiveManager.listZipEntries(File(resolvedPath), innerPath, password)
             }
             result.fold(
                 onSuccess = { files ->
                     val currentPreview = provider.getPanel(panelIndex).archivePreview
                     val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
                     val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
-                        ?: File(getTempDir(), "archive_extract_${archivePath.hashCode()}").absolutePath
+                        ?: File(getTempDir(), "archive_extract_${resolvedPath.hashCode()}").absolutePath
                     File(tempDir).mkdirs()
                     val preservedEntries = currentPreview?.extractedEntries
                         ?: loadExtractedEntriesMetadata(tempDir)
@@ -474,15 +503,16 @@ internal class ArchiveTaskManager(
                     val sortedFiles = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(filteredFiles, provider.sortConfig().field, provider.sortConfig().order)
                     provider.updatePanel(panelIndex) {
                         it.copy(
-                            path = ArchiveManager.archiveDisplayPath(archivePath, innerPath),
+                            path = ArchiveManager.archiveDisplayPath(resolvedPath, innerPath),
                             fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),
                             selectedFiles = emptySet(),
                             swipeAnchorPath = null,
                             isMultiSelectMode = false,
                             archivePreview = ArchivePreviewState(
-                                archivePath = archivePath,
+                                archivePath = resolvedPath,
                                 innerPath = innerPath,
                                 originPath = originPath,
+                                password = password,
                                 deletedEntries = preservedDeleted,
                                 extractedEntries = preservedEntries,
                                 tempExtractDir = tempDir
@@ -491,18 +521,32 @@ internal class ArchiveTaskManager(
                     }
                 },
                 onFailure = { e ->
+                    if (ArchiveManager.isPasswordRequiredError(e)) {
+                        _archivePasswordRequest.value = ArchivePasswordRequest(
+                            panelIndex = panelIndex,
+                            archivePath = resolvedPath,
+                            innerPath = innerPath,
+                            originPath = originPath,
+                            wrongPassword = password != null
+                        )
+                        provider.updatePanel(panelIndex) {
+                            it.copy(fileListState = FileListState.Error(
+                                if (password != null) "密码错误" else "需要密码"
+                            ))
+                        }
+                        return@fold
+                    }
                     provider.showSnackbar("预览失败：${e.message}")
                     val panel = provider.getPanel(panelIndex)
                     provider.updatePanel(panelIndex) {
                         val cachedFiles = provider.cache()[panel.path]
-                        val filtered = if (cachedFiles != null) {
-                            val hiddenFiltered = if (provider.showHiddenFiles()) cachedFiles else cachedFiles.filterNot { f -> f.name.startsWith(".") }
-                            val sorted = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(hiddenFiltered, provider.sortConfig().field, provider.sortConfig().order)
-                            if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                        } else {
-                            FileListState.Error("预览失败：${e.message}")
-                        }
-                        it.copy(fileListState = cachedFiles?.let { FileListState.Success(it) } ?: FileListState.Error("预览失败：${e.message}"))
+                        it.copy(
+                            fileListState = cachedFiles?.let { files ->
+                                val hiddenFiltered = if (provider.showHiddenFiles()) files else files.filterNot { f -> f.name.startsWith(".") }
+                                val sorted = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(hiddenFiltered, provider.sortConfig().field, provider.sortConfig().order)
+                                if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+                            } ?: FileListState.Error("预览失败：${e.message}")
+                        )
                     }
                 }
             )
@@ -513,7 +557,8 @@ internal class ArchiveTaskManager(
         ArchiveManager.extractSingleEntry(
             archiveFile = File(preview.archivePath),
             entryPath = file.path,
-            outputFile = outputFile
+            outputFile = outputFile,
+            password = preview.password
         )
         return outputFile
     }

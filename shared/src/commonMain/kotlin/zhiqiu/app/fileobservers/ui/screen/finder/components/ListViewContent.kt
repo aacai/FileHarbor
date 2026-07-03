@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,7 +47,8 @@ import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
-import zhiqiu.app.fileobservers.ui.screen.filelist.components.isArchiveFile
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils.isArchiveFile
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 
 private enum class SortColumn { NAME, MODIFIED, SIZE, KIND }
 private enum class SortDirection { ASC, DESC }
@@ -66,12 +69,42 @@ internal fun ListViewContent(
     isMultiSelectMode: Boolean,
     onSelectionChange: (String?) -> Unit,
     onFileSwipeSelect: (String) -> Unit,
+    dragDropEnabled: Boolean = false,
+    panelIndex: Int = 0,
+    selectedFilesForDrag: Set<String> = emptySet(),
+    onDropFiles: (List<String>, Boolean, Int?) -> Unit = { _, _, _ -> },
+    onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit = { _, _, _, _ -> },
+    onDropFilesOntoArchive: (String, List<String>, Int?) -> Unit = { _, _, _ -> },
+    onExternalMoveCompleted: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var sortColumn by remember { mutableStateOf(SortColumn.NAME) }
     var sortDirection by remember { mutableStateOf(SortDirection.ASC) }
+    var isPanelDragOver by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Surface(
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (dragDropEnabled) {
+                    Modifier.filePanelDropTarget(
+                        enabled = true,
+                        panelIndex = panelIndex,
+                        onDrop = onDropFiles,
+                        onDragHighlightChange = { isPanelDragOver = it },
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        color = MaterialTheme.colorScheme.surface,
+        border = if (isPanelDragOver) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
+        } else {
+            BorderStroke(0.dp, Color.Transparent)
+        },
+    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         // 表头
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -135,6 +168,15 @@ internal fun ListViewContent(
                         ListRow(
                             file = file,
                             selected = isSelected,
+                            dragDropEnabled = dragDropEnabled,
+                            panelIndex = panelIndex,
+                            dragPaths = when {
+                                file.path in selectedFilesForDrag -> selectedFilesForDrag.toList()
+                                else -> listOf(file.path)
+                            },
+                            onDropFilesToPath = onDropFilesToPath,
+                            onDropFilesOntoArchive = onDropFilesOntoArchive,
+                            onExternalMoveCompleted = onExternalMoveCompleted,
                             onClick = {
                                 if (isMultiSelectMode) {
                                     onFileSwipeSelect(file.path)
@@ -150,6 +192,7 @@ internal fun ListViewContent(
                 }
             }
         }
+    }
     }
 }
 
@@ -190,14 +233,23 @@ private fun RowScope.HeaderCell(
 private fun ListRow(
     file: FileInfo,
     selected: Boolean,
+    dragDropEnabled: Boolean,
+    panelIndex: Int,
+    dragPaths: List<String>,
+    onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit,
+    onDropFilesOntoArchive: (String, List<String>, Int?) -> Unit,
+    onExternalMoveCompleted: (List<String>) -> Unit,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val backgroundColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-    } else {
-        Color.Transparent
+    var isArchiveDragOver by remember { mutableStateOf(false) }
+    var isFolderDragOver by remember { mutableStateOf(false) }
+    val backgroundColor = when {
+        isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
+        isFolderDragOver -> MaterialTheme.colorScheme.secondaryContainer
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+        else -> Color.Transparent
     }
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
 
@@ -205,6 +257,17 @@ private fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .finderFileDragDrop(
+                file = file,
+                dragDropEnabled = dragDropEnabled,
+                panelIndex = panelIndex,
+                dragPaths = dragPaths,
+                isArchiveDragOver = { isArchiveDragOver = it },
+                isFolderDragOver = { isFolderDragOver = it },
+                onDropFilesToPath = onDropFilesToPath,
+                onDropFilesOntoArchive = onDropFilesOntoArchive,
+                onExternalMoveCompleted = onExternalMoveCompleted,
+            )
             .background(backgroundColor)
             .pointerHoverIcon(PointerIcon.Hand)
             .combinedClickable(

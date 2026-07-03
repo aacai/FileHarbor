@@ -27,24 +27,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.core.util.DecompilerUtils
+import zhiqiu.app.fileobservers.core.util.SmaliCodeHelper
+import zhiqiu.app.fileobservers.core.util.SmaliMember
+import zhiqiu.app.fileobservers.core.util.SmaliMemberType
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliMember
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliMemberType
 
 @Composable
 fun UnsavedChangesDialog(
@@ -189,14 +194,6 @@ fun DecompileModeDialog(
                     onSelect(DecompilerUtils.DecompilerType.JADX, DecompilerUtils.JadxMode.FALLBACK)
                 }
             )
-            DecompileOption(
-                label = "Vineflower",
-                selected = currentType == SettingsRepository.VALUE_DECOMPILE_VINEFLOWER,
-                onClick = {
-                    scope.launch { settingsRepository.setDecompileType(SettingsRepository.VALUE_DECOMPILE_VINEFLOWER) }
-                    onSelect(DecompilerUtils.DecompilerType.VINEFLOWER, DecompilerUtils.JadxMode.AUTO)
-                }
-            )
         }
     }
 }
@@ -207,8 +204,14 @@ fun SmaliMembersDialog(
     onDismiss: () -> Unit,
     onMemberClick: (Int) -> Unit
 ) {
-    val fields = members.filter { it.type == SmaliMemberType.FIELD }
-    val methods = members.filter { it.type == SmaliMemberType.METHOD }
+    var filter by remember { mutableStateOf(SmaliMemberFilter.ALL) }
+    val fields = SmaliCodeHelper.fields(members)
+    val methods = SmaliCodeHelper.methods(members)
+    val visibleMembers = when (filter) {
+        SmaliMemberFilter.ALL -> members
+        SmaliMemberFilter.FIELDS -> fields
+        SmaliMemberFilter.METHODS -> methods
+    }
 
     AppDialog(
         onDismiss = onDismiss,
@@ -224,88 +227,92 @@ fun SmaliMembersDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                LazyColumn(
-                    modifier = Modifier.height(400.dp)
-                ) {
-                    if (fields.isNotEmpty()) {
-                        item {
-                            Text(
-                                "Fields (${fields.size})",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                        items(fields, key = { "f-${it.line}-${it.name}" }) { member ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onMemberClick(member.line)
-                                        onDismiss()
-                                    }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "F",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = member.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                Column {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        SmaliMemberFilterChip(
+                            label = "All (${members.size})",
+                            selected = filter == SmaliMemberFilter.ALL,
+                            onClick = { filter = SmaliMemberFilter.ALL }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        SmaliMemberFilterChip(
+                            label = "Fields (${fields.size})",
+                            selected = filter == SmaliMemberFilter.FIELDS,
+                            onClick = { filter = SmaliMemberFilter.FIELDS }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        SmaliMemberFilterChip(
+                            label = "Methods (${methods.size})",
+                            selected = filter == SmaliMemberFilter.METHODS,
+                            onClick = { filter = SmaliMemberFilter.METHODS }
+                        )
                     }
-
-                    if (fields.isNotEmpty() && methods.isNotEmpty()) {
-                        item { HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp)) }
-                    }
-
-                    if (methods.isNotEmpty()) {
-                        item {
-                            Text(
-                                "Methods (${methods.size})",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.padding(vertical = 4.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyColumn(modifier = Modifier.height(400.dp)) {
+                        items(visibleMembers, key = { "${it.type}-${it.line}-${it.name}-${it.descriptor}" }) { member ->
+                            SmaliMemberRow(
+                                member = member,
+                                onClick = {
+                                    onMemberClick(member.line)
+                                    onDismiss()
+                                }
                             )
-                        }
-                        items(methods, key = { "m-${it.line}-${it.name}" }) { member ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onMemberClick(member.line)
-                                        onDismiss()
-                                    }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "M",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.tertiary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = member.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                         }
                     }
                 }
             }
         }
     )
+}
+
+private enum class SmaliMemberFilter {
+    ALL,
+    FIELDS,
+    METHODS
+}
+
+@Composable
+private fun SmaliMemberFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1) }
+    )
+}
+
+@Composable
+private fun SmaliMemberRow(
+    member: SmaliMember,
+    onClick: () -> Unit
+) {
+    val isField = member.type == SmaliMemberType.FIELD
+    val labelColor = if (isField) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+    val displayName = if (member.descriptor.isBlank()) member.name else "${member.name}${member.descriptor}"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (isField) "F" else "M",
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = displayName,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable

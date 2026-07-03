@@ -85,7 +85,6 @@ kotlin {
             implementation(libs.dex2jar)
             implementation(libs.jadx.core)
             implementation(libs.jadx.dex.input)
-            implementation(libs.vineflower)
             implementation(libs.baksmali)
             implementation(libs.smali)
             implementation(libs.apk.parser)

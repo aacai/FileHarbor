@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.finder.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +39,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import java.io.File
@@ -61,6 +64,12 @@ internal fun ColumnViewContent(
     selectedFiles: Set<String>,
     isMultiSelectMode: Boolean,
     onFileSwipeSelect: (String) -> Unit,
+    dragDropEnabled: Boolean = false,
+    panelIndex: Int = 0,
+    selectedFilesForDrag: Set<String> = emptySet(),
+    onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit = { _, _, _, _ -> },
+    onDropFilesOntoArchive: (String, List<String>, Int?) -> Unit = { _, _, _ -> },
+    onExternalMoveCompleted: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
@@ -76,6 +85,12 @@ internal fun ColumnViewContent(
                 selectedPath = selectedPath,
                 selectedFiles = selectedFiles,
                 isMultiSelectMode = isMultiSelectMode,
+                dragDropEnabled = dragDropEnabled,
+                panelIndex = panelIndex,
+                selectedFilesForDrag = selectedFilesForDrag,
+                onDropFilesToPath = onDropFilesToPath,
+                onDropFilesOntoArchive = onDropFilesOntoArchive,
+                onExternalMoveCompleted = onExternalMoveCompleted,
                 onFolderClick = { folderPath -> onColumnFolderClick(index, folderPath) },
                 onFileOpen = onFileOpen,
                 onFileLongClick = onFileLongClick,
@@ -100,6 +115,12 @@ private fun ColumnPane(
     selectedPath: String?,
     selectedFiles: Set<String>,
     isMultiSelectMode: Boolean,
+    dragDropEnabled: Boolean,
+    panelIndex: Int,
+    selectedFilesForDrag: Set<String>,
+    onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit,
+    onDropFilesOntoArchive: (String, List<String>, Int?) -> Unit,
+    onExternalMoveCompleted: (List<String>) -> Unit,
     onFolderClick: (String) -> Unit,
     onFileOpen: (FileInfo) -> Unit,
     onFileLongClick: (FileInfo) -> Unit,
@@ -108,10 +129,24 @@ private fun ColumnPane(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+    var isColumnDragOver by remember { mutableStateOf(false) }
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    Box(
+    Surface(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface)
+            .then(
+                if (dragDropEnabled) {
+                    Modifier.filePanelDropTarget(
+                        enabled = true,
+                        panelIndex = panelIndex,
+                        onDrop = { paths, isCopy, sourcePanel ->
+                            onDropFilesToPath(data.path, paths, isCopy, sourcePanel)
+                        },
+                        onDragHighlightChange = { isColumnDragOver = it },
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .drawBehind {
                 if (!isLast) {
                     drawLine(
@@ -121,8 +156,19 @@ private fun ColumnPane(
                         strokeWidth = 1.dp.toPx()
                     )
                 }
-            }
+            },
+        color = if (isColumnDragOver) {
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = if (isColumnDragOver) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
+        } else {
+            BorderStroke(0.dp, Color.Transparent)
+        },
     ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         when (data.state) {
             is FileListState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("加载中…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -140,6 +186,15 @@ private fun ColumnPane(
                         ColumnRow(
                             file = file,
                             selected = isSelected,
+                            dragDropEnabled = dragDropEnabled,
+                            panelIndex = panelIndex,
+                            dragPaths = when {
+                                file.path in selectedFilesForDrag -> selectedFilesForDrag.toList()
+                                else -> listOf(file.path)
+                            },
+                            onDropFilesToPath = onDropFilesToPath,
+                            onDropFilesOntoArchive = onDropFilesOntoArchive,
+                            onExternalMoveCompleted = onExternalMoveCompleted,
                             onClick = {
                                 if (isMultiSelectMode) {
                                     onFileSwipeSelect(file.path)
@@ -157,20 +212,30 @@ private fun ColumnPane(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun ColumnRow(
     file: FileInfo,
     selected: Boolean,
+    dragDropEnabled: Boolean,
+    panelIndex: Int,
+    dragPaths: List<String>,
+    onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit,
+    onDropFilesOntoArchive: (String, List<String>, Int?) -> Unit,
+    onExternalMoveCompleted: (List<String>) -> Unit,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val backgroundColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-    } else {
-        Color.Transparent
+    var isArchiveDragOver by remember { mutableStateOf(false) }
+    var isFolderDragOver by remember { mutableStateOf(false) }
+    val backgroundColor = when {
+        isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
+        isFolderDragOver -> MaterialTheme.colorScheme.secondaryContainer
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+        else -> Color.Transparent
     }
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
 
@@ -178,6 +243,17 @@ private fun ColumnRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .finderFileDragDrop(
+                file = file,
+                dragDropEnabled = dragDropEnabled,
+                panelIndex = panelIndex,
+                dragPaths = dragPaths,
+                isArchiveDragOver = { isArchiveDragOver = it },
+                isFolderDragOver = { isFolderDragOver = it },
+                onDropFilesToPath = onDropFilesToPath,
+                onDropFilesOntoArchive = onDropFilesOntoArchive,
+                onExternalMoveCompleted = onExternalMoveCompleted,
+            )
             .background(backgroundColor, RoundedCornerShape(4.dp))
             .pointerHoverIcon(PointerIcon.Hand)
             .combinedClickable(

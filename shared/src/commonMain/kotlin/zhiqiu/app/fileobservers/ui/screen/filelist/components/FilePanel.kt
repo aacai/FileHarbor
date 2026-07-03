@@ -27,18 +27,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilePanel(
+    panelIndex: Int,
     panelState: PanelState,
     isActive: Boolean,
     isMultiSelectMode: Boolean,
@@ -50,16 +57,48 @@ internal fun FilePanel(
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
     var isRefreshing by remember { mutableStateOf(false) }
+    var isDragOver by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val dragDropEnabled = panelState.archivePreview == null &&
+        !FtpPathUtils.isFtpPath(panelState.path)
+    val isDesktop = remember { !getPlatform().name.startsWith("Android") }
 
     Surface(
         modifier = modifier
-            .fillMaxSize(),
+            .fillMaxSize()
+            .pointerInput(onActivate, isDesktop) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (isDesktop && event.type == PointerEventType.Enter) {
+                            onActivate()
+                        } else if (!isDesktop && event.type == PointerEventType.Press) {
+                            onActivate()
+                        }
+                    }
+                }
+            }
+            .then(
+                Modifier.filePanelDropTarget(
+                    enabled = dragDropEnabled,
+                    panelIndex = panelIndex,
+                    onDrop = dispatcher::onDropFiles,
+                    onDragHighlightChange = { isDragOver = it },
+                )
+            ),
         color = if (isActive) MaterialTheme.colorScheme.surface
         else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
-            width = if (isActive) 2.dp else 1.dp,
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            width = when {
+                isDragOver -> 3.dp
+                isActive -> 2.dp
+                else -> 1.dp
+            },
+            color = when {
+                isDragOver -> MaterialTheme.colorScheme.tertiary
+                isActive -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
         )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -90,7 +129,7 @@ internal fun FilePanel(
                     mimeType = ""
                 ),
                 isSelected = false,
-                onClick = dispatcher::onNavigateUp,
+                onClick = { onActivate(); dispatcher.onNavigateUp() },
                 onLongClick = {},
                 onSwipeSelect = null
             )
@@ -152,10 +191,18 @@ internal fun FilePanel(
                             state = listState
                         ) {
                             items(state.files, key = { it.path }) { file ->
+                                val dragPaths = when {
+                                    file.path in panelState.selectedFiles -> panelState.selectedFiles.toList()
+                                    else -> listOf(file.path)
+                                }
+                                val isArchiveDropTarget = dragDropEnabled &&
+                                    !file.isDirectory &&
+                                    FileTypeUtils.isZipWritableArchive(file.path)
                                 FileItem(
                                     fileInfo = file,
                                     isSelected = file.path in panelState.selectedFiles,
                                     onClick = {
+                                        onActivate()
                                         if (isSelectionMode) {
                                             dispatcher.onSelectionToggle(file.path)
                                         } else {
@@ -163,9 +210,18 @@ internal fun FilePanel(
                                         }
                                     },
                                     onLongClick = {
+                                        onActivate()
                                         dispatcher.actionFile = file
                                     },
-                                    onSwipeSelect = { dispatcher.onSwipeSelect(file.path) }
+                                    onSwipeSelect = { dispatcher.onSwipeSelect(file.path) },
+                                    dragEnabled = dragDropEnabled && file.name != "..",
+                                    dragPaths = dragPaths,
+                                    sourcePanelIndex = panelIndex,
+                                    onExternalMoveCompleted = dispatcher::onExternalMoveCompleted,
+                                    archiveDropEnabled = isArchiveDropTarget,
+                                    onDropOntoArchive = { paths, sourcePanel ->
+                                        dispatcher.onDropFilesOntoArchive(file.path, paths, sourcePanel)
+                                    },
                                 )
                             }
                         }

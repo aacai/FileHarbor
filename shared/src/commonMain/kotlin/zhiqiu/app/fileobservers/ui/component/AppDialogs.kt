@@ -169,7 +169,11 @@ fun ActionGridDialog(
     columns: Int = 2,
     onDismiss: () -> Unit
 ) {
-    AnimatedDialog(visible = true, onDismiss = onDismiss) {
+    AnimatedDialog(
+        visible = true,
+        onDismiss = onDismiss,
+        guardInitialPointerUp = true
+    ) { interactionEnabled ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
@@ -193,6 +197,7 @@ fun ActionGridDialog(
                                 icon = action.icon,
                                 label = action.label,
                                 onClick = action.onClick,
+                                enabled = interactionEnabled,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -219,12 +224,13 @@ private fun ActionCell(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Surface(
         modifier = modifier
             .height(48.dp)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         shape = MaterialTheme.shapes.medium
     ) {
@@ -1521,7 +1527,7 @@ internal fun AudioPlayerDialog(
         audioPlayer.stop()
         audioPlayer.release()
         onDismiss()
-    }) {
+    }) { _ ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,

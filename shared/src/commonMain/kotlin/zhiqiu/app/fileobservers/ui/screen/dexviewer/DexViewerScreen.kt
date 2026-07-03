@@ -279,8 +279,8 @@ fun DexViewerScreenContent(
                         searchQuery = state.searchQuery,
                         searchResults = state.searchResults,
                         selectedSearchTypes = state.selectedSearchTypes,
-                        selectedDexFiles = state.selectedDexFiles,
-                        dexFileList = state.dexFiles,
+                        packageTree = state.packageTree,
+                        selectedSearchPackages = state.selectedSearchPackages,
                         searchHistory = state.searchHistory,
                         isCaseSensitive = state.isCaseSensitive,
                         isUseRegex = state.isUseRegex,
@@ -288,12 +288,10 @@ fun DexViewerScreenContent(
                         onSearch = { query, types, caseSensitive, useRegex ->
                             viewModel.setCaseSensitive(caseSensitive)
                             viewModel.setUseRegex(useRegex)
+                            viewModel.setSelectedSearchTypes(types)
                             viewModel.performSearch(query, types, caseSensitive, useRegex)
                         },
-                        onToggleSearchType = { viewModel.toggleSearchType(it) },
-                        onToggleDexFileSelection = { viewModel.toggleDexFileSelection(it) },
-                        onSetCaseSensitive = { viewModel.setCaseSensitive(it) },
-                        onSetUseRegex = { viewModel.setUseRegex(it) },
+                        onSearchPackagesChanged = { viewModel.setSelectedSearchPackages(it) },
                         onAddSearchHistory = { viewModel.addSearchHistory(it) },
                         onClassSelected = { cls ->
                             val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,7 +26,9 @@ import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.FileSearchEngine
 import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.data.FtpMountRepository
@@ -56,6 +59,8 @@ data class DexMergeState(
     val isMerging: Boolean = false,
     val result: String? = null
 )
+
+enum class DeepSearchState { IDLE, SEARCHING, DONE, CANCELLED }
 
 data class FtpMountDialogState(
     val show: Boolean = false,
@@ -138,11 +143,30 @@ class FileManagerViewModel(
 
     private val _searchQueries = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
 
+    private val _fileSearchHistory = MutableStateFlow<List<String>>(emptyList())
+    val fileSearchHistory: StateFlow<List<String>> = _fileSearchHistory.asStateFlow()
+
+    private val _fileSearchCaseSensitive = MutableStateFlow(false)
+    val fileSearchCaseSensitive: StateFlow<Boolean> = _fileSearchCaseSensitive.asStateFlow()
+
+    private val _fileSearchUseRegex = MutableStateFlow(false)
+    val fileSearchUseRegex: StateFlow<Boolean> = _fileSearchUseRegex.asStateFlow()
+
+    // Deep search state
+    private val _deepSearchResults = MutableStateFlow<List<FileInfo>>(emptyList())
+    val deepSearchResults: StateFlow<List<FileInfo>> = _deepSearchResults.asStateFlow()
+
+    private val _deepSearchState = MutableStateFlow(DeepSearchState.IDLE)
+    val deepSearchState: StateFlow<DeepSearchState> = _deepSearchState.asStateFlow()
+
+    private var _deepSearchJob: Job? = null
+
     internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
     internal val fileOpManager = FileOperationManager(viewModelScope, this)
 
     val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
     val archiveExitRequest: StateFlow<ArchiveExitRequest?> = archiveManager.archiveExitRequest
+    val archivePasswordRequest: StateFlow<ArchivePasswordRequest?> = archiveManager.archivePasswordRequest
     val batchDeleteRequest: StateFlow<Pair<Int, Pair<Int, Long>>?> = fileOpManager.batchDeleteRequest
 
     // --- PanelContextProvider implementation ---
@@ -309,7 +333,8 @@ class FileManagerViewModel(
         _panels.value.forEachIndexed { index, panel ->
             if (panel.path.isBlank()) return@forEachIndexed
             if (panel.archivePreview != null) {
-                archiveManager.previewArchive(index, panel.archivePreview.archivePath, panel.archivePreview.innerPath, panel.archivePreview.originPath)
+                val preview = panel.archivePreview
+                archiveManager.previewArchive(index, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
             } else {
                 doLoadFiles(index, panel.path, silent = true)
             }
@@ -416,7 +441,7 @@ class FileManagerViewModel(
         val activePanel = _panels.value[activeIdx]
 
         val targetPath = if (activePanel.archivePreview != null) {
-            activePanel.archivePreview.archivePath
+            File(activePanel.archivePreview.archivePath).parent ?: activePanel.path
         } else {
             activePanel.path
         }
@@ -426,10 +451,87 @@ class FileManagerViewModel(
         }
     }
 
-    fun updateSearchQuery(panelIndex: Int, query: String) {
+    fun updateSearchQuery(panelIndex: Int, query: String, caseSensitive: Boolean = _fileSearchCaseSensitive.value, useRegex: Boolean = _fileSearchUseRegex.value) {
+        _fileSearchCaseSensitive.value = caseSensitive
+        _fileSearchUseRegex.value = useRegex
         updatePanel(panelIndex) { it.copy(searchQuery = query) }
         if (_panels.value[panelIndex].archivePreview != null) return
         _searchQueries.tryEmit(Pair(panelIndex, query))
+    }
+
+    fun addFileSearchHistory(query: String) {
+        if (query.isBlank()) return
+        _fileSearchHistory.update { history ->
+            (listOf(query) + history.filter { it != query }).take(20)
+        }
+    }
+
+    fun startDeepSearch(query: String, caseSensitive: Boolean, useRegex: Boolean) {
+        cancelDeepSearch()
+        _deepSearchResults.value = emptyList()
+        _deepSearchState.value = DeepSearchState.SEARCHING
+
+        val panel = _panels.value[_activePanel.value]
+        val maxResults = 500
+
+        _deepSearchJob = viewModelScope.launch(Dispatchers.IO) {
+            val flow = when {
+                panel.archivePreview != null -> {
+                    FileSearchEngine.searchArchive(
+                        archivePath = panel.archivePreview.archivePath,
+                        password = panel.archivePreview.password,
+                        query = query,
+                        caseSensitive = caseSensitive,
+                        useRegex = useRegex
+                    )
+                }
+                FtpPathUtils.isFtpPath(panel.path) -> {
+                    val cached = fileOpManager.cache[panel.path] ?: emptyList()
+                    FileSearchEngine.searchCachedFiles(cached, query, caseSensitive, useRegex)
+                }
+                else -> {
+                    FileSearchEngine.searchLocal(panel.path, query, caseSensitive, useRegex)
+                }
+            }
+
+            val results = mutableListOf<FileInfo>()
+            flow.collect { file ->
+                if (results.size >= maxResults) {
+                    _deepSearchJob?.cancel()
+                    return@collect
+                }
+                results.add(file)
+                _deepSearchResults.value = results.toList()
+            }
+            _deepSearchState.value = DeepSearchState.DONE
+        }
+    }
+
+    fun cancelDeepSearch() {
+        _deepSearchJob?.cancel()
+        _deepSearchJob = null
+        if (_deepSearchState.value == DeepSearchState.SEARCHING) {
+            _deepSearchState.value = DeepSearchState.CANCELLED
+        }
+    }
+
+    fun clearDeepSearch() {
+        cancelDeepSearch()
+        _deepSearchResults.value = emptyList()
+        _deepSearchState.value = DeepSearchState.IDLE
+    }
+
+    fun navigateToSearchResult(file: FileInfo) {
+        val panelIndex = _activePanel.value
+        val panel = _panels.value[panelIndex]
+
+        if (panel.archivePreview != null) {
+            val parentPath = file.path.substringBeforeLast('/', "")
+            archiveManager.openArchiveDirectory(panelIndex, parentPath)
+        } else {
+            val parentDir = File(file.path).parent ?: return
+            navigateTo(panelIndex, parentDir)
+        }
     }
 
     fun updateSortConfig(config: SortConfig) {
@@ -590,12 +692,14 @@ class FileManagerViewModel(
     fun extractSelectedArchive(panelIndex: Int, password: String? = null) =
         archiveManager.extractSelectedArchive(panelIndex, password)
     fun cancelArchiveTask() = archiveManager.cancelArchiveTask()
+    fun submitArchivePassword(password: String?) = archiveManager.submitArchivePassword(password)
+    fun cancelArchivePasswordRequest() = archiveManager.cancelArchivePasswordRequest()
 
     // --- Delegated to fileOpManager ---
     fun refreshPanel(panelIndex: Int) {
         val preview = _panels.value[panelIndex].archivePreview
         if (preview != null) {
-            archiveManager.previewArchive(panelIndex, preview.archivePath, preview.innerPath, preview.originPath)
+            archiveManager.previewArchive(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
         } else {
             fileOpManager.refreshPanel(panelIndex)
         }
@@ -616,6 +720,23 @@ class FileManagerViewModel(
     fun moveFileToOtherPanel(panelIndex: Int, path: String) = fileOpManager.moveFileToOtherPanel(panelIndex, path)
     fun copySelectionToOtherPanel(panelIndex: Int) = fileOpManager.copySelectionToOtherPanel(panelIndex)
     fun moveSelectionToOtherPanel(panelIndex: Int) = fileOpManager.moveSelectionToOtherPanel(panelIndex)
+    fun dropFilesOntoPanel(
+        targetPanelIndex: Int,
+        paths: List<String>,
+        isCopy: Boolean,
+        sourcePanelIndex: Int?,
+    ) = fileOpManager.dropFilesOntoPanel(targetPanelIndex, paths, isCopy, sourcePanelIndex)
+    fun dropFilesToPath(
+        targetPanelIndex: Int,
+        targetDirectoryPath: String,
+        paths: List<String>,
+        isCopy: Boolean,
+        sourcePanelIndex: Int?,
+    ) = fileOpManager.dropFilesToPath(targetPanelIndex, targetDirectoryPath, paths, isCopy, sourcePanelIndex)
+    fun refreshPanelAfterExternalMove(panelIndex: Int, movedPaths: List<String>) =
+        fileOpManager.refreshPanelAfterExternalMove(panelIndex, movedPaths)
+    fun dropFilesOntoArchive(targetPanelIndex: Int, archivePath: String, paths: List<String>) =
+        fileOpManager.dropFilesOntoArchive(targetPanelIndex, archivePath, paths)
 
     // --- Init ---
     init {
@@ -737,13 +858,27 @@ class FileManagerViewModel(
     private fun searchFiles(panelIndex: Int, query: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val panel = _panels.value[panelIndex]
-            val allFiles = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> fileOpManager.cache[panel.path] ?: return@launch
-            }
+            val allFiles = fileOpManager.cache[panel.path]
+                ?: when (panel.fileListState) {
+                    is FileListState.Success -> panel.fileListState.files
+                    else -> return@launch
+                }
+            val caseSensitive = _fileSearchCaseSensitive.value
+            val useRegex = _fileSearchUseRegex.value
+            val regexOptions = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+            val regex = if (useRegex) {
+                try { Regex(query, regexOptions) } catch (_: Exception) { return@launch }
+            } else null
+
             val filtered = allFiles
                 .let { if (_showHiddenFiles.value) it else it.filterNot { f -> f.name.startsWith(".") } }
-                .filter { it.name.contains(query, ignoreCase = true) }
+                .filter { file ->
+                    if (regex != null) {
+                        regex.containsMatchIn(file.name)
+                    } else {
+                        file.name.contains(query, ignoreCase = !caseSensitive)
+                    }
+                }
             val config = _sortConfig.value
             val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
             val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)

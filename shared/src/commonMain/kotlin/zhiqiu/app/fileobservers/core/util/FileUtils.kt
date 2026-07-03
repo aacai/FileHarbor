@@ -5,6 +5,8 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 object FileUtils {
 
@@ -49,13 +51,31 @@ object FileUtils {
                 copyFile(child, dest)
             }
         } else {
+            copyFileContent(source, dest)
+        }
+        return dest
+    }
+
+    /**
+     * 优先使用 NIO [Files.copy]（Linux copy_file_range / macOS APFS clonefile 等零拷贝/CoW），
+     * 不可用时回退到 [FileChannel.transferTo]。
+     */
+    private fun copyFileContent(source: File, dest: File) {
+        dest.parentFile?.mkdirs()
+        runCatching {
+            Files.copy(
+                source.toPath(),
+                dest.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.COPY_ATTRIBUTES,
+            )
+        }.getOrElse {
             FileInputStream(source).use { fis ->
                 FileOutputStream(dest).use { fos ->
                     fis.channel.transferTo(0, source.length(), fos.channel)
                 }
             }
         }
-        return dest
     }
 
     fun moveFile(source: File, destDir: File): File {

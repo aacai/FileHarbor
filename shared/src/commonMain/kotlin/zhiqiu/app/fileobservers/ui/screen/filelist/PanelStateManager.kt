@@ -7,30 +7,36 @@ import java.io.File
 internal data class ParsedPanelState(
     val index: Int,
     val path: String,
+    val archivePath: String? = null,
+    val innerPath: String = "",
+    val originPath: String = "",
 )
 
 object PanelStateManager {
-    /** 持久化路径：压缩包/APK 预览时只记录其所在目录，不记录包内路径 */
     internal fun serializePanelState(index: Int, path: String, archivePreview: ArchivePreviewState?): String {
         if (path.isBlank() && archivePreview == null) return ""
-        val persistPath = when {
-            archivePreview != null -> archivePreview.originPath.ifBlank {
+        return if (archivePreview != null) {
+            val origin = archivePreview.originPath.ifBlank {
                 File(archivePreview.archivePath).parent ?: path
             }
-            else -> path
+            "$index|$origin|${archivePreview.archivePath}|${archivePreview.innerPath}|${archivePreview.originPath}"
+        } else {
+            if (path.isBlank()) return ""
+            "$index|$path||||"
         }
-        if (persistPath.isBlank()) return ""
-        return "$index|$persistPath"
     }
 
     internal fun parsePanelStateSegment(part: String): ParsedPanelState? {
         if (part.isBlank()) return null
-        val segments = part.split("|", limit = 2)
+        val segments = part.split("|", limit = 6)
         if (segments.size < 2) return null
         val index = segments[0].toIntOrNull() ?: return null
         val path = segments[1]
         if (path.isBlank()) return null
-        return ParsedPanelState(index, path)
+        val archivePath = segments.getOrNull(2)?.takeIf { it.isNotBlank() }
+        val innerPath = segments.getOrNull(3) ?: ""
+        val originPath = segments.getOrNull(4) ?: ""
+        return ParsedPanelState(index, path, archivePath, innerPath, originPath)
     }
 
     private val stateFile: File by lazy {

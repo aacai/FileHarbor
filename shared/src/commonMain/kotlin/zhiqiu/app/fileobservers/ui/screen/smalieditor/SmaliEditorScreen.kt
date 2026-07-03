@@ -114,10 +114,7 @@ fun SmaliEditorScreenContent(
     val settingsRepository = LocalSettingsRepository.current
 
     val navigateWithCurrentDecompileSettings = {
-        val type = when (decompileType) {
-            SettingsRepository.VALUE_DECOMPILE_VINEFLOWER -> DecompilerUtils.DecompilerType.VINEFLOWER
-            else -> DecompilerUtils.DecompilerType.JADX
-        }
+        val type = DecompilerUtils.DecompilerType.JADX
         val jadxMode = when (decompileJadxMode) {
             SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE -> DecompilerUtils.JadxMode.RESTRUCTURE
             SettingsRepository.VALUE_JADX_MODE_SIMPLE -> DecompilerUtils.JadxMode.SIMPLE

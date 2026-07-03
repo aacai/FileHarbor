@@ -93,8 +93,21 @@ object DexParser {
                 superClass = classDef.superclass,
                 interfaces = classDef.interfaces.toList(),
                 access = classDef.accessFlags,
-                fields = emptyList(),
-                methods = emptyList()
+                fields = classDef.fields.map { field ->
+                    DexFieldInfo(
+                        name = field.name,
+                        type = field.type,
+                        access = field.accessFlags
+                    )
+                },
+                methods = classDef.methods.map { method ->
+                    DexMethodInfo(
+                        name = method.name,
+                        returnType = method.returnType,
+                        parameterTypes = method.parameterTypes.map { it },
+                        access = method.accessFlags
+                    )
+                }
             )
         }
     }.getOrElse { emptyList() }

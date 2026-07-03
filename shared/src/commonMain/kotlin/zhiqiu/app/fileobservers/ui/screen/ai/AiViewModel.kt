@@ -136,12 +136,6 @@ data class AiChatState(
             providerId = "cloudflare", providerName = "Cloudflare",
             baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
             apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/nvidia/nemotron-3-120b-a12b", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
             modelName = "@cf/z-ai/glm-5.2", apiFormat = "OpenAI",
             supportsVision = true, category = "chat"
         ),
@@ -327,21 +321,6 @@ val FREE_MODEL_PRESETS = listOf(
         name = "LM Studio",
         baseUrl = "http://localhost:1234/v1",
         models = emptyList() // 从 API 动态获取
-    ),
-    FreeModelPreset(
-        name = "NVIDIA NIM",
-        baseUrl = "https://integrate.api.nvidia.com/v1",
-        models = listOf(
-            "deepseek-ai/deepseek-v4-flash",
-            "deepseek-ai/deepseek-v4-pro",
-            "z-ai/glm-5.1",
-            "minimaxai/minimax-m3",
-            "minimaxai/minimax-m2.7",
-            "moonshotai/kimi-k2.6",
-            "moonshotai/kimi-k2.5",
-            "nvidia/nemotron-3-super-120b-a12b",
-            "meta/llama-3.3-70b-instruct"
-        )
     ),
     FreeModelPreset(
         name = "DeepSeek",

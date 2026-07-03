@@ -22,3 +22,15 @@ captures
 node_modules/
 FileObserversAndroid/
 compose-webview-multiplatform-main/
+
+# Native libraries
+*.dylib
+libjzmq.dylib
+libsodium.dylib
+libzmq.dylib
+
+# Skills lock
+skills-lock.json
+
+# Build output
+desktopApp/bin/

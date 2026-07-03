@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
 
 @Composable
 fun AppDialog(
@@ -59,7 +62,7 @@ fun AppDialog(
     buttons: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AnimatedDialog(visible = true, onDismiss = onDismiss) {
+    AnimatedDialog(visible = true, onDismiss = onDismiss) { _ ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
@@ -130,9 +133,15 @@ fun DialogCheckboxRow(
     onCheckedChange: (Boolean) -> Unit,
     label: String
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label)
+        Text(label, modifier = Modifier.weight(1f))
     }
 }
 
@@ -185,17 +194,29 @@ fun DialogButtonRow(
 internal fun AnimatedDialog(
     visible: Boolean,
     onDismiss: () -> Unit,
-    content: @Composable () -> Unit
+    /** 长按唤出时忽略本次按下的抬起，避免松手即关闭或误触菜单项 */
+    guardInitialPointerUp: Boolean = false,
+    content: @Composable (interactionEnabled: Boolean) -> Unit
 ) {
     var isShowing by remember { mutableStateOf(false) }
     var animateVisible by remember { mutableStateOf(false) }
+    var interactionEnabled by remember { mutableStateOf(!guardInitialPointerUp) }
 
     LaunchedEffect(visible) {
         if (visible) {
             isShowing = true
             animateVisible = true
+            if (guardInitialPointerUp) {
+                interactionEnabled = false
+            }
         } else if (isShowing) {
             animateVisible = false
+        }
+    }
+
+    LaunchedEffect(visible, guardInitialPointerUp) {
+        if (visible && guardInitialPointerUp) {
+            interactionEnabled = false
         }
     }
 
@@ -203,16 +224,35 @@ internal fun AnimatedDialog(
         Box(modifier = Modifier.fillMaxSize()) {
             Popup(
                 alignment = Alignment.Center,
-                onDismissRequest = onDismiss,
-                properties = PopupProperties(focusable = true)
+                onDismissRequest = {
+                    if (interactionEnabled) onDismiss()
+                },
+                properties = PopupProperties(
+                    focusable = true,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = true
+                )
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (guardInitialPointerUp && !interactionEnabled) {
+                                Modifier.pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        waitForUpOrCancellation()
+                                    }
+                                    interactionEnabled = true
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
                         .background(Color.Black.copy(alpha = 0.32f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            enabled = interactionEnabled,
                             onClick = onDismiss
                         ),
                     contentAlignment = Alignment.Center
@@ -224,19 +264,29 @@ internal fun AnimatedDialog(
                             animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
                         ),
                         exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
-                        modifier = Modifier.fillMaxWidth(0.60f)
+                        modifier = Modifier
+                            .fillMaxWidth(0.60f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
                     ) {
-                        content()
+                        content(interactionEnabled)
                     }
                 }
             }
         }
 
-        LaunchedEffect(animateVisible) {
+        LaunchedEffect(animateVisible, guardInitialPointerUp, interactionEnabled) {
             if (!animateVisible) {
                 delay(200)
                 isShowing = false
                 onDismiss()
+            } else if (guardInitialPointerUp && !interactionEnabled) {
+                // 兜底：若未收到 pointer up（例如触摸板/模拟器），最多等待 500ms
+                delay(500)
+                interactionEnabled = true
             }
         }
     }

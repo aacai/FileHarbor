@@ -28,7 +28,6 @@ zstdJni = "1.5.7-11"
 zip4j = "2.11.6"
 dex2jar = "2.4.35"
 jadx = "1.5.5"
-vineflower = "1.10.0"
 baksmali = "2.5.2"
 smali = "2.5.2"
 apksig = "9.2.1"
@@ -80,7 +79,6 @@ zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
 dex2jar = { module = "de.femtopedia.dex2jar:dex2jar", version.ref = "dex2jar" }
 jadx-core = { module = "io.github.skylot:jadx-core", version.ref = "jadx" }
 jadx-dex-input = { module = "io.github.skylot:jadx-dex-input", version.ref = "jadx" }
-vineflower = { module = "org.vineflower:vineflower", version.ref = "vineflower" }
 baksmali = { module = "org.smali:baksmali", version.ref = "baksmali" }
 smali = { module = "org.smali:smali", version.ref = "smali" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }

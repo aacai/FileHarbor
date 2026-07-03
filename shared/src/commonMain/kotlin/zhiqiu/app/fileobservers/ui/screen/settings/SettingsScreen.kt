@@ -669,7 +669,6 @@ private fun BottomSheetOption(
 @Composable
 private fun decompileSummary(type: String, jadxMode: String): String {
     return when (type) {
-        SettingsRepository.VALUE_DECOMPILE_VINEFLOWER -> "Vineflower"
         else -> when (jadxMode) {
             SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE -> "JADX Restructure"
             SettingsRepository.VALUE_JADX_MODE_SIMPLE -> "JADX Simple"
@@ -713,11 +712,6 @@ private fun DecompileBottomSheet(
                 label = "JADX Fallback",
                 selected = currentType == SettingsRepository.VALUE_DECOMPILE_JADX && currentJadxMode == SettingsRepository.VALUE_JADX_MODE_FALLBACK,
                 onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_JADX, SettingsRepository.VALUE_JADX_MODE_FALLBACK) }
-            )
-            BottomSheetOption(
-                label = "Vineflower",
-                selected = currentType == SettingsRepository.VALUE_DECOMPILE_VINEFLOWER,
-                onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_VINEFLOWER, SettingsRepository.VALUE_JADX_MODE_AUTO) }
             )
         }
     }

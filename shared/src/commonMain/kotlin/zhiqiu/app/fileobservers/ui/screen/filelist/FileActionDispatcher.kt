@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.isAudioFile
 import zhiqiu.app.fileobservers.core.util.isEditableTextFile
 import zhiqiu.app.fileobservers.core.util.isImageFile
@@ -73,6 +74,8 @@ import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
 import zhiqiu.app.fileobservers.ui.component.ActionItem
 import zhiqiu.app.fileobservers.ui.component.ArchiveOptionsDialog
 import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
+import zhiqiu.app.fileobservers.ui.component.ArchiveSaveConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.ArchiveTaskDialog
 import zhiqiu.app.fileobservers.ui.component.BatchRenameDialog
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
@@ -93,7 +96,9 @@ class FileActionDispatcher(
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
 
-    fun isArchiveFile(path: String): Boolean = viewModel.isPreviewableArchive(path)
+    fun isArchiveFile(path: String): Boolean = FileTypeUtils.isArchiveFile(File(path))
+
+    fun isPreviewableArchive(path: String): Boolean = viewModel.isPreviewableArchive(path)
 
     // --- DEX file-level state ---
     var dexActionFile by mutableStateOf<File?>(null)
@@ -130,7 +135,8 @@ class FileActionDispatcher(
             preview != null && !file.isDirectory -> viewModel.openArchiveFile(panelIndex, file) { resolvedFile ->
                 openResolvedFile(resolvedFile, archiveEntry = file)
             }
-            preview == null && viewModel.isPreviewableArchive(file.path) -> viewModel.previewArchive(panelIndex, file.path)
+            preview == null && FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
+                viewModel.previewArchive(panelIndex, file.path)
             file.isDirectory -> viewModel.navigateTo(panelIndex, file.path)
             !file.isDirectory -> openResolvedFile(file)
         }
@@ -138,8 +144,10 @@ class FileActionDispatcher(
 
     private fun openResolvedFile(file: FileInfo, archiveEntry: FileInfo? = null) {
         when {
-            viewModel.isPreviewableArchive(file.path) -> viewModel.previewArchive(panelIndex, file.path)
-            file.mimeType == "application/vnd.android.package-archive" -> viewModel.loadApkInfo(panelIndex, file.path)
+            file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name) ->
+                viewModel.loadApkInfo(panelIndex, file.path)
+            FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
+                viewModel.previewArchive(panelIndex, file.path)
             isJksFile(file) -> onOpenJksFile(file)
             isPk8File(file) -> onOpenPk8File(file)
             isAudioFile(file.mimeType, file.name) -> viewModel.showAudioPreview(file)
@@ -213,6 +221,18 @@ class FileActionDispatcher(
     fun onRenameFile(path: String, newName: String) = viewModel.renameFile(panelIndex, path, newName)
     fun onCopyFile(path: String) = viewModel.copyFileToOtherPanel(panelIndex, path)
     fun onMoveFile(path: String) = viewModel.moveFileToOtherPanel(panelIndex, path)
+    fun onDropFiles(paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) =
+        viewModel.dropFilesOntoPanel(panelIndex, paths, isCopy, sourcePanelIndex)
+    fun onDropFilesToPath(
+        directoryPath: String,
+        paths: List<String>,
+        isCopy: Boolean,
+        sourcePanelIndex: Int?,
+    ) = viewModel.dropFilesToPath(panelIndex, directoryPath, paths, isCopy, sourcePanelIndex)
+    fun onExternalMoveCompleted(movedPaths: List<String>) =
+        viewModel.refreshPanelAfterExternalMove(panelIndex, movedPaths)
+    fun onDropFilesOntoArchive(archivePath: String, paths: List<String>, sourcePanelIndex: Int?) =
+        viewModel.dropFilesOntoArchive(panelIndex, archivePath, paths)
     fun onBatchDelete() = viewModel.requestBatchDelete(panelIndex)
     fun onBatchRename(template: String) = viewModel.batchRenameFiles(panelIndex, template)
     fun onBatchCopy() = viewModel.copySelectionToOtherPanel(panelIndex)
@@ -311,6 +331,7 @@ class FileActionDispatcher(
                 )
             } else {
                 val archiveFile = isArchiveFile(file.path)
+                val previewableArchive = isPreviewableArchive(file.path)
                 ActionGridDialog(
                     title = file.name,
                     actions = buildList {
@@ -318,11 +339,13 @@ class FileActionDispatcher(
                             compressFile = file
                             actionFile = null
                         })
-                        if (archiveFile) {
+                        if (previewableArchive) {
                             add(ActionItem(Icons.Default.Visibility, strPreview) {
                                 onPreviewArchive(file.path)
                                 actionFile = null
                             })
+                        }
+                        if (archiveFile) {
                             add(ActionItem(Icons.Default.Unarchive, strExtract) {
                                 extractFile = file
                                 actionFile = null
@@ -455,6 +478,45 @@ class FileActionDispatcher(
                     extractSelection = false
                 },
                 onDismiss = { extractSelection = false }
+            )
+        }
+    }
+
+    @Composable
+    fun ArchiveHostDialogs(panelState: PanelState) {
+        val archiveTaskState by viewModel.archiveTaskState.collectAsState()
+        val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
+        val archivePasswordRequest by viewModel.archivePasswordRequest.collectAsState()
+
+        archiveTaskState?.let { task ->
+            ArchiveTaskDialog(
+                title = task.title,
+                progress = task.progress,
+                onCancel = { viewModel.cancelArchiveTask() }
+            )
+        }
+
+        archivePasswordRequest?.let { request ->
+            ArchivePasswordDialog(
+                title = stringResource(Res.string.archive_preview),
+                onConfirm = { password ->
+                    viewModel.submitArchivePassword(password)
+                },
+                onDismiss = { viewModel.cancelArchivePasswordRequest() }
+            )
+        }
+
+        archiveExitRequest?.let { request ->
+            val panels by viewModel.panels.collectAsState()
+            val requestPanel = panels.getOrElse(request.panelIndex) { panelState }
+            val isApk = requestPanel.archivePreview?.archivePath?.lowercase()?.endsWith(".apk") == true
+            ArchiveSaveConfirmDialog(
+                isApk = isApk,
+                hasDeletedEntries = request.hasDeletedEntries,
+                modifiedFileNames = request.modifiedFileNames,
+                onSave = { createBackup -> viewModel.confirmArchiveExitSave(createBackup) },
+                onDiscard = { viewModel.confirmArchiveExitDiscard() },
+                onCancel = { viewModel.cancelArchiveExit() }
             )
         }
     }

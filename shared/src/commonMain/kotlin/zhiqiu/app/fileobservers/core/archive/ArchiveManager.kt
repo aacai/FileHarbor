@@ -9,12 +9,19 @@ import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
+import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -83,9 +90,6 @@ object ArchiveManager {
     const val DEFAULT_SPLIT_SIZE_BYTES = 100L * 1024L * 1024L
     private const val MIN_SPLIT_SIZE_BYTES = 64L * 1024L
 
-    private val ARCHIVE_EXTENSIONS = setOf("zip", "7z", "tar", "gz", "bz2", "xz", "zst", "rar")
-    private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z")
-
     private val MIME_TYPE_MAP = mapOf(
         "txt" to "text/plain",
         "html" to "text/html",
@@ -141,21 +145,93 @@ object ArchiveManager {
         return MIME_TYPE_MAP[ext] ?: "application/octet-stream"
     }
 
-    fun isArchiveFile(file: File): Boolean {
-        if (!file.isFile) return false
-        val name = file.name.lowercase()
-        return ARCHIVE_EXTENSIONS.any { ext -> name.endsWith(".$ext") }
+    fun isArchiveFile(file: File): Boolean = FileTypeUtils.isArchiveFile(file)
+
+    fun isPreviewableArchive(file: File): Boolean = FileTypeUtils.isPreviewableArchive(file)
+
+    /**
+     * 将分卷/分片路径解析为可打开的压缩包主文件。
+     * 例如 `.z01` → 同目录下的 `.zip`，`.7z.002` → `.7z.001`。
+     */
+    fun resolvePreviewArchiveFile(file: File): File {
+        if (!file.isFile) return file
+        val lower = file.name.lowercase()
+        val parent = file.parentFile ?: return file
+
+        if (lower.matches(Regex(""".*\.z\d{2,}$"""))) {
+            val mainZip = File(parent, "${file.nameWithoutExtension}.zip")
+            if (mainZip.isFile) return mainZip
+        }
+
+        if (FileTypeUtils.isSplitArchivePart(file.name)) {
+            val lastDot = lower.lastIndexOf('.')
+            if (lastDot > 0) {
+                val lastExt = lower.substring(lastDot + 1)
+                if (lastExt.matches(Regex("""\d{3}""")) && lastExt != "001") {
+                    val firstPart = File(parent, "${file.nameWithoutExtension}.001")
+                    if (firstPart.isFile) return firstPart
+                }
+            }
+        }
+
+        return file
     }
 
-    fun isPreviewableArchive(file: File): Boolean {
-        if (!file.isFile) return false
-        val name = file.name.lowercase()
-        return PREVIEWABLE_EXTENSIONS.any { ext -> name.endsWith(".$ext") }
+    private enum class ArchiveKind {
+        ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_BZ2, TAR_XZ, TAR_ZST
     }
 
-    fun isSplitZipPart(file: File): Boolean {
-        return file.isFile && Regex("""z\d{2,}""", RegexOption.IGNORE_CASE).matches(file.extension)
+    private fun detectArchiveKind(name: String): ArchiveKind {
+        val lower = name.lowercase()
+        val normalized = if (lower.matches(Regex(""".*\.\d{3}$"""))) {
+            lower.substringBeforeLast('.')
+        } else {
+            lower
+        }
+        return when {
+            normalized.endsWith(".7z") -> ArchiveKind.SEVEN_Z
+            normalized.endsWith(".tar.gz") || normalized.endsWith(".tgz") -> ArchiveKind.TAR_GZ
+            normalized.endsWith(".tar.bz2") || normalized.endsWith(".tbz2") -> ArchiveKind.TAR_BZ2
+            normalized.endsWith(".tar.xz") || normalized.endsWith(".txz") -> ArchiveKind.TAR_XZ
+            normalized.endsWith(".tar.zst") -> ArchiveKind.TAR_ZST
+            normalized.endsWith(".tar") -> ArchiveKind.TAR
+            else -> ArchiveKind.ZIP
+        }
     }
+
+    fun isPasswordRequiredError(error: Throwable): Boolean {
+        val msg = generateSequence(error) { it.cause }
+            .mapNotNull { it.message?.lowercase() }
+            .joinToString(" ")
+        if (msg.isBlank()) return false
+        return msg.contains("password") ||
+            msg.contains("encrypted") ||
+            msg.contains("wrong") ||
+            msg.contains("decrypt")
+    }
+
+    fun isZipWritableArchive(file: File): Boolean = FileTypeUtils.isZipWritableArchive(file)
+
+    /** 将文件/目录追加写入 zip 系压缩包（不删除源文件） */
+    fun addFilesToArchive(archiveFile: File, sources: List<File>) {
+        require(isZipWritableArchive(archiveFile)) { "不支持的压缩包格式：${archiveFile.name}" }
+        require(sources.isNotEmpty()) { "没有可添加的文件" }
+
+        openZipFile(archiveFile, password = null).use { zipFile ->
+            val params = ZipParameters().apply {
+                compressionMethod = CompressionMethod.DEFLATE
+            }
+            sources.forEach { source ->
+                if (source.isDirectory) {
+                    zipFile.addFolder(source, params)
+                } else {
+                    zipFile.addFile(source, params)
+                }
+            }
+        }
+    }
+
+    fun isSplitZipPart(file: File): Boolean = FileTypeUtils.isSplitArchivePart(file.name)
 
     fun isSplitZipSet(files: List<File>): Boolean {
         if (files.isEmpty()) return false
@@ -179,10 +255,12 @@ object ArchiveManager {
         innerPath: String = "",
         password: String? = null
     ): List<FileInfo> = withContext(Dispatchers.IO) {
-        val name = archiveFile.name.lowercase()
-        when {
-            name.endsWith(".7z") -> listSevenZEntries(archiveFile, innerPath, password)
-            else -> listZip4jEntries(archiveFile, innerPath, password)
+        val resolved = resolvePreviewArchiveFile(archiveFile)
+        when (detectArchiveKind(resolved.name)) {
+            ArchiveKind.SEVEN_Z -> listSevenZEntries(resolved, innerPath, password)
+            ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
+            ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> listTarEntries(resolved, innerPath)
+            ArchiveKind.ZIP -> listZip4jEntries(resolved, innerPath, password)
         }
     }
 
@@ -222,6 +300,62 @@ object ArchiveManager {
                 mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
             )
         }
+    }
+
+    private fun listTarEntries(archiveFile: File, innerPath: String): List<FileInfo> {
+        val normalizedInnerPath = innerPath.trim('/').let { if (it.isBlank()) "" else "$it/" }
+        val children = linkedMapOf<String, ArchiveEntryInfo>()
+
+        openTarInputStream(archiveFile).use { tarIn ->
+            var entry = tarIn.nextEntry
+            while (entry != null) {
+                val entryName = entry.name.trimStart('/')
+                if (entryName.startsWith(normalizedInnerPath) && entryName != normalizedInnerPath) {
+                    val remainder = entryName.removePrefix(normalizedInnerPath)
+                    val childName = remainder.substringBefore('/').ifBlank { null }
+                    if (childName != null) {
+                        val childPath = normalizedInnerPath + childName
+                        val isDirectory = remainder.contains('/') || entry.isDirectory
+                        children[childPath] = ArchiveEntryInfo(
+                            name = childName,
+                            path = childPath,
+                            size = if (isDirectory) 0L else entry.size,
+                            lastModified = entry.lastModifiedDate?.time ?: 0L,
+                            isDirectory = isDirectory
+                        )
+                    }
+                }
+                entry = tarIn.nextEntry
+            }
+        }
+
+        return children.values.map { entry ->
+            FileInfo(
+                name = entry.name,
+                path = entry.path,
+                size = entry.size,
+                lastModified = entry.lastModified,
+                isDirectory = entry.isDirectory,
+                mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
+            )
+        }
+    }
+
+    private fun openTarInputStream(archiveFile: File): TarArchiveInputStream {
+        val buffered = BufferedInputStream(FileInputStream(archiveFile))
+        val lower = archiveFile.name.lowercase()
+        val compressed = when {
+            lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ->
+                GzipCompressorInputStream(buffered)
+            lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") ->
+                BZip2CompressorInputStream(buffered)
+            lower.endsWith(".tar.xz") || lower.endsWith(".txz") ->
+                XZCompressorInputStream(buffered)
+            lower.endsWith(".tar.zst") ->
+                ZstdCompressorInputStream(buffered)
+            else -> buffered
+        }
+        return TarArchiveInputStream(compressed)
     }
 
     private fun listSevenZEntries(
@@ -434,10 +568,12 @@ object ArchiveManager {
         shouldCancel: () -> Boolean
     ) = withContext(Dispatchers.IO) {
         outputDirectory.mkdirs()
-        val name = archiveFile.name.lowercase()
-        when {
-            name.endsWith(".7z") -> extractSevenZ(archiveFile, outputDirectory, password, onProgress, shouldCancel)
-            else -> extractZip4j(archiveFile, outputDirectory, password, onProgress, shouldCancel)
+        val resolved = resolvePreviewArchiveFile(archiveFile)
+        when (detectArchiveKind(resolved.name)) {
+            ArchiveKind.SEVEN_Z -> extractSevenZ(resolved, outputDirectory, password, onProgress, shouldCancel)
+            ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
+            ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTar(resolved, outputDirectory, onProgress, shouldCancel)
+            ArchiveKind.ZIP -> extractZip4j(resolved, outputDirectory, password, onProgress, shouldCancel)
         }
     }
 
@@ -473,6 +609,31 @@ object ArchiveManager {
                     }
                     entry = szFile.nextEntry
                 }
+            }
+        }
+    }
+
+    private fun extractTar(
+        archiveFile: File, outputDirectory: File,
+        onProgress: (Int) -> Unit, shouldCancel: () -> Boolean
+    ) {
+        openTarInputStream(archiveFile).use { tarIn ->
+            var entry = tarIn.nextEntry
+            var index = 0
+            while (entry != null) {
+                check(!shouldCancel()) { "任务已取消" }
+                val outFile = File(outputDirectory, entry.name)
+                if (entry.isDirectory) {
+                    outFile.mkdirs()
+                } else {
+                    outFile.parentFile?.mkdirs()
+                    FileOutputStream(outFile).use { fos ->
+                        tarIn.copyTo(fos)
+                    }
+                }
+                index++
+                onProgress((index * 100).coerceAtMost(100))
+                entry = tarIn.nextEntry
             }
         }
     }
@@ -523,10 +684,12 @@ object ArchiveManager {
         password: String? = null
     ) {
         val normalizedEntry = entryPath.trim('/')
-        val name = archiveFile.name.lowercase()
-        when {
-            name.endsWith(".7z") -> extractSevenZSingleEntry(archiveFile, normalizedEntry, outputFile, password)
-            else -> extractZip4jSingleEntry(archiveFile, normalizedEntry, outputFile, password)
+        val resolved = resolvePreviewArchiveFile(archiveFile)
+        when (detectArchiveKind(resolved.name)) {
+            ArchiveKind.SEVEN_Z -> extractSevenZSingleEntry(resolved, normalizedEntry, outputFile, password)
+            ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
+            ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTarSingleEntry(resolved, normalizedEntry, outputFile)
+            ArchiveKind.ZIP -> extractZip4jSingleEntry(resolved, normalizedEntry, outputFile, password)
         }
     }
 
@@ -563,6 +726,25 @@ object ArchiveManager {
                 }
                 throw IOException("压缩包中未找到: $normalizedEntry")
             }
+        }
+    }
+
+    private fun extractTarSingleEntry(
+        archiveFile: File, normalizedEntry: String, outputFile: File
+    ) {
+        openTarInputStream(archiveFile).use { tarIn ->
+            var entry = tarIn.nextEntry
+            while (entry != null) {
+                if (entry.name.trim('/') == normalizedEntry && !entry.isDirectory) {
+                    outputFile.parentFile?.mkdirs()
+                    FileOutputStream(outputFile).use { fos ->
+                        tarIn.copyTo(fos)
+                    }
+                    return
+                }
+                entry = tarIn.nextEntry
+            }
+            throw IOException("压缩包中未找到: $normalizedEntry")
         }
     }
 

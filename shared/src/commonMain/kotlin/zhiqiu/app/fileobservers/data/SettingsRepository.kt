@@ -28,7 +28,6 @@ class SettingsRepository {
         const val VALUE_TRUE = "true"
         const val VALUE_FALSE = "false"
         const val VALUE_DECOMPILE_JADX = "jadx"
-        const val VALUE_DECOMPILE_VINEFLOWER = "vineflower"
         const val VALUE_JADX_MODE_AUTO = "auto"
         const val VALUE_JADX_MODE_RESTRUCTURE = "restructure"
         const val VALUE_JADX_MODE_SIMPLE = "simple"

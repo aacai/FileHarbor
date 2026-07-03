@@ -1,0 +1,210 @@
+package zhiqiu.app.fileobservers.ui.screen.filelist.dnd
+
+import androidx.compose.foundation.draganddrop.dragAndDropSource
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.DragAndDropTransferAction
+import androidx.compose.ui.draganddrop.DragAndDropTransferData
+import androidx.compose.ui.draganddrop.DragAndDropTransferable
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.draganddrop.dragData
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
+import java.io.File
+import java.net.URI
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+actual fun Modifier.fileItemDragSource(
+    enabled: Boolean,
+    dragPaths: List<String>,
+    sourcePanelIndex: Int,
+    onExternalMoveCompleted: (List<String>) -> Unit,
+): Modifier {
+    if (!enabled || dragPaths.isEmpty()) return this
+
+    val files = remember(dragPaths) {
+        dragPaths.mapNotNull { path ->
+            File(path).takeIf { it.exists() }
+        }
+    }
+    if (files.isEmpty()) return this
+
+    return dragAndDropSource { offset ->
+        FileDragSession.start(sourcePanelIndex, dragPaths)
+        DragAndDropTransferData(
+            transferable = DragAndDropTransferable(FileListTransferable(files)),
+            supportedActions = listOf(
+                DragAndDropTransferAction.Copy,
+                DragAndDropTransferAction.Move,
+            ),
+            dragDecorationOffset = offset,
+            onTransferCompleted = { action ->
+                if (action == DragAndDropTransferAction.Move) {
+                    onExternalMoveCompleted(dragPaths)
+                }
+                FileDragSession.clear()
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+actual fun Modifier.filePanelDropTarget(
+    enabled: Boolean,
+    panelIndex: Int,
+    onDrop: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return this
+
+    val target = remember(panelIndex, onDrop, onDragHighlightChange) {
+        object : DragAndDropTarget {
+            override fun onStarted(event: DragAndDropEvent) {
+                onDragHighlightChange(true)
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                onDragHighlightChange(false)
+                FileDragSession.clear()
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                onDragHighlightChange(false)
+            }
+
+            override fun onEntered(event: DragAndDropEvent) {
+                onDragHighlightChange(true)
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                onDragHighlightChange(false)
+                if (FileDragSession.dropHandled) return false
+
+                val paths = FileDragSession.paths.takeIf { it.isNotEmpty() }
+                    ?: event.readDroppedFilePaths()
+                if (paths.isEmpty()) return false
+
+                val isCopy = event.action != DragAndDropTransferAction.Move
+                val sourcePanel = FileDragSession.sourcePanelIndex?.takeIf { it != panelIndex }
+                onDrop(paths, isCopy, sourcePanel)
+                FileDragSession.clear()
+                return true
+            }
+        }
+    }
+
+    return dragAndDropTarget(
+        shouldStartDragAndDrop = { event ->
+            event.readDroppedFilePaths().isNotEmpty()
+        },
+        target = target,
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+actual fun Modifier.fileArchiveDropTarget(
+    enabled: Boolean,
+    archivePath: String,
+    panelIndex: Int,
+    onDrop: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return this
+
+    val target = remember(archivePath, panelIndex, onDrop, onDragHighlightChange) {
+        object : DragAndDropTarget {
+            override fun onStarted(event: DragAndDropEvent) {
+                onDragHighlightChange(true)
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                onDragHighlightChange(false)
+                if (!FileDragSession.dropHandled) {
+                    FileDragSession.clear()
+                }
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                onDragHighlightChange(false)
+            }
+
+            override fun onEntered(event: DragAndDropEvent) {
+                onDragHighlightChange(true)
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                onDragHighlightChange(false)
+                val paths = FileDragSession.paths.takeIf { it.isNotEmpty() }
+                    ?: event.readDroppedFilePaths()
+                if (paths.isEmpty()) return false
+
+                FileDragSession.markDropHandled()
+                val sourcePanel = FileDragSession.sourcePanelIndex?.takeIf { it != panelIndex }
+                onDrop(paths, sourcePanel)
+                FileDragSession.clear()
+                return true
+            }
+        }
+    }
+
+    return dragAndDropTarget(
+        shouldStartDragAndDrop = { event ->
+            event.readDroppedFilePaths().isNotEmpty()
+        },
+        target = target,
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+private fun DragAndDropEvent.readDroppedFilePaths(): List<String> {
+    val fromDragData = (dragData() as? androidx.compose.ui.draganddrop.DragData.FilesList)
+        ?.readFiles()
+        ?.mapNotNull(::uriStringToPath)
+        .orEmpty()
+    if (fromDragData.isNotEmpty()) return fromDragData
+
+    return runCatching {
+        val transferable = awtTransferable
+        if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+            return emptyList()
+        }
+        @Suppress("UNCHECKED_CAST")
+        val files = transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<File>
+        files.map { it.absolutePath }
+    }.getOrDefault(emptyList())
+}
+
+private fun uriStringToPath(uriString: String): String? {
+    return runCatching {
+        when {
+            uriString.startsWith("file:") -> File(URI(uriString)).absolutePath
+            else -> File(uriString).takeIf { it.exists() }?.absolutePath ?: uriString
+        }
+    }.getOrNull()
+}
+
+private class FileListTransferable(
+    private val files: List<File>,
+) : Transferable {
+    override fun getTransferDataFlavors(): Array<DataFlavor> =
+        arrayOf(DataFlavor.javaFileListFlavor)
+
+    override fun isDataFlavorSupported(flavor: DataFlavor): Boolean =
+        flavor == DataFlavor.javaFileListFlavor
+
+    override fun getTransferData(flavor: DataFlavor): Any {
+        if (!isDataFlavorSupported(flavor)) {
+            throw UnsupportedFlavorException(flavor)
+        }
+        return files
+    }
+}

@@ -40,6 +40,8 @@ import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
@@ -181,6 +183,17 @@ internal fun FinderScreenContent(
         } else null
     }
     val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
+    val dragDropEnabled = panelState.archivePreview == null &&
+        !FtpPathUtils.isFtpPath(currentPath)
+
+    val refreshColumnPath: (String) -> Unit = { path ->
+        loadColumnState(path, showHiddenFiles == SettingsRepository.VALUE_TRUE, columnStates, scope)
+    }
+    val onDropFilesToPath: (String, List<String>, Boolean, Int?) -> Unit = { dirPath, paths, isCopy, sourcePanel ->
+        dispatcher.onDropFilesToPath(dirPath, paths, isCopy, sourcePanel)
+        refreshColumnPath(dirPath)
+        paths.mapNotNull { File(it).parent }.distinct().forEach(refreshColumnPath)
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     // 焦点根：完全照搬原双面板模式，focusable 容器不被 Surface 包裹
@@ -209,7 +222,7 @@ internal fun FinderScreenContent(
                         finderViewModel.recordNavigation(currentPath)
                         val wasArchive = fileManagerViewModel.panels.value[PANEL_INDEX].archivePreview
                         dispatcher.onFileClick(file)
-                        if (file.isDirectory && wasArchive == null && !fileManagerViewModel.isPreviewableArchive(file.path)) {
+                        if (file.isDirectory && wasArchive == null && !FileTypeUtils.opensArchiveDirectoryOnClick(file.path)) {
                             columnPaths = listOf(file.path)
                         }
                     },
@@ -263,7 +276,12 @@ internal fun FinderScreenContent(
                             }
                         },
                         onBreadcrumbClick = { segmentPath ->
-                            if (segmentPath != currentPath) {
+                            val preview = panelState.archivePreview
+                            if (preview != null && segmentPath.startsWith(preview.archivePath)) {
+                                val inner = segmentPath.removePrefix(preview.archivePath).trimStart('/')
+                                selectedPath = null
+                                fileManagerViewModel.openArchiveDirectory(PANEL_INDEX, inner)
+                            } else if (segmentPath != currentPath) {
                                 finderViewModel.recordNavigation(currentPath)
                                 selectedPath = null
                                 columnPaths = listOf(segmentPath)
@@ -309,7 +327,7 @@ internal fun FinderScreenContent(
                                         val wasArchive = fileManagerViewModel.panels.value[PANEL_INDEX].archivePreview
                                         dispatcher.onFileClick(file)
                                         // 文件夹导航后更新分栏列
-                                        if (file.isDirectory && wasArchive == null && !fileManagerViewModel.isPreviewableArchive(file.path)) {
+                                        if (file.isDirectory && wasArchive == null && !FileTypeUtils.opensArchiveDirectoryOnClick(file.path)) {
                                             columnPaths = listOf(file.path)
                                         }
                                     },
@@ -327,7 +345,14 @@ internal fun FinderScreenContent(
                                     onSelectionChange = { selectedPath = it },
                                     onFileSwipeSelect = { path ->
                                         dispatcher.onSwipeSelect(path)
-                                    }
+                                    },
+                                    dragDropEnabled = dragDropEnabled,
+                                    panelIndex = PANEL_INDEX,
+                                    selectedFilesForDrag = panelState.selectedFiles,
+                                    onDropFiles = dispatcher::onDropFiles,
+                                    onDropFilesToPath = onDropFilesToPath,
+                                    onDropFilesOntoArchive = dispatcher::onDropFilesOntoArchive,
+                                    onExternalMoveCompleted = dispatcher::onExternalMoveCompleted,
                                 )
                             }
                             FinderViewModel.ViewMode.COLUMN -> {
@@ -355,7 +380,13 @@ internal fun FinderScreenContent(
                                     isMultiSelectMode = isSelectionMode,
                                     onFileSwipeSelect = { path ->
                                         dispatcher.onSwipeSelect(path)
-                                    }
+                                    },
+                                    dragDropEnabled = dragDropEnabled,
+                                    panelIndex = PANEL_INDEX,
+                                    selectedFilesForDrag = panelState.selectedFiles,
+                                    onDropFilesToPath = onDropFilesToPath,
+                                    onDropFilesOntoArchive = dispatcher::onDropFilesOntoArchive,
+                                    onExternalMoveCompleted = dispatcher::onExternalMoveCompleted,
                                 )
                             }
                         }
@@ -390,9 +421,10 @@ internal fun FinderScreenContent(
         )
     }
 
-    // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8）
+    // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8、压缩包任务）
     val keyRepo = zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository.current
     dispatcher.FileActionDialog(panelState = panelState)
+    dispatcher.ArchiveHostDialogs(panelState = panelState)
     dispatcher.DexActionDialog()
     dispatcher.RegularFileActionDialog()
     dispatcher.JksPk8Dialogs { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }

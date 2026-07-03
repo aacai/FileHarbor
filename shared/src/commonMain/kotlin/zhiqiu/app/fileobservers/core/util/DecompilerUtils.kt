@@ -11,11 +11,6 @@ import jadx.api.plugins.JadxPlugin
 import jadx.api.plugins.loader.JadxPluginLoader
 import jadx.core.plugins.files.IJadxFilesGetter
 import jadx.plugins.input.dex.DexInputPlugin
-import org.jetbrains.java.decompiler.main.DecompilerContext
-import org.jetbrains.java.decompiler.main.Fernflower
-import org.jetbrains.java.decompiler.main.decompiler.DirectoryResultSaver
-import org.jetbrains.java.decompiler.main.extern.IFernflowerLogger
-import org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
@@ -32,8 +27,7 @@ object DecompilerUtils {
     }
 
     enum class DecompilerType(val label: String) {
-        JADX("JADX"),
-        VINEFLOWER("Vineflower")
+        JADX("JADX")
     }
 
     fun decompileWithJadx(dexFile: File, className: String, mode: JadxMode): String {
@@ -100,59 +94,6 @@ object DecompilerUtils {
         }
     }
 
-    fun decompileWithVineflower(dexFile: File, className: String): String {
-        require(dexFile.exists()) { "Dex file not found: ${dexFile.absolutePath}" }
-
-        val targetName = normalizeClassName(className)
-        val tempDir = createTempDir("vf_tmp", dexFile.parentFile)
-        val singleClassDex = tempDir.resolve("single-class.dex")
-        val classDir = tempDir.resolve("classes")
-        val outputDir = tempDir.resolve("java")
-
-        return try {
-            DexParser.extractClassDex(dexFile, className, singleClassDex)
-            DexParser.convertDexToClassDir(singleClassDex, classDir)
-
-            val classFiles = classDir.walkTopDown().filter { it.isFile && it.extension == "class" }.toList()
-            require(classFiles.isNotEmpty()) {
-                "dex2jar produced no class files in ${classDir.absolutePath}"
-            }
-
-            decompileWithFernflower(classDir, outputDir)
-            readVineflowerOutput(outputDir, targetName)
-        } finally {
-            tempDir.deleteRecursively()
-        }
-    }
-
-    private fun decompileWithFernflower(classDir: File, outputDir: File) {
-        val saver = DirectoryResultSaver(outputDir)
-        val logger = object : IFernflowerLogger() {
-            override fun writeMessage(message: String, severity: Severity) {}
-            override fun writeMessage(message: String, severity: Severity, t: Throwable) {}
-        }
-
-        val properties = mapOf(
-            IFernflowerPreferences.THREADS to "1",
-            IFernflowerPreferences.INCLUDE_JAVA_RUNTIME to "0",
-            IFernflowerPreferences.INCLUDE_ENTIRE_CLASSPATH to "0",
-            IFernflowerPreferences.BYTECODE_SOURCE_MAPPING to "0",
-            IFernflowerPreferences.DECOMPILE_INNER to "1",
-            IFernflowerPreferences.DECOMPILE_GENERIC_SIGNATURES to "1",
-            IFernflowerPreferences.REMOVE_SYNTHETIC to "1",
-            IFernflowerPreferences.LOG_LEVEL to "warn",
-        )
-
-        val fernflower = Fernflower(saver, properties, logger)
-        fernflower.addSource(classDir)
-
-        try {
-            fernflower.decompileContext()
-        } finally {
-            DecompilerContext.setCurrentContext(null)
-        }
-    }
-
     private fun findTargetClass(jadx: JadxDecompiler, targetName: String): JavaClass? {
         return jadx.searchJavaClassByOrigFullName(targetName)
             ?: jadx.searchJavaClassByAliasFullName(targetName)
@@ -166,18 +107,6 @@ object DecompilerUtils {
     ) : JadxPluginLoader {
         override fun load(): List<JadxPlugin> = listOf(plugin)
         override fun close() = Unit
-    }
-
-    private fun readVineflowerOutput(outputDir: File, className: String): String {
-        val classPath = className.replace('.', File.separatorChar) + ".java"
-        val outputFile = File(outputDir, classPath)
-        if (outputFile.exists()) return outputFile.readText()
-
-        val simpleName = className.substringAfterLast('.')
-        val fallback = outputDir.walkTopDown()
-            .firstOrNull { it.isFile && it.name == "$simpleName.java" }
-        return fallback?.readText()
-            ?: throw IllegalStateException("Vineflower output not found for: $className")
     }
 
     private fun normalizeClassName(className: String): String {
