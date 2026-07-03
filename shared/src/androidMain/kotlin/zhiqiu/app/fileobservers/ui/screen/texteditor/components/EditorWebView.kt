@@ -16,7 +16,6 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import java.net.URLDecoder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,9 +35,17 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorJsBridge
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
+
+private val bridgeJson = Json { ignoreUnknownKeys = true }
 
 private const val MENU_ID_TRANSLATE = 0xF001
 
@@ -61,6 +68,27 @@ actual fun EditorWebView(
     val settingsRepository = LocalSettingsRepository.current
 
     val isReadOnlyRef = remember { mutableStateOf(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val kmpJsBridge = remember(viewModel) { KmpJsBridge(viewModel.bridge) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    LaunchedEffect(webViewRef) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        viewModel.jsExecutor = { js ->
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                wv.evaluateJavascript(js, null)
+            } else {
+                mainHandler.post { wv.evaluateJavascript(js, null) }
+            }
+        }
+        viewModel.jsEvaluator = { js, callback ->
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                wv.evaluateJavascript(js) { result -> callback(result) }
+            } else {
+                mainHandler.post { wv.evaluateJavascript(js) { result -> callback(result) } }
+            }
+        }
+    }
 
     LaunchedEffect(state.isContentPushed) {
         if (state.isContentPushed) {
@@ -268,11 +296,14 @@ actual fun EditorWebView(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             viewModel.onWebViewReady()
+                            view?.evaluateJavascript("refreshEditorLayout()", null)
+                            view?.postDelayed({ view.evaluateJavascript("refreshEditorLayout()", null) }, 300)
                         }
                     }
                     webChromeClient = WebChromeClient()
-                    addJavascriptInterface(AndroidEditorBridge(viewModel, context), "NativeBridge")
+                    addJavascriptInterface(kmpJsBridge, "kmpJsBridge")
                     loadUrl("file:///android_asset/editor/index.html")
+                    webViewRef = this
                 }
             },
             update = { wv ->
@@ -280,12 +311,6 @@ actual fun EditorWebView(
                 wv.isFocusableInTouchMode = !state.isReadOnly
                 if (state.isReadOnly && wv.hasFocus()) {
                     wv.clearFocus()
-                }
-                viewModel.jsExecutor = { js ->
-                    wv.evaluateJavascript(js, null)
-                }
-                viewModel.jsEvaluator = { js, callback ->
-                    wv.evaluateJavascript(js) { result -> callback(result) }
                 }
                 if (state.isEditorReady && !state.isLoading && !state.isContentPushed && (state.filePath.isNotBlank() || state.fileName.isNotBlank())) {
                     viewModel.pushContentToWebView()
@@ -379,65 +404,46 @@ actual fun EditorWebView(
     }
 }
 
-private class AndroidEditorBridge(
-    private val viewModel: TextEditorViewModel,
-    private val context: Context
+private class KmpJsBridge(
+    private val bridge: EditorJsBridge
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
-    fun onEditorReady() {
-        handler.post { viewModel.bridge.onEditorReady() }
-    }
-
-    @JavascriptInterface
-    fun onContentChanged() {
-        handler.post { viewModel.bridge.onContentChanged() }
-    }
-
-    @JavascriptInterface
-    fun onContentReverted() {
-        handler.post { viewModel.bridge.onContentReverted() }
-    }
-
-    @JavascriptInterface
-    fun onHistoryChanged(canUndo: Boolean, canRedo: Boolean) {
-        handler.post { viewModel.bridge.onHistoryChanged(canUndo, canRedo) }
-    }
-
-    @JavascriptInterface
-    fun onSaveRequest() {
-        handler.post { viewModel.bridge.onSaveRequest() }
-    }
-
-    @JavascriptInterface
-    fun onCursorInfo(line: Int, column: Int, lineCount: Int, charCount: Int, languageName: String) {
-        handler.post { viewModel.bridge.onCursorInfo(line, column, lineCount, charCount, languageName) }
-    }
-
-    @JavascriptInterface
-    fun onSelectionChanged(hasSelection: Boolean, selectedText: String, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) {
-        handler.post { viewModel.bridge.onSelectionChanged(hasSelection, selectedText, startLine, startColumn, endLine, endColumn) }
-    }
-
-    @JavascriptInterface
-    fun onSearchResult(count: Int, currentIndex: Int) {
-        handler.post { viewModel.bridge.onSearchResult(count, currentIndex) }
-    }
-
-    @JavascriptInterface
-    fun onTranslateRequest(selectedText: String) {
-        val decoded = runCatching { URLDecoder.decode(selectedText, "UTF-8") }.getOrDefault(selectedText)
-        handler.post { viewModel.bridge.onTranslateRequest(decoded) }
-    }
-
-    @JavascriptInterface
-    fun onCopyRequest(selectedText: String) {
-        val decoded = runCatching { URLDecoder.decode(selectedText, "UTF-8") }.getOrDefault(selectedText)
+    fun callNative(methodName: String, params: String) {
+        val p = params.takeIf { it.isNotBlank() }?.let {
+            runCatching { bridgeJson.parseToJsonElement(it).jsonObject }.getOrNull()
+        }
         handler.post {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("text", decoded))
-            viewModel.bridge.onCopyRequest(decoded)
+            when (methodName) {
+                "onEditorReady" -> bridge.onEditorReady()
+                "onContentChanged" -> bridge.onContentChanged()
+                "onContentReverted" -> bridge.onContentReverted()
+                "onHistoryChanged" -> bridge.onHistoryChanged(
+                    p?.get("canUndo")?.jsonPrimitive?.boolean ?: false,
+                    p?.get("canRedo")?.jsonPrimitive?.boolean ?: false
+                )
+                "onSaveRequest" -> bridge.onSaveRequest()
+                "onCursorInfo" -> bridge.onCursorInfo(
+                    p?.get("line")?.jsonPrimitive?.int ?: 0,
+                    p?.get("column")?.jsonPrimitive?.int ?: 0,
+                    p?.get("lineCount")?.jsonPrimitive?.int ?: 0,
+                    p?.get("charCount")?.jsonPrimitive?.int ?: 0,
+                    p?.get("languageName")?.jsonPrimitive?.content ?: ""
+                )
+                "onSearchResult" -> bridge.onSearchResult(
+                    p?.get("count")?.jsonPrimitive?.int ?: 0,
+                    p?.get("currentIndex")?.jsonPrimitive?.int ?: 0
+                )
+                "onTranslateRequest" -> {
+                    val text = p?.get("selectedText")?.jsonPrimitive?.content ?: ""
+                    bridge.onTranslateRequest(text)
+                }
+                "onCopyRequest" -> {
+                    val text = p?.get("selectedText")?.jsonPrimitive?.content ?: ""
+                    bridge.onCopyRequest(text)
+                }
+            }
         }
     }
 }
