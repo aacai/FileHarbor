@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cloud
@@ -37,17 +37,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
+import zhiqiu.app.fileobservers.ui.navigation.LocalThemeAnimationState
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppDrawer(
     settingsRepository: SettingsRepository,
-    onToggleDarkMode: () -> Unit,
     onWorkDirClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onTranslateClick: () -> Unit,
@@ -59,8 +65,15 @@ fun AppDrawer(
     onFtpMountRemove: (FtpMountEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val animationState = LocalThemeAnimationState.current
     val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
-    val isDark = darkMode == SettingsRepository.VALUE_DARK
+    val isSystemDark = isSystemInDarkTheme()
+    val isDark = when (darkMode) {
+        SettingsRepository.VALUE_DARK -> true
+        SettingsRepository.VALUE_LIGHT -> false
+        else -> isSystemDark
+    }
+    var themeButtonCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val strFileManager = stringResource(Res.string.file_manager)
     val strSettings = stringResource(Res.string.settings)
 
@@ -76,7 +89,14 @@ fun AppDrawer(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onToggleDarkMode) {
+            IconButton(
+                onClick = {
+                    val center = themeButtonCoordinates?.boundsInWindow()?.center
+                        ?: return@IconButton
+                    animationState.startAnimation(center, isDark)
+                },
+                modifier = Modifier.onGloballyPositioned { themeButtonCoordinates = it }
+            ) {
                 Icon(
                     imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
                     contentDescription = if (isDark) stringResource(Res.string.light_mode) else stringResource(Res.string.dark_mode),
@@ -126,7 +146,6 @@ fun AppDrawer(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        // FTP Mounts Section
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
         Row(
