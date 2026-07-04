@@ -162,18 +162,7 @@ class FileListScreen : Screen {
             } else {
                 FileListScreenContent(
                     settingsRepository = settingsRepository,
-                    onNavigateToSettings = commonNav.onNavigateToSettings,
-                    onNavigateToTranslate = commonNav.onNavigateToTranslate,
-                    onNavigateToFtpServer = commonNav.onNavigateToFtpServer,
-                    onNavigateToQrScanner = commonNav.onNavigateToQrScanner,
-                    onNavigateToAiChat = commonNav.onNavigateToAiChat,
-                    onOpenTextFile = commonNav.onOpenTextFile,
-                    onOpenImageFile = commonNav.onOpenImageFile,
-                    onOpenDexViewer = commonNav.onOpenDexViewer,
-                    onOpenSoFile = commonNav.onOpenSoFile,
-                    onOpenArscFile = commonNav.onOpenArscFile,
-                    onControlFlowObfuscate = commonNav.onControlFlowObfuscate,
-                    onOpenVideoFile = commonNav.onOpenVideoFile,
+                    navCallbacks = commonNav,
                     ftpMountRepository = ftpMountRepository,
                     toastState = toastState
                 )
@@ -188,18 +177,7 @@ class FileListScreen : Screen {
 @Composable
 fun FileListScreenContent(
     settingsRepository: SettingsRepository,
-    onNavigateToSettings: () -> Unit = {},
-    onNavigateToTranslate: () -> Unit = {},
-    onNavigateToFtpServer: () -> Unit = {},
-    onNavigateToQrScanner: () -> Unit = {},
-    onNavigateToAiChat: () -> Unit = {},
-    onOpenTextFile: (String) -> Unit = {},
-    onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit = { _, _ -> },
-    onOpenDexViewer: (List<String>, zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext?) -> Unit = { _, _ -> },
-    onOpenSoFile: (String) -> Unit = {},
-    onOpenArscFile: (String) -> Unit = {},
-    onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit = { _, _ -> },
-    onOpenVideoFile: (String) -> Unit = {},
+    navCallbacks: FileListNavCallbacks,
     ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
     viewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) },
     toastState: CustomToastState = rememberCustomToastState()
@@ -214,7 +192,6 @@ fun FileListScreenContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
-    val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val batchDeleteRequest by viewModel.batchDeleteRequest.collectAsState()
@@ -243,21 +220,21 @@ fun FileListScreenContent(
     }
 
     // Create dispatchers for all panels
-    val navigator = remember(onOpenTextFile, onOpenImageFile, onOpenDexViewer, onOpenSoFile, onOpenArscFile, onControlFlowObfuscate, onOpenVideoFile) {
+    val navigator = remember(navCallbacks) {
         object : FileNavigator {
-            override fun openTextFile(path: String) = onOpenTextFile(path)
-            override fun openImageFile(directoryPath: String, initialIndex: Int) = onOpenImageFile(directoryPath, initialIndex)
+            override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
+            override fun openImageFile(directoryPath: String, initialIndex: Int) = navCallbacks.onOpenImageFile(directoryPath, initialIndex)
             override fun openDexViewer(
                 dexFiles: List<String>,
                 archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext?
-            ) = onOpenDexViewer(dexFiles, archiveContext)
-            override fun openSoFile(path: String) = onOpenSoFile(path)
-            override fun openArscFile(path: String) = onOpenArscFile(path)
-            override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = onControlFlowObfuscate(dexFiles, apkPath)
+            ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
+            override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
+            override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+            override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
                 viewModel.showDexMergeDialog(directory)
             }
-            override fun openVideoFile(path: String) = onOpenVideoFile(path)
+            override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
         }
     }
     val dispatchers = remember(panels.size, navigator) {
@@ -267,7 +244,7 @@ fun FileListScreenContent(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.openTextFileEvent.collect { filePath -> onOpenTextFile(filePath) }
+        viewModel.openTextFileEvent.collect { filePath -> navCallbacks.onOpenTextFile(filePath) }
     }
 
     LaunchedEffect(showHiddenFiles) {
@@ -411,7 +388,9 @@ fun FileListScreenContent(
                 PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
                     AppLogger.logger.i(tag = "FileListScreen") { "Restore panel ${parsed.index}: path=${parsed.path}, archive=${parsed.archivePath}" }
                     restoredPanels.add(parsed.index)
-                    if (parsed.archivePath != null) {
+                    // 若刚从压缩包内打开文件返回，则恢复压缩包浏览状态；否则只进入压缩包所在目录
+                    if (FileManagerViewModel.isReturningFromArchiveFile && parsed.archivePath != null) {
+                        FileManagerViewModel.isReturningFromArchiveFile = false
                         viewModel.previewArchive(parsed.index, parsed.archivePath, parsed.innerPath, parsed.originPath)
                     } else {
                         viewModel.navigateTo(parsed.index, parsed.path)
@@ -526,7 +505,7 @@ fun FileListScreenContent(
                 viewModel.clearApkFeatures()
                 val apkPath = apkInfo?.filePath
                 if (apkPath != null) {
-                    onControlFlowObfuscate(emptyList(), apkPath)
+                    navCallbacks.onControlFlowObfuscate(emptyList(), apkPath)
                 }
             },
             onSignApk = {
@@ -667,13 +646,6 @@ fun FileListScreenContent(
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f).widthIn(500.dp)) {
                 AppDrawer(
                     settingsRepository = settingsRepository,
-                    onToggleDarkMode = {
-                        val newMode = when (darkMode) {
-                            SettingsRepository.VALUE_DARK -> SettingsRepository.VALUE_LIGHT
-                            else -> SettingsRepository.VALUE_DARK
-                        }
-                        scope.launch { settingsRepository.setDarkMode(newMode) }
-                    },
                     onWorkDirClick = {
                         scope.launch { drawerState.close() }
                         if (workDir.isNotBlank()) {
@@ -682,19 +654,19 @@ fun FileListScreenContent(
                     },
                     onSettingsClick = {
                         scope.launch { drawerState.close() }
-                        onNavigateToSettings()
+                        navCallbacks.onNavigateToSettings()
                     },
                     onTranslateClick = {
                         scope.launch { drawerState.close() }
-                        onNavigateToTranslate()
+                        navCallbacks.onNavigateToTranslate()
                     },
                     onFtpServerClick = {
                         scope.launch { drawerState.close() }
-                        onNavigateToFtpServer()
+                        navCallbacks.onNavigateToFtpServer()
                     },
                     onAiChatClick = {
                         scope.launch { drawerState.close() }
-                        onNavigateToAiChat()
+                        navCallbacks.onNavigateToAiChat()
                     },
                     ftpMounts = ftpMounts,
                     onAddFtpClick = {
@@ -736,7 +708,7 @@ fun FileListScreenContent(
                     onSearchClick = { showFileSearchDialog = true },
                     onSort = { viewModel.updateSortConfig(it) },
                     sortConfig = sortConfig,
-                    onScanQrClick = onNavigateToQrScanner
+                    onScanQrClick = navCallbacks.onNavigateToQrScanner
                 )
             },
             bottomBar = {

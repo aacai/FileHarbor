@@ -80,6 +80,9 @@ class FileManagerViewModel(
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
         private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
+
+        // 标记是否刚从压缩包内打开文件并返回，用于恢复压缩包浏览状态
+        var isReturningFromArchiveFile: Boolean = false
     }
 
     fun isFtpPath(path: String): Boolean = path.startsWith("ftp://") || path.startsWith("sftp://")

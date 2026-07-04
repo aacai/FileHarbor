@@ -375,6 +375,8 @@
 
     <!-- File open actions -->
     <string name="open_as_text">以文本打开</string>
+    <string name="open_as_hex">以 16 进制打开</string>
+    <string name="open_as_audio">以音频方式打开</string>
 
     <!-- KCEF 初始化 -->
     <string name="kcef_init_error_title">WebView 初始化失败</string>

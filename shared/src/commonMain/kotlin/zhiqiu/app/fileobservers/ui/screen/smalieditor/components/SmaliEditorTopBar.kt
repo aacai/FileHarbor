@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Insights
@@ -44,7 +45,8 @@ fun SmaliEditorTopBar(
     onDecompileLongClick: () -> Unit,
     onIrAnalysisClick: () -> Unit = {},
     onTitleClick: () -> Unit = {},
-    onCodeMenuClick: () -> Unit = {}
+    onCodeMenuClick: () -> Unit = {},
+    onAiClick: () -> Unit = {}
 ) {
     var showCodeMenu by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
@@ -103,6 +105,13 @@ fun SmaliEditorTopBar(
             }
 
             if (isDesktop) {
+                IconButton(onClick = onAiClick) {
+                    Icon(
+                        Icons.Default.AutoAwesome,
+                        contentDescription = "AI",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 IconButton(onClick = onCodeMenuClick) {
                     Icon(
                         Icons.Default.Code,

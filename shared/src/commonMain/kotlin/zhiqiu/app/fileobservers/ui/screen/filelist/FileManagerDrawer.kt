@@ -29,7 +29,6 @@ fun FileManagerDrawer(
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val ftpMounts by ftpMountRepository.mounts.collectAsState()
 
@@ -39,13 +38,6 @@ fun FileManagerDrawer(
             ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f).widthIn(500.dp)) {
                 AppDrawer(
                     settingsRepository = settingsRepository,
-                    onToggleDarkMode = {
-                        val newMode = when (darkMode) {
-                            SettingsRepository.VALUE_DARK -> SettingsRepository.VALUE_LIGHT
-                            else -> SettingsRepository.VALUE_DARK
-                        }
-                        scope.launch { settingsRepository.setDarkMode(newMode) }
-                    },
                     onWorkDirClick = {
                         scope.launch { drawerState.close() }
                         if (workDir.isNotBlank()) {

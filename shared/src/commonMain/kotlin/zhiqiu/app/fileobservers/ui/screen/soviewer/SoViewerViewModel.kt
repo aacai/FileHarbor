@@ -86,7 +86,7 @@ class SoViewerViewModel : ViewModel() {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val file = File(path)
-                    val elf = ElfParser.parse(file)
+                    val elf = runCatching { ElfParser.parse(file) }.getOrNull()
                     Triple(file.name, file.length(), elf)
                 }
             }
@@ -97,7 +97,8 @@ class SoViewerViewModel : ViewModel() {
                     elfFile = elf,
                     filePath = path,
                     fileName = name,
-                    fileSize = size
+                    fileSize = size,
+                    activeTab = if (elf == null) SoTab.HEX else _state.value.activeTab
                 )
                 loadHexPage(0)
             }.onFailure { e ->

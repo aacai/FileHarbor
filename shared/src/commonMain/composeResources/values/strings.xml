@@ -381,6 +381,8 @@
 
     <!-- File open actions -->
     <string name="open_as_text">Open as text</string>
+    <string name="open_as_hex">Open as hex</string>
+    <string name="open_as_audio">Open as audio</string>
 
     <!-- KCEF Init -->
     <string name="kcef_init_error_title">WebView initialization failed</string>

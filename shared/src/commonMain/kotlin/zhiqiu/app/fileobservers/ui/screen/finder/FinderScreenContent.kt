@@ -137,7 +137,12 @@ internal fun FinderScreenContent(
             val saved = PanelStateManager.loadState()
             if (saved.isNotBlank()) {
                 PanelStateManager.parsePanelStateSegment(saved.split("\t").firstOrNull().orEmpty())?.let { parsed ->
-                    fileManagerViewModel.navigateTo(PANEL_INDEX, parsed.path)
+                    if (FileManagerViewModel.isReturningFromArchiveFile && parsed.archivePath != null) {
+                        FileManagerViewModel.isReturningFromArchiveFile = false
+                        fileManagerViewModel.previewArchive(PANEL_INDEX, parsed.archivePath, parsed.innerPath, parsed.originPath)
+                    } else {
+                        fileManagerViewModel.navigateTo(PANEL_INDEX, parsed.path)
+                    }
                     return@LaunchedEffect
                 }
             }

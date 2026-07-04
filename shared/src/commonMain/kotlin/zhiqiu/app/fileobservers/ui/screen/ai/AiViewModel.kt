@@ -837,6 +837,12 @@ $trendingContext$existingHint
         _inputText.value = text
     }
 
+    fun appendToInput(text: String) {
+        if (text.isBlank()) return
+        val current = _inputText.value.trimEnd()
+        _inputText.value = if (current.isBlank()) text else "$current\n\n$text"
+    }
+
     fun addImage(imageUrl: String) {
         _state.update { it.copy(selectedImages = it.selectedImages + imageUrl) }
     }

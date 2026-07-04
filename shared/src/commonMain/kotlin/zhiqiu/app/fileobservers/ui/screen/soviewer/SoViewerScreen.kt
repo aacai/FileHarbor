@@ -222,7 +222,8 @@ fun SoViewerScreenContent(
                     }
                 }
             } ?: run {
-                state.elfFile?.let { elf ->
+                val elf = state.elfFile
+                if (elf != null) {
                     PrimaryScrollableTabRow(
                         selectedTabIndex = state.activeTab.ordinal,
                         edgePadding = 8.dp,
@@ -256,6 +257,8 @@ fun SoViewerScreenContent(
                         SoTab.SECTIONS -> SectionsTab(state, viewModel)
                         SoTab.DEPENDENCIES -> DependenciesTab(state)
                     }
+                } else {
+                    HexTab(state, viewModel)
                 }
             }
         }

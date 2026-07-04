@@ -255,6 +255,7 @@ internal class ArchiveTaskManager(
     private fun exitArchivePreview(panelIndex: Int) {
         val panel = provider.getPanel(panelIndex)
         val preview = panel.archivePreview ?: return
+        FileManagerViewModel.isReturningFromArchiveFile = false
         if (preview.tempExtractDir.isNotBlank()) {
             getEntriesMetadataFile(preview.tempExtractDir).delete()
         }

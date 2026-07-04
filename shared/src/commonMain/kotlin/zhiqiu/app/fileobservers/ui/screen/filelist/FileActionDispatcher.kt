@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TextSnippet
@@ -53,6 +54,8 @@ import fileobserverskm.shared.generated.resources.dex_convert_success
 import fileobserverskm.shared.generated.resources.dex_converting
 import fileobserverskm.shared.generated.resources.dex_parsing
 import fileobserverskm.shared.generated.resources.move
+import fileobserverskm.shared.generated.resources.open_as_audio
+import fileobserverskm.shared.generated.resources.open_as_hex
 import fileobserverskm.shared.generated.resources.open_as_text
 import fileobserverskm.shared.generated.resources.rename
 import fileobserverskm.shared.generated.resources.rename_title
@@ -132,8 +135,11 @@ class FileActionDispatcher(
         val preview = viewModel.panels.value[panelIndex].archivePreview
         when {
             preview != null && file.isDirectory -> viewModel.openArchiveDirectory(panelIndex, file.path)
-            preview != null && !file.isDirectory -> viewModel.openArchiveFile(panelIndex, file) { resolvedFile ->
-                openResolvedFile(resolvedFile, archiveEntry = file)
+            preview != null && !file.isDirectory -> {
+                FileManagerViewModel.isReturningFromArchiveFile = true
+                viewModel.openArchiveFile(panelIndex, file) { resolvedFile ->
+                    openResolvedFile(resolvedFile, archiveEntry = file)
+                }
             }
             preview == null && FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
                 viewModel.previewArchive(panelIndex, file.path)
@@ -706,6 +712,22 @@ class FileActionDispatcher(
                         onClick = {
                             regularFile = null
                             navigator.openTextFile(file.path)
+                        }
+                    ),
+                    ActionItem(
+                        icon = Icons.Default.Code,
+                        label = stringResource(Res.string.open_as_hex),
+                        onClick = {
+                            regularFile = null
+                            navigator.openSoFile(file.path)
+                        }
+                    ),
+                    ActionItem(
+                        icon = Icons.Default.MusicNote,
+                        label = stringResource(Res.string.open_as_audio),
+                        onClick = {
+                            regularFile = null
+                            viewModel.showAudioPreview(file)
                         }
                     )
                 ),
