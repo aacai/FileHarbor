@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -218,6 +219,13 @@ class TextEditorViewModel(
         pushContentIfReady()
     }
 
+    fun replaceContent(content: String) {
+        originalContent = content
+        retryCount = 0
+        _state.value = _state.value.copy(isContentPushed = false)
+        pushContentIfReady()
+    }
+
     private fun pushContentIfReady() {
         val s = _state.value
         if (s.isEditorReady && !s.isLoading && !s.isContentPushed && (s.filePath.isNotBlank() || s.fileName.isNotBlank())) {
@@ -309,12 +317,14 @@ class TextEditorViewModel(
                 val saveResult = runCatching {
                     withContext(Dispatchers.IO) {
                         File(path).writeText(content, Charsets.UTF_8)
+                        FtpFileResolver.uploadBack(path)
                     }
                 }
-                saveResult.onSuccess {
+                saveResult.onSuccess { uploaded ->
                     originalContent = content
                     _state.value = _state.value.copy(isModified = false)
-                    _events.tryEmit(EditorEvent.ShowSnackbar("Saved"))
+                    val message = if (uploaded == true) "已保存并上传到 FTP" else "Saved"
+                    _events.tryEmit(EditorEvent.ShowSnackbar(message))
                 }.onFailure { e ->
                     _events.tryEmit(EditorEvent.ShowSnackbar("Save failed: ${e.message}"))
                 }

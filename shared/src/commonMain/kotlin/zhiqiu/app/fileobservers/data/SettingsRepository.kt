@@ -36,11 +36,14 @@ class SettingsRepository {
         const val KEY_TRANSLATE_TARGET_LANG = "translate_target_lang"
         const val VALUE_TRANSLATE_SOURCE_LANG_DEFAULT = "en"
         const val VALUE_TRANSLATE_TARGET_LANG_DEFAULT = "zh-CN"
+        const val KEY_TRANSLATE_PROVIDER = "translate_provider"
+        const val VALUE_TRANSLATE_PROVIDER_DEFAULT = "mymemory"
         const val KEY_WORK_DIR = "work_dir"
         const val KEY_AUTO_LOAD_ALL_DEX = "auto_load_all_dex"
         const val KEY_APK_SIGN_V1 = "apk_sign_v1"
         const val KEY_APK_SIGN_V2 = "apk_sign_v2"
         const val KEY_APK_SIGN_V3 = "apk_sign_v3"
+        const val KEY_APK_EXTRACT_DIR = "apk_extract_dir"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -70,6 +73,10 @@ class SettingsRepository {
     val translateTargetLang: Flow<String> = _translateTargetLang.asStateFlow()
     val translateTargetLangFirst: String get() = _translateTargetLang.value
 
+    private val _translateProvider = MutableStateFlow(VALUE_TRANSLATE_PROVIDER_DEFAULT)
+    val translateProvider: Flow<String> = _translateProvider.asStateFlow()
+    val translateProviderFirst: String get() = _translateProvider.value
+
     private val _useDesktopUi = MutableStateFlow(VALUE_FALSE)
     val useDesktopUi: Flow<String> = _useDesktopUi.asStateFlow()
     val useDesktopUiFirst: Boolean get() = _useDesktopUi.value == VALUE_TRUE
@@ -98,6 +105,10 @@ class SettingsRepository {
     val apkSignV3: Flow<String> = _apkSignV3.asStateFlow()
     val apkSignV3First: Boolean get() = _apkSignV3.value == VALUE_TRUE
 
+    private val _apkExtractDir = MutableStateFlow(getDefaultWorkDirPath())
+    val apkExtractDir: Flow<String> = _apkExtractDir.asStateFlow()
+    val apkExtractDirFirst: String get() = _apkExtractDir.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -116,6 +127,7 @@ class SettingsRepository {
         _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
         _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
+        _translateProvider.value = store[KEY_TRANSLATE_PROVIDER] ?: VALUE_TRANSLATE_PROVIDER_DEFAULT
         _useDesktopUi.value = store[KEY_USE_DESKTOP_UI] ?: VALUE_FALSE
         // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
         _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
@@ -124,6 +136,7 @@ class SettingsRepository {
         _apkSignV1.value = store[KEY_APK_SIGN_V1] ?: VALUE_TRUE
         _apkSignV2.value = store[KEY_APK_SIGN_V2] ?: VALUE_TRUE
         _apkSignV3.value = store[KEY_APK_SIGN_V3] ?: VALUE_TRUE
+        _apkExtractDir.value = store[KEY_APK_EXTRACT_DIR] ?: getDefaultWorkDirPath()
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -177,6 +190,11 @@ class SettingsRepository {
         SettingsPersistence.save(KEY_TRANSLATE_TARGET_LANG, code)
     }
 
+    suspend fun setTranslateProvider(id: String) {
+        _translateProvider.value = id
+        SettingsPersistence.save(KEY_TRANSLATE_PROVIDER, id)
+    }
+
     suspend fun setWorkDir(path: String) {
         _workDir.value = path
         SettingsPersistence.save(KEY_WORK_DIR, path)
@@ -204,5 +222,10 @@ class SettingsRepository {
         val value = if (enabled) VALUE_TRUE else VALUE_FALSE
         _apkSignV3.value = value
         SettingsPersistence.save(KEY_APK_SIGN_V3, value)
+    }
+
+    suspend fun setApkExtractDir(path: String) {
+        _apkExtractDir.value = path
+        SettingsPersistence.save(KEY_APK_EXTRACT_DIR, path)
     }
 }

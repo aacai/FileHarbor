@@ -1,6 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,9 +33,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModel
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
@@ -54,6 +63,9 @@ fun SmaliAiSidePanel(
     val currentConversation = state.conversations.find { it.id == state.currentConversationId }
     val messages = currentConversation?.messages.orEmpty()
     val currentModel = state.existingModelConfigs.getOrNull(state.selectedModelIndex)
+    val density = LocalDensity.current
+    var panelWidth by remember { mutableStateOf(420.dp) }
+    var inputExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -61,121 +73,148 @@ fun SmaliAiSidePanel(
         }
     }
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(420.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .width(panelWidth)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.SmartToy, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "AI 侧栏",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = currentModel?.modelName ?: "未选择模型",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(
-                    onClick = { viewModel.createConversation() }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "新建对话")
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭")
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ContextChip(label = "选区 smali", onClick = onAddSelection)
-                ContextChip(label = "当前方法 smali + Java", onClick = onAddCurrentMember)
-                ContextChip(label = "整个文件 smali", onClick = onAddCurrentFile)
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
-
-            if (messages.isEmpty()) {
-                Column(
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = ResizeHandleWidth),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "把选区、当前方法或整个 smali 加进输入框，然后直接提问。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(messages, key = { it.id }) { message ->
-                        ChatMessageBubble(
-                            message = message,
-                            debugModeEnabled = state.debugModeEnabled,
-                            onRegenerate = if (!message.isStreaming) {
-                                { viewModel.sendMessage() }
-                            } else null,
-                            onReadAloud = if (!message.isStreaming && message.content.isNotEmpty()) {
-                                { text -> viewModel.readAloud(text) }
-                            } else null,
-                            ttsModels = state.existingModelConfigs.filter { it.category == "tts" },
-                            selectedTtsModel = state.selectedTtsModelName,
-                            onSelectTtsModel = { viewModel.selectTtsModel(it.modelName) }
+                    Icon(Icons.Default.SmartToy, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AI 侧栏",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = currentModel?.modelName ?: "未选择模型",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-            }
-
-            ChatInputBar(
-                inputText = inputText,
-                onInputChange = viewModel::onInputTextChange,
-                onSend = {
-                    if (state.currentConversationId == null) {
-                        viewModel.createConversation()
+                    IconButton(
+                        onClick = { viewModel.createConversation() }
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "新建对话")
                     }
-                    viewModel.sendMessage()
-                },
-                isLoading = state.isStreaming || state.isSearching,
-                isSearching = state.isSearching,
-                webSearchEnabled = state.webSearchEnabled,
-                onToggleWebSearch = { viewModel.toggleWebSearch() },
-                isOptimizingPrompt = state.isOptimizingPrompt,
-                onOptimizePrompt = { viewModel.optimizePrompt() },
-                selectedImages = state.selectedImages,
-                onRemoveImage = { viewModel.removeImage(it) },
-                showImagePicker = false
-            )
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ContextChip(label = "选区 smali", onClick = onAddSelection)
+                    ContextChip(label = "当前方法 smali + Java", onClick = onAddCurrentMember)
+                    ContextChip(label = "整个文件 smali", onClick = onAddCurrentFile)
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+
+                if (messages.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "把选区、当前方法或整个 smali 加进输入框，然后直接提问。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        items(messages, key = { it.id }) { message ->
+                            ChatMessageBubble(
+                                message = message,
+                                debugModeEnabled = state.debugModeEnabled,
+                                onRegenerate = if (!message.isStreaming) {
+                                    { viewModel.sendMessage() }
+                                } else null,
+                                onReadAloud = if (!message.isStreaming && message.content.isNotEmpty()) {
+                                    { text -> viewModel.readAloud(text) }
+                                } else null,
+                                ttsModels = state.existingModelConfigs.filter { it.category == "tts" },
+                                selectedTtsModel = state.selectedTtsModelName,
+                                onSelectTtsModel = { viewModel.selectTtsModel(it.modelName) }
+                            )
+                        }
+                    }
+                }
+
+                ChatInputBar(
+                    inputText = inputText,
+                    onInputChange = viewModel::onInputTextChange,
+                    onSend = {
+                        if (state.currentConversationId == null) {
+                            viewModel.createConversation()
+                        }
+                        viewModel.sendMessage()
+                    },
+                    isLoading = state.isStreaming || state.isSearching,
+                    isSearching = state.isSearching,
+                    webSearchEnabled = state.webSearchEnabled,
+                    onToggleWebSearch = { viewModel.toggleWebSearch() },
+                    isOptimizingPrompt = state.isOptimizingPrompt,
+                    onOptimizePrompt = { viewModel.optimizePrompt() },
+                    selectedImages = state.selectedImages,
+                    onRemoveImage = { viewModel.removeImage(it) },
+                    showImagePicker = false,
+                    expanded = inputExpanded,
+                    onToggleExpanded = { inputExpanded = !inputExpanded }
+                )
+            }
         }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(ResizeHandleWidth)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val delta = with(density) { dragAmount.x.toDp() }
+                        panelWidth = (panelWidth - delta).coerceIn(MinPanelWidth, MaxPanelWidth)
+                    }
+                }
+        )
     }
 }
+
+private val ResizeHandleWidth: Dp = 6.dp
+private val MinPanelWidth: Dp = 320.dp
+private val MaxPanelWidth: Dp = 760.dp
 
 @Composable
 private fun ContextChip(

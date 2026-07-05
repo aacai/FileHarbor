@@ -1,8 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
@@ -19,10 +16,6 @@ import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,9 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.archive_compress
 import fileobserverskm.shared.generated.resources.archive_extract
@@ -65,8 +56,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
+import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
+import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.isAudioFile
 import zhiqiu.app.fileobservers.core.util.isEditableTextFile
 import zhiqiu.app.fileobservers.core.util.isImageFile
@@ -84,7 +78,12 @@ import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.JksImportDialog
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
+import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
+import zhiqiu.app.fileobservers.ui.component.DirectoryPickerDialog
+import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
+import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -99,9 +98,19 @@ class FileActionDispatcher(
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
 
-    fun isArchiveFile(path: String): Boolean = FileTypeUtils.isArchiveFile(File(path))
+    fun isArchiveFile(path: String): Boolean {
+        if (FtpPathUtils.isFtpPath(path)) {
+            return FileTypeUtils.isArchiveFile(path.substringAfterLast('/'))
+        }
+        return FileTypeUtils.isArchiveFile(File(path))
+    }
 
-    fun isPreviewableArchive(path: String): Boolean = viewModel.isPreviewableArchive(path)
+    fun isPreviewableArchive(path: String): Boolean {
+        if (FtpPathUtils.isFtpPath(path)) {
+            return FileTypeUtils.isPreviewableArchive(path.substringAfterLast('/'))
+        }
+        return viewModel.isPreviewableArchive(path)
+    }
 
     // --- DEX file-level state ---
     var dexActionFile by mutableStateOf<File?>(null)
@@ -119,6 +128,24 @@ class FileActionDispatcher(
 
     // --- Regular file state ---
     var regularFile by mutableStateOf<FileInfo?>(null)
+
+    // --- Directory picker state for copy/move in single-panel mode ---
+    var directoryPickerRequest by mutableStateOf<DirectoryPickerRequest?>(null)
+
+    data class DirectoryPickerRequest(
+        val paths: List<String>,
+        val isCopy: Boolean,
+        val initialPath: String
+    )
+
+    private fun localPickerInitialPath(): String {
+        val current = viewModel.panels.value[panelIndex].path
+        return if (current.isNotBlank() && !FtpPathUtils.isFtpPath(current)) {
+            current
+        } else {
+            FileUtils.getExternalStoragePath()
+        }
+    }
 
     // --- File action dialog state (moved from FilePanel) ---
     var actionFile by mutableStateOf<FileInfo?>(null)
@@ -141,17 +168,60 @@ class FileActionDispatcher(
                     openResolvedFile(resolvedFile, archiveEntry = file)
                 }
             }
-            preview == null && FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
-                viewModel.previewArchive(panelIndex, file.path)
+            preview == null && FileTypeUtils.opensArchiveDirectoryOnClick(file.path) -> {
+                if (FtpPathUtils.isFtpPath(file.path)) {
+                    resolveAndOpenFtpFile(file, archiveEntry = null)
+                } else {
+                    viewModel.previewArchive(panelIndex, file.path)
+                }
+            }
             file.isDirectory -> viewModel.navigateTo(panelIndex, file.path)
             !file.isDirectory -> openResolvedFile(file)
         }
     }
 
     private fun openResolvedFile(file: FileInfo, archiveEntry: FileInfo? = null) {
+        if (FtpPathUtils.isFtpPath(file.path)) {
+            resolveAndOpenFtpFile(file, archiveEntry)
+            return
+        }
+        openLocalResolvedFile(file, archiveEntry)
+    }
+
+    private fun resolveAndOpenFtpFile(file: FileInfo, archiveEntry: FileInfo?) {
+        viewModel.showFileLoading(title = file.name, message = "正在下载")
+        viewModel.viewModelScope.launch {
+            val localFile = withContext(Dispatchers.IO) {
+                FtpFileResolver.resolve(
+                    ftpPath = file.path,
+                    totalBytes = file.size,
+                    onProgress = { bytesRead, totalBytes, speed ->
+                        val progress = if (totalBytes > 0) (bytesRead * 100 / totalBytes).toInt() else -1
+                        viewModel.updateFileLoading(progress, formatSpeed(speed))
+                    }
+                )
+            }
+            viewModel.hideFileLoading()
+            if (localFile != null) {
+                openLocalResolvedFile(file.copy(path = localFile.absolutePath), archiveEntry)
+            } else {
+                viewModel.showSnackbar("FTP 文件下载失败")
+            }
+        }
+    }
+
+    private fun formatSpeed(bytesPerSecond: Long): String {
+        return when {
+            bytesPerSecond >= 1_048_576 -> String.format("%.1f MB/s", bytesPerSecond / 1_048_576.0)
+            bytesPerSecond >= 1024 -> String.format("%.1f KB/s", bytesPerSecond / 1024.0)
+            else -> "$bytesPerSecond B/s"
+        }
+    }
+
+    private fun openLocalResolvedFile(file: FileInfo, archiveEntry: FileInfo? = null) {
         when {
             file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name) ->
-                viewModel.loadApkInfo(panelIndex, file.path)
+                viewModel.loadApkInfoWithQuickPreview(panelIndex, file)
             FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
                 viewModel.previewArchive(panelIndex, file.path)
             isJksFile(file) -> onOpenJksFile(file)
@@ -160,7 +230,14 @@ class FileActionDispatcher(
             isVideoFile(file.mimeType, file.name) -> navigator.openVideoFile(file.path)
             isImageFile(file.mimeType, file.name) -> openImageFile(file, archiveEntry)
             isArscFile(file) -> navigator.openArscFile(file.path)
-            isXmlFile(file) -> viewModel.openAndroidResourceFile(file)
+            isXmlFile(file) -> {
+                val apkPath = viewModel.panels.value[panelIndex].archivePreview?.archivePath
+                if (apkPath != null && AndroidResourceDecoder.isBinaryXml(File(file.path))) {
+                    navigator.openBinaryXmlEditor(file.path, apkPath)
+                } else {
+                    viewModel.openAndroidResourceFile(file, apkPath)
+                }
+            }
             isDexFile(file) -> onOpenDexFile(file)
             isSoFile(file.name) -> navigator.openSoFile(file.path)
             isEditableTextFile(file.mimeType, file.name) -> navigator.openTextFile(file.path)
@@ -171,15 +248,20 @@ class FileActionDispatcher(
 
     private fun openImageFile(file: FileInfo, archiveEntry: FileInfo?) {
         if (archiveEntry != null) {
-            viewModel.prepareArchiveImagePreview(panelIndex, archiveEntry, file) { directoryPath, initialIndex ->
-                navigator.openImageFile(directoryPath, initialIndex)
+            viewModel.prepareArchiveImagePreview(panelIndex, archiveEntry, file) { imagePaths, initialIndex ->
+                navigator.openImageFile(imagePaths, initialIndex)
             }
+            return
+        }
+        val originalPath = FtpFileResolver.getOriginalFtpPath(file.path)
+        if (originalPath != null && FtpPathUtils.isFtpPath(originalPath)) {
+            navigator.openImageFile(listOf(file.path), 0)
             return
         }
         val directoryPath = file.path.substringBeforeLast('/')
         val imageFiles = viewModel.getImageFilesInDirectory(panelIndex, directoryPath)
         val initialIndex = imageFiles.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
-        navigator.openImageFile(directoryPath, initialIndex)
+        navigator.openImageFile(imageFiles.map { it.path }, initialIndex)
     }
 
     private fun onOpenDexFile(file: FileInfo) {
@@ -200,7 +282,9 @@ class FileActionDispatcher(
     }
 
     private fun openDexViewerFiles(files: List<String>, dexDir: String) {
-        navigator.openDexViewer(files, buildDexArchiveContext(dexDir))
+        val ctx = buildDexArchiveContext(dexDir)
+        ctx?.let { ResourceIdResolver.registerDexApkMapping(dexDir, it.archivePath) }
+        navigator.openDexViewer(files, ctx)
     }
 
     private fun onOpenJksFile(file: FileInfo) {
@@ -225,8 +309,32 @@ class FileActionDispatcher(
     fun onSwipeSelect(path: String) = viewModel.toggleFileSelectionBySwipe(panelIndex, path)
     fun onDeleteFile(path: String) = viewModel.deleteFile(panelIndex, path)
     fun onRenameFile(path: String, newName: String) = viewModel.renameFile(panelIndex, path, newName)
-    fun onCopyFile(path: String) = viewModel.copyFileToOtherPanel(panelIndex, path)
-    fun onMoveFile(path: String) = viewModel.moveFileToOtherPanel(panelIndex, path)
+    fun onCopyFile(path: String) {
+        val otherIndex = 1 - panelIndex
+        val otherPanelPath = viewModel.panels.value[otherIndex].path
+        if (otherPanelPath.isBlank()) {
+            directoryPickerRequest = DirectoryPickerRequest(
+                paths = listOf(path),
+                isCopy = true,
+                initialPath = localPickerInitialPath()
+            )
+        } else {
+            viewModel.copyFileToOtherPanel(panelIndex, path)
+        }
+    }
+    fun onMoveFile(path: String) {
+        val otherIndex = 1 - panelIndex
+        val otherPanelPath = viewModel.panels.value[otherIndex].path
+        if (otherPanelPath.isBlank()) {
+            directoryPickerRequest = DirectoryPickerRequest(
+                paths = listOf(path),
+                isCopy = false,
+                initialPath = localPickerInitialPath()
+            )
+        } else {
+            viewModel.moveFileToOtherPanel(panelIndex, path)
+        }
+    }
     fun onDropFiles(paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) =
         viewModel.dropFilesOntoPanel(panelIndex, paths, isCopy, sourcePanelIndex)
     fun onDropFilesToPath(
@@ -241,10 +349,60 @@ class FileActionDispatcher(
         viewModel.dropFilesOntoArchive(panelIndex, archivePath, paths)
     fun onBatchDelete() = viewModel.requestBatchDelete(panelIndex)
     fun onBatchRename(template: String) = viewModel.batchRenameFiles(panelIndex, template)
-    fun onBatchCopy() = viewModel.copySelectionToOtherPanel(panelIndex)
-    fun onBatchMove() = viewModel.moveSelectionToOtherPanel(panelIndex)
+    fun onBatchCopy() {
+        val otherIndex = 1 - panelIndex
+        val otherPanelPath = viewModel.panels.value[otherIndex].path
+        if (otherPanelPath.isBlank()) {
+            directoryPickerRequest = DirectoryPickerRequest(
+                paths = viewModel.panels.value[panelIndex].selectedFiles.toList(),
+                isCopy = true,
+                initialPath = localPickerInitialPath()
+            )
+        } else {
+            viewModel.copySelectionToOtherPanel(panelIndex)
+        }
+    }
+    fun onBatchMove() {
+        val otherIndex = 1 - panelIndex
+        val otherPanelPath = viewModel.panels.value[otherIndex].path
+        if (otherPanelPath.isBlank()) {
+            directoryPickerRequest = DirectoryPickerRequest(
+                paths = viewModel.panels.value[panelIndex].selectedFiles.toList(),
+                isCopy = false,
+                initialPath = localPickerInitialPath()
+            )
+        } else {
+            viewModel.moveSelectionToOtherPanel(panelIndex)
+        }
+    }
     fun onRefresh() = viewModel.refreshPanel(panelIndex)
+
+    fun confirmDirectoryPicker(targetPath: String) {
+        directoryPickerRequest?.let { request ->
+            if (request.isCopy) {
+                if (request.paths.size == 1) {
+                    viewModel.copyFileToPath(panelIndex, request.paths.first(), targetPath)
+                } else {
+                    viewModel.copySelectionToPath(panelIndex, targetPath)
+                }
+            } else {
+                if (request.paths.size == 1) {
+                    viewModel.moveFileToPath(panelIndex, request.paths.first(), targetPath)
+                } else {
+                    viewModel.moveSelectionToPath(panelIndex, targetPath)
+                }
+            }
+            directoryPickerRequest = null
+        }
+    }
     fun onPreviewArchive(path: String) = viewModel.previewArchive(panelIndex, path)
+    fun onPreviewArchiveFile(file: FileInfo) {
+        if (FtpPathUtils.isFtpPath(file.path)) {
+            resolveAndOpenFtpFile(file, archiveEntry = null)
+        } else {
+            viewModel.previewArchive(panelIndex, file.path)
+        }
+    }
     fun onCompressFile(path: String, options: ArchiveCreateOptions) = viewModel.compressFile(panelIndex, path, options)
     fun onCompressSelection(options: ArchiveCreateOptions) = viewModel.compressSelection(panelIndex, options)
     fun onExtractArchive(path: String, password: String?) = viewModel.extractArchive(panelIndex, path, password)
@@ -347,7 +505,7 @@ class FileActionDispatcher(
                         })
                         if (previewableArchive) {
                             add(ActionItem(Icons.Default.Visibility, strPreview) {
-                                onPreviewArchive(file.path)
+                                onPreviewArchiveFile(file)
                                 actionFile = null
                             })
                         }
@@ -390,6 +548,14 @@ class FileActionDispatcher(
                     onDismiss = { actionFile = null }
                 )
             }
+        }
+
+        directoryPickerRequest?.let { request ->
+            DirectoryPickerDialog(
+                initialPath = request.initialPath,
+                onDismiss = { directoryPickerRequest = null },
+                onConfirm = { targetPath -> confirmDirectoryPicker(targetPath) }
+            )
         }
 
         deleteFile?.let { file ->
@@ -638,16 +804,9 @@ class FileActionDispatcher(
         }
 
         if (isAutoLoadingDex) {
-            AlertDialog(
-                onDismissRequest = {},
-                confirmButton = {},
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(stringResource(Res.string.dex_parsing))
-                    }
-                }
+            ProgressLoadingDialog(
+                title = "",
+                message = stringResource(Res.string.dex_parsing)
             )
         }
 
@@ -672,28 +831,17 @@ class FileActionDispatcher(
                     isConvertingDex = false
                 }
             }
-            AlertDialog(
-                onDismissRequest = {},
-                confirmButton = {},
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(stringResource(Res.string.dex_converting))
-                    }
-                }
+            ProgressLoadingDialog(
+                title = "",
+                message = stringResource(Res.string.dex_converting)
             )
         }
 
         dexConvertResult?.let { result ->
-            AlertDialog(
-                onDismissRequest = { dexConvertResult = null },
-                confirmButton = {
-                    TextButton(onClick = { dexConvertResult = null }) {
-                        Text(stringResource(Res.string.confirm))
-                    }
-                },
-                text = { Text(result) }
+            MessageDialog(
+                message = result,
+                confirmLabel = stringResource(Res.string.confirm),
+                onConfirm = { dexConvertResult = null }
             )
         }
     }
@@ -763,4 +911,5 @@ class FileActionDispatcher(
             )
         }
     }
+
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import zhiqiu.app.fileobservers.data.FtpMountRepository
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
@@ -57,6 +59,7 @@ import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderSidebar
 import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderStatusBar
 import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderToolbar
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ListViewContent
+import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
 import java.io.File
 
 private const val PANEL_INDEX = 0
@@ -73,7 +76,7 @@ private const val STATUS_BAR_HEIGHT = 24
 internal fun FinderScreenContent(
     settingsRepository: SettingsRepository,
     navCallbacks: FileListNavCallbacks,
-    ftpMountRepository: zhiqiu.app.fileobservers.data.FtpMountRepository? = null,
+    ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
     fileManagerViewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) },
     finderViewModel: FinderViewModel = remember { FinderViewModel() }
 ) {
@@ -102,13 +105,14 @@ internal fun FinderScreenContent(
     val navigator = remember(navCallbacks) {
         object : FileNavigator {
             override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
-            override fun openImageFile(directoryPath: String, initialIndex: Int) = navCallbacks.onOpenImageFile(directoryPath, initialIndex)
+            override fun openImageFile(imagePaths: List<String>, initialIndex: Int) = navCallbacks.onOpenImageFile(imagePaths, initialIndex)
             override fun openDexViewer(
                 dexFiles: List<String>,
                 archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext?
             ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
             override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
             override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+            override fun openBinaryXmlEditor(binaryXmlPath: String, apkPath: String) = navCallbacks.onOpenBinaryXmlEditor(binaryXmlPath, apkPath)
             override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
                 dexMergeDirectory = directory
@@ -168,6 +172,20 @@ internal fun FinderScreenContent(
         }
     }
 
+    // 接收来自 APK 提取页面的"查看 APK"事件
+    LaunchedEffect(Unit) {
+        ApkExtractorBus.viewApkAsArchive.collect { path ->
+            fileManagerViewModel.previewApkAsArchiveByPath(PANEL_INDEX, path)
+        }
+    }
+
+    // 接收来自 APK 提取页面的"定位文件"事件
+    LaunchedEffect(Unit) {
+        ApkExtractorBus.locateFile.collect { path ->
+            fileManagerViewModel.locateFile(PANEL_INDEX, path)
+        }
+    }
+
     // 压缩包预览时强制列表视图，并重置分栏列；退出预览时也重置
     LaunchedEffect(panelState.archivePreview) {
         if (panelState.archivePreview != null) {
@@ -187,7 +205,7 @@ internal fun FinderScreenContent(
             state.files.firstOrNull { it.path == selectedPath }
         } else null
     }
-    val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
+    val isMultiSelectMode = panelState.isMultiSelectMode
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(currentPath)
 
@@ -346,7 +364,7 @@ internal fun FinderScreenContent(
                                     },
                                     selectedPath = selectedPath,
                                     selectedFiles = panelState.selectedFiles,
-                                    isMultiSelectMode = isSelectionMode,
+                                    isMultiSelectMode = isMultiSelectMode,
                                     onSelectionChange = { selectedPath = it },
                                     onFileSwipeSelect = { path ->
                                         dispatcher.onSwipeSelect(path)
@@ -382,7 +400,7 @@ internal fun FinderScreenContent(
                                     onSelectionChange = { selectedPath = it },
                                     selectedPath = selectedPath,
                                     selectedFiles = panelState.selectedFiles,
-                                    isMultiSelectMode = isSelectionMode,
+                                    isMultiSelectMode = isMultiSelectMode,
                                     onFileSwipeSelect = { path ->
                                         dispatcher.onSwipeSelect(path)
                                     },
@@ -433,6 +451,16 @@ internal fun FinderScreenContent(
     dispatcher.DexActionDialog()
     dispatcher.RegularFileActionDialog()
     dispatcher.JksPk8Dialogs { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }
+
+    val fileLoadingState by fileManagerViewModel.fileLoadingState.collectAsState()
+    if (fileLoadingState.visible) {
+        ProgressLoadingDialog(
+            title = fileLoadingState.title,
+            message = fileLoadingState.message,
+            progress = fileLoadingState.progress,
+            speed = fileLoadingState.speed
+        )
+    }
 
     // DEX merge 对话框（与移动模式一致）
     if (showDexMergeDialog) {

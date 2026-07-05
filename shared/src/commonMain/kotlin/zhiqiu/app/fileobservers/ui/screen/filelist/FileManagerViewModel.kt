@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
+import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
@@ -69,6 +71,16 @@ data class FtpMountDialogState(
     val initialUsername: String = "",
     val initialPassword: String = "",
     val initialPath: String = ""
+)
+
+data class FileLoadingState(
+    val visible: Boolean = false,
+    val title: String = "",
+    val message: String = "",
+    val progress: Int = -1,
+    val speed: String = "",
+    val cancellable: Boolean = false,
+    val onCancel: () -> Unit = {}
 )
 
 @OptIn(FlowPreview::class)
@@ -164,6 +176,36 @@ class FileManagerViewModel(
 
     private var _deepSearchJob: Job? = null
 
+    private val _fileLoadingState = MutableStateFlow(FileLoadingState())
+    val fileLoadingState: StateFlow<FileLoadingState> = _fileLoadingState.asStateFlow()
+
+    override fun showFileLoading(
+        title: String,
+        message: String,
+        progress: Int,
+        speed: String,
+        cancellable: Boolean,
+        onCancel: () -> Unit
+    ) {
+        _fileLoadingState.value = FileLoadingState(
+            visible = true,
+            title = title,
+            message = message,
+            progress = progress,
+            speed = speed,
+            cancellable = cancellable,
+            onCancel = onCancel
+        )
+    }
+
+    override fun updateFileLoading(progress: Int, speed: String) {
+        _fileLoadingState.update { it.copy(progress = progress, speed = speed) }
+    }
+
+    override fun hideFileLoading() {
+        _fileLoadingState.value = FileLoadingState()
+    }
+
     internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
     internal val fileOpManager = FileOperationManager(viewModelScope, this)
 
@@ -206,14 +248,25 @@ class FileManagerViewModel(
     }
 
     // --- APK Info ---
-    fun loadApkInfo(panelIndex: Int, path: String) {
+    fun loadApkInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
+        val quickInfo = ApkInfo(
+            appName = file.name,
+            packageName = "",
+            versionName = "",
+            versionCode = 0,
+            icon = null,
+            targetSdkVersion = 0,
+            minSdkVersion = null,
+            fileSize = file.size,
+            filePath = file.path
+        )
+        _apkInfoPanelIndex.value = panelIndex
+        _apkInfoState.value = quickInfo
+
         viewModelScope.launch(Dispatchers.IO) {
-            val info = ApkInfo.loadFromFile(path)
+            val info = ApkInfo.loadFromFile(file.path)
             if (info != null) {
-                _apkInfoPanelIndex.value = panelIndex
                 _apkInfoState.value = info
-            } else {
-                showSnackbar("Cannot read APK info")
             }
         }
     }
@@ -229,6 +282,30 @@ class FileManagerViewModel(
             apkInfoPanelIndex = { _apkInfoPanelIndex.value },
             clearApkInfo = { clearApkInfo() }
         )
+    }
+
+    fun previewApkAsArchiveByPath(panelIndex: Int, apkPath: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = ApkInfo.loadFromFile(apkPath)
+            if (info != null) {
+                _apkInfoPanelIndex.value = panelIndex
+                _apkInfoState.value = info
+                withContext(Dispatchers.Main) {
+                    previewApkAsArchive()
+                }
+            } else {
+                showSnackbar("Cannot read APK info")
+            }
+        }
+    }
+
+    fun locateFile(panelIndex: Int, filePath: String) {
+        val file = File(filePath)
+        val parent = file.parentFile ?: return
+        navigateTo(panelIndex, parent.absolutePath)
+        updatePanel(panelIndex) {
+            it.copy(selectedFiles = setOf(filePath), isMultiSelectMode = false)
+        }
     }
 
     fun showApkFeatures() { _showApkFeatures.value = true }
@@ -619,35 +696,55 @@ class FileManagerViewModel(
         }
     }
 
-    fun invertSelection(panelIndex: Int) {
-        updatePanel(panelIndex) { panel ->
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> return@updatePanel panel
-            }
-            val allPaths = files.map { it.path }.toSet()
-            val inverted = allPaths - panel.selectedFiles
-            panel.copy(
-                selectedFiles = inverted,
-                isMultiSelectMode = inverted.isNotEmpty()
+    fun moveSelection(panelIndex: Int, delta: Int) {
+        val panel = _panels.value.getOrElse(panelIndex) { return }
+        val files = when (panel.fileListState) {
+            is FileListState.Success -> panel.fileListState.files
+            else -> return
+        }
+        if (files.isEmpty()) return
+
+        val currentIndex = panel.selectedFiles.firstOrNull()
+            ?.let { selected -> files.indexOfFirst { it.path == selected } }
+            ?.takeIf { it != -1 }
+        val nextIndex = when {
+            currentIndex == null -> if (delta > 0) 0 else files.lastIndex
+            else -> (currentIndex + delta).coerceIn(0, files.lastIndex)
+        }
+        updatePanel(panelIndex) {
+            it.copy(
+                selectedFiles = setOf(files[nextIndex].path),
+                isMultiSelectMode = false,
+                swipeAnchorPath = null
             )
         }
     }
 
+    fun openSelectedFile(panelIndex: Int, onOpen: (FileInfo) -> Unit) {
+        val panel = _panels.value.getOrElse(panelIndex) { return }
+        val files = when (panel.fileListState) {
+            is FileListState.Success -> panel.fileListState.files
+            else -> return
+        }
+        val selected = panel.selectedFiles.singleOrNull() ?: return
+        files.firstOrNull { it.path == selected }?.let(onOpen)
+    }
+
     // --- Android resource decoding ---
-    fun openAndroidResourceFile(file: FileInfo) {
+    fun openAndroidResourceFile(file: FileInfo, apkPath: String? = null) {
         _isDecodingResource.value = true
         viewModelScope.launch(Dispatchers.IO) {
             val srcFile = File(file.path)
-            val decodedFile = decodeAndroidResourceIfNeeded(srcFile)
+            val decodedFile = decodeAndroidResourceIfNeeded(srcFile, apkPath)
             _openTextFileEvent.tryEmit(decodedFile.absolutePath)
             _isDecodingResource.value = false
         }
     }
 
-    private fun decodeAndroidResourceIfNeeded(file: File): File {
+    private fun decodeAndroidResourceIfNeeded(file: File, apkPath: String? = null): File {
         if (AndroidResourceDecoder.isBinaryXml(file)) {
-            val decoded = AndroidResourceDecoder.decodeBinaryXml(file)
+            val resourceTable = apkPath?.let { ResourceIdResolver.getResourceTable(it) }
+            val decoded = AndroidResourceDecoder.decodeBinaryXml(file, resourceTable)
             val tempDir = File(getTempDir(), "decoded_res_${currentTimeMillis()}")
             tempDir.mkdirs()
             val tempFile = File(tempDir, file.name)
@@ -674,7 +771,7 @@ class FileManagerViewModel(
         archiveManager.openArchiveDirectory(panelIndex, innerPath)
     fun openArchiveFile(panelIndex: Int, file: FileInfo, onResolved: (FileInfo) -> Unit) =
         archiveManager.openArchiveFile(panelIndex, file, onResolved)
-    fun prepareArchiveImagePreview(panelIndex: Int, selectedEntry: FileInfo, resolvedFile: FileInfo, onReady: (String, Int) -> Unit) =
+    fun prepareArchiveImagePreview(panelIndex: Int, selectedEntry: FileInfo, resolvedFile: FileInfo, onReady: (List<String>, Int) -> Unit) =
         archiveManager.prepareArchiveImagePreview(panelIndex, selectedEntry, resolvedFile, onReady)
     fun extractAllDexFromArchive(panelIndex: Int, onResult: (String, Map<String, Long>) -> Unit) =
         archiveManager.extractAllDexFromArchive(panelIndex, onResult)
@@ -709,13 +806,11 @@ class FileManagerViewModel(
     }
     fun refreshActivePanel() = fileOpManager.refreshActivePanel { _activePanel.value }
     fun createNewFolder(panelIndex: Int) = fileOpManager.createNewFolder(panelIndex)
-    fun getSelectedFilesInfo(panelIndex: Int): Pair<Int, Long> = fileOpManager.getSelectedFilesInfo(panelIndex)
     fun isPreviewableArchive(path: String): Boolean = fileOpManager.isPreviewableArchive(path)
     fun isSplitZipSelection(panelIndex: Int): Boolean = fileOpManager.isSplitZipSelection(panelIndex)
     fun requestBatchDelete(panelIndex: Int) = fileOpManager.requestBatchDelete(panelIndex)
     fun confirmBatchDelete() = fileOpManager.confirmBatchDelete()
     fun cancelBatchDelete() = fileOpManager.cancelBatchDelete()
-    fun deleteSelectedFiles(panelIndex: Int) = fileOpManager.deleteSelectedFiles(panelIndex)
     fun deleteFile(panelIndex: Int, path: String) = fileOpManager.deleteFile(panelIndex, path)
     fun batchRenameFiles(panelIndex: Int, template: String) = fileOpManager.batchRenameFiles(panelIndex, template)
     fun renameFile(panelIndex: Int, path: String, newName: String) = fileOpManager.renameFile(panelIndex, path, newName)
@@ -723,6 +818,14 @@ class FileManagerViewModel(
     fun moveFileToOtherPanel(panelIndex: Int, path: String) = fileOpManager.moveFileToOtherPanel(panelIndex, path)
     fun copySelectionToOtherPanel(panelIndex: Int) = fileOpManager.copySelectionToOtherPanel(panelIndex)
     fun moveSelectionToOtherPanel(panelIndex: Int) = fileOpManager.moveSelectionToOtherPanel(panelIndex)
+    fun copyFileToPath(panelIndex: Int, path: String, targetDirectoryPath: String) =
+        fileOpManager.copyFileToPath(panelIndex, path, targetDirectoryPath)
+    fun moveFileToPath(panelIndex: Int, path: String, targetDirectoryPath: String) =
+        fileOpManager.moveFileToPath(panelIndex, path, targetDirectoryPath)
+    fun copySelectionToPath(panelIndex: Int, targetDirectoryPath: String) =
+        fileOpManager.copySelectionToPath(panelIndex, targetDirectoryPath)
+    fun moveSelectionToPath(panelIndex: Int, targetDirectoryPath: String) =
+        fileOpManager.moveSelectionToPath(panelIndex, targetDirectoryPath)
     fun dropFilesOntoPanel(
         targetPanelIndex: Int,
         paths: List<String>,
@@ -743,6 +846,8 @@ class FileManagerViewModel(
 
     // --- Init ---
     init {
+        FtpFileResolver.repository = ftpMountRepository
+
         _sortConfig
             .onEach { config ->
                 _panels.value.forEachIndexed { index, panel ->
@@ -849,13 +954,14 @@ class FileManagerViewModel(
 
     private fun getFtpParentPath(path: String): String? {
         val match = FTP_PATH_PATTERN.find(path) ?: return null
+        val protocol = match.groupValues[1]
         val mountId = match.groupValues[2]
         val remotePath = match.groupValues[3]
 
         if (remotePath.isBlank()) return null
 
         val parentPath = remotePath.substringBeforeLast('/', "")
-        return "ftp://$mountId/$parentPath"
+        return "$protocol://$mountId/$parentPath"
     }
 
     private fun searchFiles(panelIndex: Int, query: String) {

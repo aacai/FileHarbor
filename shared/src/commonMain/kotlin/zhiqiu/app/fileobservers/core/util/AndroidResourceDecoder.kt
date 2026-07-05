@@ -42,15 +42,42 @@ object AndroidResourceDecoder {
         }.getOrDefault(false)
     }
 
-    fun decodeBinaryXml(file: File): String = runCatching {
+    fun decodeBinaryXml(file: File, resourceTable: ResourceTable? = null): String = runCatching {
         val buffer = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
         val parser = BinaryXmlParser(buffer, null)
         val translator = XmlTranslator()
         parser.xmlStreamer = translator
         parser.parse()
-        translator.xml
+        var xml = translator.xml
+        if (resourceTable != null) {
+            val resMap = ResourceIdResolver.buildResourceMapFromTable(resourceTable)
+            xml = resolveResourceReferences(xml, resMap)
+        }
+        xml
     }.getOrElse { e ->
         "Failed to decode binary XML: ${e.message}"
+    }
+
+    private val HEX_REF_PATTERN = Regex("""@(0x[0-9a-fA-F]{7,8})""")
+    private val QMARK_REF_PATTERN = Regex("""\?(0x[0-9a-fA-F]{7,8})""")
+
+    private fun resolveResourceReferences(
+        xml: String,
+        resourceMap: Map<Int, ResourceInfo>
+    ): String {
+        var result = HEX_REF_PATTERN.replace(xml) { match ->
+            val hexStr = match.groupValues[1]
+            val resId = runCatching { java.lang.Long.decode(hexStr).toInt() }.getOrNull()
+            val info = resId?.let { resourceMap[it] }
+            if (info != null) "@${info.typeName}/${info.entryName}" else match.value
+        }
+        result = QMARK_REF_PATTERN.replace(result) { match ->
+            val hexStr = match.groupValues[1]
+            val resId = runCatching { java.lang.Long.decode(hexStr).toInt() }.getOrNull()
+            val info = resId?.let { resourceMap[it] }
+            if (info != null) "?${info.typeName}/${info.entryName}" else match.value
+        }
+        return result
     }
 
     fun decodeArsc(file: File): String = runCatching {

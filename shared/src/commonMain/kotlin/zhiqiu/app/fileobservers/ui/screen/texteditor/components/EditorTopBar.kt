@@ -12,6 +12,8 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -69,7 +71,7 @@ fun EditorTopBar(
             if (!state.isReadOnly) {
                 IconButton(onClick = { viewModel.undo() }, enabled = state.canUndo) {
                     Icon(
-                        Icons.Default.Undo,
+                        Icons.AutoMirrored.Filled.Undo,
                         contentDescription = undoDesc,
                         tint = if (state.canUndo) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurface.copy(0.38f)
@@ -77,7 +79,7 @@ fun EditorTopBar(
                 }
                 IconButton(onClick = { viewModel.redo() }, enabled = state.canRedo) {
                     Icon(
-                        Icons.Default.Redo,
+                        Icons.AutoMirrored.Filled.Redo,
                         contentDescription = redoDesc,
                         tint = if (state.canRedo) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurface.copy(0.38f)

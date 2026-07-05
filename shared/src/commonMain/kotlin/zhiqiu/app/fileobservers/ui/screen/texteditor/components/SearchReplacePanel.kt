@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
+import zhiqiu.app.fileobservers.ui.component.AppDialog
+import zhiqiu.app.fileobservers.ui.component.DialogTextButton
+import zhiqiu.app.fileobservers.ui.component.DialogTitle
 
 @Composable
 fun SearchReplacePanel(
@@ -77,6 +80,13 @@ fun SearchReplacePanel(
             delay(1500)
             notificationText = ""
         }
+    }
+
+    if (isDesktopPlatform()) {
+        if (state.isSearchOpen) {
+            EditorSearchDialog(state = state, viewModel = viewModel)
+        }
+        return
     }
 
     AnimatedVisibility(
@@ -345,6 +355,91 @@ private fun SearchOptionButton(
                 contentAlignment = Alignment.Center,
                 content = { content() }
             )
+        }
+    }
+}
+
+@Composable
+fun EditorSearchDialog(
+    state: TextEditorState,
+    viewModel: TextEditorViewModel,
+    onDismiss: () -> Unit = { viewModel.closeSearch() }
+) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle("搜索") },
+        buttons = {
+            DialogTextButton(label = "关闭", onClick = onDismiss)
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = { viewModel.updateSearchQuery(it) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    Text(stringResource(Res.string.editor_search_hint), fontSize = 13.sp)
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (state.searchMatchCount > 0) {
+                        "${state.searchCurrentIndex}/${state.searchMatchCount}"
+                    } else {
+                        stringResource(Res.string.editor_no_results)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = { viewModel.findPrev() },
+                    enabled = state.searchMatchCount > 0
+                ) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Previous")
+                }
+                IconButton(
+                    onClick = { viewModel.findNext() },
+                    enabled = state.searchMatchCount > 0
+                ) {
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Next")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SearchOptionButton(
+                    selected = state.isCaseSensitive,
+                    onClick = { viewModel.toggleCaseSensitive() }
+                ) {
+                    Text("Aa", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                SearchOptionButton(
+                    selected = state.isWholeWord,
+                    onClick = { viewModel.toggleWholeWord() }
+                ) {
+                    Text("ab", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                SearchOptionButton(
+                    selected = state.isRegex,
+                    onClick = { viewModel.toggleRegex() }
+                ) {
+                    Text(".*", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

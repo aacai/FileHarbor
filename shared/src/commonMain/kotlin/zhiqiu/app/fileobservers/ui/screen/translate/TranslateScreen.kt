@@ -4,6 +4,7 @@ import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.translate_action
 import fileobserverskm.shared.generated.resources.translate_input_hint
 import fileobserverskm.shared.generated.resources.translate_result
+import fileobserverskm.shared.generated.resources.translate_service
 import fileobserverskm.shared.generated.resources.translate_source
 import fileobserverskm.shared.generated.resources.translate_target
 import fileobserverskm.shared.generated.resources.translate_title
@@ -35,6 +36,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -51,6 +55,8 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.launch
+import zhiqiu.app.fileobservers.core.util.TranslateProvider
+import zhiqiu.app.fileobservers.core.util.TranslateProviders
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -94,6 +100,7 @@ fun TranslateScreenContent(
 
     val savedSourceLang by settingsRepository.translateSourceLang.collectAsState(initial = SettingsRepository.VALUE_TRANSLATE_SOURCE_LANG_DEFAULT)
     val savedTargetLang by settingsRepository.translateTargetLang.collectAsState(initial = SettingsRepository.VALUE_TRANSLATE_TARGET_LANG_DEFAULT)
+    val savedProviderId by settingsRepository.translateProvider.collectAsState(initial = SettingsRepository.VALUE_TRANSLATE_PROVIDER_DEFAULT)
 
     var sourceLang by remember {
         mutableStateOf(languages.find { it.code == savedSourceLang } ?: languages[1])
@@ -101,6 +108,7 @@ fun TranslateScreenContent(
     var targetLang by remember {
         mutableStateOf(languages.find { it.code == savedTargetLang } ?: languages[0])
     }
+    var providerId by remember { mutableStateOf(savedProviderId) }
     var sourceText by remember { mutableStateOf("") }
     var translatedText by remember { mutableStateOf("") }
     var isTranslating by remember { mutableStateOf(false) }
@@ -130,6 +138,21 @@ fun TranslateScreenContent(
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            val providers = remember { TranslateProviders.all }
+            val currentProvider = remember(providerId) {
+                providers.firstOrNull { it.id == providerId } ?: providers.first()
+            }
+            ProviderSelector(
+                providers = providers,
+                selected = currentProvider,
+                onSelected = {
+                    providerId = it.id
+                    scope.launch { settingsRepository.setTranslateProvider(it.id) }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -202,7 +225,7 @@ fun TranslateScreenContent(
                     errorMessage = null
                     translatedText = ""
                     scope.launch {
-                        TranslateUtils.translate(sourceText, sourceLang.code, targetLang.code)
+                        TranslateUtils.translate(sourceText, sourceLang.code, targetLang.code, providerId)
                             .onSuccess { result ->
                                 translatedText = result
                             }
@@ -295,6 +318,32 @@ private fun LanguageSelector(
                         onSelected(lang)
                         expanded = false
                     }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderSelector(
+    providers: List<TranslateProvider>,
+    selected: TranslateProvider,
+    onSelected: (TranslateProvider) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(Res.string.translate_service),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            providers.forEachIndexed { index, provider ->
+                SegmentedButton(
+                    selected = provider.id == selected.id,
+                    onClick = { onSelected(provider) },
+                    shape = SegmentedButtonDefaults.itemShape(index, providers.size),
+                    label = { Text(provider.displayName) }
                 )
             }
         }

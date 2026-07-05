@@ -6,40 +6,37 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DecompilerUtils
+import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.JavaDecompileMenuDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.JavaDecompileTopBar
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorStatusBar
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorWebView
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.SearchReplacePanel
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.SimpleMoreMenu
 
 data class JavaDecompileScreen(
     val dexPath: String,
@@ -76,7 +73,6 @@ private fun SettingsRepository.isDarkTheme(): Boolean {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JavaDecompileScreenContent(
     dexPath: String,
@@ -90,93 +86,121 @@ fun JavaDecompileScreenContent(
 ) {
     val editorState by editorViewModel.state.collectAsState()
     val decompileState by viewModel.state.collectAsState()
+    val toastState = rememberCustomToastState()
+    var showResourceLookup by remember { mutableStateOf(false) }
+    var showMenuDialog by remember { mutableStateOf(false) }
+    val apkPath = remember(dexPath) { ResourceIdResolver.findApkForDex(dexPath) }
+    val actionsEnabled = decompileState.rawJavaCode != null && !decompileState.isDecompiling
+    val isDesktop = !getPlatform().name.startsWith("Android")
 
-    LaunchedEffect(dexPath, className) {
-        viewModel.decompile(dexPath, className, decompileType, jadxMode)
+    LaunchedEffect(dexPath, className, apkPath) {
+        viewModel.decompile(dexPath, className, decompileType, jadxMode, apkPath)
     }
 
     LaunchedEffect(isDarkTheme) {
         editorViewModel.setDarkTheme(isDarkTheme)
     }
-    decompileState.error?.let { error ->
-        DecompileErrorDialog(
-            error = error,
-            onDismiss = {
-                viewModel.clearError()
-                onBack()
-            }
-        )
-    }
 
-    if (decompileState.isDecompiling) {
-        DecompilingDialog()
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = editorState.fileName,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { editorViewModel.openSearch() },
-                        enabled = editorState.isEditorReady
-                    ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = if (editorState.isEditorReady) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                        )
-                    }
-                    SimpleMoreMenu(
-                        state = editorState,
-                        viewModel = editorViewModel
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
-        },
-        bottomBar = {
-            EditorStatusBar(state = editorState, viewModel = editorViewModel)
+    LaunchedEffect(editorState.isEditorReady, editorState.fileName) {
+        if (editorState.isEditorReady && editorState.fileName.endsWith(".java", ignoreCase = true)) {
+            editorViewModel.setLanguage("java")
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (editorState.isLoading || decompileState.isDecompiling) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
+    }
 
-            Box(modifier = Modifier.weight(1f)) {
-                EditorWebView(
-                    viewModel = editorViewModel,
-                    modifier = Modifier.fillMaxSize()
+    LaunchedEffect(Unit) {
+        viewModel.toastEvents.collect { message ->
+            toastState.show(message)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                JavaDecompileTopBar(
+                    editorState = editorState,
+                    editorViewModel = editorViewModel,
+                    fileName = decompileState.fileName,
+                    actionsEnabled = actionsEnabled,
+                    annotateResources = decompileState.annotateResources,
+                    hasApkResources = apkPath != null,
+                    onBackClick = onBack,
+                    onMenuClick = { showMenuDialog = true },
+                    onToggleAnnotate = {
+                        viewModel.setAnnotateResources(!decompileState.annotateResources)
+                    },
+                    onResourceLookup = { showResourceLookup = true }
                 )
-                SearchReplacePanel(
+            },
+            bottomBar = {
+                EditorStatusBar(
                     state = editorState,
                     viewModel = editorViewModel,
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    showLanguageSelector = false,
+                    fixedLanguageLabel = "Java"
                 )
             }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (editorState.isLoading || decompileState.isDecompiling) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    EditorWebView(
+                        viewModel = editorViewModel,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    SearchReplacePanel(
+                        state = editorState,
+                        viewModel = editorViewModel,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+            }
         }
+
+        if (isDesktop && showMenuDialog) {
+            JavaDecompileMenuDialog(
+                annotateResources = decompileState.annotateResources,
+                hasApkResources = apkPath != null,
+                onDismiss = { showMenuDialog = false },
+                onToggleAnnotate = {
+                    viewModel.setAnnotateResources(!decompileState.annotateResources)
+                },
+                onResourceLookup = { showResourceLookup = true },
+                onSearch = { editorViewModel.openSearch() },
+                onJumpToLine = { editorViewModel.jumpToLine() },
+                onToggleWordWrap = { editorViewModel.toggleWordWrap() },
+                isWordWrap = editorState.isWordWrap
+            )
+        }
+
+        decompileState.error?.let { error ->
+            DecompileErrorDialog(
+                error = error,
+                onDismiss = {
+                    viewModel.clearError()
+                    onBack()
+                }
+            )
+        }
+
+        if (decompileState.isDecompiling) {
+            DecompilingDialog()
+        }
+
+        if (showResourceLookup && apkPath != null) {
+            ResourceLookupDialog(
+                onDismiss = { showResourceLookup = false },
+                onSearch = { query -> ResourceIdResolver.search(apkPath, query) },
+                onLookupId = { hex -> ResourceIdResolver.lookupHex(apkPath, hex) }
+            )
+        }
+
+        CustomToastHost(toastState = toastState)
     }
 }

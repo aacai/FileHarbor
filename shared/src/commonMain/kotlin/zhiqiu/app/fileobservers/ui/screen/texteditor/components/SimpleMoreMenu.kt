@@ -9,6 +9,7 @@ import fileobserverskm.shared.generated.resources.editor_word_wrap_on
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -46,14 +47,15 @@ fun SimpleMoreMenu(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { showMenu = true }) {
-        Icon(Icons.Default.ViewHeadline, contentDescription = "More")
-    }
+    Box {
+        IconButton(onClick = { showMenu = true }) {
+            Icon(Icons.Default.ViewHeadline, contentDescription = "More")
+        }
 
-    DropdownMenu(
-        expanded = showMenu,
-        onDismissRequest = { showMenu = false }
-    ) {
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
         DropdownMenuItem(
             text = { Text(stringResource(Res.string.editor_go_to_line)) },
             onClick = { viewModel.jumpToLine(); showMenu = false },
@@ -87,6 +89,7 @@ fun SimpleMoreMenu(
             currentTabSize = state.tabSize,
             onTabSizeSelected = { viewModel.setTabSize(it); showMenu = false }
         )
+        }
     }
 }
 

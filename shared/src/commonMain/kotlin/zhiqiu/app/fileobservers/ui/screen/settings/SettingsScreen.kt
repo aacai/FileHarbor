@@ -9,6 +9,9 @@ import fileobserverskm.shared.generated.resources.settings_dark_mode_light
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex
 import fileobserverskm.shared.generated.resources.settings_auto_load_all_dex_summary
 import fileobserverskm.shared.generated.resources.settings_apk
+import fileobserverskm.shared.generated.resources.apk_extractor_extract_dir
+import fileobserverskm.shared.generated.resources.apk_extractor_extract_dir_summary
+import fileobserverskm.shared.generated.resources.apk_extractor_select_dir
 import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme
 import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme_summary
 import fileobserverskm.shared.generated.resources.apk_sign_v1
@@ -97,6 +100,7 @@ import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.AppDataCleaner
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
@@ -134,6 +138,7 @@ fun SettingsScreenContent(
     val apkSignV1 by settingsRepository.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV3 by settingsRepository.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkExtractDir by settingsRepository.apkExtractDir.collectAsState(initial = "")
     val apkSignSummary = remember(apkSignV1, apkSignV2, apkSignV3) {
         ApkSignSchemeConfig(
             v1Enabled = apkSignV1 == SettingsRepository.VALUE_TRUE,
@@ -150,6 +155,7 @@ fun SettingsScreenContent(
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
     var showUiStyleSheet by remember { mutableStateOf(false) }
+    var showApkExtractDirDialog by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -356,6 +362,19 @@ fun SettingsScreenContent(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
+            SettingItem(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                title = stringResource(Res.string.apk_extractor_extract_dir),
+                summary = apkExtractDir.ifBlank { stringResource(Res.string.apk_extractor_extract_dir_summary) },
+                onClick = { showApkExtractDirDialog = true }
+            )
+
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Text(
@@ -475,6 +494,19 @@ fun SettingsScreenContent(
                 showUiStyleSheet = false
             },
             onDismiss = { showUiStyleSheet = false }
+        )
+    }
+
+    if (showApkExtractDirDialog) {
+        InputDialog(
+            title = stringResource(Res.string.apk_extractor_select_dir),
+            initialValue = apkExtractDir,
+            positiveLabel = stringResource(Res.string.confirm),
+            onConfirm = { path ->
+                scope.launch { settingsRepository.setApkExtractDir(path.trim()) }
+                showApkExtractDirDialog = false
+            },
+            onDismiss = { showApkExtractDirDialog = false }
         )
     }
 

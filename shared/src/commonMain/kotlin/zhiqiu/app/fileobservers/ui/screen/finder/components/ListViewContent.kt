@@ -350,7 +350,7 @@ internal fun fileKindIcon(file: FileInfo): androidx.compose.ui.graphics.vector.I
 
 @Composable
 internal fun fileKindTint(file: FileInfo): Color {
-    return if (file.isDirectory) Color(0xFF5B9BD5) else MaterialTheme.colorScheme.onSurfaceVariant
+    return if (file.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 internal fun fileKindLabel(file: FileInfo): String {

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.ElfFile
 import zhiqiu.app.fileobservers.core.util.ElfParser
 import java.io.File
@@ -37,6 +38,8 @@ data class SoViewerState(
     val searchQuery: String = "",
     val hexRows: List<HexRow> = emptyList(),
     val hexScrollTo: Long? = null,
+    val hasMoreHex: Boolean = true,
+    val isLoadingMoreHex: Boolean = false,
     val editingRowAddress: Long = -1,
     val editingByteIndex: Int = -1,
     val editingByteValue: String = "",
@@ -138,35 +141,68 @@ class SoViewerViewModel : ViewModel() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 val alignedStart = (startAddress / HEX_ROW_BYTES) * HEX_ROW_BYTES
-                val rows = mutableListOf<HexRow>()
-                val result = runCatching {
-                    RandomAccessFile(File(loadedFilePath), "r").use { raf ->
-                        val maxAddr = alignedStart + HEX_PAGE_ROWS.toLong() * HEX_ROW_BYTES
-                        val endAddr = minOf(maxAddr, raf.length())
-                        for (rowAddr in alignedStart until endAddr step HEX_ROW_BYTES.toLong()) {
-                            val rowLen = minOf(HEX_ROW_BYTES.toLong(), endAddr - rowAddr).toInt()
-                            val bytes = ByteArray(rowLen)
-                            raf.seek(rowAddr)
-                            raf.readFully(bytes)
-                            val modified = BooleanArray(rowLen) { j ->
-                                patches.containsKey(rowAddr + j)
-                            }
-                            for ((offset, value) in patches) {
-                                val idx = (offset - rowAddr).toInt()
-                                if (idx in 0 until rowLen) {
-                                    bytes[idx] = value
-                                    modified[idx] = true
-                                }
-                            }
-                            rows.add(HexRow(rowAddr, bytes, modified))
-                        }
-                    }
-                }
-                result.onSuccess {
-                    _state.value = _state.value.copy(hexRows = rows)
+                val (rows, hasMore) = readHexRows(alignedStart)
+                _state.value = _state.value.copy(
+                    hexRows = rows,
+                    hasMoreHex = hasMore,
+                    isLoadingMoreHex = false
+                )
+            }
+        }
+    }
+
+    fun loadMoreHex() {
+        val currentState = _state.value
+        if (currentState.isLoadingMoreHex || !currentState.hasMoreHex) return
+        val lastRow = currentState.hexRows.lastOrNull() ?: return
+        val nextStart = lastRow.address + lastRow.bytes.size
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoadingMoreHex = true)
+            withContext(Dispatchers.IO) {
+                val (newRows, hasMore) = readHexRows(nextStart)
+                _state.value = if (newRows.isEmpty()) {
+                    _state.value.copy(hasMoreHex = false, isLoadingMoreHex = false)
+                } else {
+                    _state.value.copy(
+                        hexRows = _state.value.hexRows + newRows,
+                        hasMoreHex = hasMore,
+                        isLoadingMoreHex = false
+                    )
                 }
             }
         }
+    }
+
+    private fun readHexRows(startAddress: Long): Pair<List<HexRow>, Boolean> {
+        val alignedStart = (startAddress / HEX_ROW_BYTES) * HEX_ROW_BYTES
+        val rows = mutableListOf<HexRow>()
+        var hasMore = false
+        runCatching {
+            RandomAccessFile(File(loadedFilePath), "r").use { raf ->
+                val fileLen = raf.length()
+                val maxAddr = alignedStart + HEX_PAGE_ROWS.toLong() * HEX_ROW_BYTES
+                val endAddr = minOf(maxAddr, fileLen)
+                hasMore = endAddr < fileLen
+                for (rowAddr in alignedStart until endAddr step HEX_ROW_BYTES.toLong()) {
+                    val rowLen = minOf(HEX_ROW_BYTES.toLong(), endAddr - rowAddr).toInt()
+                    val bytes = ByteArray(rowLen)
+                    raf.seek(rowAddr)
+                    raf.readFully(bytes)
+                    val modified = BooleanArray(rowLen) { j ->
+                        patches.containsKey(rowAddr + j)
+                    }
+                    for ((offset, value) in patches) {
+                        val idx = (offset - rowAddr).toInt()
+                        if (idx in 0 until rowLen) {
+                            bytes[idx] = value
+                            modified[idx] = true
+                        }
+                    }
+                    rows.add(HexRow(rowAddr, bytes, modified))
+                }
+            }
+        }
+        return rows to hasMore
     }
 
     fun startEditByte(rowAddress: Long, byteIndex: Int) {
@@ -251,12 +287,16 @@ class SoViewerViewModel : ViewModel() {
                 }
             }
             if (result.isSuccess) {
+                val uploaded = withContext(Dispatchers.IO) {
+                    FtpFileResolver.uploadBack(loadedFilePath)
+                }
                 patches.clear()
                 _state.value = _state.value.copy(
                     isSaving = false,
                     isModified = false
                 )
-                _events.tryEmit(SoEvent.SaveResult("Saved"))
+                val message = if (uploaded) "已保存并上传到 FTP" else "Saved"
+                _events.tryEmit(SoEvent.SaveResult(message))
                 val currentStart = _state.value.hexRows.firstOrNull()?.address ?: 0L
                 loadHexPage(currentStart)
             } else {

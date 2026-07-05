@@ -85,6 +85,85 @@ fun SavingDialog() {
 }
 
 @Composable
+fun JavaDecompileMenuDialog(
+    annotateResources: Boolean,
+    hasApkResources: Boolean,
+    onDismiss: () -> Unit,
+    onToggleAnnotate: () -> Unit,
+    onResourceLookup: () -> Unit,
+    onSearch: () -> Unit,
+    onJumpToLine: () -> Unit,
+    onToggleWordWrap: () -> Unit,
+    isWordWrap: Boolean
+) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle("Java") },
+        buttons = {
+            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
+        }
+    ) {
+        if (hasApkResources) {
+            Text(
+                text = if (annotateResources) "关闭资源 ID 注释" else "开启资源 ID 注释",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onToggleAnnotate()
+                        onDismiss()
+                    }
+                    .padding(vertical = 10.dp)
+            )
+            Text(
+                text = "资源 ID 查询",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onResourceLookup()
+                        onDismiss()
+                    }
+                    .padding(vertical = 10.dp)
+            )
+        }
+        Text(
+            text = "搜索",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    onSearch()
+                    onDismiss()
+                }
+                .padding(vertical = 10.dp)
+        )
+        Text(
+            text = "跳转行",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    onJumpToLine()
+                    onDismiss()
+                }
+                .padding(vertical = 10.dp)
+        )
+        Text(
+            text = if (isWordWrap) "关闭自动换行" else "开启自动换行",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    onToggleWordWrap()
+                    onDismiss()
+                }
+                .padding(vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
 fun SmaliCodeMenuDialog(
     onDismiss: () -> Unit,
     onDecompileClick: () -> Unit,

@@ -1,10 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen
 
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.apk_extractor_title
 import fileobserverskm.shared.generated.resources.dark_mode
 import fileobserverskm.shared.generated.resources.file_manager
 import fileobserverskm.shared.generated.resources.ftp_server_title
 import fileobserverskm.shared.generated.resources.light_mode
+import fileobserverskm.shared.generated.resources.quick_text_editor_title
 import fileobserverskm.shared.generated.resources.settings
 import fileobserverskm.shared.generated.resources.translate_title
 import fileobserverskm.shared.generated.resources.work_dir
@@ -20,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
@@ -48,6 +52,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
+import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.navigation.LocalThemeAnimationState
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -59,6 +64,8 @@ fun AppDrawer(
     onTranslateClick: () -> Unit,
     onFtpServerClick: () -> Unit,
     onAiChatClick: () -> Unit = {},
+    onApkExtractorClick: () -> Unit = {},
+    onTextEditorClick: () -> Unit = {},
     ftpMounts: List<FtpMountEntity> = emptyList(),
     onAddFtpClick: () -> Unit = {},
     onFtpMountClick: (FtpMountEntity) -> Unit = {},
@@ -73,6 +80,7 @@ fun AppDrawer(
         SettingsRepository.VALUE_LIGHT -> false
         else -> isSystemDark
     }
+    val isAndroid = remember { getPlatform().name.startsWith("Android") }
     var themeButtonCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val strFileManager = stringResource(Res.string.file_manager)
     val strSettings = stringResource(Res.string.settings)
@@ -127,6 +135,24 @@ fun AppDrawer(
             label = { Text("AI Chat") },
             selected = false,
             onClick = onAiChatClick,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        if (isAndroid) {
+            NavigationDrawerItem(
+                icon = { Icon(Icons.Default.Android, contentDescription = null) },
+                label = { Text(stringResource(Res.string.apk_extractor_title)) },
+                selected = false,
+                onClick = onApkExtractorClick,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+
+        NavigationDrawerItem(
+            icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+            label = { Text(stringResource(Res.string.quick_text_editor_title)) },
+            selected = false,
+            onClick = onTextEditorClick,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 

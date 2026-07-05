@@ -11,11 +11,14 @@ data class FileListNavCallbacks(
     val onNavigateToFtpServer: () -> Unit,
     val onNavigateToQrScanner: () -> Unit,
     val onNavigateToAiChat: () -> Unit = {},
+    val onNavigateToApkExtractor: () -> Unit = {},
+    val onNavigateToTextEditor: () -> Unit = {},
     val onOpenTextFile: (String) -> Unit,
-    val onOpenImageFile: (directoryPath: String, initialIndex: Int) -> Unit,
+    val onOpenImageFile: (imagePaths: List<String>, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
     val onOpenArscFile: (String) -> Unit,
+    val onOpenBinaryXmlEditor: (binaryXmlPath: String, apkPath: String) -> Unit = { _, _ -> },
     val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit,
     val onOpenVideoFile: (String) -> Unit
 )

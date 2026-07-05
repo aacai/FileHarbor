@@ -53,7 +53,7 @@ internal fun FilePanel(
     onActivate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isSelectionMode = isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
+    val isSelectionMode = isMultiSelectMode
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
     var isRefreshing by remember { mutableStateOf(false) }
@@ -186,42 +186,64 @@ internal fun FilePanel(
                         },
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        val isScrolling = listState.isScrollInProgress
+                        val selectedFiles = panelState.selectedFiles
+                        val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             state = listState
                         ) {
-                            items(state.files, key = { it.path }) { file ->
-                                val dragPaths = when {
-                                    file.path in panelState.selectedFiles -> panelState.selectedFiles.toList()
-                                    else -> listOf(file.path)
+                            items(
+                                items = state.files,
+                                key = { file -> "${file.path}#${file.path in selectedFiles}" }
+                            ) { file ->
+                                val isSelected = file.path in selectedFiles
+                                val dragPaths = remember(file.path, selectedFilesList) {
+                                    if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
                                 }
                                 val isArchiveDropTarget = dragDropEnabled &&
                                     !file.isDirectory &&
                                     FileTypeUtils.isZipWritableArchive(file.path)
-                                FileItem(
-                                    fileInfo = file,
-                                    isSelected = file.path in panelState.selectedFiles,
-                                    onClick = {
+                                val onFileClick = remember(file.path, isSelectionMode) {
+                                    {
                                         onActivate()
                                         if (isSelectionMode) {
                                             dispatcher.onSelectionToggle(file.path)
                                         } else {
                                             dispatcher.onFileClick(file)
                                         }
-                                    },
-                                    onLongClick = {
+                                    }
+                                }
+                                val onFileLongClick = remember(file.path) {
+                                    {
                                         onActivate()
                                         dispatcher.actionFile = file
-                                    },
-                                    onSwipeSelect = { dispatcher.onSwipeSelect(file.path) },
-                                    dragEnabled = dragDropEnabled && file.name != "..",
+                                    }
+                                }
+                                val onSwipeSelect = remember(file.path) {
+                                    { dispatcher.onSwipeSelect(file.path) }
+                                }
+                                val onDropOntoArchive = remember(file.path) {
+                                    { paths: List<String>, sourcePanel: Int? ->
+                                        dispatcher.onDropFilesOntoArchive(file.path, paths, sourcePanel)
+                                    }
+                                }
+                                val onExternalMoveCompleted = remember(dispatcher) {
+                                    { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
+                                }
+                                FileItem(
+                                    fileInfo = file,
+                                    isSelected = isSelected,
+                                    onClick = onFileClick,
+                                    onLongClick = onFileLongClick,
+                                    onSwipeSelect = onSwipeSelect,
+                                    dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
                                     dragPaths = dragPaths,
                                     sourcePanelIndex = panelIndex,
-                                    onExternalMoveCompleted = dispatcher::onExternalMoveCompleted,
+                                    onExternalMoveCompleted = onExternalMoveCompleted,
                                     archiveDropEnabled = isArchiveDropTarget,
-                                    onDropOntoArchive = { paths, sourcePanel ->
-                                        dispatcher.onDropFilesOntoArchive(file.path, paths, sourcePanel)
-                                    },
+                                    onDropOntoArchive = onDropOntoArchive,
+                                    loadThumbnails = !isScrolling,
                                 )
                             }
                         }

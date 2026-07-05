@@ -49,7 +49,7 @@ import coil3.compose.AsyncImage
 import java.io.File
 
 data class ImagePreviewScreen(
-    val directoryPath: String,
+    val imagePaths: List<String>,
     val initialIndex: Int = 0
 ) : Screen {
 
@@ -58,20 +58,15 @@ data class ImagePreviewScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val imagePaths = remember(directoryPath) {
-            val dir = File(directoryPath)
-            if (dir.isDirectory) {
-                dir.listFiles()
-                    ?.filter { it.isFile && isImageFile(it) }
-                    ?.sortedBy { it.name.lowercase() }
-                    ?.map { it.absolutePath }
-                    ?: emptyList()
-            } else emptyList()
+        val sortedPaths = remember(imagePaths) {
+            imagePaths
+                .filter { isImageFileByPath(it) }
+                .sortedBy { File(it).name.lowercase() }
         }
-        if (imagePaths.isNotEmpty()) {
+        if (sortedPaths.isNotEmpty()) {
             ImagePreviewContent(
-                imagePaths = imagePaths,
-                initialIndex = initialIndex.coerceIn(0, imagePaths.size - 1),
+                imagePaths = sortedPaths,
+                initialIndex = initialIndex.coerceIn(0, sortedPaths.size - 1),
                 onBack = { navigator.pop() }
             )
         }
@@ -85,6 +80,11 @@ private val IMAGE_EXTENSIONS = setOf(
 
 private fun isImageFile(file: File): Boolean {
     val ext = file.extension.lowercase()
+    return ext in IMAGE_EXTENSIONS
+}
+
+private fun isImageFileByPath(path: String): Boolean {
+    val ext = path.substringAfterLast('.', "").lowercase()
     return ext in IMAGE_EXTENSIONS
 }
 

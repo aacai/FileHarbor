@@ -4,9 +4,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import net.dongliu.apk.parser.ApkFile
 import org.jcodec.api.FrameGrab
+import org.jcodec.common.io.NIOUtils
 import org.jcodec.common.model.ColorSpace
+import org.jcodec.common.model.Picture
 import org.jcodec.scale.RgbToBgr
-import org.jcodec.scale.Transform
 import org.jetbrains.skia.Image as SkiaImage
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -57,22 +58,29 @@ actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? 
 
     return runCatching {
         val timeSec = timeUs / 1_000_000.0
-        val picture = FrameGrab.getFrameAtSec(file, timeSec)
-        val rgb = convertToRGB(picture)
-        val bufferedImage = pictureToBufferedImage(rgb)
-        scaleImage(bufferedImage, 320)
+        val channel = NIOUtils.readableChannel(file)
+        try {
+            val grab = FrameGrab.createFrameGrab(channel)
+            grab.seekToSecondPrecise(timeSec)
+            val picture = grab.nativeFrame ?: return@runCatching null
+            val rgb = convertToRGB(picture)
+            val bufferedImage = pictureToBufferedImage(rgb)
+            scaleImage(bufferedImage, 320)
+        } finally {
+            NIOUtils.closeQuietly(channel)
+        }
     }.getOrNull()
 }
 
-private fun convertToRGB(picture: org.jcodec.common.model.Picture): org.jcodec.common.model.Picture {
+private fun convertToRGB(picture: Picture): Picture {
     if (picture.color == ColorSpace.RGB) return picture
-    val rgb = org.jcodec.common.model.Picture.create(picture.width, picture.height, ColorSpace.RGB)
+    val rgb = Picture.create(picture.width, picture.height, ColorSpace.RGB)
     val transform = RgbToBgr()
     transform.transform(picture, rgb)
     return rgb
 }
 
-private fun pictureToBufferedImage(picture: org.jcodec.common.model.Picture): BufferedImage {
+private fun pictureToBufferedImage(picture: Picture): BufferedImage {
     val w = picture.width
     val h = picture.height
     val data = picture.getPlaneData(0)
@@ -125,3 +133,7 @@ actual fun openVideoFile(filePath: String): Boolean {
         }
     }.getOrDefault(false)
 }
+
+actual fun getInstalledApks(): List<InstalledAppInfo> = emptyList()
+
+actual fun hasQueryAllPackagesPermission(): Boolean = true

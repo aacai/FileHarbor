@@ -24,7 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.isDesktopPlatform
 
 enum class ToastPosition {
     Top, Center, Bottom
@@ -128,11 +131,68 @@ fun CustomToastHost(
     toastState: CustomToastState,
     durationMillis: Long = 2000L
 ) {
-    CustomToast(
-        message = toastState.message,
-        visible = toastState.visible,
-        position = toastState.position,
-        durationMillis = durationMillis,
-        onDismiss = { toastState.dismiss() }
-    )
+    if (isDesktopPlatform()) {
+        DesktopPopupToast(
+            message = toastState.message,
+            visible = toastState.visible,
+            position = toastState.position,
+            durationMillis = durationMillis,
+            onDismiss = { toastState.dismiss() }
+        )
+    } else {
+        CustomToast(
+            message = toastState.message,
+            visible = toastState.visible,
+            position = toastState.position,
+            durationMillis = durationMillis,
+            onDismiss = { toastState.dismiss() }
+        )
+    }
+}
+
+@Composable
+private fun DesktopPopupToast(
+    message: String,
+    visible: Boolean,
+    position: ToastPosition,
+    durationMillis: Long,
+    onDismiss: () -> Unit
+) {
+    LaunchedEffect(visible, durationMillis) {
+        if (visible && durationMillis > 0) {
+            delay(durationMillis)
+            onDismiss()
+        }
+    }
+
+    if (!visible || message.isBlank()) return
+
+    val alignment = when (position) {
+        ToastPosition.Top -> Alignment.TopCenter
+        ToastPosition.Center -> Alignment.Center
+        ToastPosition.Bottom -> Alignment.BottomCenter
+    }
+
+    Popup(
+        alignment = alignment,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 48.dp, vertical = 32.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xDD000000))
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = message,
+                color = Color.White,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 3
+            )
+        }
+    }
 }

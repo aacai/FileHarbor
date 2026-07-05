@@ -46,6 +46,8 @@ fun FileObserversTheme(
     val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
     val animationState = LocalThemeAnimationState.current
 
+    ApplySystemBarStyle(isDark)
+
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography

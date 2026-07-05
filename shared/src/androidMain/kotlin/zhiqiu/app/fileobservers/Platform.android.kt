@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -13,6 +14,7 @@ import android.os.Build
 import android.os.Environment
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import android.media.MediaMetadataRetriever
@@ -209,4 +211,57 @@ actual fun openVideoFile(filePath: String): Boolean {
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+}
+
+actual fun getInstalledApks(): List<InstalledAppInfo> {
+    val context = _applicationContext ?: return emptyList()
+    val pm = context.packageManager
+    val flags = PackageManager.GET_META_DATA
+    @Suppress("DEPRECATION")
+    val installedApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(flags.toLong()))
+    } else {
+        pm.getInstalledApplications(flags)
+    }
+    val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_LAUNCHER)
+    }
+    @Suppress("DEPRECATION")
+    val launcherApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
+    } else {
+        pm.queryIntentActivities(launcherIntent, 0)
+    }.mapNotNull { it.activityInfo?.applicationInfo }
+
+    return (installedApps + launcherApps).distinctBy { it.packageName }.mapNotNull { appInfo ->
+        if (appInfo.sourceDir.isNullOrBlank()) return@mapNotNull null
+        val pkgInfo = runCatching { pm.getPackageInfo(appInfo.packageName, 0) }.getOrNull()
+            ?: return@mapNotNull null
+        val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrNull()
+            ?: appInfo.packageName
+        val versionName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
+        val icon = runCatching {
+            appInfo.loadIcon(pm)?.let { drawableToBitmap(it)?.asImageBitmap() }
+        }.getOrNull()
+        InstalledAppInfo(
+            appName = label,
+            packageName = appInfo.packageName,
+            versionName = pkgInfo.versionName ?: "",
+            versionCode = versionName,
+            sourceDir = appInfo.sourceDir,
+            lastUpdateTime = pkgInfo.lastUpdateTime,
+            icon = icon,
+            isSystemApp = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+            fileSize = java.io.File(appInfo.sourceDir).length()
+        )
+    }
+}
+
+actual fun hasQueryAllPackagesPermission(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
+    val context = _applicationContext ?: return false
+    return ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.QUERY_ALL_PACKAGES
+    ) == PackageManager.PERMISSION_GRANTED
 }

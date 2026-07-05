@@ -12,4 +12,14 @@ internal interface PanelContextProvider {
     fun showHiddenFiles(): Boolean
     fun sortConfig(): SortConfig
     fun cache(): MutableMap<String, List<FileInfo>>
+    fun showFileLoading(
+        title: String,
+        message: String = "",
+        progress: Int = -1,
+        speed: String = "",
+        cancellable: Boolean = false,
+        onCancel: () -> Unit = {}
+    )
+    fun updateFileLoading(progress: Int, speed: String = "")
+    fun hideFileLoading()
 }

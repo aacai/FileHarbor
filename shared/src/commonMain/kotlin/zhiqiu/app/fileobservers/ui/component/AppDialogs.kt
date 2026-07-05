@@ -7,6 +7,7 @@ import fileobserverskm.shared.generated.resources.batch_rename_hint
 import fileobserverskm.shared.generated.resources.batch_rename_preview
 import fileobserverskm.shared.generated.resources.apk_data_path
 import fileobserverskm.shared.generated.resources.apk_details_title
+import fileobserverskm.shared.generated.resources.apk_extractor_extract
 import fileobserverskm.shared.generated.resources.apk_features
 import fileobserverskm.shared.generated.resources.apk_install
 import fileobserverskm.shared.generated.resources.apk_install_path
@@ -630,9 +631,10 @@ internal fun permissionText(enabled: Boolean): String {
 @Composable
 internal fun ApkInfoDialog(
     apkInfo: zhiqiu.app.fileobservers.core.util.ApkInfo,
-    onFeatures: () -> Unit,
+    onFeatures: (() -> Unit)? = null,
     onView: () -> Unit,
     onInstall: (() -> Unit)? = null,
+    onExtract: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var showSignatureDetails by remember { mutableStateOf(false) }
@@ -641,17 +643,27 @@ internal fun ApkInfoDialog(
         onDismiss = onDismiss,
         title = { DialogTitle(stringResource(Res.string.apk_details_title)) },
         buttons = {
-            DialogOutlinedButton(
-                label = stringResource(Res.string.apk_features),
-                onClick = onFeatures,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            if (onFeatures != null) {
+                DialogOutlinedButton(
+                    label = stringResource(Res.string.apk_features),
+                    onClick = onFeatures,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
             DialogOutlinedButton(
                 label = stringResource(Res.string.apk_view),
                 onClick = onView,
                 modifier = Modifier.weight(1f)
             )
+            if (onExtract != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                DialogPrimaryButton(
+                    label = stringResource(Res.string.apk_extractor_extract),
+                    onClick = onExtract,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             if (onInstall != null) {
                 Spacer(modifier = Modifier.width(8.dp))
                 DialogPrimaryButton(

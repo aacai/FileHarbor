@@ -172,7 +172,7 @@ internal class ArchiveTaskManager(
         panelIndex: Int,
         selectedEntry: FileInfo,
         resolvedFile: FileInfo,
-        onReady: (directoryPath: String, initialIndex: Int) -> Unit
+        onReady: (imagePaths: List<String>, initialIndex: Int) -> Unit
     ) {
         val preview = provider.getPanel(panelIndex).archivePreview ?: return
         scope.launch(Dispatchers.IO) {
@@ -191,9 +191,10 @@ internal class ArchiveTaskManager(
                     }
                 }
             }
+            val imagePaths = imageFiles.map { File(tempDir, it.name).absolutePath }
             val imageIndex = imageFiles.indexOfFirst { it.path == selectedEntry.path }.coerceAtLeast(0)
             withContext(Dispatchers.Main) {
-                onReady(tempDir.absolutePath, imageIndex)
+                onReady(imagePaths, imageIndex)
             }
         }
     }

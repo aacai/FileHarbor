@@ -7,8 +7,14 @@ import org.apache.sshd.sftp.client.SftpClient
 import org.apache.sshd.sftp.client.SftpClientFactory
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.domain.model.FileInfo
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
+
+typealias FtpProgressCallback = (bytesRead: Long, totalBytes: Long, speedBytesPerSecond: Long) -> Unit
 
 object FtpClientManager {
 
@@ -167,6 +173,251 @@ object FtpClientManager {
             "html" -> "text/html"
             "apk" -> "application/vnd.android.package-archive"
             else -> "application/octet-stream"
+        }
+    }
+
+    fun downloadFile(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        totalBytes: Long = -1,
+        onProgress: FtpProgressCallback? = null
+    ): Result<Unit> {
+        return try {
+            when (mount.protocol) {
+                "sftp" -> downloadFileSftp(mount, remotePath, localFile, totalBytes, onProgress)
+                else -> downloadFileFtp(mount, remotePath, localFile, totalBytes, onProgress)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(IOException(getErrorMessage(e), e))
+        }
+    }
+
+    private fun downloadFileFtp(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        totalBytes: Long,
+        onProgress: FtpProgressCallback?
+    ) {
+        val client = FTPClient()
+        try {
+            client.connectTimeout = 10_000
+            client.controlEncoding = "UTF-8"
+            client.connect(mount.host, mount.port)
+
+            if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
+                throw IOException("登录失败：用户名或密码错误")
+            }
+            client.enterLocalPassiveMode()
+            client.setFileType(FTP.BINARY_FILE_TYPE)
+
+            localFile.parentFile?.mkdirs()
+            val total = if (totalBytes > 0) totalBytes else {
+                client.listFiles(remotePath).firstOrNull()?.size ?: -1L
+            }
+            FileOutputStream(localFile).use { output ->
+                client.retrieveFileStream(remotePath).use { input ->
+                    if (input == null) {
+                        throw IOException("下载文件失败：$remotePath")
+                    }
+                    copyWithProgress(input, output, total, onProgress)
+                }
+                if (!client.completePendingCommand()) {
+                    throw IOException("下载文件失败：$remotePath")
+                }
+            }
+        } finally {
+            try {
+                if (client.isConnected) client.disconnect()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun downloadFileSftp(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        totalBytes: Long,
+        onProgress: FtpProgressCallback?
+    ) {
+        val sshClient = SshClient.setUpDefaultClient()
+        sshClient.start()
+        try {
+            val connectFuture = sshClient.connect(
+                mount.username.ifBlank { "root" },
+                mount.host,
+                mount.port
+            )
+            val session = connectFuture.verify(10_000, TimeUnit.MILLISECONDS).session
+
+            if (mount.password.isNotBlank()) {
+                session.addPasswordIdentity(mount.password)
+            }
+            session.auth().verify(10_000, TimeUnit.MILLISECONDS)
+
+            val sftpClient = SftpClientFactory.instance().createSftpClient(session)
+            try {
+                localFile.parentFile?.mkdirs()
+                val total = if (totalBytes > 0) totalBytes else {
+                    runCatching { sftpClient.stat(remotePath).size }.getOrDefault(-1L)
+                }
+                sftpClient.read(remotePath).use { input ->
+                    FileOutputStream(localFile).use { output ->
+                        copyWithProgress(input, output, total, onProgress)
+                    }
+                }
+            } finally {
+                sftpClient.close()
+            }
+        } finally {
+            sshClient.stop()
+        }
+    }
+
+    fun uploadFile(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        onProgress: FtpProgressCallback? = null
+    ): Result<Unit> {
+        return try {
+            when (mount.protocol) {
+                "sftp" -> uploadFileSftp(mount, remotePath, localFile, onProgress)
+                else -> uploadFileFtp(mount, remotePath, localFile, onProgress)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(IOException(getErrorMessage(e), e))
+        }
+    }
+
+    private fun uploadFileFtp(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        onProgress: FtpProgressCallback?
+    ) {
+        val client = FTPClient()
+        try {
+            client.connectTimeout = 10_000
+            client.controlEncoding = "UTF-8"
+            client.connect(mount.host, mount.port)
+
+            if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
+                throw IOException("登录失败：用户名或密码错误")
+            }
+            client.enterLocalPassiveMode()
+            client.setFileType(FTP.BINARY_FILE_TYPE)
+
+            val total = localFile.length()
+            FileInputStream(localFile).use { input ->
+                val countingInput = countingInputStream(input, total, onProgress)
+                if (!client.storeFile(remotePath, countingInput)) {
+                    throw IOException("上传文件失败：$remotePath")
+                }
+            }
+        } finally {
+            try {
+                if (client.isConnected) client.disconnect()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun uploadFileSftp(
+        mount: FtpMountEntity,
+        remotePath: String,
+        localFile: File,
+        onProgress: FtpProgressCallback?
+    ) {
+        val sshClient = SshClient.setUpDefaultClient()
+        sshClient.start()
+        try {
+            val connectFuture = sshClient.connect(
+                mount.username.ifBlank { "root" },
+                mount.host,
+                mount.port
+            )
+            val session = connectFuture.verify(10_000, TimeUnit.MILLISECONDS).session
+
+            if (mount.password.isNotBlank()) {
+                session.addPasswordIdentity(mount.password)
+            }
+            session.auth().verify(10_000, TimeUnit.MILLISECONDS)
+
+            val sftpClient = SftpClientFactory.instance().createSftpClient(session)
+            try {
+                val total = localFile.length()
+                FileInputStream(localFile).use { input ->
+                    sftpClient.write(remotePath).use { output ->
+                        copyWithProgress(input, output, total, onProgress)
+                    }
+                }
+            } finally {
+                sftpClient.close()
+            }
+        } finally {
+            sshClient.stop()
+        }
+    }
+
+    private fun copyWithProgress(
+        input: InputStream,
+        output: java.io.OutputStream,
+        totalBytes: Long,
+        onProgress: FtpProgressCallback?
+    ) {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var bytesRead = 0L
+        var lastReportTime = System.currentTimeMillis()
+        var lastReportBytes = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count <= 0) break
+            output.write(buffer, 0, count)
+            bytesRead += count
+            val now = System.currentTimeMillis()
+            if (now - lastReportTime >= 500) {
+                val speed = (bytesRead - lastReportBytes) * 1000 / (now - lastReportTime)
+                onProgress?.invoke(bytesRead, totalBytes, speed)
+                lastReportTime = now
+                lastReportBytes = bytesRead
+            }
+        }
+        onProgress?.invoke(bytesRead, totalBytes, 0L)
+    }
+
+    private fun countingInputStream(
+        source: InputStream,
+        totalBytes: Long,
+        onProgress: FtpProgressCallback?
+    ): InputStream = object : InputStream() {
+        private var bytesRead = 0L
+        private var lastReportTime = System.currentTimeMillis()
+        private var lastReportBytes = 0L
+
+        override fun read(): Int {
+            val b = source.read()
+            if (b >= 0) report(1)
+            return b
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val count = source.read(b, off, len)
+            if (count > 0) report(count)
+            return count
+        }
+
+        private fun report(delta: Int) {
+            bytesRead += delta
+            val now = System.currentTimeMillis()
+            if (now - lastReportTime >= 500) {
+                val speed = (bytesRead - lastReportBytes) * 1000 / (now - lastReportTime)
+                onProgress?.invoke(bytesRead, totalBytes, speed)
+                lastReportTime = now
+                lastReportBytes = bytesRead
+            }
         }
     }
 

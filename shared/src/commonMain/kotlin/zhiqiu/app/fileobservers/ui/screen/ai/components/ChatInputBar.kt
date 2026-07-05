@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +71,8 @@ fun ChatInputBar(
     onAddImage: () -> Unit = {},
     onRemoveImage: (String) -> Unit = {},
     showImagePicker: Boolean = false,
+    expanded: Boolean = false,
+    onToggleExpanded: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -197,6 +201,19 @@ fun ChatInputBar(
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (onToggleExpanded != null) {
+                            IconButton(
+                                onClick = onToggleExpanded,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (expanded) "收起输入框" else "展开输入框",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
                         OptimizeButton(
                             enabled = inputText.isNotBlank() && !isLoading && !isOptimizingPrompt,
                             isOptimizing = isOptimizingPrompt,
@@ -210,8 +227,8 @@ fun ChatInputBar(
                         )
                     }
                 },
-                maxLines = 6,
-                minLines = 1
+                maxLines = if (expanded) 16 else 6,
+                minLines = if (expanded) 8 else 1
             )
         }
 

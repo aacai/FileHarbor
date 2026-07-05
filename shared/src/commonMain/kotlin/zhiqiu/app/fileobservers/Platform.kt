@@ -24,7 +24,7 @@ expect fun installApk(filePath: String): Boolean
 
 expect fun extractApkIcon(apkPath: String): ImageBitmap?
 
-expect fun extractVideoThumbnail(videoPath: String, timeUs: Long = 1_000_000L): ImageBitmap?
+expect fun extractVideoThumbnail(videoPath: String, timeUs: Long = 333_333L): ImageBitmap?
 
 expect fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo?
 
@@ -37,3 +37,20 @@ expect fun getHomeDir(): String
 expect fun currentTimeMillis(): Long
 
 expect fun openVideoFile(filePath: String): Boolean
+
+data class InstalledAppInfo(
+    val appName: String,
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val sourceDir: String,
+    val lastUpdateTime: Long,
+    val icon: ImageBitmap? = null,
+    val isSystemApp: Boolean = false,
+    val fileSize: Long = 0L
+)
+
+expect fun getInstalledApks(): List<InstalledAppInfo>
+
+/** Android 11+ 需 QUERY_ALL_PACKAGES 才能枚举全部已安装应用 */
+expect fun hasQueryAllPackagesPermission(): Boolean

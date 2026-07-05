@@ -66,6 +66,8 @@ actual fun EditorWebView(
     var translateTargetLang by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val settingsRepository = LocalSettingsRepository.current
+    suspend fun translateText(text: String, from: String, to: String) =
+        TranslateUtils.translate(text, from, to, settingsRepository.translateProviderFirst)
 
     val isReadOnlyRef = remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -108,7 +110,7 @@ actual fun EditorWebView(
             translateSourceLang = sourceLang
             translateTargetLang = targetLang
             isTranslating = true
-            TranslateUtils.translate(text, sourceLang, targetLang)
+            translateText(text, sourceLang, targetLang)
                 .onSuccess { result -> translatedResult = result }
                 .onFailure { e -> translateError = e.message ?: "Unknown error" }
             isTranslating = false
@@ -344,7 +346,7 @@ actual fun EditorWebView(
                     translateError = null
                     isTranslating = true
                     scope.launch {
-                        TranslateUtils.translate(translateSelectedText ?: "", lang, translateTargetLang)
+                        translateText(translateSelectedText ?: "", lang, translateTargetLang)
                             .onSuccess { translatedResult = it }
                             .onFailure { translateError = it.message ?: "Unknown error" }
                         isTranslating = false
@@ -357,7 +359,7 @@ actual fun EditorWebView(
                     translateError = null
                     isTranslating = true
                     scope.launch {
-                        TranslateUtils.translate(translateSelectedText ?: "", translateSourceLang, lang)
+                        translateText(translateSelectedText ?: "", translateSourceLang, lang)
                             .onSuccess { translatedResult = it }
                             .onFailure { translateError = it.message ?: "Unknown error" }
                         isTranslating = false
@@ -375,7 +377,7 @@ actual fun EditorWebView(
                     translateError = null
                     isTranslating = true
                     scope.launch {
-                        TranslateUtils.translate(translateSelectedText ?: "", translateSourceLang, translateTargetLang)
+                        translateText(translateSelectedText ?: "", translateSourceLang, translateTargetLang)
                             .onSuccess { translatedResult = it }
                             .onFailure { translateError = it.message ?: "Unknown error" }
                         isTranslating = false
@@ -387,7 +389,7 @@ actual fun EditorWebView(
                     translateError = null
                     isTranslating = true
                     scope.launch {
-                        TranslateUtils.translate(splitText, translateSourceLang, translateTargetLang)
+                        translateText(splitText, translateSourceLang, translateTargetLang)
                             .onSuccess { translatedResult = it }
                             .onFailure { translateError = it.message ?: "Unknown error" }
                         isTranslating = false

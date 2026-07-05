@@ -182,6 +182,10 @@
     <string name="apk_unsigned_warning">This APK is not signed. It must be signed before installation.</string>
     <string name="apk_unsigned_install_anyway">Install anyway (may fail)</string>
     <string name="apk_signing">Signing APK…</string>
+    <string name="signature_mismatch_title">Signature Mismatch</string>
+    <string name="signature_mismatch_message">The APK you are about to install has a different signature from the installed app. Uninstall the old version first?</string>
+    <string name="signature_mismatch_install_directly">Install directly</string>
+    <string name="signature_mismatch_uninstall_then_install">Uninstall &amp; install</string>
     <string name="keystore_label">Keystore</string>
     <string name="keystore_select">Select keystore</string>
     <string name="keystore_debug_default">Debug (default)</string>
@@ -307,6 +311,7 @@
     <string name="dex_merge_merging">Merging DEX files…</string>
     <string name="dex_merge_success">Merged %1$d DEX files → %2$s</string>
     <string name="dex_merge_failed">Merge failed: %1$s</string>
+    <string name="dex_merge_result">DEX Merge Result</string>
     <string name="dex_merge_no_selection">Please select at least 2 DEX files</string>
     <string name="dex_merge_apk">DEX Merge</string>
     <string name="dex_merge_desc">Merge multiple small DEX files into one</string>
@@ -328,6 +333,7 @@
     <string name="translate_action">Translate</string>
     <string name="translate_result">Result</string>
     <string name="translate_selected_text">Translate</string>
+    <string name="translate_service">Service</string>
     <string name="split_camel_case">Camel</string>
     <string name="split_snake_case">Snake</string>
     <string name="split_result">Split Result</string>
@@ -383,6 +389,12 @@
     <string name="open_as_text">Open as text</string>
     <string name="open_as_hex">Open as hex</string>
     <string name="open_as_audio">Open as audio</string>
+
+    <!-- Directory picker -->
+    <string name="directory_picker_title">Select target directory</string>
+    <string name="directory_picker_select_current">Select current directory</string>
+    <string name="directory_picker_go_up">Parent directory</string>
+    <string name="directory_picker_empty">No subdirectories</string>
 
     <!-- KCEF Init -->
     <string name="kcef_init_error_title">WebView initialization failed</string>
@@ -511,4 +523,32 @@
     <string name="image_picker_ai_image">AI generated image</string>
     <string name="image_picker_generating_image">Generating image...</string>
     <string name="image_picker_image_generation_failed">Image generation failed: %1$s</string>
+
+    <!-- APK Extractor -->
+    <string name="apk_extractor_title">Extract APK</string>
+    <string name="apk_extractor_extract">Extract</string>
+    <string name="apk_extractor_locate">Locate</string>
+    <string name="apk_extractor_sort_by_name">By name</string>
+    <string name="apk_extractor_sort_by_time">By time</string>
+    <string name="apk_extractor_sort_ascending">Ascending</string>
+    <string name="apk_extractor_sort_descending">Descending</string>
+    <string name="apk_extractor_empty">No installed apps</string>
+    <string name="apk_extractor_permission_required">Query all packages permission is required to list installed apps. Please update the app and try again.</string>
+    <string name="apk_extractor_extracting">Extracting…</string>
+    <string name="apk_extractor_extract_success">Extracted to: %1$s</string>
+    <string name="apk_extractor_extract_failed">Extract failed: %1$s</string>
+    <string name="apk_extractor_extract_dir">APK extract directory</string>
+    <string name="apk_extractor_extract_dir_summary">APK files will be copied here when extracted</string>
+    <string name="apk_extractor_select_dir">Select directory</string>
+
+    <!-- Quick Text Editor -->
+    <string name="quick_text_editor_title">Text Editor</string>
+    <string name="quick_text_editor_hint">Type anything here…</string>
+    <string name="quick_text_editor_save_as">Save as</string>
+    <string name="quick_text_editor_save_path">Save path</string>
+    <string name="quick_text_editor_file_name">File name</string>
+    <string name="quick_text_editor_save_success">Saved to: %1$s</string>
+    <string name="quick_text_editor_save_failed">Save failed: %1$s</string>
+    <string name="quick_text_editor_clear">Clear</string>
+    <string name="quick_text_editor_clear_confirm">Clear all content?</string>
 </resources>

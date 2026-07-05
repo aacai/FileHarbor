@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -66,6 +68,7 @@ fun AppDialog(
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
@@ -221,21 +224,20 @@ internal fun AnimatedDialog(
     }
 
     if (isShowing) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Popup(
-                alignment = Alignment.Center,
-                onDismissRequest = {
-                    if (interactionEnabled) onDismiss()
-                },
-                properties = PopupProperties(
-                    focusable = true,
-                    dismissOnClickOutside = false,
-                    dismissOnBackPress = true
-                )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
+        Popup(
+            alignment = Alignment.Center,
+            onDismissRequest = {
+                if (interactionEnabled) onDismiss()
+            },
+            properties = PopupProperties(
+                focusable = true,
+                dismissOnClickOutside = false,
+                dismissOnBackPress = true
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
                         .then(
                             if (guardInitialPointerUp && !interactionEnabled) {
                                 Modifier.pointerInput(Unit) {
@@ -275,7 +277,6 @@ internal fun AnimatedDialog(
                         content(interactionEnabled)
                     }
                 }
-            }
         }
 
         LaunchedEffect(animateVisible, guardInitialPointerUp, interactionEnabled) {
@@ -346,6 +347,53 @@ fun LoadingDialog(
             CircularProgressIndicator()
             Spacer(modifier = Modifier.width(16.dp))
             Text(message)
+        }
+    }
+}
+
+@Composable
+fun ProgressLoadingDialog(
+    title: String,
+    message: String,
+    progress: Int = -1,
+    speed: String = "",
+    cancelLabel: String? = null,
+    onCancel: (() -> Unit)? = null
+) {
+    AppDialog(
+        onDismiss = {},
+        title = {
+            if (title.isNotBlank()) DialogTitle(title)
+        },
+        buttons = {
+            if (onCancel != null && cancelLabel != null) {
+                DialogTextButton(label = cancelLabel, onClick = onCancel)
+            }
+        }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(
+                strokeWidth = 3.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(message, style = MaterialTheme.typography.bodyMedium)
+                if (progress in 0..100) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
         }
     }
 }

@@ -16,15 +16,18 @@ import fileobserverskm.shared.generated.resources.delete_selected_confirm
 import fileobserverskm.shared.generated.resources.delete_selected_size
 import fileobserverskm.shared.generated.resources.dex_merge_failed
 import fileobserverskm.shared.generated.resources.dex_merge_merging
+import fileobserverskm.shared.generated.resources.dex_merge_result
 import fileobserverskm.shared.generated.resources.dex_merge_success
+import fileobserverskm.shared.generated.resources.signature_mismatch_install_directly
+import fileobserverskm.shared.generated.resources.signature_mismatch_message
+import fileobserverskm.shared.generated.resources.signature_mismatch_title
+import fileobserverskm.shared.generated.resources.signature_mismatch_uninstall_then_install
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,14 +41,11 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 
@@ -59,13 +59,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -85,6 +83,7 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
@@ -94,11 +93,16 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
 import zhiqiu.app.fileobservers.ui.component.ApkSignDialog
+import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
 import zhiqiu.app.fileobservers.ui.component.ArchiveSaveConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ArchiveTaskDialog
 import zhiqiu.app.fileobservers.ui.component.AudioPlayerDialog
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.DialogTextButton
+import zhiqiu.app.fileobservers.ui.component.DialogTitle
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
+import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
@@ -118,6 +122,10 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
 import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
 import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
+import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorScreen
+import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
+import zhiqiu.app.fileobservers.ui.screen.quicknote.QuickNoteScreen
+import zhiqiu.app.fileobservers.ui.screen.xmleditor.BinaryXmlEditorScreen
 
 class FileListScreen : Screen {
 
@@ -140,13 +148,18 @@ class FileListScreen : Screen {
                 onNavigateToFtpServer = { navigator.push(FtpServerScreen()) },
                 onNavigateToQrScanner = { navigator.push(QrScannerScreen()) },
                 onNavigateToAiChat = { navigator.push(AiChatScreen()) },
+                onNavigateToApkExtractor = { navigator.push(ApkExtractorScreen()) },
+                onNavigateToTextEditor = { navigator.push(QuickNoteScreen()) },
                 onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
-                onOpenImageFile = { directoryPath, initialIndex -> navigator.push(ImagePreviewScreen(directoryPath = directoryPath, initialIndex = initialIndex)) },
+                onOpenImageFile = { imagePaths, initialIndex -> navigator.push(ImagePreviewScreen(imagePaths = imagePaths, initialIndex = initialIndex)) },
                 onOpenDexViewer = { dexFiles, archiveContext ->
                     navigator.push(DexViewerScreen(dexFiles = dexFiles, archiveContext = archiveContext))
                 },
                 onOpenSoFile = { soPath -> navigator.push(SoViewerScreen(soPath = soPath)) },
                 onOpenArscFile = { arscPath -> navigator.push(ArscViewerScreen(arscPath = arscPath)) },
+                onOpenBinaryXmlEditor = { binaryXmlPath, apkPath -> navigator.push(
+                    BinaryXmlEditorScreen(binaryXmlPath = binaryXmlPath, apkPath = apkPath)
+                ) },
                 onControlFlowObfuscate = { dexFiles, apkPath -> navigator.push(ControlFlowObfuscateScreen(dexFiles = dexFiles, apkPath = apkPath)) },
                 onOpenVideoFile = { videoPath -> zhiqiu.app.fileobservers.openVideoFile(videoPath) }
             )
@@ -192,6 +205,7 @@ fun FileListScreenContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    var lastBackPressedAt by remember { mutableStateOf(0L) }
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val batchDeleteRequest by viewModel.batchDeleteRequest.collectAsState()
@@ -206,6 +220,9 @@ fun FileListScreenContent(
     val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
     val archivePasswordRequest by viewModel.archivePasswordRequest.collectAsState()
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
+
+    // Unified loading state
+    val fileLoadingState by viewModel.fileLoadingState.collectAsState()
 
     // DEX merge state (from ViewModel)
     val dexMergeState by viewModel.dexMergeState.collectAsState()
@@ -223,13 +240,14 @@ fun FileListScreenContent(
     val navigator = remember(navCallbacks) {
         object : FileNavigator {
             override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
-            override fun openImageFile(directoryPath: String, initialIndex: Int) = navCallbacks.onOpenImageFile(directoryPath, initialIndex)
+            override fun openImageFile(imagePaths: List<String>, initialIndex: Int) = navCallbacks.onOpenImageFile(imagePaths, initialIndex)
             override fun openDexViewer(
                 dexFiles: List<String>,
                 archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext?
             ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
             override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
             override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+            override fun openBinaryXmlEditor(binaryXmlPath: String, apkPath: String) = navCallbacks.onOpenBinaryXmlEditor(binaryXmlPath, apkPath)
             override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
                 viewModel.showDexMergeDialog(directory)
@@ -245,6 +263,18 @@ fun FileListScreenContent(
 
     LaunchedEffect(Unit) {
         viewModel.openTextFileEvent.collect { filePath -> navCallbacks.onOpenTextFile(filePath) }
+    }
+
+    LaunchedEffect(Unit) {
+        ApkExtractorBus.viewApkAsArchive.collect { path ->
+            viewModel.previewApkAsArchiveByPath(activePanel, path)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        ApkExtractorBus.locateFile.collect { path ->
+            viewModel.locateFile(activePanel, path)
+        }
     }
 
     LaunchedEffect(showHiddenFiles) {
@@ -289,19 +319,20 @@ fun FileListScreenContent(
         )
     }
 
+    if (fileLoadingState.visible) {
+        ProgressLoadingDialog(
+            title = fileLoadingState.title,
+            message = fileLoadingState.message,
+            progress = fileLoadingState.progress,
+            speed = fileLoadingState.speed
+        )
+    }
+
     val isDecodingResource by viewModel.isDecodingResource.collectAsState()
     if (isDecodingResource) {
-        AlertDialog(
-            onDismissRequest = {},
-            confirmButton = {},
-            title = { Text(stringResource(Res.string.decoding_resource)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(Res.string.decoding_resource_desc))
-                }
-            }
+        ProgressLoadingDialog(
+            title = stringResource(Res.string.decoding_resource),
+            message = stringResource(Res.string.decoding_resource_desc)
         )
     }
 
@@ -339,36 +370,27 @@ fun FileListScreenContent(
     }
 
     if (dexMergeState.isMerging) {
-        AlertDialog(
-            onDismissRequest = {},
-            confirmButton = {},
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(Res.string.dex_merge_merging))
-                }
-            }
+        ProgressLoadingDialog(
+            title = stringResource(Res.string.dex_merge_merging),
+            message = ""
         )
     }
 
     dexMergeState.result?.let { result ->
-        AlertDialog(
-            onDismissRequest = { viewModel.clearDexMergeResult() },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearDexMergeResult() }) {
-                    Text(stringResource(Res.string.confirm))
-                }
-            },
-            text = { Text(result) }
+        MessageDialog(
+            title = stringResource(Res.string.dex_merge_result),
+            message = result,
+            confirmLabel = stringResource(Res.string.confirm),
+            onConfirm = { viewModel.clearDexMergeResult() }
         )
     }
 
     // Per-panel dispatcher dialogs
     val keyRepo = LocalKeystoreRepository.current
     panels.forEachIndexed { index, panelState ->
+        val dispatcher = dispatchers[index]
         FileActionDialogs(
-            dispatcher = dispatchers[index],
+            dispatcher = dispatcher,
             panelState = panelState,
             onImportKeystore = { info -> scope.launch { viewModel.importKeystore(keyRepo, info) } }
         )
@@ -468,29 +490,32 @@ fun FileListScreenContent(
         )
     }
 
-    signatureMismatchInfo?.let { mismatch ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissSignatureMismatch() },
-            title = { Text("签名不一致") },
-            text = {
-                Text("将要安装的 APK 与已安装的软件签名不一致，是否先卸载旧版本？")
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        viewModel.forceInstallDespiteSignatureMismatch()
-                    }) {
-                        Text("直接安装", color = MaterialTheme.colorScheme.error)
-                    }
-                    TextButton(onClick = { viewModel.dismissSignatureMismatch() }) {
-                        Text("取消")
-                    }
-                    TextButton(onClick = { viewModel.uninstallThenInstall() }) {
-                        Text("确定", fontWeight = FontWeight.Bold)
-                    }
-                }
+    signatureMismatchInfo?.let { _ ->
+        AppDialog(
+            onDismiss = { viewModel.dismissSignatureMismatch() },
+            title = { DialogTitle(stringResource(Res.string.signature_mismatch_title)) },
+            buttons = {
+                DialogTextButton(
+                    label = stringResource(Res.string.signature_mismatch_install_directly),
+                    isDestructive = true,
+                    onClick = { viewModel.forceInstallDespiteSignatureMismatch() }
+                )
+                DialogTextButton(
+                    label = stringResource(Res.string.cancel),
+                    onClick = { viewModel.dismissSignatureMismatch() }
+                )
+                DialogTextButton(
+                    label = stringResource(Res.string.signature_mismatch_uninstall_then_install),
+                    onClick = { viewModel.uninstallThenInstall() }
+                )
             }
-        )
+        ) {
+            Text(
+                text = stringResource(Res.string.signature_mismatch_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     if (showApkFeatures) {
@@ -548,35 +573,20 @@ fun FileListScreenContent(
     }
 
     if (isSigningApk) {
-        AlertDialog(
-            onDismissRequest = {},
-            confirmButton = {},
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(stringResource(Res.string.apk_signing))
-                }
-            }
+        ProgressLoadingDialog(
+            title = stringResource(Res.string.apk_sign_title),
+            message = stringResource(Res.string.apk_signing)
         )
     }
 
     if (showApkUnsignedWarning) {
-        AlertDialog(
-            onDismissRequest = { viewModel.clearApkUnsignedWarning() },
-            title = { Text(stringResource(Res.string.apk_sign_title)) },
-            text = { Text(stringResource(Res.string.apk_unsigned_warning)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.clearApkUnsignedWarning()
-                    viewModel.showApkSignDialog()
-                }) {
-                    Text(stringResource(Res.string.apk_sign_action))
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
+        AppDialog(
+            onDismiss = { viewModel.clearApkUnsignedWarning() },
+            title = { DialogTitle(stringResource(Res.string.apk_sign_title)) },
+            buttons = {
+                DialogTextButton(
+                    label = stringResource(Res.string.apk_unsigned_install_anyway),
+                    onClick = {
                         viewModel.clearApkUnsignedWarning()
                         val info = apkInfo
                         if (info != null) {
@@ -590,16 +600,27 @@ fun FileListScreenContent(
                                 }
                             }
                         }
-                    }) {
-                        Text(stringResource(Res.string.apk_unsigned_install_anyway))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = { viewModel.clearApkUnsignedWarning() }) {
-                        Text(stringResource(Res.string.cancel))
+                )
+                DialogTextButton(
+                    label = stringResource(Res.string.cancel),
+                    onClick = { viewModel.clearApkUnsignedWarning() }
+                )
+                DialogTextButton(
+                    label = stringResource(Res.string.apk_sign_action),
+                    onClick = {
+                        viewModel.clearApkUnsignedWarning()
+                        viewModel.showApkSignDialog()
                     }
-                }
+                )
             }
-        )
+        ) {
+            Text(
+                text = stringResource(Res.string.apk_unsigned_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     archiveExitRequest?.let { request ->
@@ -668,6 +689,14 @@ fun FileListScreenContent(
                         scope.launch { drawerState.close() }
                         navCallbacks.onNavigateToAiChat()
                     },
+                    onApkExtractorClick = {
+                        scope.launch { drawerState.close() }
+                        navCallbacks.onNavigateToApkExtractor()
+                    },
+                    onTextEditorClick = {
+                        scope.launch { drawerState.close() }
+                        navCallbacks.onNavigateToTextEditor()
+                    },
                     ftpMounts = ftpMounts,
                     onAddFtpClick = {
                         viewModel.showFtpMountDialog()
@@ -712,14 +741,8 @@ fun FileListScreenContent(
                 )
             },
             bottomBar = {
-                val selectedCount = activePanelState.selectedFiles.size
                 FileListBottomBar(
-                    selectedCount = selectedCount,
-                    onSync = { viewModel.syncOtherPanelToActive() },
-                    onCopy = { dispatchers[activePanel].onBatchCopy() },
-                    onMove = { dispatchers[activePanel].onBatchMove() },
-                    onRename = { /* TODO: Show rename dialog */ },
-                    onDelete = { dispatchers[activePanel].onBatchDelete() }
+                    onSync = { viewModel.syncOtherPanelToActive() }
                 )
             }
         ) { innerPadding ->
@@ -750,6 +773,30 @@ fun FileListScreenContent(
                                 }
                                 true
                             }
+                            Key.Back -> {
+                                if (activePanelState.selectedFiles.isNotEmpty()) {
+                                    AppLogger.logger.d(tag = "FileListScreen") { "Back -> clearSelection" }
+                                    viewModel.clearSelection(activePanel)
+                                    true
+                                } else {
+                                    val canNavigateUp = activePanelState.archivePreview != null || hasParentPath(activePanelState.path)
+                                    if (canNavigateUp) {
+                                        AppLogger.logger.d(tag = "FileListScreen") { "Back -> navigateUp" }
+                                        viewModel.navigateUp(activePanel)
+                                        true
+                                    } else {
+                                        val now = currentTimeMillis()
+                                        if (now - lastBackPressedAt <= 2000L) {
+                                            AppLogger.logger.d(tag = "FileListScreen") { "Back -> exit app" }
+                                            false
+                                        } else {
+                                            lastBackPressedAt = now
+                                            toastState.show("再按一次返回键退出应用")
+                                            true
+                                        }
+                                    }
+                                }
+                            }
                             Key.Delete -> {
                                 AppLogger.logger.d(tag = "FileListScreen") { "Delete -> onBatchDelete" }
                                 dispatchers[activePanel].onBatchDelete()
@@ -767,6 +814,23 @@ fun FileListScreenContent(
                                 } else {
                                     AppLogger.logger.d(tag = "FileListScreen") { "Escape -> navigateUp" }
                                     viewModel.navigateUp(activePanel)
+                                }
+                                true
+                            }
+                            Key.DirectionUp -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "DirectionUp -> moveSelection(-1)" }
+                                viewModel.moveSelection(activePanel, -1)
+                                true
+                            }
+                            Key.DirectionDown -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "DirectionDown -> moveSelection(+1)" }
+                                viewModel.moveSelection(activePanel, 1)
+                                true
+                            }
+                            Key.Enter, Key.NumPadEnter -> {
+                                AppLogger.logger.d(tag = "FileListScreen") { "Enter -> openSelectedFile" }
+                                viewModel.openSelectedFile(activePanel) { file ->
+                                    dispatchers[activePanel].onFileClick(file)
                                 }
                                 true
                             }

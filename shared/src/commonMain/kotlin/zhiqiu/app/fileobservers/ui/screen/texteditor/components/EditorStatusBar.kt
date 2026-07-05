@@ -28,7 +28,9 @@ import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorViewModel
 @Composable
 fun EditorStatusBar(
     state: TextEditorState,
-    viewModel: TextEditorViewModel
+    viewModel: TextEditorViewModel,
+    showLanguageSelector: Boolean = true,
+    fixedLanguageLabel: String? = null
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -52,10 +54,14 @@ fun EditorStatusBar(
             Spacer(modifier = Modifier.width(8.dp))
 
             // Language selector dropdown
-            LanguageSelector(
-                currentLanguage = state.currentLanguage,
-                onLanguageSelected = { viewModel.setLanguage(it) }
-            )
+            if (showLanguageSelector) {
+                LanguageSelector(
+                    currentLanguage = state.currentLanguage,
+                    onLanguageSelected = { viewModel.setLanguage(it) }
+                )
+            } else if (fixedLanguageLabel != null) {
+                StatusItem(fixedLanguageLabel)
+            }
 
             if (state.isReadOnly) {
                 Spacer(modifier = Modifier.width(8.dp))

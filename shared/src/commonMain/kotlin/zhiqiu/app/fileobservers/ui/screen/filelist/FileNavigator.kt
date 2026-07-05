@@ -5,10 +5,11 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
  */
 interface FileNavigator {
     fun openTextFile(path: String)
-    fun openImageFile(directoryPath: String, initialIndex: Int)
+    fun openImageFile(imagePaths: List<String>, initialIndex: Int)
     fun openDexViewer(dexFiles: List<String>, archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext? = null)
     fun openSoFile(path: String)
     fun openArscFile(path: String)
+    fun openBinaryXmlEditor(binaryXmlPath: String, apkPath: String)
     fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?)
     fun requestDexMerge(directory: String)
     fun openVideoFile(path: String)

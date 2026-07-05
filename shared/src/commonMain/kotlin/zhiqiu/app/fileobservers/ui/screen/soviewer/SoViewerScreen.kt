@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,6 +70,8 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import zhiqiu.app.fileobservers.core.util.ElfProgram
 import zhiqiu.app.fileobservers.core.util.ElfSection
 import zhiqiu.app.fileobservers.core.util.ElfSymbol
@@ -279,6 +282,19 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
         }
     }
 
+    LaunchedEffect(state.hasMoreHex) {
+        if (!state.hasMoreHex) return@LaunchedEffect
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val total = layoutInfo.totalItemsCount
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            if (total == 0) -1 else total - lastVisible
+        }
+            .distinctUntilChanged()
+            .filter { remaining -> remaining in 0..8 }
+            .collect { viewModel.loadMoreHex() }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -345,18 +361,17 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                         )
                     }
 
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            TextButton(onClick = {
-                                val lastAddr = state.hexRows.lastOrNull()?.let { it.address + it.bytes.size } ?: 0L
-                                viewModel.loadHexPage(lastAddr)
-                            }) {
-                                Text("Load more...", fontSize = 12.sp)
+                    if (state.isLoadingMoreHex) {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.width(120.dp)
+                                )
                             }
                         }
                     }
