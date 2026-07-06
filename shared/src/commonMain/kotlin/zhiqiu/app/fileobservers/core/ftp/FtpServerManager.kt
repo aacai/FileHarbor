@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.apache.ftpserver.FtpServer
 import org.apache.ftpserver.FtpServerFactory
 import org.apache.ftpserver.listener.ListenerFactory
-import org.apache.ftpserver.usermanager.UserFactory
 import org.apache.ftpserver.usermanager.impl.BaseUser
 import org.apache.ftpserver.usermanager.impl.WritePermission
 import org.apache.ftpserver.usermanager.impl.ConcurrentLoginPermission
 import org.apache.ftpserver.usermanager.PropertiesUserManagerFactory
+import org.apache.ftpserver.DataConnectionConfigurationFactory
 import java.net.NetworkInterface
 
 data class FtpClientInfo(
@@ -93,10 +93,17 @@ class FtpServerManager private constructor() {
         if (_state.value == ServerState.RUNNING) return true
 
         try {
+            _serverIp.value = getLocalIpAddress()
+
             val factory = FtpServerFactory()
+
+            val dataConnectionConfig = DataConnectionConfigurationFactory()
+            dataConnectionConfig.passiveExternalAddress = _serverIp.value
+            dataConnectionConfig.passivePorts = "30000-30099"
 
             val listenerFactory = ListenerFactory()
             listenerFactory.port = _port.value
+            listenerFactory.dataConnectionConfiguration = dataConnectionConfig.createDataConnectionConfiguration()
             factory.addListener("default", listenerFactory.createListener())
 
             val userManagerFactory = PropertiesUserManagerFactory()
@@ -105,7 +112,7 @@ class FtpServerManager private constructor() {
             if (_anonymousEnabled.value) {
                 val anonUser = BaseUser()
                 anonUser.name = "anonymous"
-                anonUser.password = ""
+                anonUser.password = "anonymous@example.com"
                 anonUser.homeDirectory = _sharedDir.value
                 anonUser.setEnabled(true)
                 val authorities = mutableListOf<org.apache.ftpserver.ftplet.Authority>()

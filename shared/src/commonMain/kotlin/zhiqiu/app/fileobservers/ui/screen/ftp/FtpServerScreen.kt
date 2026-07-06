@@ -55,8 +55,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,6 +63,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,11 +75,16 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.ftp.FtpServerManager
 import zhiqiu.app.fileobservers.core.ftp.startFtpForegroundService
 import zhiqiu.app.fileobservers.core.ftp.stopFtpForegroundService
 import zhiqiu.app.fileobservers.core.ftp.isBatteryOptimizationExempted
 import zhiqiu.app.fileobservers.core.ftp.requestBatteryOptimizationExemption
+import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.ui.component.QrCode
 
 class FtpServerScreen : Screen {
@@ -115,9 +119,12 @@ fun FtpServerScreenContent(
 
     val isRunning = state == FtpServerManager.ServerState.RUNNING
     val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
 
     var authExpanded by remember { mutableStateOf(false) }
     var batteryExempted by remember { mutableStateOf(isBatteryOptimizationExempted()) }
+    var isTestingSelf by remember { mutableStateOf(false) }
+    var selfTestResult by remember { mutableStateOf<String?>(null) }
 
     val textFieldShape = RoundedCornerShape(12.dp)
     val textFieldColors = OutlinedTextFieldDefaults.colors(
@@ -185,35 +192,11 @@ fun FtpServerScreenContent(
                                     MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        SuggestionChip(
-                            onClick = {},
-                            label = {
-                                Text(
-                                    text = if (isRunning)
-                                        stringResource(Res.string.ftp_server_running)
-                                    else
-                                        stringResource(Res.string.ftp_server_stopped),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
-                            icon = if (isRunning) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Filled.Circle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(8.dp),
-                                        tint = Color(0xFF4CAF50)
-                                    )
-                                }
-                            } else null,
-                            shape = RoundedCornerShape(50),
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = if (isRunning)
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                else
-                                    MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            border = null
+                        Icon(
+                            imageVector = Icons.Filled.Circle,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = if (isRunning) Color(0xFF4CAF50) else Color(0xFF9E9E9E)
                         )
                     }
                 }
@@ -353,14 +336,14 @@ fun FtpServerScreenContent(
             item {
                 Button(
                     onClick = {
-                        if (isRunning) {
-                            stopFtpForegroundService()
-                            ftpManager.stop()
-                        } else {
-                            ftpManager.start()
-                            startFtpForegroundService()
-                        }
-                    },
+                    if (isRunning) {
+                        ftpManager.stop()
+                        stopFtpForegroundService()
+                    } else {
+                        startFtpForegroundService()
+                        ftpManager.start()
+                    }
+                },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp),
@@ -464,6 +447,64 @@ fun FtpServerScreenContent(
                                 )
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                isTestingSelf = true
+                                selfTestResult = null
+                                scope.launch {
+                                    val mount = FtpMountEntity(
+                                        displayName = "self-test",
+                                        host = "127.0.0.1",
+                                        port = port,
+                                        username = username,
+                                        password = password,
+                                        rootPath = "/",
+                                        protocol = "ftp"
+                                    )
+                                    val result = withContext(Dispatchers.IO) {
+                                        FtpClientManager.listFiles(mount, "/")
+                                    }
+                                    selfTestResult = result.fold(
+                                        onSuccess = { files -> "自测成功！共 ${files.size} 个文件/目录" },
+                                        onFailure = { e -> "自测失败：${e.message}" }
+                                    )
+                                    isTestingSelf = false
+                                }
+                            },
+                            enabled = !isTestingSelf,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        ) {
+                            Text(
+                                text = if (isTestingSelf) "自测中..." else "自测 FTP 服务",
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+
+                        if (isTestingSelf) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    }
+
+                    selfTestResult?.let { result ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val isError = result.startsWith("自测失败")
+                        Text(
+                            text = result,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

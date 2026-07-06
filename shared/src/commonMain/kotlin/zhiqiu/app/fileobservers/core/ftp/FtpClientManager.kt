@@ -25,6 +25,8 @@ object FtpClientManager {
                 else -> testConnectionFtp(mount)
             }
             Result.success(Unit)
+        } catch (e: IOException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(IOException(getErrorMessage(e), e))
         }
@@ -36,8 +38,12 @@ object FtpClientManager {
             client.connectTimeout = 5_000
             client.connect(mount.host, mount.port)
             if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
-                throw IOException("登录失败：用户名或密码错误")
+                throw wrapFtpError(client, IOException("登录失败：用户名或密码错误"))
             }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw wrapFtpError(client, e)
         } finally {
             try { if (client.isConnected) client.disconnect() } catch (_: Exception) {}
         }
@@ -67,6 +73,8 @@ object FtpClientManager {
                 else -> listFilesFtp(mount, remotePath)
             }
             Result.success(files)
+        } catch (e: IOException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(IOException(getErrorMessage(e), e))
         }
@@ -80,13 +88,17 @@ object FtpClientManager {
             client.connect(mount.host, mount.port)
 
             if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
-                throw IOException("登录失败：用户名或密码错误")
+                throw wrapFtpError(client, IOException("登录失败：用户名或密码错误"))
             }
             client.enterLocalPassiveMode()
             client.setFileType(FTP.BINARY_FILE_TYPE)
 
             val normalizedPath = remotePath.ifBlank { "/" }
             val entries = client.listFiles(normalizedPath) ?: emptyArray()
+
+            if (client.replyCode in 500..599) {
+                throw wrapFtpError(client, IOException("获取目录列表失败"))
+            }
 
             return entries
                 .filter { it.name != "." && it.name != ".." }
@@ -101,6 +113,10 @@ object FtpClientManager {
                     )
                 }
                 .sortedWith(compareBy<FileInfo> { !it.isDirectory }.thenBy { it.name.lowercase() })
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw wrapFtpError(client, e)
         } finally {
             try {
                 if (client.isConnected) client.disconnect()
@@ -189,6 +205,8 @@ object FtpClientManager {
                 else -> downloadFileFtp(mount, remotePath, localFile, totalBytes, onProgress)
             }
             Result.success(Unit)
+        } catch (e: IOException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(IOException(getErrorMessage(e), e))
         }
@@ -208,7 +226,7 @@ object FtpClientManager {
             client.connect(mount.host, mount.port)
 
             if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
-                throw IOException("登录失败：用户名或密码错误")
+                throw wrapFtpError(client, IOException("登录失败：用户名或密码错误"))
             }
             client.enterLocalPassiveMode()
             client.setFileType(FTP.BINARY_FILE_TYPE)
@@ -220,14 +238,18 @@ object FtpClientManager {
             FileOutputStream(localFile).use { output ->
                 client.retrieveFileStream(remotePath).use { input ->
                     if (input == null) {
-                        throw IOException("下载文件失败：$remotePath")
+                        throw wrapFtpError(client, IOException("下载文件失败：$remotePath"))
                     }
                     copyWithProgress(input, output, total, onProgress)
                 }
                 if (!client.completePendingCommand()) {
-                    throw IOException("下载文件失败：$remotePath")
+                    throw wrapFtpError(client, IOException("下载文件失败：$remotePath"))
                 }
             }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw wrapFtpError(client, e)
         } finally {
             try {
                 if (client.isConnected) client.disconnect()
@@ -288,6 +310,8 @@ object FtpClientManager {
                 else -> uploadFileFtp(mount, remotePath, localFile, onProgress)
             }
             Result.success(Unit)
+        } catch (e: IOException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(IOException(getErrorMessage(e), e))
         }
@@ -306,7 +330,7 @@ object FtpClientManager {
             client.connect(mount.host, mount.port)
 
             if (!client.login(mount.username.ifBlank { "anonymous" }, mount.password)) {
-                throw IOException("登录失败：用户名或密码错误")
+                throw wrapFtpError(client, IOException("登录失败：用户名或密码错误"))
             }
             client.enterLocalPassiveMode()
             client.setFileType(FTP.BINARY_FILE_TYPE)
@@ -315,9 +339,13 @@ object FtpClientManager {
             FileInputStream(localFile).use { input ->
                 val countingInput = countingInputStream(input, total, onProgress)
                 if (!client.storeFile(remotePath, countingInput)) {
-                    throw IOException("上传文件失败：$remotePath")
+                    throw wrapFtpError(client, IOException("上传文件失败：$remotePath"))
                 }
             }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw wrapFtpError(client, e)
         } finally {
             try {
                 if (client.isConnected) client.disconnect()
@@ -421,8 +449,25 @@ object FtpClientManager {
         }
     }
 
-    private fun getErrorMessage(e: Exception): String {
+    private fun getErrorMessage(e: Exception, replyCode: Int = 0, replyString: String = ""): String {
+        val replyMsg = if (replyCode in 500..599 && replyString.isNotBlank()) {
+            val detail = replyString.substringAfter(" ").ifBlank { replyString }
+            "（错误码 $replyCode：$detail）"
+        } else if (replyCode in 500..599) {
+            "（错误码 $replyCode）"
+        } else ""
+
         return when {
+            replyCode == 530 ->
+                "认证失败：用户名或密码错误$replyMsg"
+            replyCode == 550 ->
+                "操作被拒绝：权限不足或文件不存在$replyMsg"
+            replyCode == 553 ->
+                "文件名无效或不允许$replyMsg"
+            replyCode == 500 || replyCode == 501 || replyCode == 502 ->
+                "服务器不支持该命令$replyMsg"
+            replyCode in 500..599 ->
+                "服务器错误$replyMsg"
             e.message?.contains("Connection refused", true) == true ->
                 "连接被拒绝：服务器未运行或端口错误"
             e.message?.contains("Connection timed out", true) == true ->
@@ -436,7 +481,13 @@ object FtpClientManager {
             e.message?.contains("Software caused connection abort", true) == true ->
                 "连接中断：网络不稳定"
             else ->
-                "连接失败：${e.message ?: "未知错误"}"
+                "连接失败：${e.message ?: "未知错误"}$replyMsg"
         }
+    }
+
+    private fun wrapFtpError(client: FTPClient, e: Exception): IOException {
+        val code = runCatching { client.replyCode }.getOrDefault(0)
+        val str = runCatching { client.replyString }.getOrDefault("")
+        return IOException(getErrorMessage(e, code, str), e)
     }
 }

@@ -44,10 +44,14 @@ class FtpServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
-        val notification = createNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        acquireWakeLock()
+        try {
+            createNotificationChannel()
+            val notification = createNotification()
+            startForeground(NOTIFICATION_ID, notification)
+            acquireWakeLock()
+        } catch (e: Exception) {
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -81,10 +85,12 @@ class FtpServerService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "FTP 服务器",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "FTP 服务器运行状态通知"
                 setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
             }
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.createNotificationChannel(channel)
