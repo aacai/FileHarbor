@@ -47,7 +47,9 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
@@ -121,12 +123,14 @@ internal fun FinderScreenContent(
             override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
         }
     }
+    val toastState = rememberCustomToastState()
     val dispatcher = remember(navigator) {
         FileActionDispatcher(
             panelIndex = PANEL_INDEX,
             viewModel = fileManagerViewModel,
             navigator = navigator,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            toastState = toastState
         )
     }
 
@@ -424,6 +428,7 @@ internal fun FinderScreenContent(
                 }
             }
         }
+        CustomToastHost(toastState = toastState)
     }
     } // end focus Box
 

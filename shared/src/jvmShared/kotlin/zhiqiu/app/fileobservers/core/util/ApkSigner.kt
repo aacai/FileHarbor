@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 actual object ApkSigner {
 
@@ -143,10 +143,10 @@ actual object ApkSigner {
     }
 
     private fun createDefaultSignerConfig(): SignerConfig {
-        val keyBytes = Base64.getDecoder().decode(DEFAULT_PK8_BASE64)
+        val keyBytes = Base64.decode(DEFAULT_PK8_BASE64)
         val privateKey = KeyFactory.getInstance("RSA")
             .generatePrivate(PKCS8EncodedKeySpec(keyBytes))
-        val certBytes = Base64.getDecoder().decode(DEFAULT_PEM_BASE64)
+        val certBytes = Base64.decode(DEFAULT_PEM_BASE64)
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(certBytes.inputStream()) as X509Certificate
 

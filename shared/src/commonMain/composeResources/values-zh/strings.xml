@@ -59,6 +59,14 @@
     <string name="type_folder">文件夹</string>
     <string name="type_unknown">未知</string>
 
+    <!-- File action messages -->
+    <string name="downloading">正在下载</string>
+    <string name="ftp_download_failed">FTP 文件下载失败</string>
+    <string name="unsupported_preview_type">不支持预览此类型文件</string>
+    <string name="speed_mb">MB/s</string>
+    <string name="speed_kb">KB/s</string>
+    <string name="speed_b">B/s</string>
+
     <!-- Archive -->
     <string name="archive_compress">压缩</string>
     <string name="archive_extract">解压</string>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -131,92 +132,102 @@ fun ArscViewerScreenContent(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
             if (state.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                item {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
 
-            state.error?.let { error ->
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SelectionContainer {
-                        Text(error, color = MaterialTheme.colorScheme.error)
+            val error = state.error
+            if (error != null) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SelectionContainer {
+                            Text(error, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
-            } ?: run {
-                ArscTabBar(
-                    currentTab = state.activeTab,
-                    onTabSelected = { viewModel.setActiveTab(it) }
-                )
-
-                HorizontalDivider()
-
-                Box(modifier = Modifier.weight(1f)) {
-                    when (state.activeTab) {
-                        ArscTab.BROWSE -> {
-                            ArscResourceTreeView(
-                                packages = state.packages,
-                                expandedPackages = state.expandedPackages,
-                                expandedTypes = state.expandedTypes,
-                                onTogglePackage = { viewModel.togglePackage(it) },
-                                onToggleType = { viewModel.toggleType(it) },
-                                onTypeSubItemClicked = { type, pkgId, subTab ->
-                                    viewModel.selectType(type, pkgId, subTab)
-                                }
-                            )
-                        }
-                        ArscTab.SEARCH -> {
-                            ArscSearchTab(
-                                state = state,
-                                onSearchQueryChange = { viewModel.setSearchQuery(it) },
-                                onEntrySelected = { viewModel.selectEntry(it) },
-                                onEntryLongClicked = { viewModel.enterSelectionMode(it) },
-                                onEntrySelectionToggled = { viewModel.toggleEntrySelection(it) },
-                                getFilteredEntries = { viewModel.getFilteredEntries() }
-                            )
-                        }
-                        ArscTab.DETAIL -> {
-                            ArscDetailPanel(
-                                selectedType = state.selectedType,
-                                selectedTypePkgId = state.selectedTypePkgId,
-                                selectedEntry = state.selectedEntry,
-                                isEditing = state.isEditing,
-                                editingValue = state.editingValue,
-                                isModified = state.isModified,
-                                detailSubTab = state.detailSubTab,
-                                typeInfoXml = viewModel.generateTypeInfoXml(),
-                                typeContentXml = viewModel.generateTypeContentXml(),
-                                onBack = { viewModel.setActiveTab(ArscTab.BROWSE) },
-                                onEdit = { viewModel.startEditing() },
-                                onEditValueChange = { viewModel.updateEditingValue(it) },
-                                onCommitEdit = { viewModel.commitEdit() },
-                                onCancelEdit = { viewModel.cancelEdit() },
-                                onUndo = { viewModel.undoLastEdit() },
-                                onDetailSubTabChanged = { viewModel.setDetailSubTab(it) },
-                                onPreviewFile = { viewModel.loadPreviewFile(it) },
-                                previewContent = state.previewContent,
-                                previewFilePath = state.previewFilePath,
-                                previewLoading = state.previewLoading,
-                                onDismissPreview = { viewModel.clearPreview() }
-                            )
-                        }
-                    }
-
-                    ArscEditActionBar(
-                        selectedCount = state.selectedEntryIds.size,
-                        onClose = { viewModel.exitSelectionMode() },
-                        onEdit = { viewModel.editSelectedEntries() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+            } else {
+                item {
+                    ArscTabBar(
+                        currentTab = state.activeTab,
+                        onTabSelected = { viewModel.setActiveTab(it) }
                     )
+                    HorizontalDivider()
+                }
+
+                item {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        when (state.activeTab) {
+                            ArscTab.BROWSE -> {
+                                ArscResourceTreeView(
+                                    packages = state.packages,
+                                    expandedPackages = state.expandedPackages,
+                                    expandedTypes = state.expandedTypes,
+                                    onTogglePackage = { viewModel.togglePackage(it) },
+                                    onToggleType = { viewModel.toggleType(it) },
+                                    onTypeSubItemClicked = { type, pkgId, subTab ->
+                                        viewModel.selectType(type, pkgId, subTab)
+                                    }
+                                )
+                            }
+                            ArscTab.SEARCH -> {
+                                ArscSearchTab(
+                                    state = state,
+                                    onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                                    onEntrySelected = { viewModel.selectEntry(it) },
+                                    onEntryLongClicked = { viewModel.enterSelectionMode(it) },
+                                    onEntrySelectionToggled = { viewModel.toggleEntrySelection(it) },
+                                    getFilteredEntries = { viewModel.getFilteredEntries() }
+                                )
+                            }
+                            ArscTab.DETAIL -> {
+                                ArscDetailPanel(
+                                    selectedType = state.selectedType,
+                                    selectedTypePkgId = state.selectedTypePkgId,
+                                    selectedEntry = state.selectedEntry,
+                                    isEditing = state.isEditing,
+                                    editingValue = state.editingValue,
+                                    isModified = state.isModified,
+                                    detailSubTab = state.detailSubTab,
+                                    typeInfoXml = viewModel.generateTypeInfoXml(),
+                                    typeContentXml = viewModel.generateTypeContentXml(),
+                                    onBack = { viewModel.setActiveTab(ArscTab.BROWSE) },
+                                    onEdit = { viewModel.startEditing() },
+                                    onEditValueChange = { viewModel.updateEditingValue(it) },
+                                    onCommitEdit = { viewModel.commitEdit() },
+                                    onCancelEdit = { viewModel.cancelEdit() },
+                                    onUndo = { viewModel.undoLastEdit() },
+                                    onDetailSubTabChanged = { viewModel.setDetailSubTab(it) },
+                                    onPreviewFile = { viewModel.loadPreviewFile(it) },
+                                    previewContent = state.previewContent,
+                                    previewFilePath = state.previewFilePath,
+                                    previewLoading = state.previewLoading,
+                                    onDismissPreview = { viewModel.clearPreview() }
+                                )
+                            }
+                        }
+
+                        ArscEditActionBar(
+                            selectedCount = state.selectedEntryIds.size,
+                            onClose = { viewModel.exitSelectionMode() },
+                            onEdit = { viewModel.editSelectedEntries() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
                 }
             }
         }

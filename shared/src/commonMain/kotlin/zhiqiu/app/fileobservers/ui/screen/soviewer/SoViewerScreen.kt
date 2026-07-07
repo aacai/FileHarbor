@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AlertDialog
@@ -193,7 +194,7 @@ fun SoViewerScreenContent(
                 actions = {
                     if (state.isModified) {
                         IconButton(onClick = { viewModel.undoLastPatch() }) {
-                            Icon(Icons.Default.Undo, contentDescription = "Undo")
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                         }
                         IconButton(onClick = { showSaveDialog = true }) {
                             Icon(Icons.Default.Save, contentDescription = "Save")

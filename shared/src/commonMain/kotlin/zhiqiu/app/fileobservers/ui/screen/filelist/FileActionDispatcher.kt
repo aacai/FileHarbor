@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import fileobserverskm.shared.generated.resources.Res
+import org.jetbrains.compose.resources.getString
 import fileobserverskm.shared.generated.resources.archive_compress
 import fileobserverskm.shared.generated.resources.archive_extract
 import fileobserverskm.shared.generated.resources.archive_preview
@@ -44,6 +45,8 @@ import fileobserverskm.shared.generated.resources.dex_convert_failed
 import fileobserverskm.shared.generated.resources.dex_convert_success
 import fileobserverskm.shared.generated.resources.dex_converting
 import fileobserverskm.shared.generated.resources.dex_parsing
+import fileobserverskm.shared.generated.resources.editor_back
+import fileobserverskm.shared.generated.resources.ftp_download_failed
 import fileobserverskm.shared.generated.resources.move
 import fileobserverskm.shared.generated.resources.open_as_audio
 import fileobserverskm.shared.generated.resources.open_as_hex
@@ -51,6 +54,10 @@ import fileobserverskm.shared.generated.resources.open_as_text
 import fileobserverskm.shared.generated.resources.rename
 import fileobserverskm.shared.generated.resources.rename_title
 import fileobserverskm.shared.generated.resources.selected_count
+import fileobserverskm.shared.generated.resources.speed_b
+import fileobserverskm.shared.generated.resources.speed_kb
+import fileobserverskm.shared.generated.resources.speed_mb
+import fileobserverskm.shared.generated.resources.unsupported_preview_type
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,6 +76,7 @@ import zhiqiu.app.fileobservers.core.util.isVideoFile
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
 import zhiqiu.app.fileobservers.ui.component.ActionItem
+import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import zhiqiu.app.fileobservers.ui.component.ArchiveOptionsDialog
 import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
 import zhiqiu.app.fileobservers.ui.component.ArchiveSaveConfirmDialog
@@ -94,6 +102,7 @@ class FileActionDispatcher(
     private val viewModel: FileManagerViewModel,
     private val navigator: FileNavigator,
     private val settingsRepository: SettingsRepository,
+    private val toastState: CustomToastState,
 ) {
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
@@ -189,15 +198,20 @@ class FileActionDispatcher(
     }
 
     private fun resolveAndOpenFtpFile(file: FileInfo, archiveEntry: FileInfo?) {
-        viewModel.showFileLoading(title = file.name, message = "正在下载")
         viewModel.viewModelScope.launch {
+            val downloading = getString(Res.string.editor_back)
+            val ftpFailed = getString(Res.string.ftp_download_failed)
+            val speedMb = getString(Res.string.speed_mb)
+            val speedKb = getString(Res.string.speed_kb)
+            val speedB = getString(Res.string.speed_b)
+            viewModel.showFileLoading(title = file.name, message = downloading)
             val localFile = withContext(Dispatchers.IO) {
                 FtpFileResolver.resolve(
                     ftpPath = file.path,
                     totalBytes = file.size,
                     onProgress = { bytesRead, totalBytes, speed ->
                         val progress = if (totalBytes > 0) (bytesRead * 100 / totalBytes).toInt() else -1
-                        viewModel.updateFileLoading(progress, formatSpeed(speed))
+                        viewModel.updateFileLoading(progress, formatSpeed(speed, speedMb, speedKb, speedB))
                     }
                 )
             }
@@ -205,16 +219,16 @@ class FileActionDispatcher(
             if (localFile != null) {
                 openLocalResolvedFile(file.copy(path = localFile.absolutePath), archiveEntry)
             } else {
-                viewModel.showSnackbar("FTP 文件下载失败")
+                toastState.show(ftpFailed)
             }
         }
     }
 
-    private fun formatSpeed(bytesPerSecond: Long): String {
+    private fun formatSpeed(bytesPerSecond: Long, mbUnit: String, kbUnit: String, bUnit: String): String {
         return when {
-            bytesPerSecond >= 1_048_576 -> String.format("%.1f MB/s", bytesPerSecond / 1_048_576.0)
-            bytesPerSecond >= 1024 -> String.format("%.1f KB/s", bytesPerSecond / 1024.0)
-            else -> "$bytesPerSecond B/s"
+            bytesPerSecond >= 1_048_576 -> String.format("%.1f %s", bytesPerSecond / 1_048_576.0, mbUnit)
+            bytesPerSecond >= 1024 -> String.format("%.1f %s", bytesPerSecond / 1024.0, kbUnit)
+            else -> "$bytesPerSecond $bUnit"
         }
     }
 
@@ -241,7 +255,9 @@ class FileActionDispatcher(
             isDexFile(file) -> onOpenDexFile(file)
             isSoFile(file.name) -> navigator.openSoFile(file.path)
             isEditableTextFile(file.mimeType, file.name) -> navigator.openTextFile(file.path)
-            archiveEntry != null -> viewModel.showSnackbar("不支持预览此类型文件")
+            archiveEntry != null -> viewModel.viewModelScope.launch {
+                toastState.show(getString(Res.string.unsupported_preview_type))
+            }
             else -> regularFile = file
         }
     }

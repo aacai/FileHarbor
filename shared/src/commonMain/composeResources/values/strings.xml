@@ -59,6 +59,14 @@
     <string name="type_folder">Folder</string>
     <string name="type_unknown">Unknown</string>
 
+    <!-- File action messages -->
+    <string name="downloading">Downloading…</string>
+    <string name="ftp_download_failed">FTP file download failed</string>
+    <string name="unsupported_preview_type">Preview not supported for this file type</string>
+    <string name="speed_mb">MB/s</string>
+    <string name="speed_kb">KB/s</string>
+    <string name="speed_b">B/s</string>
+
     <!-- Archive -->
     <string name="archive_compress">Compress</string>
     <string name="archive_extract">Extract</string>
