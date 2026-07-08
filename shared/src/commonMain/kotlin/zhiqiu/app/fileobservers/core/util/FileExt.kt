@@ -70,7 +70,16 @@ private val IMAGE_EXTENSIONS = setOf(
     "tiff", "tif", "avif", "heic", "heif"
 )
 
+private val PLATFORM_IMAGE_EXTENSIONS = setOf(
+    "heic", "heif", "tiff", "tif", "avif", "bmp"
+)
+
 private val IMAGE_MIME_PREFIXES = setOf("image/")
+
+fun needsPlatformImageDecoder(fileName: String): Boolean {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in PLATFORM_IMAGE_EXTENSIONS
+}
 
 fun isImageFile(mimeType: String, fileName: String): Boolean {
     if (mimeType.isNotEmpty() && IMAGE_MIME_PREFIXES.any { mimeType.startsWith(it) }) return true

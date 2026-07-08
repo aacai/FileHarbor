@@ -1,5 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -16,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
@@ -29,12 +36,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -47,14 +57,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
+import zhiqiu.app.fileobservers.core.util.isImageFile
+import zhiqiu.app.fileobservers.core.util.isVideoFile
+import zhiqiu.app.fileobservers.core.util.needsPlatformImageDecoder
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractApkIcon
+import zhiqiu.app.fileobservers.extractImageThumbnail
 import zhiqiu.app.fileobservers.extractVideoThumbnail
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
@@ -67,15 +81,21 @@ private val SelectedRowBackground = Color(0xFF1976D2)
 private val SelectedRowText = Color.White
 private val SelectedRowMeta = Color(0xFFBBDEFB)
 
+private fun isApkFile(fileInfo: FileInfo): Boolean =
+    FileTypeUtils.isApkFile(fileInfo.name) ||
+        fileInfo.mimeType == "application/vnd.android.package-archive"
+
+private const val THUMBNAIL_MAX_SIZE = 128
+
 internal fun getFileIcon(fileInfo: FileInfo): ImageVector {
     if (fileInfo.isDirectory) return Icons.Default.Folder
     return when {
-        fileInfo.mimeType.startsWith("image/") -> Icons.Default.Image
-        fileInfo.mimeType.startsWith("video/") -> Icons.Default.Movie
+        isApkFile(fileInfo) -> Icons.Default.Android
+        isImageFile(fileInfo.mimeType, fileInfo.name) -> Icons.Default.Image
+        isVideoFile(fileInfo.mimeType, fileInfo.name) -> Icons.Default.Movie
         fileInfo.mimeType.startsWith("audio/") -> Icons.Default.MusicNote
         fileInfo.mimeType.startsWith("text/") -> Icons.Default.Description
         FileTypeUtils.isArchiveFile(fileInfo.name) -> Icons.Default.FolderZip
-        fileInfo.mimeType == "application/vnd.android.package-archive" -> Icons.Default.FolderZip
         else -> Icons.Default.Description
     }
 }
@@ -87,13 +107,13 @@ internal fun FileItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onSwipeSelect: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     dragEnabled: Boolean = false,
     dragPaths: List<String> = emptyList(),
     sourcePanelIndex: Int = 0,
     onExternalMoveCompleted: (List<String>) -> Unit = {},
     archiveDropEnabled: Boolean = false,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit = { _, _ -> },
-    loadThumbnails: Boolean = true,
 ) {
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val itemDragEnabled = dragEnabled
@@ -101,18 +121,76 @@ internal fun FileItem(
     var swipeOffset by remember { mutableStateOf(0f) }
     var isArchiveDragOver by remember { mutableStateOf(false) }
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
-    val rowBackground = when {
+    val targetBackground = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isSelected -> SelectedRowBackground
         swipeOffset != 0f -> SelectedRowBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
+    val rowBackground by animateColorAsState(
+        targetValue = targetBackground,
+        animationSpec = tween(durationMillis = 180),
+        label = "fileItemBackground"
+    )
+    val animatedSwipeOffset by animateFloatAsState(
+        targetValue = swipeOffset,
+        animationSpec = if (swipeOffset == 0f) {
+            spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioNoBouncy)
+        } else {
+            tween(durationMillis = 0)
+        },
+        label = "fileItemSwipe"
+    )
     val contentColor = if (isSelected) SelectedRowText else MaterialTheme.colorScheme.onSurface
     val metaColor = if (isSelected) SelectedRowMeta else MaterialTheme.colorScheme.onSurfaceVariant
 
+    FileItemContent(
+        fileInfo = fileInfo,
+        modifier = modifier,
+        rowBackground = rowBackground,
+        animatedSwipeOffset = animatedSwipeOffset,
+        contentColor = contentColor,
+        metaColor = metaColor,
+        isAndroid = isAndroid,
+        itemDragEnabled = itemDragEnabled,
+        archiveDropEnabled = archiveDropEnabled,
+        sourcePanelIndex = sourcePanelIndex,
+        dragPaths = dragPaths,
+        currentOnSwipeSelect = currentOnSwipeSelect,
+        onSwipeOffsetChange = { swipeOffset = it },
+        onArchiveDragOverChange = { isArchiveDragOver = it },
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onExternalMoveCompleted = onExternalMoveCompleted,
+        onDropOntoArchive = onDropOntoArchive,
+    )
+}
+
+@Composable
+private fun FileItemContent(
+    fileInfo: FileInfo,
+    modifier: Modifier,
+    rowBackground: Color,
+    animatedSwipeOffset: Float,
+    contentColor: Color,
+    metaColor: Color,
+    isAndroid: Boolean,
+    itemDragEnabled: Boolean,
+    archiveDropEnabled: Boolean,
+    sourcePanelIndex: Int,
+    dragPaths: List<String>,
+    currentOnSwipeSelect: (() -> Unit)?,
+    onSwipeOffsetChange: (Float) -> Unit,
+    onArchiveDragOverChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onExternalMoveCompleted: (List<String>) -> Unit,
+    onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { translationX = animatedSwipeOffset }
             .background(rowBackground)
     ) {
         Row(
@@ -125,13 +203,13 @@ internal fun FileItem(
                             archivePath = fileInfo.path,
                             panelIndex = sourcePanelIndex,
                             onDrop = onDropOntoArchive,
-                            onDragHighlightChange = { isArchiveDragOver = it },
+                            onDragHighlightChange = onArchiveDragOverChange,
                         )
                     } else {
                         Modifier
                     }
                 )
-                .pointerInput(onSwipeSelect, isAndroid) {
+                .pointerInput(currentOnSwipeSelect, isAndroid) {
                     val swipeCallback = currentOnSwipeSelect ?: return@pointerInput
                     val directionThreshold = SWIPE_DIRECTION_THRESHOLD_DP.dp.toPx()
                     val triggerThreshold = SWIPE_TRIGGER_THRESHOLD_DP.dp.toPx()
@@ -143,7 +221,8 @@ internal fun FileItem(
                         var totalDragY = 0f
                         var isHorizontal = false
                         var isVertical = false
-                        swipeOffset = 0f
+                        var currentOffset = 0f
+                        onSwipeOffsetChange(0f)
 
                         do {
                             val event = awaitPointerEvent(eventPass)
@@ -169,19 +248,20 @@ internal fun FileItem(
                             when {
                                 isHorizontal -> {
                                     change.consume()
-                                    swipeOffset += dx
+                                    currentOffset += dx
+                                    onSwipeOffsetChange(currentOffset)
                                 }
                                 isVertical -> {
-                                    swipeOffset = 0f
+                                    onSwipeOffsetChange(0f)
                                     break
                                 }
                             }
                         } while (true)
 
-                        if (isHorizontal && abs(swipeOffset) > triggerThreshold) {
+                        if (isHorizontal && abs(currentOffset) > triggerThreshold) {
                             swipeCallback()
                         }
-                        swipeOffset = 0f
+                        onSwipeOffsetChange(0f)
                     }
                 }
                 .then(
@@ -202,7 +282,6 @@ internal fun FileItem(
             FileThumbnail(
                 fileInfo = fileInfo,
                 modifier = Modifier.size(18.dp),
-                loadThumbnails = loadThumbnails
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -238,13 +317,47 @@ internal fun FileItem(
     }
 }
 
-private val videoThumbnailCache = mutableMapOf<String, ImageBitmap>()
+private val thumbnailCache = mutableStateMapOf<String, ImageBitmap?>()
+
+@Composable
+private fun CachedBitmapThumbnail(
+    path: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    loader: suspend () -> ImageBitmap?,
+    fallback: @Composable () -> Unit,
+) {
+    LaunchedEffect(path) {
+        if (path in thumbnailCache) return@LaunchedEffect
+        val bitmap = withContext(Dispatchers.IO + NonCancellable) {
+            loader()
+        }
+        thumbnailCache[path] = bitmap
+    }
+    val bitmap = thumbnailCache[path]
+    Crossfade(
+        targetState = bitmap,
+        animationSpec = tween(180),
+        label = "cachedThumbnail",
+        modifier = modifier
+    ) { loaded ->
+        if (loaded != null) {
+            Image(
+                bitmap = loaded,
+                contentDescription = null,
+                contentScale = contentScale,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp))
+            )
+        } else {
+            fallback()
+        }
+    }
+}
 
 @Composable
 internal fun FileThumbnail(
     fileInfo: FileInfo,
     modifier: Modifier = Modifier,
-    loadThumbnails: Boolean = true,
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
@@ -260,62 +373,46 @@ internal fun FileThumbnail(
         fileInfo.name == ".." || fileInfo.isDirectory -> {
             fallbackIcon()
         }
-        fileInfo.mimeType.startsWith("image/") -> {
-            SubcomposeAsyncImage(
-                model = fileInfo.path,
-                contentDescription = null,
-                modifier = modifier.clip(RoundedCornerShape(4.dp)),
-                loading = { fallbackIcon() },
-                error = { fallbackIcon() }
+        isApkFile(fileInfo) -> {
+            CachedBitmapThumbnail(
+                path = fileInfo.path,
+                modifier = modifier,
+                contentScale = ContentScale.Fit,
+                loader = { extractApkIcon(fileInfo.path) },
+                fallback = {
+                    Icon(
+                        imageVector = Icons.Default.Android,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
             )
         }
-        fileInfo.mimeType.startsWith("video/") -> {
-            var videoThumbnail by remember(fileInfo.path, loadThumbnails) {
-                mutableStateOf(if (loadThumbnails) videoThumbnailCache[fileInfo.path] else null)
-            }
-            LaunchedEffect(fileInfo.path, loadThumbnails) {
-                if (!loadThumbnails) return@LaunchedEffect
-                videoThumbnailCache[fileInfo.path]?.let {
-                    videoThumbnail = it
-                    return@LaunchedEffect
-                }
-                delay(150)
-                val bitmap = withContext(Dispatchers.IO) {
-                    extractVideoThumbnail(fileInfo.path)
-                }
-                if (bitmap != null) {
-                    videoThumbnailCache[fileInfo.path] = bitmap
-                }
-                videoThumbnail = bitmap
-            }
-            val thumbnail = videoThumbnail
-            if (thumbnail != null) {
-                Image(
-                    bitmap = thumbnail,
-                    contentDescription = null,
-                    modifier = modifier.clip(RoundedCornerShape(4.dp))
+        isImageFile(fileInfo.mimeType, fileInfo.name) -> {
+            if (needsPlatformImageDecoder(fileInfo.name)) {
+                CachedBitmapThumbnail(
+                    path = fileInfo.path,
+                    modifier = modifier,
+                    loader = { extractImageThumbnail(fileInfo.path, THUMBNAIL_MAX_SIZE) },
+                    fallback = fallbackIcon,
                 )
             } else {
-                fallbackIcon()
+                SubcomposeAsyncImage(
+                    model = fileInfo.path,
+                    contentDescription = null,
+                    modifier = modifier.clip(RoundedCornerShape(4.dp)),
+                    loading = { fallbackIcon() },
+                    error = { fallbackIcon() }
+                )
             }
         }
-        fileInfo.mimeType == "application/vnd.android.package-archive" -> {
-            var apkIcon by remember(fileInfo.path) { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(fileInfo.path) {
-                withContext(Dispatchers.IO) {
-                    apkIcon = extractApkIcon(fileInfo.path)
-                }
-            }
-            val icon = apkIcon
-            if (icon != null) {
-                Image(
-                    bitmap = icon,
-                    contentDescription = null,
-                    modifier = modifier.clip(RoundedCornerShape(4.dp))
-                )
-            } else {
-                fallbackIcon()
-            }
+        isVideoFile(fileInfo.mimeType, fileInfo.name) -> {
+            CachedBitmapThumbnail(
+                path = fileInfo.path,
+                modifier = modifier,
+                loader = { extractVideoThumbnail(fileInfo.path) },
+                fallback = fallbackIcon,
+            )
         }
         else -> {
             fallbackIcon()

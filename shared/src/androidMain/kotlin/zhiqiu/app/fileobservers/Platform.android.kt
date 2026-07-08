@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.Manifest
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -20,6 +22,8 @@ import zhiqiu.app.fileobservers.core.util.ApkSigner
 import android.media.MediaMetadataRetriever
 import java.io.File
 import java.security.MessageDigest
+import kotlin.math.max
+import kotlin.math.min
 
 class AndroidPlatform : Platform {
     override val name: String = "Android ${Build.VERSION.SDK_INT}"
@@ -81,21 +85,59 @@ fun initPlatformContext(context: android.content.Context) {
 
 fun getApplicationContext(): android.content.Context? = _applicationContext
 
-actual fun extractApkIcon(apkPath: String): ImageBitmap? {
-    val context = _applicationContext ?: return null
-    val file = File(apkPath)
+actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? {
+    val file = File(videoPath)
     if (!file.exists()) return null
 
     return runCatching {
-        val pm = context.packageManager
-        val info = pm.getPackageArchiveInfo(apkPath, 0) ?: return null
-        val appInfo = info.applicationInfo ?: return null
-        appInfo.sourceDir = apkPath
-        appInfo.publicSourceDir = apkPath
-        val drawable = appInfo.loadIcon(pm) ?: return null
-        val bitmap = drawableToBitmap(drawable) ?: return null
-        bitmap.asImageBitmap()
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(videoPath)
+        val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        retriever.release()
+        bitmap?.asImageBitmap()
     }.getOrNull()
+}
+
+actual fun extractImageThumbnail(imagePath: String, maxSize: Int): ImageBitmap? {
+    val file = File(imagePath)
+    if (!file.exists()) return null
+
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(file)
+            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val minDim = min(info.size.width, info.size.height).coerceAtLeast(1)
+                var sampleSize = max(1, minDim / maxSize.coerceAtLeast(1))
+                sampleSize = sampleSize.takeHighestOneBit()
+                decoder.setTargetSampleSize(sampleSize)
+            }
+            bitmap.asImageBitmap()
+        } else {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(imagePath, options)
+            options.inSampleSize = calculateInSampleSize(options, maxSize, maxSize)
+            options.inJustDecodeBounds = false
+            BitmapFactory.decodeFile(imagePath, options)?.asImageBitmap()
+        }
+    }.getOrNull()
+}
+
+private fun calculateInSampleSize(
+    options: BitmapFactory.Options,
+    reqWidth: Int,
+    reqHeight: Int,
+): Int {
+    val height = options.outHeight
+    val width = options.outWidth
+    var inSampleSize = 1
+    if (height > reqHeight || width > reqWidth) {
+        val halfHeight = height / 2
+        val halfWidth = width / 2
+        while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+            inSampleSize *= 2
+        }
+    }
+    return inSampleSize
 }
 
 private fun drawableToBitmap(drawable: Drawable): Bitmap? {
@@ -110,19 +152,6 @@ private fun drawableToBitmap(drawable: Drawable): Bitmap? {
     drawable.setBounds(0, 0, width, height)
     drawable.draw(canvas)
     return bitmap
-}
-
-actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? {
-    val file = File(videoPath)
-    if (!file.exists()) return null
-
-    return runCatching {
-        val retriever = MediaMetadataRetriever()
-        retriever.setDataSource(videoPath)
-        val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-        retriever.release()
-        bitmap?.asImageBitmap()
-    }.getOrNull()
 }
 
 actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? {

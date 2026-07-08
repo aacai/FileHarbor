@@ -62,9 +62,10 @@ fun AppDialog(
     onDismiss: () -> Unit,
     title: @Composable ColumnScope.() -> Unit,
     buttons: @Composable RowScope.() -> Unit = {},
+    widthFraction: Float = 0.60f,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AnimatedDialog(visible = true, onDismiss = onDismiss) { _ ->
+    AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = widthFraction) { _ ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
@@ -199,6 +200,7 @@ internal fun AnimatedDialog(
     onDismiss: () -> Unit,
     /** 长按唤出时忽略本次按下的抬起，避免松手即关闭或误触菜单项 */
     guardInitialPointerUp: Boolean = false,
+    widthFraction: Float = 0.60f,
     content: @Composable (interactionEnabled: Boolean) -> Unit
 ) {
     var isShowing by remember { mutableStateOf(false) }
@@ -267,7 +269,7 @@ internal fun AnimatedDialog(
                         ),
                         exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
                         modifier = Modifier
-                            .fillMaxWidth(0.60f)
+                            .fillMaxWidth(widthFraction)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -315,7 +317,9 @@ fun RowScope.DialogOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(onClick = onClick, modifier = modifier) { Text(label) }
+    OutlinedButton(onClick = onClick, modifier = modifier) {
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -327,7 +331,7 @@ fun RowScope.DialogPrimaryButton(
     content: (@Composable () -> Unit)? = null
 ) {
     Button(onClick = onClick, modifier = modifier, enabled = enabled) {
-        if (content != null) content() else Text(label)
+        if (content != null) content() else Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

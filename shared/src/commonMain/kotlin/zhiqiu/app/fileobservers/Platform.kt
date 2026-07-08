@@ -22,9 +22,10 @@ expect fun hasStoragePermission(): Boolean
 
 expect fun installApk(filePath: String): Boolean
 
-expect fun extractApkIcon(apkPath: String): ImageBitmap?
-
 expect fun extractVideoThumbnail(videoPath: String, timeUs: Long = 333_333L): ImageBitmap?
+
+/** 解码图片缩略图；HEIC/HEIF 等 Coil 不支持的格式需走平台解码 */
+expect fun extractImageThumbnail(imagePath: String, maxSize: Int = 256): ImageBitmap?
 
 expect fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo?
 

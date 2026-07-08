@@ -7,3 +7,5 @@ expect fun stopFtpForegroundService()
 expect fun isBatteryOptimizationExempted(): Boolean
 
 expect fun requestBatteryOptimizationExemption()
+
+expect fun requestNotificationPermission()

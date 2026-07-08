@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.imagepreview
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -45,8 +47,13 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.util.needsPlatformImageDecoder
+import zhiqiu.app.fileobservers.extractImageThumbnail
 
 data class ImagePreviewScreen(
     val imagePaths: List<String>,
@@ -279,10 +286,8 @@ private fun ZoomableImage(
                 )
             }
     ) {
-        AsyncImage(
-            model = File(imagePath),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
+        PreviewImage(
+            imagePath = imagePath,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -291,6 +296,74 @@ private fun ZoomableImage(
                     translationX = animatedOffsetX
                     translationY = animatedOffsetY
                 }
+        )
+    }
+}
+
+private const val PREVIEW_IMAGE_MAX_SIZE = 4096
+
+@Composable
+private fun PreviewImage(
+    imagePath: String,
+    modifier: Modifier = Modifier,
+) {
+    val usePlatformDecoder = remember(imagePath) { needsPlatformImageDecoder(File(imagePath).name) }
+    if (usePlatformDecoder) {
+        var bitmap by remember(imagePath) { mutableStateOf<ImageBitmap?>(null) }
+        LaunchedEffect(imagePath) {
+            bitmap = withContext(Dispatchers.IO + NonCancellable) {
+                extractImageThumbnail(imagePath, PREVIEW_IMAGE_MAX_SIZE)
+            }
+        }
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = modifier,
+            )
+        } else {
+            Box(
+                modifier = modifier.background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "加载中…",
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    } else {
+        SubcomposeAsyncImage(
+            model = File(imagePath),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier,
+            loading = {
+                Box(
+                    modifier = Modifier.background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "加载中…",
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
+            error = {
+                Box(
+                    modifier = Modifier.background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "无法加载图片",
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
         )
     }
 }

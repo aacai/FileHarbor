@@ -12,6 +12,7 @@ import org.apache.ftpserver.usermanager.impl.ConcurrentLoginPermission
 import org.apache.ftpserver.usermanager.PropertiesUserManagerFactory
 import org.apache.ftpserver.DataConnectionConfigurationFactory
 import java.net.NetworkInterface
+import zhiqiu.app.fileobservers.getDefaultStoragePath
 
 data class FtpClientInfo(
     val address: String,
@@ -47,7 +48,7 @@ class FtpServerManager private constructor() {
     private val _password = MutableStateFlow("ftp")
     val password: StateFlow<String> = _password.asStateFlow()
 
-    private val _sharedDir = MutableStateFlow(System.getProperty("user.home") ?: "/")
+    private val _sharedDir = MutableStateFlow(getDefaultStoragePath())
     val sharedDir: StateFlow<String> = _sharedDir.asStateFlow()
 
     private val _clients = MutableStateFlow<List<FtpClientInfo>>(emptyList())

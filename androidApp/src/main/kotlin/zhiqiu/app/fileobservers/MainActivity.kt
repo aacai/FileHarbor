@@ -45,8 +45,6 @@ class MainActivity : ComponentActivity() {
             _hasPermission.value = true
         }
 
-        requestNotificationPermission()
-
         setContent {
             val hasPermission by _hasPermission
             if (hasPermission) {

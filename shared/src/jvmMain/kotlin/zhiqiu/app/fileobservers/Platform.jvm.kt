@@ -1,14 +1,11 @@
 package zhiqiu.app.fileobservers
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import net.dongliu.apk.parser.ApkFile
 import org.jcodec.api.FrameGrab
 import org.jcodec.common.io.NIOUtils
 import org.jcodec.common.model.ColorSpace
 import org.jcodec.common.model.Picture
 import org.jcodec.scale.RgbToBgr
-import org.jetbrains.skia.Image as SkiaImage
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -38,20 +35,6 @@ actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 
 actual fun uninstallApp(packageName: String): Boolean = false
 
-actual fun extractApkIcon(apkPath: String): ImageBitmap? {
-    val file = File(apkPath)
-    if (!file.exists()) return null
-
-    return runCatching {
-        val apkFile = ApkFile(file)
-        val allIcons = apkFile.allIcons
-        if (allIcons.isEmpty()) return null
-        val iconBytes = allIcons.maxByOrNull { it.data.size }?.data ?: return null
-        val skiaImage = SkiaImage.makeFromEncoded(iconBytes)
-        skiaImage.toComposeImageBitmap()
-    }.getOrNull()
-}
-
 actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? {
     val file = File(videoPath)
     if (!file.exists()) return null
@@ -69,6 +52,16 @@ actual fun extractVideoThumbnail(videoPath: String, timeUs: Long): ImageBitmap? 
         } finally {
             NIOUtils.closeQuietly(channel)
         }
+    }.getOrNull()
+}
+
+actual fun extractImageThumbnail(imagePath: String, maxSize: Int): ImageBitmap? {
+    val file = File(imagePath)
+    if (!file.exists()) return null
+
+    return runCatching {
+        val image = ImageIO.read(file) ?: return null
+        scaleImage(image, maxSize)
     }.getOrNull()
 }
 

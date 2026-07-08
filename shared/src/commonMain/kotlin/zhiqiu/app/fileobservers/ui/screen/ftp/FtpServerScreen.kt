@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -51,6 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -58,6 +60,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,8 +87,10 @@ import zhiqiu.app.fileobservers.core.ftp.startFtpForegroundService
 import zhiqiu.app.fileobservers.core.ftp.stopFtpForegroundService
 import zhiqiu.app.fileobservers.core.ftp.isBatteryOptimizationExempted
 import zhiqiu.app.fileobservers.core.ftp.requestBatteryOptimizationExemption
+import zhiqiu.app.fileobservers.core.ftp.requestNotificationPermission
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.ui.component.QrCode
+import zhiqiu.app.fileobservers.ui.component.DirectoryPickerDialog
 
 class FtpServerScreen : Screen {
 
@@ -125,6 +130,7 @@ fun FtpServerScreenContent(
     var batteryExempted by remember { mutableStateOf(isBatteryOptimizationExempted()) }
     var isTestingSelf by remember { mutableStateOf(false) }
     var selfTestResult by remember { mutableStateOf<String?>(null) }
+    var showDirectoryPicker by remember { mutableStateOf(false) }
 
     val textFieldShape = RoundedCornerShape(12.dp)
     val textFieldColors = OutlinedTextFieldDefaults.colors(
@@ -238,16 +244,33 @@ fun FtpServerScreenContent(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedTextField(
-                            value = sharedDir,
-                            onValueChange = { ftpManager.setSharedDir(it) },
-                            label = { Text(stringResource(Res.string.ftp_shared_dir)) },
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = textFieldShape,
-                            colors = textFieldColors,
-                            enabled = !isRunning,
-                            singleLine = true
-                        )
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = sharedDir,
+                                onValueChange = { ftpManager.setSharedDir(it) },
+                                label = { Text(stringResource(Res.string.ftp_shared_dir)) },
+                                modifier = Modifier.weight(1f),
+                                shape = textFieldShape,
+                                colors = textFieldColors,
+                                enabled = !isRunning,
+                                singleLine = true
+                            )
+                            if (!isRunning) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IconButton(
+                                    onClick = { showDirectoryPicker = true }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = "选择文件夹",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -340,6 +363,7 @@ fun FtpServerScreenContent(
                         ftpManager.stop()
                         stopFtpForegroundService()
                     } else {
+                        requestNotificationPermission()
                         startFtpForegroundService()
                         ftpManager.start()
                     }
@@ -574,5 +598,16 @@ fun FtpServerScreenContent(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
+
+    if (showDirectoryPicker) {
+        DirectoryPickerDialog(
+            initialPath = sharedDir,
+            onDismiss = { showDirectoryPicker = false },
+            onConfirm = { selectedPath ->
+                ftpManager.setSharedDir(selectedPath)
+                showDirectoryPicker = false
+            }
+        )
     }
 }

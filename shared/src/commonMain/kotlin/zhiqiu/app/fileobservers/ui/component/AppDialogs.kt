@@ -148,6 +148,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.util.UUID
 import zhiqiu.app.fileobservers.getHomeDir
+import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.core.util.formatDateTimeWithSeconds
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.util.ApkSignatureDetails
@@ -170,10 +171,12 @@ fun ActionGridDialog(
     columns: Int = 2,
     onDismiss: () -> Unit
 ) {
+    val isAndroid = remember { getPlatform().name.startsWith("Android") }
     AnimatedDialog(
         visible = true,
         onDismiss = onDismiss,
-        guardInitialPointerUp = true
+        guardInitialPointerUp = true,
+        widthFraction = if (isAndroid) 0.92f else 0.60f,
     ) { interactionEnabled ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -638,9 +641,11 @@ internal fun ApkInfoDialog(
     onDismiss: () -> Unit
 ) {
     var showSignatureDetails by remember { mutableStateOf(false) }
+    val isAndroid = remember { getPlatform().name.startsWith("Android") }
 
     AppDialog(
         onDismiss = onDismiss,
+        widthFraction = if (isAndroid) 0.92f else 0.60f,
         title = { DialogTitle(stringResource(Res.string.apk_details_title)) },
         buttons = {
             if (onFeatures != null) {

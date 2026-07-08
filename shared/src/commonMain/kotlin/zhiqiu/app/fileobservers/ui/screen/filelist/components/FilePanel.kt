@@ -186,7 +186,6 @@ internal fun FilePanel(
                         },
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        val isScrolling = listState.isScrollInProgress
                         val selectedFiles = panelState.selectedFiles
                         val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
                         LazyColumn(
@@ -195,7 +194,7 @@ internal fun FilePanel(
                         ) {
                             items(
                                 items = state.files,
-                                key = { file -> "${file.path}#${file.path in selectedFiles}" }
+                                key = { file -> file.path }
                             ) { file ->
                                 val isSelected = file.path in selectedFiles
                                 val dragPaths = remember(file.path, selectedFilesList) {
@@ -237,13 +236,13 @@ internal fun FilePanel(
                                     onClick = onFileClick,
                                     onLongClick = onFileLongClick,
                                     onSwipeSelect = onSwipeSelect,
+                                    modifier = Modifier.animateItem(),
                                     dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
                                     dragPaths = dragPaths,
                                     sourcePanelIndex = panelIndex,
                                     onExternalMoveCompleted = onExternalMoveCompleted,
                                     archiveDropEnabled = isArchiveDropTarget,
                                     onDropOntoArchive = onDropOntoArchive,
-                                    loadThumbnails = !isScrolling,
                                 )
                             }
                         }
