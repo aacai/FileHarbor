@@ -86,12 +86,12 @@ internal fun FilePanel(
                     onDragHighlightChange = { isDragOver = it },
                 )
             ),
-        color = if (isActive) MaterialTheme.colorScheme.surface
+        color = if (isActive) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = when {
                 isDragOver -> 3.dp
-                isActive -> 2.dp
+                isActive -> 1.5.dp
                 else -> 1.dp
             },
             color = when {
@@ -99,25 +99,11 @@ internal fun FilePanel(
                 isActive -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outlineVariant
             }
-        )
+        ),
+        shadowElevation = if (isActive) 2.dp else 0.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
-                color = if (isActive) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onActivate)
-            ) {
-                Text(
-                    text = panelState.path.substringAfterLast("/").ifBlank { panelState.path },
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
+            // 移除顶部路径显示 section，直接显示文件列表
             FileItem(
                 fileInfo = FileInfo(
                     name = "..",

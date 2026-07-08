@@ -536,10 +536,10 @@
     <string name="apk_extractor_title">Extract APK</string>
     <string name="apk_extractor_extract">Extract</string>
     <string name="apk_extractor_locate">Locate</string>
-    <string name="apk_extractor_sort_by_name">By name</string>
-    <string name="apk_extractor_sort_by_time">By time</string>
-    <string name="apk_extractor_sort_ascending">Ascending</string>
-    <string name="apk_extractor_sort_descending">Descending</string>
+    <string name="apk_extractor_sort_by_name">Name</string>
+    <string name="apk_extractor_sort_by_time">Update time</string>
+    <string name="apk_extractor_sort_ascending">A → Z</string>
+    <string name="apk_extractor_sort_descending">Z → A</string>
     <string name="apk_extractor_empty">No installed apps</string>
     <string name="apk_extractor_permission_required">Query all packages permission is required to list installed apps. Please update the app and try again.</string>
     <string name="apk_extractor_extracting">Extracting…</string>

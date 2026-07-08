@@ -15,6 +15,7 @@ import fileobserverskm.shared.generated.resources.search
 import fileobserverskm.shared.generated.resources.sort
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -87,12 +89,17 @@ fun FileListTopBar(
 
     TopAppBar(
         title = {
-            Text(
-                text = panelState.path.ifBlank { strFileManager },
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = panelState.path.ifBlank { strFileManager },
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         },
         navigationIcon = {
             IconButton(onClick = onMenuClick) {
@@ -100,29 +107,53 @@ fun FileListTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onNavigateUp) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strParentDir)
+            // 导航按钮组
+            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                IconButton(onClick = onNavigateUp) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strParentDir)
+                }
             }
-            IconButton(onClick = onSearchClick) {
-                Icon(Icons.Default.Search, contentDescription = strSearch)
-            }
-            IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
-                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
-            }
-            IconButton(onClick = onScanQrClick) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
-            }
-            DropdownMenu(
-                expanded = isSortExpanded,
-                onDismissRequest = { isSortExpanded = false }
-            ) {
-                SortMenuItems(
-                    currentConfig = sortConfig,
-                    onSortChange = { config ->
-                        onSort(config)
-                        isSortExpanded = false
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // 功能按钮组
+            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                IconButton(onClick = onSearchClick) {
+                    Icon(Icons.Default.Search, contentDescription = strSearch)
+                }
+                Box {
+                    IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
                     }
-                )
+                    // 当前排序指示器
+                    if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(6.dp)
+                                .size(6.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(50)
+                                )
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = isSortExpanded,
+                        onDismissRequest = { isSortExpanded = false }
+                    ) {
+                        SortMenuItems(
+                            currentConfig = sortConfig,
+                            onSortChange = { config ->
+                                onSort(config)
+                                isSortExpanded = false
+                            }
+                        )
+                    }
+                }
+                IconButton(onClick = onScanQrClick) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
+                }
             }
         }
     )

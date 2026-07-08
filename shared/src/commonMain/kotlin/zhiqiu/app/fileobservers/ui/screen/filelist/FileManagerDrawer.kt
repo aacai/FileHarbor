@@ -35,7 +35,7 @@ fun FileManagerDrawer(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f).widthIn(500.dp)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.65f).widthIn(max = 360.dp)) {
                 AppDrawer(
                     settingsRepository = settingsRepository,
                     onWorkDirClick = {

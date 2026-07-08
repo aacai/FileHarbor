@@ -530,10 +530,10 @@
     <string name="apk_extractor_title">提取 APK</string>
     <string name="apk_extractor_extract">提取</string>
     <string name="apk_extractor_locate">定位</string>
-    <string name="apk_extractor_sort_by_name">按名称</string>
-    <string name="apk_extractor_sort_by_time">按时间</string>
-    <string name="apk_extractor_sort_ascending">升序</string>
-    <string name="apk_extractor_sort_descending">降序</string>
+    <string name="apk_extractor_sort_by_name">名称</string>
+    <string name="apk_extractor_sort_by_time">更新时间</string>
+    <string name="apk_extractor_sort_ascending">A → Z</string>
+    <string name="apk_extractor_sort_descending">Z → A</string>
     <string name="apk_extractor_empty">暂无已安装应用</string>
     <string name="apk_extractor_permission_required">需要「查询所有应用」权限才能列出已安装应用，请更新应用后重试。</string>
     <string name="apk_extractor_extracting">提取中…</string>

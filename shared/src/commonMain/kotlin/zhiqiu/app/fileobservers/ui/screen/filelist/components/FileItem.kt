@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundLight
+import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundDark
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -77,9 +80,6 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
 private const val SWIPE_DIRECTION_THRESHOLD_DP = 20f
 private const val SWIPE_TRIGGER_THRESHOLD_DP = 80f
 private const val SWIPE_DIRECTION_RATIO = 1.5f
-private val SelectedRowBackground = Color(0xFF1976D2)
-private val SelectedRowText = Color.White
-private val SelectedRowMeta = Color(0xFFBBDEFB)
 
 private fun isApkFile(fileInfo: FileInfo): Boolean =
     FileTypeUtils.isApkFile(fileInfo.name) ||
@@ -117,14 +117,16 @@ internal fun FileItem(
 ) {
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val itemDragEnabled = dragEnabled
+    val isDarkTheme = isSystemInDarkTheme()
 
     var swipeOffset by remember { mutableStateOf(0f) }
     var isArchiveDragOver by remember { mutableStateOf(false) }
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
+    val selectionBackground = if (isDarkTheme) SelectionBackgroundDark else SelectionBackgroundLight
     val targetBackground = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
-        isSelected -> SelectedRowBackground
-        swipeOffset != 0f -> SelectedRowBackground.copy(alpha = 0.35f)
+        isSelected -> selectionBackground
+        swipeOffset != 0f -> selectionBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
     val rowBackground by animateColorAsState(
@@ -141,8 +143,8 @@ internal fun FileItem(
         },
         label = "fileItemSwipe"
     )
-    val contentColor = if (isSelected) SelectedRowText else MaterialTheme.colorScheme.onSurface
-    val metaColor = if (isSelected) SelectedRowMeta else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = MaterialTheme.colorScheme.onSurface
+    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     FileItemContent(
         fileInfo = fileInfo,
@@ -276,41 +278,48 @@ private fun FileItemContent(
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FileThumbnail(
                 fileInfo = fileInfo,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(24.dp),
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = fileInfo.name,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
                     color = contentColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (fileInfo.name != "..") {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = fileInfo.lastModified.formatDateTime(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = metaColor
                         )
                         if (!fileInfo.isDirectory) {
                             Text(
                                 text = fileInfo.size.formatFileSize(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = metaColor
                             )
                         }
                     }
+                } else {
+                    // ".." 返回上一级项：显示简洁的提示文本
+                    Text(
+                        text = "返回上一级",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = metaColor
+                    )
                 }
             }
         }

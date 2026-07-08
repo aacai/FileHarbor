@@ -154,31 +154,58 @@ fun ApkExtractorScreenContent(
                             onDismissRequest = { showMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.apk_extractor_sort_by_name)) },
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(stringResource(Res.string.apk_extractor_sort_by_name))
+                                        if (state.sortField == ApkSortField.NAME) {
+                                            Text(
+                                                text = if (state.sortOrder == ApkSortOrder.ASCENDING) "A→Z" else "Z→A",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                },
                                 onClick = {
-                                    viewModel.setSortField(ApkSortField.NAME)
+                                    if (state.sortField == ApkSortField.NAME) {
+                                        viewModel.setSortOrder(
+                                            if (state.sortOrder == ApkSortOrder.ASCENDING) ApkSortOrder.DESCENDING else ApkSortOrder.ASCENDING
+                                        )
+                                    } else {
+                                        viewModel.setSortField(ApkSortField.NAME)
+                                    }
                                     showMenu = false
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.apk_extractor_sort_by_time)) },
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(stringResource(Res.string.apk_extractor_sort_by_time))
+                                        if (state.sortField == ApkSortField.TIME) {
+                                            Text(
+                                                text = if (state.sortOrder == ApkSortOrder.DESCENDING) "新→旧" else "旧→新",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                },
                                 onClick = {
-                                    viewModel.setSortField(ApkSortField.TIME)
-                                    showMenu = false
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.apk_extractor_sort_ascending)) },
-                                onClick = {
-                                    viewModel.setSortOrder(ApkSortOrder.ASCENDING)
-                                    showMenu = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.apk_extractor_sort_descending)) },
-                                onClick = {
-                                    viewModel.setSortOrder(ApkSortOrder.DESCENDING)
+                                    if (state.sortField == ApkSortField.TIME) {
+                                        viewModel.setSortOrder(
+                                            if (state.sortOrder == ApkSortOrder.ASCENDING) ApkSortOrder.DESCENDING else ApkSortOrder.ASCENDING
+                                        )
+                                    } else {
+                                        viewModel.setSortField(ApkSortField.TIME)
+                                    }
                                     showMenu = false
                                 }
                             )
@@ -214,9 +241,18 @@ fun ApkExtractorScreenContent(
         ) {
             when {
                 state.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = stringResource(Res.string.apk_extractor_extracting),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 state.needsPackageListPermission -> {
                     Text(
@@ -258,7 +294,8 @@ fun ApkExtractorScreenContent(
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(12.dp)
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(state.apps, key = { it.packageName }) { app ->
                                 AppRow(

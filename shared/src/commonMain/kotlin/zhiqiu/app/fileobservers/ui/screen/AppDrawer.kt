@@ -16,7 +16,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -85,11 +84,11 @@ fun AppDrawer(
     val strFileManager = stringResource(Res.string.file_manager)
     val strSettings = stringResource(Res.string.settings)
 
-    Column(modifier = modifier.padding(vertical = 16.dp)) {
+    Column(modifier = modifier.padding(vertical = 12.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -112,14 +111,22 @@ fun AppDrawer(
                 )
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+        // 主功能组
+        Text(
+            text = "主功能",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+        )
 
         NavigationDrawerItem(
             icon = { Icon(Icons.Default.Folder, contentDescription = null) },
             label = { Text(stringResource(Res.string.work_dir)) },
             selected = false,
             onClick = onWorkDirClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
         NavigationDrawerItem(
@@ -127,7 +134,7 @@ fun AppDrawer(
             label = { Text(stringResource(Res.string.translate_title)) },
             selected = false,
             onClick = onTranslateClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
         NavigationDrawerItem(
@@ -135,7 +142,7 @@ fun AppDrawer(
             label = { Text("AI Chat") },
             selected = false,
             onClick = onAiChatClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
         if (isAndroid) {
@@ -144,7 +151,7 @@ fun AppDrawer(
                 label = { Text(stringResource(Res.string.apk_extractor_title)) },
                 selected = false,
                 onClick = onApkExtractorClick,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
             )
         }
 
@@ -153,7 +160,17 @@ fun AppDrawer(
             label = { Text(stringResource(Res.string.quick_text_editor_title)) },
             selected = false,
             onClick = onTextEditorClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+        )
+
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+
+        // 工具组
+        Text(
+            text = "工具",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
         )
 
         NavigationDrawerItem(
@@ -161,7 +178,7 @@ fun AppDrawer(
             label = { Text(stringResource(Res.string.ftp_server_title)) },
             selected = false,
             onClick = onFtpServerClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
         NavigationDrawerItem(
@@ -169,38 +186,25 @@ fun AppDrawer(
             label = { Text(strSettings) },
             selected = false,
             onClick = onSettingsClick,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "FTP 挂载",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onAddFtpClick) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "添加 FTP 挂载",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        // FTP 挂载组
+        Text(
+            text = "FTP 挂载",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+        )
 
         if (ftpMounts.isEmpty()) {
             Text(
-                text = "暂无挂载，点击 + 添加",
+                text = "暂无挂载，点击下方按钮添加",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
             )
         } else {
             ftpMounts.forEach { mount ->
@@ -222,7 +226,7 @@ fun AppDrawer(
                     selected = false,
                     onClick = { onFtpMountClick(mount) },
                     modifier = Modifier
-                        .padding(horizontal = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
                         .combinedClickable(
                             onClick = { onFtpMountClick(mount) },
                             onLongClick = { onFtpMountRemove(mount) }
@@ -230,5 +234,13 @@ fun AppDrawer(
                 )
             }
         }
+
+        NavigationDrawerItem(
+            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+            label = { Text("添加 FTP 挂载") },
+            selected = false,
+            onClick = onAddFtpClick,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+        )
     }
 }

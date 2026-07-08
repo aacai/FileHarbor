@@ -65,6 +65,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -126,6 +128,16 @@ import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
 import zhiqiu.app.fileobservers.ui.screen.quicknote.QuickNoteScreen
 import zhiqiu.app.fileobservers.ui.screen.xmleditor.BinaryXmlEditorScreen
+
+// 响应式布局阈值
+private val SCREEN_WIDTH_SMALL = 600.dp
+private val SCREEN_WIDTH_MEDIUM = 840.dp
+
+// 面板宽度比例
+private const val PANEL_RATIO_SMALL = 1.0f // 单面板
+private const val PANEL_RATIO_MEDIUM = 0.5f // 中屏：均分
+private const val PANEL_RATIO_LARGE_LEFT = 0.45f // 大屏：左侧稍窄
+private const val PANEL_RATIO_LARGE_RIGHT = 0.55f // 大屏：右侧稍宽
 
 class FileListScreen : Screen {
 
@@ -664,7 +676,7 @@ fun FileListScreenContent(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f).widthIn(500.dp)) {
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.65f).widthIn(500.dp)) {
                 AppDrawer(
                     settingsRepository = settingsRepository,
                     onWorkDirClick = {
@@ -849,14 +861,16 @@ fun FileListScreenContent(
                 val activePanelState = panels[activePanel]
                 val canNavigateUp = activePanelState.archivePreview != null
                         || hasParentPath(activePanelState.path)
-                val panelWidth = maxWidth / 2
+
+                // 响应式布局：始终显示双面板，严格平分，无间距避免滑动冲突
                 Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalScroll(rememberScrollState())
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    panels.forEachIndexed { panelIndex, panelState ->
+                    // 始终显示所有面板（双面板模式）
+                    panels.indices.forEach { panelIndex ->
+                        val panelState = panels[panelIndex]
                         val dispatcher = dispatchers[panelIndex]
+
                         FilePanel(
                             panelIndex = panelIndex,
                             panelState = panelState,
@@ -864,15 +878,8 @@ fun FileListScreenContent(
                             isMultiSelectMode = panelState.isMultiSelectMode,
                             dispatcher = dispatcher,
                             onActivate = { viewModel.setActivePanel(panelIndex) },
-                            modifier = Modifier.width(panelWidth)
+                            modifier = Modifier.weight(1f) // 严格平分
                         )
-
-                        if (panelIndex != panels.lastIndex) {
-                            VerticalDivider(
-                                modifier = Modifier.fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                        }
                     }
                 }
             }
