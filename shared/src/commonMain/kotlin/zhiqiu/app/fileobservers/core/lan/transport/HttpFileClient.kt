@@ -12,6 +12,7 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -69,7 +70,31 @@ class HttpFileClient {
         }
     }
 
-    private val _sendProgress = MutableSharedFlow<zhiqiu.app.fileobservers.domain.model.TransferProgress>()
+    /**
+     * 文件传输专用：请求不设总超时（大文件耗时不可预估），仅保留连接与
+     * socket 空闲超时以侦测断连。避免大文件因 30s 总超时被中断。
+     */
+    private val fileClient = HttpClient(CIO) {
+        install(ContentNegotiation) {
+            json(jsonConfig)
+        }
+        install(HttpTimeout) {
+            requestTimeoutMillis = Long.MAX_VALUE // 不设总超时：大文件耗时不可预估
+            connectTimeoutMillis = 10000
+            socketTimeoutMillis = 60000
+        }
+        engine {
+            https {
+                trustManager = TrustAllTrustManager
+            }
+        }
+    }
+
+    // 进度流：带缓冲且溢出丢弃最旧，emit 永不挂起，避免拖慢写入
+    private val _sendProgress = MutableSharedFlow<zhiqiu.app.fileobservers.domain.model.TransferProgress>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val sendProgress: Flow<zhiqiu.app.fileobservers.domain.model.TransferProgress> = _sendProgress.asSharedFlow()
 
     /**
@@ -199,87 +224,94 @@ class HttpFileClient {
         val startTime = System.currentTimeMillis()
 
         try {
-            val response = client.post("$targetAddress/api/transfer/file") {
+            val response = fileClient.post("$targetAddress/api/transfer/file") {
                 parameter("sessionId", sessionId)
                 parameter("fileName", file.name)
                 parameter("fileSize", fileSize)
 
-                // 流式发送文件内容（8KB chunks）
+                // 流式发送文件内容（64KB chunks，进度按 100ms 节流上报）
                 setBody(object : io.ktor.http.content.OutgoingContent.WriteChannelContent() {
                     override val contentType: ContentType? = ContentType.Application.OctetStream
                     override val contentLength: Long? = fileSize
 
                     override suspend fun writeTo(channel: ByteWriteChannel) {
                         FileInputStream(file).use { input ->
-                            val buffer = ByteArray(8192) // 8KB
+                            val buffer = ByteArray(64 * 1024) // 64KB
                             var read: Int
+                            var lastEmit = 0L
                             while (input.read(buffer).also { read = it } != -1) {
                                 channel.writeFully(buffer, 0, read)
-                                channel.flush()
                                 bytesTransferred += read
 
-                                // 计算并发送进度
-                                val elapsedTime = System.currentTimeMillis() - startTime
-                                val speed = if (elapsedTime > 0) {
-                                    (bytesTransferred * 1000L) / elapsedTime
-                                } else {
-                                    0L
+                                // 节流：至多每 100ms 上报一次进度，避免刷屏与回压
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmit >= 100L) {
+                                    emitProgress(sessionId, bytesTransferred, fileSize, startTime)
+                                    lastEmit = now
                                 }
-                                val remainingBytes = fileSize - bytesTransferred
-                                val remainingTime = if (speed > 0) {
-                                    (remainingBytes * 1000L) / speed
-                                } else {
-                                    0L
-                                }
-
-                                val progress = zhiqiu.app.fileobservers.domain.model.TransferProgress(
-                                    sessionId = sessionId,
-                                    bytesTransferred = bytesTransferred,
-                                    totalBytes = fileSize,
-                                    percentage = ((bytesTransferred * 100) / fileSize).toInt(),
-                                    speed = speed,
-                                    remainingTime = remainingTime
-                                )
-                                _sendProgress.emit(progress)
                             }
                         }
                     }
                 })
             }
 
+            // 收尾：补发 100% 进度
+            emitProgress(sessionId, fileSize, fileSize, startTime)
             response.status == HttpStatusCode.OK
         } catch (e: SocketException) {
-            _sendProgress.emit(
-                zhiqiu.app.fileobservers.domain.model.TransferProgress(
-                    sessionId = sessionId,
-                    bytesTransferred = bytesTransferred,
-                    totalBytes = fileSize,
-                    percentage = ((bytesTransferred * 100) / fileSize).toInt(),
-                    speed = 0,
-                    remainingTime = 0
-                )
-            )
+            emitFailure(sessionId, bytesTransferred, fileSize)
             false
         } catch (e: Exception) {
-            _sendProgress.emit(
-                zhiqiu.app.fileobservers.domain.model.TransferProgress(
-                    sessionId = sessionId,
-                    bytesTransferred = bytesTransferred,
-                    totalBytes = fileSize,
-                    percentage = ((bytesTransferred * 100) / fileSize).toInt(),
-                    speed = 0,
-                    remainingTime = 0
-                )
-            )
+            emitFailure(sessionId, bytesTransferred, fileSize)
             false
         }
     }
-    
+
+    /** 计算速度/剩余时间并非挂起地上报进度 */
+    private fun emitProgress(
+        sessionId: String,
+        bytesTransferred: Long,
+        fileSize: Long,
+        startTime: Long
+    ) {
+        val elapsedTime = System.currentTimeMillis() - startTime
+        val speed = if (elapsedTime > 0) (bytesTransferred * 1000L) / elapsedTime else 0L
+        val remainingBytes = fileSize - bytesTransferred
+        val remainingTime = if (speed > 0) (remainingBytes * 1000L) / speed else 0L
+        val percentage = if (fileSize > 0) ((bytesTransferred * 100) / fileSize).toInt() else 100
+        _sendProgress.tryEmit(
+            zhiqiu.app.fileobservers.domain.model.TransferProgress(
+                sessionId = sessionId,
+                bytesTransferred = bytesTransferred,
+                totalBytes = fileSize,
+                percentage = percentage,
+                speed = speed,
+                remainingTime = remainingTime
+            )
+        )
+    }
+
+    /** 传输失败时上报（percentage=-1 供 UI 判定失败） */
+    private fun emitFailure(sessionId: String, bytesTransferred: Long, fileSize: Long) {
+        _sendProgress.tryEmit(
+            zhiqiu.app.fileobservers.domain.model.TransferProgress(
+                sessionId = sessionId,
+                bytesTransferred = bytesTransferred,
+                totalBytes = fileSize,
+                percentage = -1,
+                speed = 0,
+                remainingTime = 0
+            )
+        )
+    }
+
     /**
      * 关闭客户端连接
      */
     fun close() {
         client.close()
+        probeClient.close()
+        fileClient.close()
     }
 }
 

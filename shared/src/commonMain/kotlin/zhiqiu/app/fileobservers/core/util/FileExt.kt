@@ -19,6 +19,21 @@ fun Long.formatFileSize(): String {
     return "${formatter.format(size)} ${units[unitIndex]}"
 }
 
+/** 传输速度，字节/秒 -> 人类可读（如 "3.2 MB/s"），为 0 时返回空串 */
+fun Long.formatSpeed(): String =
+    if (this <= 0) "" else "${this.formatFileSize()}/s"
+
+/** 剩余时间，毫秒 -> 人类可读（如 "12s"、"3m5s"、"1h2m"） */
+fun Long.formatDuration(): String {
+    if (this <= 0) return ""
+    val totalSec = this / 1000
+    return when {
+        totalSec < 60 -> "${totalSec}s"
+        totalSec < 3600 -> "${totalSec / 60}m${totalSec % 60}s"
+        else -> "${totalSec / 3600}h${(totalSec % 3600) / 60}m"
+    }
+}
+
 fun Long.formatDateTime(): String {
     val sdf = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
     return sdf.format(Date(this))

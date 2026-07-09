@@ -6,10 +6,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,13 +52,7 @@ import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.lan_transfer_send_files
 
 /**
- * 局域网聊天底部输入栏（微信风格：一行输入 + 下方扩展面板）。
- * 
- * 改进点：
- * 1. 使用不透明背景色避免视觉问题
- * 2. 扩展面板使用平滑动画过渡
- * 3. 改进 IME 适配，确保键盘弹出时正确上移
- * 4. 优化间距和视觉层次
+ * 局域网聊天底部输入栏（胶囊风格：圆角外框 + 无边框输入框 + 圆形发送按钮）。
  */
 @Composable
 fun LanChatInputBar(
@@ -75,111 +72,11 @@ fun LanChatInputBar(
     val showPanel = attachPanelOpen && !keyboardVisible
     val hasText = text.trim().isNotEmpty()
 
-    // 使用不透明背景色
-    val barBg = colors.surface
-
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(barBg)
+            .background(colors.surface)
     ) {
-        // 顶部分隔线
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = colors.outlineVariant
-        )
-
-        // 输入行
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // 左侧「+」按钮：展开附件面板时旋转 45°
-            IconButton(
-                onClick = {
-                    if (!attachPanelOpen) {
-                        focusManager.clearFocus()
-                    }
-                    onToggleAttachPanel()
-                },
-                enabled = enabled,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(Res.string.lan_transfer_send_files),
-                    tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.3f),
-                    modifier = Modifier
-                        .size(26.dp)
-                        .rotate(if (showPanel) 45f else 0f)
-                )
-            }
-
-            // 中间输入框
-            OutlinedTextField(
-                value = text,
-                onValueChange = {
-                    onTextChange(it)
-                    if (it.isNotEmpty() && attachPanelOpen) {
-                        onToggleAttachPanel()
-                    }
-                },
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-                placeholder = {
-                    Text(
-                        text = if (enabled) "输入消息..." else "设备离线",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                },
-                shape = RoundedCornerShape(20.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
-                    unfocusedBorderColor = colors.outlineVariant,
-                    disabledBorderColor = colors.outlineVariant.copy(alpha = 0.5f),
-                    focusedContainerColor = colors.surfaceVariant.copy(alpha = 0.3f),
-                    unfocusedContainerColor = colors.surfaceVariant.copy(alpha = 0.3f),
-                    disabledContainerColor = colors.surfaceVariant.copy(alpha = 0.2f),
-                    cursorColor = colors.primary,
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface
-                ),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                maxLines = 5,
-                minLines = 1
-            )
-
-            // 发送按钮（有文字时显示）
-            if (hasText) {
-                IconButton(
-                    onClick = onSend,
-                    enabled = enabled,
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary,
-                        disabledContainerColor = colors.surfaceVariant,
-                        disabledContentColor = colors.onSurfaceVariant
-                    ),
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "发送",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            } else {
-                Spacer(Modifier.width(40.dp))
-            }
-        }
-
-        // 扩展面板（带动画）
         AnimatedVisibility(
             visible = showPanel,
             enter = fadeIn() + expandVertically(),
@@ -189,6 +86,107 @@ fun LanChatInputBar(
                 onPickFile = onPickFile,
                 enabled = enabled
             )
+        }
+
+        // 胶囊容器：圆角外框 + 描边，内部「+」/输入框/发送按钮
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = colors.surfaceVariant.copy(alpha = 0.5f),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                colors.outlineVariant.copy(alpha = 0.6f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        if (!attachPanelOpen) {
+                            focusManager.clearFocus()
+                        }
+                        onToggleAttachPanel()
+                    },
+                    enabled = enabled,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(Res.string.lan_transfer_send_files),
+                        tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.3f),
+                        modifier = Modifier
+                            .size(26.dp)
+                            .rotate(if (showPanel) 45f else 0f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        onTextChange(it)
+                        if (it.isNotEmpty() && attachPanelOpen) {
+                            onToggleAttachPanel()
+                        }
+                    },
+                    enabled = enabled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(IntrinsicSize.Min),
+                    placeholder = {
+                        Text(
+                            text = if (enabled) "输入消息..." else "设备离线",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        disabledBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        cursorColor = LanPrimary,
+                        focusedTextColor = colors.onSurface,
+                        unfocusedTextColor = colors.onSurface
+                    ),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    maxLines = 5,
+                    minLines = 1
+                )
+
+                if (hasText) {
+                    IconButton(
+                        onClick = onSend,
+                        enabled = enabled,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = LanPrimary,
+                            contentColor = Color.White,
+                            disabledContainerColor = colors.surfaceVariant,
+                            disabledContentColor = colors.onSurfaceVariant
+                        ),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "发送",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(40.dp))
+                }
+            }
         }
     }
 }
@@ -203,13 +201,13 @@ private fun AttachExtensionPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.surfaceVariant.copy(alpha = 0.2f))
-            .padding(top = 8.dp, bottom = 16.dp)
+            .background(colors.surface)
+            .padding(bottom = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(32.dp)
         ) {
             AttachAction(
@@ -239,13 +237,17 @@ private fun AttachAction(
             shape = RoundedCornerShape(16.dp),
             color = colors.surface,
             shadowElevation = 1.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                colors.outlineVariant.copy(alpha = 0.5f)
+            ),
             modifier = Modifier.size(60.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.35f),
+                    tint = if (enabled) LanPrimary else colors.onSurface.copy(alpha = 0.35f),
                     modifier = Modifier.size(28.dp)
                 )
             }

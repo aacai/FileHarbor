@@ -1,5 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,19 +27,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiFind
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -57,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -71,10 +84,20 @@ import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.components.PinInputDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.components.ReceiveConfirmDialog
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LocalDeviceBanner
+import zhiqiu.app.fileobservers.ui.screen.lan.components.EmptyDiscoveryState
+import zhiqiu.app.fileobservers.ui.screen.lan.components.PairingDeviceRow
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LanDebugSection
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimary
+import zhiqiu.app.fileobservers.ui.screen.lan.components.PairBlue
+import zhiqiu.app.fileobservers.ui.screen.lan.components.PairBlueDark
+import zhiqiu.app.fileobservers.ui.screen.lan.components.PairOnline
 import zhiqiu.app.fileobservers.ui.screen.lan.model.ConnectionStatus
+import zhiqiu.app.fileobservers.ui.screen.lan.model.DiscoveryLog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanDiscoveryPhase
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEffect
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
+import zhiqiu.app.fileobservers.ui.screen.lan.model.NetworkDebugInfo
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.lan_back
 import fileobserverskm.shared.generated.resources.lan_device_connected
@@ -84,11 +107,6 @@ import fileobserverskm.shared.generated.resources.lan_device_searching
 import fileobserverskm.shared.generated.resources.lan_refresh
 import fileobserverskm.shared.generated.resources.lan_screen_title
 import fileobserverskm.shared.generated.resources.lan_settings
-
-/** QQ 蓝 */
-private val PairBlue = Color(0xFF12B7F5)
-private val PairBlueDark = Color(0xFF0A8FD6)
-private val PairOnline = Color(0xFF07C160)
 
 /**
  * 局域网配对页：只负责发现附近设备；点击设备进入聊天页。
@@ -122,6 +140,7 @@ fun LanScreenContent(
     var pendingSessionId by remember { mutableStateOf<String?>(null) }
     var permissionTrigger by remember { mutableStateOf(0) }
     var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
+    var debugExpanded by remember { mutableStateOf(true) }
 
     RequestLanLocalNetworkPermission(permissionTrigger) { granted ->
         permissionGranted = granted
@@ -189,59 +208,63 @@ fun LanScreenContent(
         )
     }
 
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        modifier = Modifier.safeDrawingPadding(),
+        containerColor = Color.Transparent,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(Res.string.lan_screen_title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(Res.string.lan_screen_title),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.lan_back)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { viewModel.onEvent(LanEvent.RefreshDiscovery) },
+                            enabled = state.discoveryPhase != LanDiscoveryPhase.Scanning &&
+                                state.discoveryPhase != LanDiscoveryPhase.Preparing &&
+                                !state.isRefreshing
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(Res.string.lan_refresh),
+                                tint = if (
+                                    state.discoveryPhase == LanDiscoveryPhase.Scanning ||
+                                    state.discoveryPhase == LanDiscoveryPhase.Preparing ||
+                                    state.isRefreshing
+                                ) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                } else {
+                                    LanPrimary
+                                }
+                            )
+                        }
+                        IconButton(onClick = onNavigateToSettings) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = stringResource(Res.string.lan_settings)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.lan_back)
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { viewModel.onEvent(LanEvent.RefreshDiscovery) },
-                        enabled = state.discoveryPhase != LanDiscoveryPhase.Scanning &&
-                            state.discoveryPhase != LanDiscoveryPhase.Preparing &&
-                            !state.isRefreshing
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = stringResource(Res.string.lan_refresh),
-                            tint = if (
-                                state.discoveryPhase == LanDiscoveryPhase.Scanning ||
-                                state.discoveryPhase == LanDiscoveryPhase.Preparing ||
-                                state.isRefreshing
-                            ) {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            } else {
-                                PairBlue
-                            }
-                        )
-                    }
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = stringResource(Res.string.lan_settings)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
                 )
-            )
-        }
-    ) { innerPadding ->
+            }
+        ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = { viewModel.onEvent(LanEvent.RefreshDiscovery) },
@@ -259,6 +282,39 @@ fun LanScreenContent(
                     onSearch = { permissionTrigger++ }
                 )
 
+                // 扫描进度（内联细条，紧跟本机卡，不单独成块）
+                if (state.isDiscovering) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = LanPrimary,
+                            trackColor = LanPrimary.copy(alpha = 0.15f)
+                        )
+                        Text(
+                            text = when {
+                                state.remainingSeconds > 0 -> "剩余 ${state.remainingSeconds}s"
+                                state.discoveredDevices.isNotEmpty() -> "已发现 ${state.discoveredDevices.size} 台"
+                                else -> when (state.discoveryPhase) {
+                                    LanDiscoveryPhase.Scanning -> "HTTP扫描中…"
+                                    LanDiscoveryPhase.Preparing -> "UDP广播中…"
+                                    else -> state.discoveryStatusMessage
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 if (state.discoveredDevices.isEmpty()) {
                     EmptyDiscoveryState(
                         phase = state.discoveryPhase,
@@ -275,6 +331,11 @@ fun LanScreenContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                     )
+                    val displayDevices = remember(state.discoveredDevices) {
+                        state.discoveredDevices
+                            .distinctBy { it.deviceId }
+                            .sortedByDescending { it.lastSeenTime }
+                    }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -283,7 +344,7 @@ fun LanScreenContent(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         items(
-                            items = state.discoveredDevices,
+                            items = displayDevices,
                             key = { it.deviceId }
                         ) { device ->
                             val isConnecting =
@@ -300,6 +361,50 @@ fun LanScreenContent(
                         }
                     }
                 }
+
+                // Task 4-5: 调试Section（可展开）
+                LanDebugSection(
+                    networkDebugInfo = state.networkDebugInfo,
+                    discoveryPhase = state.discoveryPhase,
+                    deviceCount = state.discoveredDevices.size,
+                    debugLogs = state.debugLogs,
+                    errorLogs = state.errorLogs,
+                    expanded = debugExpanded,
+                    onToggle = { debugExpanded = !debugExpanded }
+                )
+
+                // 手动连接输入框（始终可见）
+                val ipRegex = remember { Regex("^192\\.168\\.\\d{1,3}\\.\\d{1,3}$") }
+                val isManualIpValid = state.manualIpInput.matches(ipRegex) &&
+                    state.manualIpInput.split(".").all { it.toIntOrNull()?.let { n -> n in 0..255 } ?: false }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = state.manualIpInput,
+                        onValueChange = { input ->
+                            if (input.length <= 15 && input.all { it.isDigit() || it == '.' }) {
+                                viewModel.onEvent(LanEvent.ManualIpChanged(input))
+                            }
+                        },
+                        label = { Text("手动连接 IP") },
+                        placeholder = { Text("192.168.x.x") },
+                        singleLine = true,
+                        isError = state.manualIpInput.isNotBlank() && !isManualIpValid,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(
+                        onClick = { viewModel.onEvent(LanEvent.ManualConnect(state.manualIpInput)) },
+                        enabled = isManualIpValid
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
 
             CustomToastHost(toastState = toastState)
@@ -307,291 +412,4 @@ fun LanScreenContent(
     }
 }
 
-@Composable
-private fun LocalDeviceBanner(
-    deviceName: String,
-    localIp: String,
-    phase: LanDiscoveryPhase,
-    statusMessage: String,
-    deviceCount: Int,
-    onSearch: () -> Unit
-) {
-    val isScanning = phase == LanDiscoveryPhase.Scanning
-    val isPreparing = phase == LanDiscoveryPhase.Preparing
-    val isFailed = phase == LanDiscoveryPhase.Failed
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(PairBlue, PairBlueDark))),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Wifi,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = deviceName,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = buildString {
-                    if (localIp.isNotBlank()) append("本机 $localIp · ")
-                    when {
-                        statusMessage.isNotBlank() -> append(statusMessage)
-                        isScanning -> append(stringResource(Res.string.lan_device_searching))
-                        isPreparing -> append("正在准备…")
-                        deviceCount > 0 -> append("已发现 $deviceCount 台设备，点击进入聊天")
-                        else -> append("同一 Wi‑Fi 下的设备会出现在这里")
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = when {
-                    isFailed -> MaterialTheme.colorScheme.error
-                    isScanning || isPreparing -> PairBlue
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        when {
-            isScanning -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = PairBlue
-                )
-            }
-            isPreparing -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = PairBlue.copy(alpha = 0.5f)
-                )
-            }
-            else -> {
-                FilledTonalButton(onClick = onSearch) {
-                    Text("搜索")
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun EmptyDiscoveryState(
-    phase: LanDiscoveryPhase,
-    statusMessage: String,
-    onSearch: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isScanning = phase == LanDiscoveryPhase.Scanning
-    val isPreparing = phase == LanDiscoveryPhase.Preparing
-    val isFailed = phase == LanDiscoveryPhase.Failed
-    val isBusy = isScanning || isPreparing
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
-                .background(PairBlue.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.WifiFind,
-                contentDescription = null,
-                modifier = Modifier.size(44.dp),
-                tint = PairBlue
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = when {
-                statusMessage.isNotBlank() -> statusMessage
-                isScanning -> stringResource(Res.string.lan_device_searching)
-                isPreparing -> "正在启动局域网服务…"
-                isFailed -> "搜索失败"
-                else -> stringResource(Res.string.lan_device_none)
-            },
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-            textAlign = TextAlign.Center,
-            color = if (isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = when {
-                isFailed || statusMessage.contains("未获取") || statusMessage.contains("未就绪") ->
-                    "请连接 Wi‑Fi 后点击下方「搜索」重试"
-                isPreparing -> "正在绑定 Wi‑Fi 并启动 HTTP 服务…"
-                isScanning -> "正在扫描同网段设备，请保持对方也打开局域网页"
-                else -> "请确保对方也打开了「局域网」功能，\n并连接在同一个 Wi‑Fi 网络。"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (isBusy) {
-            Spacer(Modifier.height(20.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(28.dp),
-                strokeWidth = 2.5.dp,
-                color = PairBlue,
-            )
-        } else {
-            Spacer(Modifier.height(24.dp))
-            FilledTonalButton(onClick = onSearch) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.lan_refresh))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PairingDeviceRow(
-    device: LanDevice,
-    isConnecting: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val isOnline = System.currentTimeMillis() - device.lastSeenTime < 30_000
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(contentAlignment = Alignment.BottomEnd) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(PairBlue, PairBlueDark))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = deviceTypeIcon(device.deviceType),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(if (isOnline) PairOnline else Color(0xFFBDBDBD))
-                    .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-            )
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = device.deviceName,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when {
-                    isConnecting -> "正在连接…"
-                    else -> buildString {
-                        append(
-                            if (isOnline) stringResource(Res.string.lan_device_connected)
-                            else stringResource(Res.string.lan_device_offline)
-                        )
-                        append(" · ")
-                        append(device.ipAddress)
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = when {
-                    isConnecting -> PairBlue
-                    isOnline -> PairOnline
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        if (isConnecting) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = PairBlue
-            )
-        } else {
-            Text(
-                text = formatLastSeen(device.lastSeenTime),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-private fun formatLastSeen(time: Long): String {
-    val diff = System.currentTimeMillis() - time
-    return when {
-        diff < 60_000 -> "刚刚"
-        diff < 3_600_000 -> "${diff / 60_000} 分钟前"
-        else -> {
-            val cal = java.util.Calendar.getInstance().apply { timeInMillis = time }
-            "%02d:%02d".format(
-                cal.get(java.util.Calendar.HOUR_OF_DAY),
-                cal.get(java.util.Calendar.MINUTE)
-            )
-        }
-    }
-}
-
-private fun deviceTypeIcon(deviceType: DeviceType): ImageVector = when (deviceType) {
-    DeviceType.PHONE -> Icons.Default.PhoneAndroid
-    DeviceType.COMPUTER -> Icons.Default.Computer
-    DeviceType.DESKTOP -> Icons.Default.DesktopWindows
-}
-
-/**
- * ViewModel 持有者（单例管理）
- */
-object LanViewModelHolder {
-    private var viewModel: LanViewModel? = null
-
-    fun getViewModel(): LanViewModel {
-        return viewModel ?: LanViewModel(
-            settingsRepository = zhiqiu.app.fileobservers.data.SettingsRepository()
-        ).also { viewModel = it }
-    }
-
-    fun clearViewModel() {
-        viewModel = null
-    }
-}

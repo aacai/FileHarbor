@@ -2,15 +2,14 @@ package zhiqiu.app.fileobservers.core.lan.transport
 
 import io.ktor.client.*
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
-import io.ktor.server.engine.sslConnector
 import io.ktor.server.cio.*
-import io.ktor.server.netty.Netty
 import io.ktor.server.routing.*
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
@@ -42,13 +41,13 @@ class WebSocketMessageChannel(
     private var isRunning = false
     private var tlsEnabled = false
 
-    // WebSocket 客户端连接（信任自签名证书，与 HttpFileClient 一致）
+    // WebSocket 客户端连接（局域网明文 WS）
     private val client = HttpClient(CIO) {
         install(ClientWebSockets)
-        engine {
-            https {
-                trustManager = WsTrustAllManager
-            }
+        // 连接建立需有超时，否则对端不可达 / 自连异常时会无限挂起
+        install(HttpTimeout) {
+            connectTimeoutMillis = 5_000
+            socketTimeoutMillis = 15_000
         }
     }
 
@@ -63,6 +62,10 @@ class WebSocketMessageChannel(
     // 连接状态流
     private val _connectionStates = MutableStateFlow<Map<String, ConnectionState>>(emptyMap())
     val connectionStates: StateFlow<Map<String, ConnectionState>> = _connectionStates.asStateFlow()
+
+    // 对端主动连入（本机作为 WS 服务端收到连接）的设备ID流，用于接收方自动进入聊天页
+    private val _incomingConnections = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 32)
+    val incomingConnections: Flow<String> = _incomingConnections.asSharedFlow()
 
     // 当前设备信息
     private var currentDeviceInfo: DeviceInfo? = null
@@ -94,46 +97,32 @@ class WebSocketMessageChannel(
 
     /**
      * 启动 WebSocket 服务器
+     * @param deviceInfo 本机设备信息
+     * @param bindHost 绑定地址；默认 0.0.0.0（同网段可连入）。自连测试可传 127.0.0.1。
+     *
+     * 注意：不要在外层套 withContext(Dispatchers.IO)。embeddedServer(...).start(wait=false)
+     * 本身非阻塞，包一层 Dispatchers.IO 会在 runBlocking 下导致启动协程挂死。
      */
-    suspend fun start(deviceInfo: DeviceInfo): Boolean = withContext(Dispatchers.IO) {
+    suspend fun start(deviceInfo: DeviceInfo, bindHost: String = "0.0.0.0"): Boolean {
         if (isRunning) {
             AppLogger.logger.i(tag = "WsChannel") { "start: 已在运行 port=$port" }
-            return@withContext true
+            return true
         }
 
         currentDeviceInfo = deviceInfo
 
-        try {
-            val keyStore = tlsManager.getKeyStore()
-            server = if (keyStore != null) {
-                // TLS WebSocket 仍走 Netty（桌面调试用）；Android 局域网当前走 http/ws 明文
-                tlsEnabled = true
-                embeddedServer(
-                    factory = Netty,
-                    configure = {
-                        sslConnector(
-                            keyStore = keyStore,
-                            keyAlias = tlsManager.getKeyAlias(),
-                            keyStorePassword = { tlsManager.getKeyStorePassword() },
-                            privateKeyPassword = { tlsManager.getKeyPassword() }
-                        ) {
-                            port = this@WebSocketMessageChannel.port
-                        }
-                    },
-                    module = wsModule
-                )
-            } else {
-                tlsEnabled = false
-                embeddedServer(
-                    factory = io.ktor.server.cio.CIO,
-                    host = "0.0.0.0",
-                    port = this@WebSocketMessageChannel.port,
-                    module = wsModule
-                )
-            }.start(wait = false)
+        return try {
+            // 局域网内统一使用明文 WS，避免自签名证书问题；绑定 0.0.0.0 让同网段都能连入
+            tlsEnabled = false
+            server = embeddedServer(
+                factory = io.ktor.server.cio.CIO,
+                host = bindHost,
+                port = this@WebSocketMessageChannel.port,
+                module = wsModule
+            ).start(wait = false)
 
             isRunning = true
-            AppLogger.logger.i(tag = "WsChannel") { "start: 成功 port=$port tls=$tlsEnabled" }
+            AppLogger.logger.i(tag = "WsChannel") { "start: 成功 port=$port host=$bindHost" }
             true
         } catch (e: Exception) {
             AppLogger.logger.e(tag = "WsChannel") {
@@ -162,12 +151,16 @@ class WebSocketMessageChannel(
             activeSessions[deviceId] = session
         }
 
+        // 通知上层：对端主动连入，可用于接收方自动进入聊天页
+        _incomingConnections.tryEmit(deviceId)
+
         try {
             // 接收消息循环
             for (frame in session.incoming) {
                 if (frame is Frame.Text) {
                     try {
                         val messageJson = frame.readText()
+                        AppLogger.logger.d(tag = "WsChannel") { "handleIncomingConnection: raw=$messageJson" }
                         val wsMessage = json.decodeFromString<WebSocketMessage>(messageJson)
 
                         // 转换为 TextMessage
@@ -181,13 +174,14 @@ class WebSocketMessageChannel(
 
                         // 发送到接收流
                         _receivedMessages.emit(textMessage)
+                        AppLogger.logger.i(tag = "WsChannel") { "handleIncomingConnection: 收到消息 from=${wsMessage.senderDevice.deviceName}" }
                     } catch (e: Exception) {
-                        // 解析错误,忽略此消息
+                        AppLogger.logger.w(tag = "WsChannel") { "handleIncomingConnection: 解析消息失败 ${e.message}" }
                     }
                 }
             }
         } catch (e: Exception) {
-            // 连接异常关闭
+            AppLogger.logger.w(tag = "WsChannel") { "handleIncomingConnection: 连接异常 ${e.message}" }
         } finally {
             // 移除会话
             synchronized(sessionLock) {
@@ -205,9 +199,8 @@ class WebSocketMessageChannel(
                 IllegalStateException("Current device info not set")
             )
 
-            // 根据目标设备公告的 protocol 选择 WS/WSS，避免协议不匹配
-            val useTls = targetDevice.protocol.equals("https", ignoreCase = true)
-            val wsProtocol = if (useTls) URLProtocol.WSS else URLProtocol.WS
+            // 局域网内统一使用明文 WS；自签名 TLS 在跨端首次连接时容易失败
+            val wsProtocol = URLProtocol.WS
 
             val session = client.webSocketSession {
                 url {
@@ -234,6 +227,7 @@ class WebSocketMessageChannel(
                         if (frame is Frame.Text) {
                             try {
                                 val messageJson = frame.readText()
+                                AppLogger.logger.d(tag = "WsChannel") { "connectSession: raw=$messageJson" }
                                 val wsMessage = json.decodeFromString<WebSocketMessage>(messageJson)
 
                                 val textMessage = TextMessage(
@@ -245,13 +239,14 @@ class WebSocketMessageChannel(
                                 )
 
                                 _receivedMessages.emit(textMessage)
+                                AppLogger.logger.i(tag = "WsChannel") { "connectSession: 收到消息 from=${wsMessage.senderDevice.deviceName}" }
                             } catch (e: Exception) {
-                                // 解析错误,忽略
+                                AppLogger.logger.w(tag = "WsChannel") { "connectSession: 解析消息失败 ${e.message}" }
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    // 连接断开
+                    AppLogger.logger.w(tag = "WsChannel") { "connectSession: 连接断开 ${e.message}" }
                 } finally {
                     synchronized(sessionLock) {
                         activeSessions.remove(targetDevice.deviceId)
@@ -485,12 +480,3 @@ fun LanDevice.toDeviceInfo(): DeviceInfo {
     )
 }
 
-/**
- * 信任所有证书的 TrustManager
- * 用于支持自签名证书的 WSS 连接（与 HttpFileClient 一致）
- */
-private object WsTrustAllManager : javax.net.ssl.X509TrustManager {
-    override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-    override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-    override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
-}

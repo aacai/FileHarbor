@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.core.lan.discovery
 
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import java.net.Inet4Address
 import zhiqiu.app.fileobservers.core.util.AppLogger
@@ -13,12 +14,15 @@ internal actual fun bindAppToWifiNetwork(): String? {
         AppLogger.logger.w(tag = "LanDiscovery") { "bindWifi: 未找到 Wi‑Fi Network" }
         return null
     }
-    val bound = cm.bindProcessToNetwork(network)
+    val bound = runCatching { cm.bindProcessToNetwork(network) }.getOrElse { e ->
+        AppLogger.logger.w(tag = "LanDiscovery") { "bindWifi: bindProcessToNetwork 异常: ${e.message}" }
+        return null
+    }
     if (!bound) {
         AppLogger.logger.w(tag = "LanDiscovery") { "bindWifi: bindProcessToNetwork 失败" }
         return null
     }
-    val ip = readWifiIpv4(cm, network) ?: fallbackIpv4()
+    val ip = runCatching { readWifiIpv4(cm, network) }.getOrNull() ?: fallbackIpv4()
     AppLogger.logger.i(tag = "LanDiscovery") { "bindWifi: 已绑定 Wi‑Fi ip=$ip" }
     return ip
 }
@@ -35,7 +39,8 @@ private fun fallbackIpv4(): String? = LanNetworkUtil.pickLanInterface()?.ipv4?.h
 
 internal actual fun releaseWifiNetworkBinding() {
     val cm = getApplicationContext()?.getSystemService(ConnectivityManager::class.java) ?: return
-    cm.bindProcessToNetwork(null)
+    runCatching { cm.bindProcessToNetwork(null) }
+        .onFailure { e -> AppLogger.logger.w(tag = "LanDiscovery") { "bindWifi: 解除绑定失败: ${e.message}" } }
     AppLogger.logger.d(tag = "LanDiscovery") { "bindWifi: 已解除 Wi‑Fi 绑定" }
 }
 
@@ -46,7 +51,7 @@ private fun pickWifiNetwork(cm: ConnectivityManager) =
         cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     }
 
-private fun readWifiIpv4(cm: ConnectivityManager, network: android.net.Network): String? {
+private fun readWifiIpv4(cm: ConnectivityManager, network: Network): String? {
     val link = cm.getLinkProperties(network) ?: return null
     return link.linkAddresses.firstOrNull { la ->
         val ip = la.address

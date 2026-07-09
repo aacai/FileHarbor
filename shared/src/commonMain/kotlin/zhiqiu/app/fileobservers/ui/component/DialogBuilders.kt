@@ -407,15 +407,25 @@ fun MessageDialog(
     message: String,
     confirmLabel: String,
     onConfirm: () -> Unit,
-    title: String? = null
+    title: String? = null,
+    dismissLabel: String? = null,
+    onDismiss: () -> Unit = onConfirm,
+    destructive: Boolean = false
 ) {
     AppDialog(
-        onDismiss = onConfirm,
+        onDismiss = onDismiss,
         title = {
             if (title != null) DialogTitle(title)
         },
         buttons = {
-            DialogTextButton(label = confirmLabel, onClick = onConfirm)
+            if (dismissLabel != null) {
+                DialogTextButton(label = dismissLabel, onClick = onDismiss)
+            }
+            DialogTextButton(
+                label = confirmLabel,
+                onClick = onConfirm,
+                isDestructive = destructive
+            )
         }
     ) {
         Text(

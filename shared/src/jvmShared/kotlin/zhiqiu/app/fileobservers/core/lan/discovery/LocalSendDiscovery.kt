@@ -96,6 +96,14 @@ class LocalSendDiscovery : LanDiscovery {
     override suspend fun upsertDevice(device: LanDevice) {
         if (localDeviceId.isNotBlank() && device.deviceId == localDeviceId) return
         deviceMutex.withLock {
+            // 去重：同一 deviceId 直接更新；同一 IP 不同 deviceId 用新的覆盖旧的
+            val existingByIp = deviceMap.values.find { it.ipAddress == device.ipAddress && it.deviceId != device.deviceId }
+            if (existingByIp != null) {
+                deviceMap.remove(existingByIp.deviceId)
+                AppLogger.logger.d(tag = "LanDiscovery") {
+                    "upsertDevice: 同一IP替换旧设备 ip=${device.ipAddress} oldId=${existingByIp.deviceId.take(8)} newId=${device.deviceId.take(8)}"
+                }
+            }
             deviceMap[device.deviceId] = device
             _devices.value = deviceMap.values.toList()
         }
@@ -105,9 +113,15 @@ class LocalSendDiscovery : LanDiscovery {
     }
 
     override fun start(scope: CoroutineScope): Boolean {
-        if (socket != null) return true
+        // Task 5: 修复socket存在但未运行的情况
+        if (socket != null && running && listenJob?.isActive == true && announceJob?.isActive == true) {
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "start: UDP已运行，跳过重启 socket=${socket?.isBound} running=$running listenJob=${listenJob?.isActive} announceJob=${announceJob?.isActive}"
+            }
+            return true
+        }
         AppLogger.logger.i(tag = "LanDiscovery") {
-            "start: 启动组播发现 group=${DiscoveryConfig.MULTICAST_ADDRESS} port=${DiscoveryConfig.UDP_PORT}"
+            "start: 启动组播发现 group=${DiscoveryConfig.MULTICAST_ADDRESS} port=${DiscoveryConfig.UDP_PORT} socket=${socket != null} running=$running"
         }
         return try {
             // 必须先拿 MulticastLock，再 joinGroup
@@ -166,6 +180,10 @@ class LocalSendDiscovery : LanDiscovery {
             socket = ms
             running = true
 
+            // Task 5: 添加启动日志
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "start: 启动 listenJob 和 announceJob"
+            }
             listenJob = scope.launch(Dispatchers.IO) { listenLoop(ms) }
             announceJob = scope.launch(Dispatchers.IO) { announceLoop(ms, group) }
             subnetScanJob = scope.launch(Dispatchers.IO) { subnetScanLoop() }
@@ -178,7 +196,7 @@ class LocalSendDiscovery : LanDiscovery {
                 }
             }
             AppLogger.logger.i(tag = "LanDiscovery") {
-                "start: 监听/公告/HTTP扫描已启动 multicast=${DiscoveryConfig.MULTICAST_ADDRESS}:${DiscoveryConfig.UDP_PORT} broadcast=$broadcastAddress"
+                "start: 监听/公告/HTTP扫描已启动 multicast=${DiscoveryConfig.MULTICAST_ADDRESS}:${DiscoveryConfig.UDP_PORT} broadcast=$broadcastAddress listenJob=${listenJob?.isActive} announceJob=${announceJob?.isActive}"
             }
             true
         } catch (e: SocketException) {
@@ -214,13 +232,19 @@ class LocalSendDiscovery : LanDiscovery {
                 socket.receive(packet)
                 val raw = String(packet.data, 0, packet.length, Charsets.UTF_8)
                 val sourceIp = packet.address?.hostAddress ?: continue
-                // 优先记录原始包收到情况，方便排查协议字段不匹配
+                AppLogger.logger.i(tag = "LanDiscovery") {
+                    "listenLoop: 收到UDP包 from=$sourceIp:${packet.port} size=${packet.length}B"
+                }
                 val ann = LocalSendAnnouncement.fromJson(raw)
                 if (ann == null) {
-                    AppLogger.logger.i(tag = "LanDiscovery") {
-                        "listenLoop: 收到包但协议不匹配，from=$sourceIp raw=${raw.take(120)}"
+                    AppLogger.logger.w(tag = "LanDiscovery") {
+                        "listenLoop: 协议不匹配或解析失败，from=$sourceIp raw=${raw.take(120)}"
                     }
                     continue
+                }
+                AppLogger.logger.i(tag = "LanDiscovery") {
+                    "listenLoop: 解析成功 from=$sourceIp name=${ann.deviceName} id=${ann.deviceId.take(8)} " +
+                        "port=${ann.httpPort} proto=${ann.appProtocol.take(20)}"
                 }
                 if (localDeviceId.isNotBlank() && ann.deviceId == localDeviceId) {
                     AppLogger.logger.d(tag = "LanDiscovery") {
@@ -232,7 +256,7 @@ class LocalSendDiscovery : LanDiscovery {
                 onPeerDiscovered(device, fromAnnounce = ann.announce)
                 if (ann.announce) {
                     AppLogger.logger.i(tag = "LanDiscovery") {
-                        "listenLoop: 收到公告 name=${device.deviceName} ip=$sourceIp port=${device.port}"
+                        "listenLoop: 发现对端 name=${device.deviceName} ip=$sourceIp port=${device.port} announce=true"
                     }
                 }
             } catch (_: java.net.SocketTimeoutException) {
@@ -252,7 +276,8 @@ class LocalSendDiscovery : LanDiscovery {
     private fun sendAnnounceOnce(socket: MulticastSocket, group: InetAddress) {
         val ann = localAnnouncement ?: return
         if (ann.deviceId.isBlank()) return
-        val data = ann.copy(timestamp = System.currentTimeMillis()).toJson().toByteArray(Charsets.UTF_8)
+        val annWithTs = ann.copy(timestamp = System.currentTimeMillis())
+        val data = annWithTs.toJson().toByteArray(Charsets.UTF_8)
         val pkt = DatagramPacket(data, data.size)
         var sentMulticast = false
         var sentBroadcast = false
@@ -276,8 +301,9 @@ class LocalSendDiscovery : LanDiscovery {
         }
         if (sentMulticast || sentBroadcast) {
             AppLogger.logger.i(tag = "LanDiscovery") {
-                "udpAnnounce: 已发送心跳 ${data.size}B multicast=$sentMulticast(${group.hostAddress}) " +
-                    "broadcast=$sentBroadcast(${broadcastAddress?.hostAddress ?: "?"}) name=${ann.deviceName}"
+                "udpAnnounce: 已发送心跳 ${data.size}B multicast=$sentMulticast(${group.hostAddress}:${DiscoveryConfig.UDP_PORT}) " +
+                    "broadcast=$sentBroadcast(${broadcastAddress?.hostAddress ?: "?"}:${DiscoveryConfig.UDP_PORT}) " +
+                    "name=${ann.deviceName} id=${ann.deviceId.take(8)} port=${ann.httpPort}"
             }
         }
     }
@@ -329,7 +355,7 @@ class LocalSendDiscovery : LanDiscovery {
             AppLogger.logger.d(tag = "LanDiscovery") { "subnetScanLoop: 未设置 subnetProbeHandler，跳过" }
             return
         }
-        AppLogger.logger.i(tag = "LanDiscovery") { "subnetScanLoop: 启动子网 HTTP 扫描" }
+        AppLogger.logger.i(tag = "LanDiscovery") { "subnetScanLoop: 启动子网 HTTP 扫描 timeout=${1200}ms" }
         var round = 0
         while (running) {
             round++
@@ -341,24 +367,36 @@ class LocalSendDiscovery : LanDiscovery {
             val prefix = localIp.substringBeforeLast('.')
             val selfOctet = localIp.substringAfterLast('.').toIntOrNull()
             if (selfOctet == null) {
+                AppLogger.logger.w(tag = "LanDiscovery") { "subnetScanLoop: 无法解析本机IP octet=$localIp" }
                 delay(5_000)
                 continue
             }
-            AppLogger.logger.i(tag = "LanDiscovery") { "subnetScanLoop: 第${round}轮 扫描 $prefix.0/24 (本机=$localIp)" }
+            val subnet = "$prefix.0/24"
+            val batchSize = 24
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "subnetScanLoop: 第${round}轮 扫描 $subnet (本机=$localIp selfOctet=$selfOctet) 并发=$batchSize"
+            }
             var foundThisRound = 0
+            var probeCount = 0
+            var failCount = 0
             try {
                 coroutineScope {
-                    (1..254).chunked(24).forEach { batch ->
+                    (1..254).chunked(batchSize).forEach { batch ->
                         if (!running) return@coroutineScope
                         batch.map { octet ->
                             async(Dispatchers.IO) {
                                 if (octet == selfOctet || !running) return@async
                                 val ip = "$prefix.$octet"
-                                val device = runCatching { handler(ip) }.getOrNull() ?: return@async
+                                probeCount++
+                                val device = runCatching { handler(ip) }.getOrNull()
+                                if (device == null) {
+                                    failCount++
+                                    return@async
+                                }
                                 upsertDevice(device)
                                 foundThisRound++
                                 AppLogger.logger.i(tag = "LanDiscovery") {
-                                    "subnetScanLoop: HTTP 发现 name=${device.deviceName} ip=${device.ipAddress}"
+                                    "subnetScanLoop: HTTP发现 name=${device.deviceName} ip=${device.ipAddress} port=${device.port}"
                                 }
                             }
                         }.awaitAll()
@@ -368,7 +406,7 @@ class LocalSendDiscovery : LanDiscovery {
                 AppLogger.logger.w(tag = "LanDiscovery") { "subnetScanLoop: 扫描异常 ${e.message}" }
             }
             AppLogger.logger.i(tag = "LanDiscovery") {
-                "subnetScanLoop: 第${round}轮完成，本轮新发现=$foundThisRound，列表=${deviceMap.size}台"
+                "subnetScanLoop: 第${round}轮完成 probes=$probeCount fails=$failCount found=$foundThisRound total=${deviceMap.size}"
             }
             delay(if (round == 1) 3_000 else 12_000)
         }

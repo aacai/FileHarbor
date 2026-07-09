@@ -77,11 +77,17 @@ class HttpFileServer(
     private val _registeredDevices = MutableSharedFlow<LanDevice>(replay = 0, extraBufferCapacity = 64)
     val registeredDevices: Flow<LanDevice> = _registeredDevices.asSharedFlow()
 
+    /** 本机真实 deviceId，pair 回退时避免返回 unknown */
+    private var localDeviceIdFallback: String = ""
+
     /**
      * 注入本机身份，供 /fo/lan/pair /ping 响应使用。
      */
     fun setLocalRegisterInfo(info: LocalSendRegisterDto) {
         localRegisterInfo = info
+        if (info.deviceId.isNotBlank()) {
+            localDeviceIdFallback = info.deviceId
+        }
     }
 
     /**
@@ -154,8 +160,8 @@ class HttpFileServer(
                 }
             }
             val resp = local ?: LocalSendRegisterDto(
-                alias = "Unknown",
-                deviceId = "unknown",
+                alias = "未命名设备",
+                deviceId = localDeviceIdFallback.ifBlank { "fo-${System.currentTimeMillis()}" },
                 port = port,
                 protocol = "http"
             )
@@ -172,6 +178,9 @@ class HttpFileServer(
                     protocol = resp.protocol
                 )
             )
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "handlePair: 响应 local=${resp.alias} id=${resp.deviceId.take(8)} port=${resp.port}"
+            }
         } catch (e: Exception) {
             AppLogger.logger.e(tag = "LanDiscovery") { "handlePair: 失败 ${e.message}" }
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid pair", e.message ?: ""))
@@ -220,16 +229,21 @@ class HttpFileServer(
     /**
      * 启动 HTTP 服务器。
      * @param bindHost LocalSend 做法：绑定本机 Wi‑Fi IP；0.0.0.0 表示所有网卡
+     *
+     * 注意：不要在外层再套 withContext(Dispatchers.IO)。
+     * embeddedServer(...).start(wait = false) 本身是非阻塞的，在 runBlocking /
+     * viewModelScope 等上下文中直接调用即可；包一层 Dispatchers.IO 反而会在
+     * runBlocking 环境下导致启动协程挂起不返回（实测卡死 ~8s）。
      */
-    suspend fun start(bindHost: String = "0.0.0.0"): Boolean = withContext(Dispatchers.IO) {
+    suspend fun start(bindHost: String = "0.0.0.0"): Boolean {
         if (isRunning) {
             AppLogger.logger.i(tag = "LanDiscovery") {
                 "HttpFileServer.start: 已在运行 port=$port host=$bindHost"
             }
-            return@withContext true
+            return true
         }
 
-        return@withContext try {
+        return try {
             AppLogger.logger.i(tag = "LanDiscovery") {
                 "HttpFileServer.start: 绑定 $bindHost:$port"
             }
@@ -367,7 +381,7 @@ class HttpFileServer(
 
         try {
             val channel = call.request.receiveChannel()
-            val buffer = ByteArray(8192) // 8KB chunks
+            val buffer = ByteArray(64 * 1024) // 64KB chunks
             var totalRead = 0L
             var startTime = System.currentTimeMillis()
             var lastProgressTime = startTime

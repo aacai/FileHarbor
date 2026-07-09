@@ -12,6 +12,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -23,14 +25,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.data.LanChatStore
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
+import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.lan_settings_title
 import fileobserverskm.shared.generated.resources.lan_settings_device_name
@@ -40,6 +47,9 @@ import fileobserverskm.shared.generated.resources.lan_settings_pin_summary
 import fileobserverskm.shared.generated.resources.lan_settings_pin_set
 import fileobserverskm.shared.generated.resources.lan_settings_pin_hint
 import fileobserverskm.shared.generated.resources.lan_back
+import fileobserverskm.shared.generated.resources.lan_chat_clear_all
+import fileobserverskm.shared.generated.resources.lan_chat_clear_all_confirm
+import fileobserverskm.shared.generated.resources.cancel
 
 /**
  * 局域网设置页面
@@ -156,6 +166,45 @@ fun LanSettingsScreenContent(
                     },
                     placeholder = { Text(stringResource(Res.string.lan_settings_pin_hint)) },
                     modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // 聊天记录
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = stringResource(Res.string.lan_chat_clear_all),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val scope = rememberCoroutineScope()
+            var showClearAll by remember { mutableStateOf(false) }
+
+            Button(
+                onClick = { showClearAll = true },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(Res.string.lan_chat_clear_all))
+            }
+
+            if (showClearAll) {
+                MessageDialog(
+                    title = stringResource(Res.string.lan_chat_clear_all),
+                    message = stringResource(Res.string.lan_chat_clear_all_confirm),
+                    confirmLabel = stringResource(Res.string.lan_chat_clear_all),
+                    dismissLabel = stringResource(Res.string.cancel),
+                    destructive = true,
+                    onConfirm = {
+                        showClearAll = false
+                        scope.launch { LanChatStore.clearAll() }
+                        LanViewModelHolder.current()?.onEvent(LanEvent.ClearAllMessages)
+                    },
+                    onDismiss = { showClearAll = false }
                 )
             }
         }

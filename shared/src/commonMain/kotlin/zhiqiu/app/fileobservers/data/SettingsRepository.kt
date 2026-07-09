@@ -48,6 +48,7 @@ class SettingsRepository {
         const val KEY_LAN_DEVICE_NAME = "lan_device_name"
         const val KEY_LAN_PIN_ENABLED = "lan_pin_enabled"
         const val KEY_LAN_PIN = "lan_pin"
+        const val KEY_LAN_LAST_MANUAL_IP = "lan_last_manual_ip"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -126,6 +127,10 @@ class SettingsRepository {
     val lanPin: Flow<String> = _lanPin.asStateFlow()
     val lanPinFirst: String get() = _lanPin.value
 
+    private val _lanLastManualIp = MutableStateFlow("")
+    val lanLastManualIp: Flow<String> = _lanLastManualIp.asStateFlow()
+    val lanLastManualIpFirst: String get() = _lanLastManualIp.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -160,6 +165,7 @@ class SettingsRepository {
         _lanDeviceName.value = lanStore[KEY_LAN_DEVICE_NAME] ?: ""
         _lanPinEnabled.value = lanStore[KEY_LAN_PIN_ENABLED] ?: VALUE_FALSE
         _lanPin.value = lanStore[KEY_LAN_PIN] ?: ""
+        _lanLastManualIp.value = lanStore[KEY_LAN_LAST_MANUAL_IP] ?: ""
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -269,5 +275,10 @@ class SettingsRepository {
     suspend fun setLanPin(pin: String) {
         _lanPin.value = pin
         LanSettingsPersistence.save(KEY_LAN_PIN, pin)
+    }
+
+    suspend fun setLanLastManualIp(ip: String) {
+        _lanLastManualIp.value = ip
+        LanSettingsPersistence.save(KEY_LAN_LAST_MANUAL_IP, ip)
     }
 }

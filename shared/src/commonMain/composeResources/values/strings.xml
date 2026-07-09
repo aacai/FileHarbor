@@ -621,4 +621,27 @@
     <string name="lan_settings">Settings</string>
     <string name="lan_refresh">Refresh</string>
     <string name="lan_file_picker_placeholder">File selection will be implemented soon.\nPlease configure file picker in settings later.</string>
+    
+    <!-- Manual Connection -->
+    <string name="lan_manual_connect_title">Manual Connection</string>
+    <string name="lan_manual_connect_desc">Enter target device IP address</string>
+    <string name="lan_manual_ip_hint">192.168.</string>
+    <string name="lan_manual_ip_placeholder">Enter IP address</string>
+    <string name="lan_manual_connect">Connect</string>
+    <string name="lan_manual_connecting">Connecting...</string>
+    <string name="lan_manual_invalid_ip">Invalid IP format. Example: 192.168.1.100</string>
+    <string name="lan_manual_wifi_hint">Please ensure target device is on the same WiFi network and has LAN feature enabled</string>
+    <string name="lan_manual_connect_success">Successfully connected to %1$s</string>
+    <string name="lan_manual_connect_failed">Failed to connect to %1$s</string>
+
+    <string name="lan_debug_info">Debug info</string>
+    <string name="lan_chat_protocol">Connection protocol</string>
+    <string name="lan_chat_protocol_http">HTTP</string>
+    <string name="lan_chat_protocol_https">HTTPS</string>
+    <string name="lan_chat_clear_conversation">Clear chat with %1$s</string>
+    <string name="lan_chat_clear_all">Clear all chat records</string>
+    <string name="lan_chat_clear_all_confirm">This will permanently delete all chat records. Continue?</string>
+    <string name="lan_chat_delete_message">Delete message</string>
+    <string name="lan_chat_copy">Copy</string>
+    <string name="lan_chat_copied">Copied</string>
 </resources>

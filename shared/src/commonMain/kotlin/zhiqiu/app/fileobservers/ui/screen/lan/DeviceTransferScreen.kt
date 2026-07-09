@@ -2,11 +2,14 @@ package zhiqiu.app.fileobservers.ui.screen.lan
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,20 +34,25 @@ import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.app.fileobservers.core.util.formatSpeed
+import zhiqiu.app.fileobservers.core.util.formatDuration
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,10 +62,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
@@ -66,6 +78,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
+import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.LanDevice
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import zhiqiu.app.fileobservers.domain.model.TransferProgress
@@ -74,15 +87,27 @@ import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanChatInputBar
+import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberFilePickerLauncher
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LanOnline
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimary
+import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimaryDark
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEffect
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
+import zhiqiu.app.fileobservers.ui.screen.lan.model.SessionTransferMeta
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.lan_back
 import fileobserverskm.shared.generated.resources.lan_device_connected
 import fileobserverskm.shared.generated.resources.lan_device_offline
-import fileobserverskm.shared.generated.resources.lan_file_picker_placeholder
-import fileobserverskm.shared.generated.resources.lan_transfer_send_files
+import fileobserverskm.shared.generated.resources.lan_chat_clear_all
+import fileobserverskm.shared.generated.resources.lan_chat_clear_conversation
+import fileobserverskm.shared.generated.resources.lan_chat_clear_all_confirm
+import fileobserverskm.shared.generated.resources.lan_chat_copy
+import fileobserverskm.shared.generated.resources.lan_chat_copied
+import fileobserverskm.shared.generated.resources.lan_chat_delete_message
+import fileobserverskm.shared.generated.resources.lan_chat_protocol
+import fileobserverskm.shared.generated.resources.lan_chat_protocol_http
+import fileobserverskm.shared.generated.resources.lan_chat_protocol_https
 
 /**
  * 局域网设备聊天页（独立会话界面，参考微信/QQ 私聊布局）。
@@ -117,7 +142,25 @@ private fun DeviceChatContent(
 
     var input by remember { mutableStateOf("") }
     var showAttachPanel by remember { mutableStateOf(false) }
-    var showFilePicker by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    val copiedText = stringResource(Res.string.lan_chat_copied)
+
+    val copyText: (String) -> Unit = { text ->
+        clipboard.setText(AnnotatedString(text))
+        toastState.show(copiedText)
+    }
+    val deleteText: (String) -> Unit = { id ->
+        viewModel.onEvent(LanEvent.DeleteMessage(peer.deviceId, id))
+    }
+    val deleteFile: (String) -> Unit = { sessionId ->
+        viewModel.onEvent(LanEvent.RemoveTransfer(sessionId))
+    }
+    val filePicker = rememberFilePickerLauncher { fileInfo ->
+        fileInfo?.let { viewModel.onEvent(LanEvent.SendFile(it, peer)) }
+    }
+    val currentProtocol = viewModel.protocolOverridesView[peer.deviceId] ?: peer.protocol
 
     val online = System.currentTimeMillis() - peer.lastSeenTime < 30_000
     val listState = rememberLazyListState()
@@ -153,28 +196,47 @@ private fun DeviceChatContent(
         }
     }
 
-    if (showFilePicker) {
-        AlertDialog(
-            onDismissRequest = { showFilePicker = false },
-            title = { Text(stringResource(Res.string.lan_transfer_send_files)) },
-            text = {
-                Text(stringResource(Res.string.lan_file_picker_placeholder))
+    if (showClearConfirm) {
+        MessageDialog(
+            title = stringResource(Res.string.lan_chat_clear_conversation, peer.deviceName),
+            message = stringResource(Res.string.lan_chat_clear_all_confirm),
+            confirmLabel = stringResource(Res.string.lan_chat_clear_all),
+            dismissLabel = stringResource(Res.string.cancel),
+            destructive = true,
+            onConfirm = {
+                showClearConfirm = false
+                viewModel.onEvent(LanEvent.ClearConversation(peer.deviceId))
             },
-            confirmButton = {
-                TextButton(onClick = { showFilePicker = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
+            onDismiss = { showClearConfirm = false }
         )
     }
 
     Scaffold(
         containerColor = colors.background,
+        // Scaffold 默认 contentWindowInsets 已含 IME；为避免与输入栏的 imePadding 叠加成双倍，
+        // 这里只保留系统栏（状态栏+导航栏），IME 内边距交由底部输入栏单独处理。
+        contentWindowInsets = WindowInsets.systemBars,
         topBar = {
             Column {
                 TopAppBar(
                     title = {
-                        Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(LanPrimary, LanPrimaryDark))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = deviceTypeIcon(peer.deviceType),
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
                             Text(
                                 text = peer.deviceName,
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -185,14 +247,15 @@ private fun DeviceChatContent(
                                 color = colors.onSurface
                             )
                             Text(
-                                text = if (online) {
-                                    stringResource(Res.string.lan_device_connected)
-                                } else {
-                                    stringResource(Res.string.lan_device_offline)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (online) Color(0xFF07C160) else colors.onSurfaceVariant
+                            text = if (online) {
+                                stringResource(Res.string.lan_device_connected)
+                            } else {
+                                stringResource(Res.string.lan_device_offline)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (online) LanOnline else colors.onSurfaceVariant
                             )
+                        }
                         }
                     },
                     navigationIcon = {
@@ -205,12 +268,63 @@ private fun DeviceChatContent(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { /* 更多 */ }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = null,
-                                tint = colors.onSurface
-                            )
+                        Box {
+                            IconButton(onClick = { showMoreMenu = true }) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = null,
+                                    tint = colors.onSurface
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMoreMenu,
+                                onDismissRequest = { showMoreMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.lan_chat_protocol)) },
+                                    trailingIcon = {
+                                        Text(
+                                            "${stringResource(Res.string.lan_chat_protocol_http)} / ${stringResource(Res.string.lan_chat_protocol_https)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = { showMoreMenu = false }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.lan_chat_protocol_http)) },
+                                    leadingIcon = if (currentProtocol.equals("http", ignoreCase = true)) {
+                                        ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
+                                    } else null,
+                                    onClick = {
+                                        viewModel.onEvent(LanEvent.SetProtocol(peer.deviceId, "http"))
+                                        showMoreMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.lan_chat_protocol_https)) },
+                                    leadingIcon = if (currentProtocol.equals("https", ignoreCase = true)) {
+                                        ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
+                                    } else null,
+                                    onClick = {
+                                        viewModel.onEvent(LanEvent.SetProtocol(peer.deviceId, "https"))
+                                        showMoreMenu = false
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(Res.string.lan_chat_clear_conversation, peer.deviceName),
+                                            color = colors.error
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showClearConfirm = true
+                                    }
+                                )
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -232,7 +346,7 @@ private fun DeviceChatContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant.copy(alpha = 0.35f))
+                    .background(colors.surfaceVariant.copy(alpha = 0.55f))
             ) {
                 if (items.isEmpty()) {
                     Text(
@@ -251,8 +365,19 @@ private fun DeviceChatContent(
                         items(items = items, key = { it.key }) { item ->
                             when (item) {
                                 is SessionItem.Time -> TimeChip(item.time)
-                                is SessionItem.Text -> TextBubbleRow(item, peer.deviceType, online)
-                                is SessionItem.File -> FileBubbleRow(item, peer.deviceType, online)
+                                is SessionItem.Text -> TextBubbleRow(
+                                    item = item,
+                                    peerType = peer.deviceType,
+                                    online = online,
+                                    onCopy = copyText,
+                                    onDelete = deleteText
+                                )
+                                is SessionItem.File -> FileBubbleRow(
+                                    item = item,
+                                    peerType = peer.deviceType,
+                                    online = online,
+                                    onDelete = deleteFile
+                                )
                             }
                         }
                     }
@@ -275,7 +400,7 @@ private fun DeviceChatContent(
                 onToggleAttachPanel = { showAttachPanel = !showAttachPanel },
                 onPickFile = {
                     showAttachPanel = false
-                    showFilePicker = true
+                    filePicker.launch()
                 },
                 enabled = online,
                 modifier = Modifier.imePadding()
@@ -310,7 +435,9 @@ private sealed interface SessionItem {
         val name: String,
         val size: Long,
         val percent: Int,
-        val status: TransferStatus
+        val status: TransferStatus,
+        val speed: Long = 0L,
+        val remainingTime: Long = 0L
     ) : SessionItem {
         override val key get() = "f_$sessionId"
     }
@@ -352,7 +479,9 @@ private fun buildSessionItems(
                     name = m.fileName,
                     size = m.fileSize,
                     percent = p.percentage,
-                    status = status
+                    status = status,
+                    speed = p.speed,
+                    remainingTime = p.remainingTime
                 )
             )
         }
@@ -376,38 +505,72 @@ private fun buildSessionItems(
 private fun TextBubbleRow(
     item: SessionItem.Text,
     peerType: DeviceType,
-    online: Boolean
+    online: Boolean,
+    onCopy: (String) -> Unit,
+    onDelete: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    // 自己：primary；对方：surface（深浅色都可读）
-    val bubbleBg = if (item.outgoing) colors.primary else colors.surface
-    val bubbleFg = if (item.outgoing) colors.onPrimary else colors.onSurface
+    // 自己：品牌色气泡 + 白字；对方：表面色气泡 + 阴影（深浅色都可读）
+    val bubbleBg = if (item.outgoing) LanPrimary else colors.surface
+    val bubbleFg = if (item.outgoing) Color.White else colors.onSurface
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (item.outgoing) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.Top
-    ) {
-        if (!item.outgoing) {
-            Avatar(peerType, online)
-            Spacer(Modifier.width(8.dp))
-        }
-        Surface(
-            shape = bubbleShape(item.outgoing),
-            color = bubbleBg,
-            shadowElevation = 1.dp,
-            modifier = Modifier.widthIn(max = 280.dp)
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = { showMenu = true }
+                ),
+            horizontalArrangement = if (item.outgoing) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.Top
         ) {
-            Text(
-                text = item.content,
-                style = MaterialTheme.typography.bodyLarge,
-                color = bubbleFg,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-            )
+            if (!item.outgoing) {
+                Avatar(peerType, online)
+                Spacer(Modifier.width(8.dp))
+            }
+            Surface(
+                shape = bubbleShape(item.outgoing),
+                color = bubbleBg,
+                shadowElevation = 1.dp,
+                modifier = Modifier.widthIn(max = 280.dp)
+            ) {
+                // SelectionContainer 支持长按选取部分文本并复制
+                SelectionContainer {
+                    Text(
+                        text = item.content,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = bubbleFg,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+            }
         }
-        if (item.outgoing) {
-            Spacer(Modifier.width(8.dp))
-            Avatar(DeviceType.PHONE, true)
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.lan_chat_copy)) },
+                onClick = {
+                    showMenu = false
+                    onCopy(item.content)
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(Res.string.lan_chat_delete_message),
+                        color = colors.error
+                    )
+                },
+                onClick = {
+                    showMenu = false
+                    onDelete(item.id)
+                }
+            )
         }
     }
 }
@@ -416,18 +579,27 @@ private fun TextBubbleRow(
 private fun FileBubbleRow(
     item: SessionItem.File,
     peerType: DeviceType,
-    online: Boolean
+    online: Boolean,
+    onDelete: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val bubbleBg = if (item.outgoing) colors.primary else colors.surface
-    val titleFg = if (item.outgoing) colors.onPrimary else colors.onSurface
-    val subFg = if (item.outgoing) colors.onPrimary.copy(alpha = 0.85f) else colors.onSurfaceVariant
+    val bubbleBg = if (item.outgoing) LanPrimary else colors.surface
+    val titleFg = if (item.outgoing) Color.White else colors.onSurface
+    val subFg = if (item.outgoing) Color.White.copy(alpha = 0.85f) else colors.onSurfaceVariant
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (item.outgoing) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.Top
-    ) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = { showMenu = true }
+                ),
+            horizontalArrangement = if (item.outgoing) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.Top
+        ) {
         if (!item.outgoing) {
             Avatar(peerType, online)
             Spacer(Modifier.width(8.dp))
@@ -448,15 +620,15 @@ private fun FileBubbleRow(
                             .size(42.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                if (item.outgoing) colors.onPrimary.copy(alpha = 0.2f)
-                                else colors.primaryContainer
+                                if (item.outgoing) Color.White.copy(alpha = 0.2f)
+                                else LanPrimary.copy(alpha = 0.12f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.InsertDriveFile,
                             contentDescription = null,
-                            tint = if (item.outgoing) colors.onPrimary else colors.primary,
+                            tint = if (item.outgoing) Color.White else LanPrimary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -470,7 +642,7 @@ private fun FileBubbleRow(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = formatSize(item.size),
+                            text = item.size.formatFileSize(),
                             style = MaterialTheme.typography.labelSmall,
                             color = subFg
                         )
@@ -479,7 +651,7 @@ private fun FileBubbleRow(
                         TransferStatus.COMPLETED -> Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = if (item.outgoing) colors.onPrimary else Color(0xFF07C160),
+                            tint = if (item.outgoing) Color.White else LanOnline,
                             modifier = Modifier.size(18.dp)
                         )
                         TransferStatus.FAILED -> Icon(
@@ -497,16 +669,23 @@ private fun FileBubbleRow(
                         LinearProgressIndicator(
                             progress = { item.percent.coerceIn(0, 100) / 100f },
                             modifier = Modifier.fillMaxWidth(),
-                            color = if (item.outgoing) colors.onPrimary else colors.primary,
+                            color = if (item.outgoing) Color.White else LanPrimary,
                             trackColor = if (item.outgoing) {
-                                colors.onPrimary.copy(alpha = 0.25f)
+                                Color.White.copy(alpha = 0.25f)
                             } else {
-                                colors.primary.copy(alpha = 0.2f)
+                                LanPrimary.copy(alpha = 0.2f)
                             }
                         )
                         Spacer(Modifier.height(4.dp))
+                        val speedText = item.speed.formatSpeed()
+                        val etaText = item.remainingTime.formatDuration()
+                        val progressLine = buildString {
+                            append("${item.percent.coerceIn(0, 100)}%")
+                            if (speedText.isNotEmpty()) append("  ·  $speedText")
+                            if (etaText.isNotEmpty()) append("  ·  $etaText")
+                        }
                         Text(
-                            text = "${item.percent.coerceIn(0, 100)}%",
+                            text = progressLine,
                             style = MaterialTheme.typography.labelSmall,
                             color = subFg
                         )
@@ -520,18 +699,32 @@ private fun FileBubbleRow(
                         Text(
                             "传输失败",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (item.outgoing) colors.onPrimary else colors.error
+                            color = if (item.outgoing) Color.White else colors.error
                         )
                     }
                     else -> Unit
                 }
             }
         }
-        if (item.outgoing) {
-            Spacer(Modifier.width(8.dp))
-            Avatar(DeviceType.PHONE, true)
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(Res.string.lan_chat_delete_message),
+                        color = colors.error
+                    )
+                },
+                onClick = {
+                    showMenu = false
+                    onDelete(item.sessionId)
+                }
+            )
         }
     }
+}
 }
 
 @Composable
@@ -557,27 +750,23 @@ private fun Avatar(type: DeviceType, online: Boolean) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.primary),
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(LanPrimary, LanPrimaryDark))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = when (type) {
-                    DeviceType.PHONE -> Icons.Default.PhoneAndroid
-                    DeviceType.COMPUTER -> Icons.Default.Computer
-                    DeviceType.DESKTOP -> Icons.Default.DesktopWindows
-                },
+                imageVector = deviceTypeIcon(type),
                 contentDescription = null,
-                tint = colors.onPrimary,
+                tint = Color.White,
                 modifier = Modifier.size(22.dp)
             )
         }
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(11.dp)
                 .clip(CircleShape)
-                .background(if (online) Color(0xFF07C160) else colors.outline)
-                .border(1.5.dp, colors.background, CircleShape)
+                .background(if (online) LanOnline else colors.outline)
+                .border(2.dp, colors.surface, CircleShape)
         )
     }
 }
@@ -589,15 +778,13 @@ private fun bubbleShape(outgoing: Boolean) = RoundedCornerShape(
     bottomEnd = 12.dp
 )
 
-private fun formatSize(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes B"
-    bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
-    bytes < 1024 * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
-    else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+private fun deviceTypeIcon(type: DeviceType) = when (type) {
+    DeviceType.PHONE -> Icons.Default.PhoneAndroid
+    DeviceType.COMPUTER -> Icons.Default.Computer
+    DeviceType.DESKTOP -> Icons.Default.DesktopWindows
 }
 
-private fun formatTime(time: Long): String {
-    if (System.currentTimeMillis() - time < 60_000) return "刚刚"
+private fun formatTime(time: Long): String {    if (System.currentTimeMillis() - time < 60_000) return "刚刚"
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = time }
     return "%02d:%02d".format(
         cal.get(java.util.Calendar.HOUR_OF_DAY),

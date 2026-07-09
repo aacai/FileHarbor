@@ -615,4 +615,27 @@
     <string name="lan_settings">设置</string>
     <string name="lan_refresh">刷新</string>
     <string name="lan_file_picker_placeholder">文件选择功能即将实现。\n请稍后在设置中配置文件选择器。</string>
+    
+    <!-- 手动连接 -->
+    <string name="lan_manual_connect_title">手动连接</string>
+    <string name="lan_manual_connect_desc">输入目标设备 IP 地址</string>
+    <string name="lan_manual_ip_hint">192.168.</string>
+    <string name="lan_manual_ip_placeholder">输入 IP 地址</string>
+    <string name="lan_manual_connect">连接</string>
+    <string name="lan_manual_connecting">正在连接...</string>
+    <string name="lan_manual_invalid_ip">IP 格式无效，示例：192.168.1.100</string>
+    <string name="lan_manual_wifi_hint">请确保目标设备在同一 WiFi 下，且已打开局域网功能</string>
+    <string name="lan_manual_connect_success">成功连接到 %1$s</string>
+    <string name="lan_manual_connect_failed">连接 %1$s 失败</string>
+
+    <string name="lan_debug_info">调试信息</string>
+    <string name="lan_chat_protocol">连接协议</string>
+    <string name="lan_chat_protocol_http">HTTP</string>
+    <string name="lan_chat_protocol_https">HTTPS</string>
+    <string name="lan_chat_clear_conversation">清空与 %1$s 的聊天记录</string>
+    <string name="lan_chat_clear_all">清空所有聊天记录</string>
+    <string name="lan_chat_clear_all_confirm">将永久删除所有聊天记录，确定继续？</string>
+    <string name="lan_chat_delete_message">删除消息</string>
+    <string name="lan_chat_copy">复制</string>
+    <string name="lan_chat_copied">已复制</string>
 </resources>

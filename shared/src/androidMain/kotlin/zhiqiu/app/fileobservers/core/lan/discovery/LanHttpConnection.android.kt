@@ -27,11 +27,8 @@ internal actual fun openLanConnection(url: URL): HttpURLConnection {
         }
     }
     if (wifiNetwork != null) {
-        return try {
-            wifiNetwork.openConnection(url) as HttpURLConnection
-        } catch (e: Exception) {
-            url.openConnection() as HttpURLConnection
-        }
+        return runCatching { wifiNetwork.openConnection(url) as HttpURLConnection }
+            .getOrDefault(url.openConnection() as HttpURLConnection)
     }
     return url.openConnection() as HttpURLConnection
 }

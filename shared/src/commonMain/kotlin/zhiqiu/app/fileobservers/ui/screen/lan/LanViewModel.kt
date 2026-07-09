@@ -19,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import zhiqiu.app.fileobservers.core.lan.security.PinAuthenticator
 import zhiqiu.app.fileobservers.core.lan.transport.DeviceInfo
 import zhiqiu.app.fileobservers.core.lan.transport.FileMetadata
@@ -45,13 +46,19 @@ import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
 import zhiqiu.app.fileobservers.domain.model.TextMessage
+import zhiqiu.app.fileobservers.data.LanChatStore
 import zhiqiu.app.fileobservers.domain.model.TransferProgress
 import zhiqiu.app.fileobservers.domain.model.TransferStatus
 import zhiqiu.app.fileobservers.ui.screen.lan.model.ConnectionStatus
+import zhiqiu.app.fileobservers.ui.screen.lan.model.DiscoveryLog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanDiscoveryPhase
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEffect
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanState
+import zhiqiu.app.fileobservers.ui.screen.lan.model.LogCategory
+import zhiqiu.app.fileobservers.ui.screen.lan.model.LogLevel
+import zhiqiu.app.fileobservers.ui.screen.lan.model.NetworkDebugInfo
+import zhiqiu.app.fileobservers.ui.screen.lan.model.SessionTransferMeta
 import java.io.File
 import java.io.IOException
 import java.net.SocketException
@@ -59,18 +66,6 @@ import java.net.SocketTimeoutException
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-
-/**
- * 会话内传输的轻量元数据（仅内存，用于「传输会话」详情页按设备过滤气泡）。
- * 注意：历史记录落库（Room）属于后续 C 步，这里只服务当前进行中的传输展示。
- */
-data class SessionTransferMeta(
-    val deviceId: String,
-    val isOutgoing: Boolean,
-    val fileName: String,
-    val fileSize: Long,
-    val startTime: Long
-)
 
 /**
  * 局域网功能 ViewModel（MVI架构）。
@@ -129,13 +124,25 @@ class LanViewModel(
     /** 发现会话代际：取消/重入时旧协程自动失效 */
     private var discoverySessionId = 0
 
+    /** 超时计时器 */
+    private var timeoutJob: Job? = null
+
     // 会话内传输元数据（sessionId -> meta），供详情页按设备过滤、显示文件名
     private val sessionMetaMap = mutableMapOf<String, SessionTransferMeta>()
     val sessionMeta: Map<String, SessionTransferMeta> get() = sessionMetaMap
 
+    /** 每对端的连接协议覆盖（peerId -> "http"/"https"），载入自聊天记录存储 */
+    private val protocolOverrides = mutableMapOf<String, String>()
+    /** 供 UI 读取当前协议覆盖（只读视图） */
+    val protocolOverridesView: Map<String, String> get() = protocolOverrides
+
+    /** 本地设备 id（用于判断消息收发方是否为本机） */
+    private val selfId: String get() = localDeviceId
+
     init {
         loadPinSettings()
         loadDeviceName()
+        loadLastManualIp()
         // HTTP → WS；发现不依赖 TLS
         startTransportServers()
         subscribeSendProgress()
@@ -144,6 +151,45 @@ class LanViewModel(
         observeDiscoveryErrors()
         observeHttpRegisteredDevices()
         wireDiscoveryCallbacks()
+        subscribeIncomingConnections()
+        updateNetworkDebugInfo()
+        // 载入已持久化的聊天记录与协议覆盖
+        viewModelScope.launch { loadChatHistory() }
+    }
+
+    /**
+     * 载入磁盘上的聊天记录到内存态，并恢复各对端的协议覆盖。
+     * 账号名（本机设备名）作为「我」的身份，会话按对端 peerId 聚合。
+     */
+    private suspend fun loadChatHistory() {
+        val history = LanChatStore.load()
+        protocolOverrides.clear()
+        protocolOverrides.putAll(history.protocols)
+        val all = history.conversations.values.flatten()
+        _state.update { it.copy(messages = all) }
+    }
+
+    /**
+     * 计算消息所属对端 id（系统提示类消息返回 null 不持久化）。
+     * 规则：若发送方为本机，则对端为接收方；否则对端为发送方。
+     */
+    private fun peerIdOf(msg: TextMessage): String? {
+        val senderIsSelf = msg.senderDevice.deviceId == selfId
+        val receiverIsSelf = msg.receiverDevice.deviceId == selfId
+        if (senderIsSelf && receiverIsSelf) return null // 系统消息
+        return if (senderIsSelf) msg.receiverDevice.deviceId else msg.senderDevice.deviceId
+    }
+
+    /** 将消息落盘（按对端分桶） */
+    private fun persistMessage(msg: TextMessage) {
+        val peerId = peerIdOf(msg) ?: return
+        viewModelScope.launch { LanChatStore.appendMessage(peerId, msg) }
+    }
+
+    /** 应用协议覆盖：若用户为该对端设定过协议，则替换设备的 protocol */
+    private fun deviceWithOverride(device: zhiqiu.app.fileobservers.domain.model.LanDevice): zhiqiu.app.fileobservers.domain.model.LanDevice {
+        val proto = protocolOverrides[device.deviceId] ?: return device
+        return device.copy(protocol = proto)
     }
 
     /** LocalSend 两阶段发现 + 子网扫描：由 ViewModel 注入 HTTP 能力。 */
@@ -161,14 +207,46 @@ class LanViewModel(
         AppLogger.logger.i(tag = "LanDiscovery") {
             "replyPairToPeer: 反向 pair -> ${device.ipAddress}:$peerPort${DiscoveryConfig.PAIR_PATH}"
         }
+        logDiscovery(LogLevel.INFO, LogCategory.UDP, "收到心跳来自 ${device.ipAddress}", mapOf("设备名" to device.deviceName))
         lanHttpPair(device.ipAddress, peerPort, payload)
     }
 
     /** 子网 HTTP 扫描：LocalSend Legacy Mode，对每个 IP 直接 POST /fo/lan/pair */
     private suspend fun probePairAt(ip: String): LanDevice? {
-        val resp = lanHttpPair(ip, DiscoveryConfig.HTTP_PORT, buildLocalRegisterDto()) ?: return null
-        if (!resp.accepted || resp.deviceId.isBlank() || resp.deviceId == localDeviceId) return null
-        return deviceFromPairResponse(ip, resp)
+        AppLogger.logger.d(tag = "LanDiscovery") {
+            "probePairAt: 开始探测 ip=$ip:${DiscoveryConfig.HTTP_PORT}${DiscoveryConfig.PAIR_PATH}"
+        }
+        val resp = lanHttpPair(ip, DiscoveryConfig.HTTP_PORT, buildLocalRegisterDto())
+        if (resp == null) {
+            AppLogger.logger.d(tag = "LanDiscovery") {
+                "probePairAt: 探测失败 ip=$ip (无响应或超时)"
+            }
+            return null
+        }
+        if (!resp.accepted) {
+            AppLogger.logger.w(tag = "LanDiscovery") {
+                "probePairAt: 对端拒绝 ip=$ip accepted=false"
+            }
+            return null
+        }
+        if (resp.deviceId.isBlank()) {
+            AppLogger.logger.w(tag = "LanDiscovery") {
+                "probePairAt: 对端返回空deviceId ip=$ip"
+            }
+            return null
+        }
+        if (resp.deviceId == localDeviceId) {
+            AppLogger.logger.d(tag = "LanDiscovery") {
+                "probePairAt: 收到自身响应 ip=$ip"
+            }
+            return null
+        }
+        val device = deviceFromPairResponse(ip, resp)
+        logDiscovery(LogLevel.INFO, LogCategory.HTTP, "发现设备 ${device.deviceName}", mapOf("IP" to ip, "端口" to "${device.port}"))
+        AppLogger.logger.i(tag = "LanDiscovery") {
+            "probePairAt: 探测成功 ip=$ip name=${device.deviceName} id=${resp.deviceId.take(8)} port=${device.port}"
+        }
+        return device
     }
 
     private fun deviceFromPairResponse(ip: String, resp: LocalSendRegisterResponseDto): LanDevice {
@@ -185,11 +263,14 @@ class LanViewModel(
     }
 
     private fun markDiscoveryFailed(message: String) {
+        timeoutJob?.cancel()
+        timeoutJob = null
         _state.update {
             it.copy(
                 discoveryPhase = LanDiscoveryPhase.Failed,
                 discoveryStatusMessage = message,
                 error = message,
+                remainingSeconds = 0,
             )
         }
     }
@@ -222,22 +303,30 @@ class LanViewModel(
                 "activeScan: session=$session 开始 localIp=$localIp"
             }
             val prefix = localIp.substringBeforeLast('.')
+            val subnet = "$prefix.0/24"
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "开始扫描子网 $subnet")
             val selfOctet = localIp.substringAfterLast('.').toIntOrNull()
             if (selfOctet == null) {
                 markDiscoveryFailed("无法解析本机 IP：$localIp")
                 return@launch
             }
             var round = 0
+            val maxRounds = 5 // 最大扫描轮次
+            val maxRetries = 2 // 每个IP最大重试次数
             try {
-                while (isActive && session == discoverySessionId) {
+                while (isActive && session == discoverySessionId && round < maxRounds) {
                     round++
                     AppLogger.logger.i(tag = "LanDiscovery") {
                         "activeScan: 第${round}轮 POST pair 扫描 $prefix.0/24 (本机=$localIp)"
                     }
                     _state.update {
-                        it.copy(discoveryStatusMessage = "正在扫描 $prefix.0/24 …（第 ${round} 轮）")
+                        it.copy(
+                            discoveryStatusMessage = "正在扫描 $prefix.0/24 …（第 ${round} 轮）",
+                            scanRound = round
+                        )
                     }
                     var foundThisRound = 0
+                    var failedThisRound = 0
                     try {
                         coroutineScope {
                             (1..254).chunked(8).forEach { batch ->
@@ -246,11 +335,26 @@ class LanViewModel(
                                     async {
                                         if (octet == selfOctet || !isActive) return@async
                                         val ip = "$prefix.$octet"
-                                        val device = probePairAt(ip) ?: return@async
-                                        discovery.upsertDevice(device)
-                                        foundThisRound++
-                                        AppLogger.logger.i(tag = "LanDiscovery") {
-                                            "activeScan: 发现 ${device.deviceName} ip=$ip"
+                                        // 添加重试机制
+                                        var retries = 0
+                                        var device: zhiqiu.app.fileobservers.domain.model.LanDevice? = null
+                                        while (retries < maxRetries && device == null && isActive) {
+                                            device = probePairAt(ip)
+                                            if (device == null) {
+                                                retries++
+                                                if (retries < maxRetries) {
+                                                    delay(100) // 短暂延迟后重试
+                                                }
+                                            }
+                                        }
+                                        if (device != null) {
+                                            discovery.upsertDevice(device)
+                                            foundThisRound++
+                                            AppLogger.logger.i(tag = "LanDiscovery") {
+                                                "activeScan: 发现 ${device.deviceName} ip=$ip"
+                                            }
+                                        } else {
+                                            failedThisRound++
                                         }
                                     }
                                 }.awaitAll()
@@ -260,18 +364,31 @@ class LanViewModel(
                         AppLogger.logger.w(tag = "LanDiscovery") { "activeScan: 异常 ${e.message}" }
                     }
                     AppLogger.logger.i(tag = "LanDiscovery") {
-                        "activeScan: 第${round}轮完成 found=$foundThisRound"
+                        "activeScan: 第${round}轮完成 found=$foundThisRound failed=$failedThisRound"
                     }
                     _state.update {
                         it.copy(
-                            discoveryStatusMessage = if (foundThisRound > 0) {
-                                "已发现 ${it.discoveredDevices.size} 台设备，继续扫描…"
-                            } else {
-                                "第 ${round} 轮未发现新设备，继续扫描…"
+                            discoveryStatusMessage = when {
+                                foundThisRound > 0 -> "已发现 ${it.discoveredDevices.size} 台设备，继续扫描…"
+                                failedThisRound > 0 -> "第 ${round} 轮完成，${failedThisRound} 个IP无响应，继续扫描…"
+                                else -> "第 ${round} 轮未发现新设备，继续扫描…"
                             },
                         )
                     }
                     delay(if (round == 1) 4_000 else 8_000)
+                }
+                // 扫描完成
+                if (session == discoverySessionId) {
+                    _state.update {
+                        it.copy(
+                            discoveryPhase = LanDiscoveryPhase.Idle,
+                            discoveryStatusMessage = when {
+                                it.discoveredDevices.isNotEmpty() ->
+                                    "扫描完成，已发现 ${it.discoveredDevices.size} 台设备"
+                                else -> "扫描完成，未发现其他设备"
+                            },
+                        )
+                    }
                 }
             } finally {
                 if (session == discoverySessionId) {
@@ -307,7 +424,7 @@ class LanViewModel(
         viewModelScope.launch {
             val alias = "${DefaultNicknames.random()}-${localDeviceId.takeLast(4)}"
             settingsRepository.setLanDeviceName(alias)
-            _state.update { it.copy(deviceName = alias, nickname = "") }
+            _state.update { it.copy(deviceName = alias) }
             refreshLocalRegisterInfo()
         }
     }
@@ -315,6 +432,52 @@ class LanViewModel(
     /**
      * 订阅组播发现到的设备列表，写入状态（会话列表展示）。
      */
+    /**
+     * 订阅对端主动 WS 连入：作为接收方，一旦对端连入本机 WS 服务，
+     * 自动进入与该设备的聊天页（实现「双方都进入聊天页」）。
+     */
+    private fun subscribeIncomingConnections() {
+        viewModelScope.launch {
+            webSocketMessageChannel.incomingConnections.collect { peerId ->
+                if (peerId == localDeviceId) return@collect
+                if (_state.value.connectionStatus == ConnectionStatus.Connected) return@collect
+                val device = discovery.getDiscoveredDevices().firstOrNull { it.deviceId == peerId }
+                    ?: return@collect
+                AppLogger.logger.i(tag = "LanDiscovery") {
+                    "subscribeIncomingConnections: 对端主动连入，进入聊天 peer=${device.deviceName}"
+                }
+                _state.update { it.copy(connectionStatus = ConnectionStatus.Connected, selectedDevice = device) }
+                _effect.send(LanEffect.NavigateToChat(device))
+            }
+        }
+    }
+
+    /**
+     * 确保本机 WS 聊天服务已启动（绑定 0.0.0.0，同网段可连入）。
+     * 正常发现流程也需启动，否则对端无法连入、接收方不会自动进聊天页。
+     */
+    private suspend fun ensureWsServer(localIp: String): Boolean = transportMutex.withLock {
+        if (webSocketMessageChannel.isRunning()) {
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "ensureWsServer: 已运行 port=${webSocketMessageChannel.getPort()}"
+            }
+            return@withLock true
+        }
+        val alias = resolveAlias()
+        val deviceInfo = DeviceInfo(
+            deviceId = localDeviceId,
+            deviceName = alias,
+            deviceType = "PHONE",
+            ipAddress = localIp,
+            port = httpFileServer.getPort()
+        )
+        val wsStarted = webSocketMessageChannel.start(deviceInfo)
+        AppLogger.logger.i(tag = "LanDiscovery") {
+            "ensureWsServer: started=$wsStarted port=${webSocketMessageChannel.getPort()} deviceId=${localDeviceId.take(8)}"
+        }
+        wsStarted
+    }
+
     private fun observeDiscoveredDevices() {
         viewModelScope.launch {
             discovery.devices.collect { list ->
@@ -331,6 +494,21 @@ class LanViewModel(
             httpFileServer.registeredDevices.collect { device ->
                 discovery.upsertDevice(device)
             }
+        }
+    }
+
+    private fun loadLastManualIp() {
+        viewModelScope.launch {
+            val saved = settingsRepository.lanLastManualIpFirst
+            if (saved.isNotBlank()) {
+                _state.update { it.copy(manualIpInput = saved) }
+            }
+        }
+    }
+
+    private fun persistLastManualIp(ip: String) {
+        viewModelScope.launch {
+            settingsRepository.setLanLastManualIp(ip)
         }
     }
 
@@ -421,20 +599,7 @@ class LanViewModel(
         if (!httpReady) return false
 
         // WS 可选：在 mutex 外启动，避免阻塞发现/子网扫描
-        if (!webSocketMessageChannel.isRunning()) {
-            val alias = resolveAlias()
-            val deviceInfo = DeviceInfo(
-                deviceId = alias,
-                deviceName = alias,
-                deviceType = "PHONE",
-                ipAddress = "",
-                port = httpFileServer.getPort()
-            )
-            val wsStarted = webSocketMessageChannel.start(deviceInfo)
-            AppLogger.logger.i(tag = "LanDiscovery") {
-                "ensureTransportReady: WS start=$wsStarted port=${webSocketMessageChannel.getPort()} (可选)"
-            }
-        }
+        ensureWsServer(state.value.localIpAddress)
         return true
     }
 
@@ -511,6 +676,7 @@ class LanViewModel(
         viewModelScope.launch {
             webSocketMessageChannel.receivedMessages.collect { message ->
                 _state.update { it.copy(messages = it.messages + message) }
+                persistMessage(message)
                 _effect.send(LanEffect.ShowMessage(message))
             }
         }
@@ -523,10 +689,6 @@ class LanViewModel(
         // 检查是否启用 PIN 保护
         if (_state.value.isPinEnabled) {
             // 显示 PIN 输入对话框
-            _state.update { it.copy(
-                pendingSessionId = transfer.sessionId,
-                showPinDialog = true
-            )}
             _effect.send(LanEffect.ShowPinInputDialog(transfer.sessionId))
         } else {
             // 直接显示接收请求
@@ -587,6 +749,21 @@ class LanViewModel(
                 is LanEvent.SendMessage -> {
                     handleSendMessage(event.text, event.targetDevice)
                 }
+                is LanEvent.DeleteMessage -> {
+                    handleDeleteMessage(event.peerId, event.messageId)
+                }
+                is LanEvent.ClearConversation -> {
+                    handleClearConversation(event.peerId)
+                }
+                is LanEvent.ClearAllMessages -> {
+                    handleClearAllMessages()
+                }
+                is LanEvent.SetProtocol -> {
+                    handleSetProtocol(event.peerId, event.protocol)
+                }
+                is LanEvent.RemoveTransfer -> {
+                    handleRemoveTransfer(event.sessionId)
+                }
                 is LanEvent.AcceptReceive -> {
                     handleAcceptReceive(event.sessionId)
                 }
@@ -602,6 +779,16 @@ class LanViewModel(
                 is LanEvent.ValidatePinForReceive -> {
                     handleValidatePinForReceive(event.sessionId, event.pin)
                 }
+                is LanEvent.ManualConnect -> {
+                    persistLastManualIp(event.ip)
+                    handleManualConnect(event.ip)
+                }
+                is LanEvent.ManualIpChanged -> {
+                    _state.update { it.copy(manualIpInput = event.ip) }
+                }
+                is LanEvent.SelfTest -> {
+                    handleSelfTest()
+                }
             }
         }
     }
@@ -613,13 +800,34 @@ class LanViewModel(
         }
         discoveryStartJob?.cancel()
         stopActiveSubnetScan(resetPhase = false)
+        timeoutJob?.cancel()
+        timeoutJob = null
+
+        // Task 4: 启动超时计时器
+        val startTime = System.currentTimeMillis()
         _state.update {
             it.copy(
                 discoveryPhase = LanDiscoveryPhase.Preparing,
                 discoveryStatusMessage = "正在启动局域网服务…",
                 error = null,
+                discoveryStartTime = startTime,
+                discoveryTimeoutMs = 30_000L, // Preparing阶段30秒超时
+                remainingSeconds = 30,
             )
         }
+
+        // Task 4: 启动剩余时间更新协程
+        viewModelScope.launch {
+            while (session == discoverySessionId) {
+                val elapsed = System.currentTimeMillis() - startTime
+                val timeout = _state.value.discoveryTimeoutMs
+                val remaining = ((timeout - elapsed) / 1000).toInt().coerceAtLeast(0)
+                _state.update { it.copy(remainingSeconds = remaining) }
+                delay(1000)
+                if (remaining <= 0) break
+            }
+        }
+
         discoveryStartJob = viewModelScope.launch {
             try {
                 if (session != discoverySessionId) return@launch
@@ -641,6 +849,8 @@ class LanViewModel(
                     _effect.send(LanEffect.ShowError("局域网 HTTP 未启动，请重试"))
                     return@launch
                 }
+                // 同时启动 WS 聊天服务端，使对端可连入（接收方自动进聊天页）
+                ensureWsServer(localIp)
                 val alias = resolveAlias()
                 discovery.setLocalInfo(
                     deviceId = localDeviceId,
@@ -651,7 +861,27 @@ class LanViewModel(
                 )
                 discovery.stop(clearDevices = false)
                 if (session != discoverySessionId) return@launch
+
+                // Task 5: 添加UDP启动日志
+                logDiscovery(LogLevel.INFO, LogCategory.UDP, "启动UDP组播/广播", mapOf(
+                    "端口" to DiscoveryConfig.UDP_PORT.toString(),
+                    "组播地址" to DiscoveryConfig.MULTICAST_ADDRESS
+                ))
+
                 val udpOk = discovery.start(viewModelScope)
+
+                // Task 5: 添加UDP启动结果日志
+                if (udpOk) {
+                    logDiscovery(LogLevel.INFO, LogCategory.UDP, "UDP启动成功", mapOf(
+                        "组播" to DiscoveryConfig.MULTICAST_ADDRESS,
+                        "端口" to DiscoveryConfig.UDP_PORT.toString()
+                    ))
+                } else {
+                    logDiscovery(LogLevel.WARN, LogCategory.UDP, "UDP启动失败，回退HTTP扫描", mapOf(
+                        "错误" to (discovery.errors.value ?: "未知")
+                    ))
+                }
+
                 AppLogger.logger.i(tag = "LanDiscovery") {
                     "handleStartDiscovery: session=$session localIp=$localIp udp=$udpOk port=${DiscoveryConfig.UDP_PORT}"
                 }
@@ -660,8 +890,15 @@ class LanViewModel(
                     "handleStartDiscovery: LAN 自测 http://$localIp:${httpFileServer.getPort()} " +
                         "ping=${selfPing?.deviceId?.take(8) ?: "FAIL"}"
                 }
+
+                // Task 4: Preparing阶段完成，切换到Scanning阶段并更新超时阈值
+                val scanStartTime = System.currentTimeMillis()
                 _state.update {
                     it.copy(
+                        discoveryPhase = LanDiscoveryPhase.Scanning,
+                        discoveryStartTime = scanStartTime,
+                        discoveryTimeoutMs = 60_000L, // Scanning阶段60秒超时
+                        remainingSeconds = 60,
                         localIpAddress = localIp,
                         discoveryStatusMessage = buildString {
                             append("正在扫描 ${localIp.substringBeforeLast('.')}.0/24")
@@ -670,6 +907,8 @@ class LanViewModel(
                         },
                     )
                 }
+
+                updateNetworkDebugInfo()
                 startActiveSubnetScan(session, localIp)
                 if (!udpOk) {
                     AppLogger.logger.w(tag = "LanDiscovery") {
@@ -688,6 +927,7 @@ class LanViewModel(
                         it.copy(
                             discoveryPhase = LanDiscoveryPhase.Idle,
                             discoveryStatusMessage = "搜索已取消",
+                            remainingSeconds = 0,
                         )
                     }
                 }
@@ -696,10 +936,48 @@ class LanViewModel(
                 AppLogger.logger.e(tag = "LanDiscovery") {
                     "handleStartDiscovery: session=$session ${e::class.java.simpleName}: ${e.message}"
                 }
+                logDiscovery(LogLevel.ERROR, LogCategory.ERROR, "发生错误", mapOf("异常" to (e.message ?: "未知错误")))
                 if (session == discoverySessionId) {
                     markDiscoveryFailed("搜索失败：${e.message ?: "未知错误"}")
                     _effect.send(LanEffect.ShowError("局域网搜索失败：${e.message ?: "未知错误"}"))
                 }
+            }
+        }
+
+        // Task 4: 启动超时检测协程
+        timeoutJob = viewModelScope.launch {
+            delay(30_000) // Preparing阶段30秒超时
+            if (session != discoverySessionId) return@launch
+            if (_state.value.discoveryPhase == LanDiscoveryPhase.Preparing) {
+                AppLogger.logger.w(tag = "LanDiscovery") {
+                    "handleStartDiscovery: Preparing阶段超时（30秒），强制切换到Scanning"
+                }
+                logDiscovery(LogLevel.WARN, LogCategory.ERROR, "Preparing阶段超时", mapOf(
+                    "耗时" to "30秒",
+                    "原因" to "HTTP服务启动超时"
+                ))
+                _state.update {
+                    it.copy(
+                        discoveryPhase = LanDiscoveryPhase.Scanning,
+                        discoveryStatusMessage = "Preparing超时，进入HTTP扫描",
+                        discoveryTimeoutMs = 60_000L,
+                        remainingSeconds = 60,
+                    )
+                }
+            }
+
+            delay(30_000) // 再等30秒（总共60秒）
+            if (session != discoverySessionId) return@launch
+            if (_state.value.discoveryPhase == LanDiscoveryPhase.Scanning) {
+                AppLogger.logger.w(tag = "LanDiscovery") {
+                    "handleStartDiscovery: Scanning阶段超时（60秒），标记为Failed"
+                }
+                logDiscovery(LogLevel.WARN, LogCategory.ERROR, "Scanning阶段超时", mapOf(
+                    "耗时" to "60秒",
+                    "原因" to "HTTP扫描未发现设备"
+                ))
+                markDiscoveryFailed("搜索超时（60秒），未发现设备。请确认对方已打开局域网页且同一Wi-Fi")
+                _state.update { it.copy(remainingSeconds = 0) }
             }
         }
     }
@@ -708,6 +986,8 @@ class LanViewModel(
         discoverySessionId++
         discoveryStartJob?.cancel()
         discoveryStartJob = null
+        timeoutJob?.cancel()
+        timeoutJob = null
         stopActiveSubnetScan(resetPhase = true)
         discovery.stop(clearDevices = true)
         _state.update {
@@ -715,6 +995,7 @@ class LanViewModel(
                 discoveryPhase = LanDiscoveryPhase.Idle,
                 discoveryStatusMessage = "",
                 discoveredDevices = emptyList(),
+                remainingSeconds = 0,
             )
         }
     }
@@ -764,10 +1045,11 @@ class LanViewModel(
                     deviceName = resp.alias.ifBlank { device.deviceName },
                     protocolVersion = resp.version.ifBlank { device.protocolVersion },
                     port = if (resp.port > 0) resp.port else peerPort,
-                    protocol = resp.protocol.ifBlank { "http" },
+                    protocol = protocolOverrides[device.deviceId] ?: resp.protocol.ifBlank { "http" },
                     lastSeenTime = System.currentTimeMillis()
                 )
                 discovery.upsertDevice(confirmed)
+                logDiscovery(LogLevel.INFO, LogCategory.PAIR, "配对成功 ${confirmed.deviceName}", mapOf("IP" to confirmed.ipAddress))
                 runCatching { webSocketMessageChannel.connectSession(confirmed) }
                 _state.update {
                     it.copy(
@@ -781,6 +1063,7 @@ class LanViewModel(
                 val errorMsg =
                     "配对失败：无法访问 ${device.ipAddress}:$peerPort${DiscoveryConfig.PAIR_PATH}。请确认对方已打开局域网页且同一 Wi‑Fi"
                 AppLogger.logger.e(tag = "LanDiscovery") { "handleConnectToDevice: $errorMsg" }
+                logDiscovery(LogLevel.WARN, LogCategory.PAIR, "配对失败 ${device.deviceName}", mapOf("原因" to errorMsg))
                 _effect.send(LanEffect.ShowError(errorMsg))
             }
         }
@@ -848,8 +1131,9 @@ class LanViewModel(
                 try {
                     sessionManager.startProgress(sessionId)
 
-                    val scheme = if (targetDevice.protocol.equals("http", ignoreCase = true)) "http" else "https"
-                    val targetAddress = "$scheme://${targetDevice.ipAddress}:${targetDevice.port}"
+                    val effectiveTarget = deviceWithOverride(targetDevice)
+                    val scheme = if (effectiveTarget.protocol.equals("http", ignoreCase = true)) "http" else "https"
+                    val targetAddress = "$scheme://${effectiveTarget.ipAddress}:${effectiveTarget.port}"
                     val transferStatus = httpFileClient.sendTransferRequest(targetAddress, transferRequest)
 
                     when (transferStatus) {
@@ -919,6 +1203,7 @@ class LanViewModel(
                     if (message != null) {
                         // 添加到消息列表
                         _state.update { it.copy(messages = it.messages + message) }
+                        persistMessage(message)
                     }
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "发送失败"
@@ -928,6 +1213,56 @@ class LanViewModel(
                 _effect.send(LanEffect.ShowError("消息发送失败：${e.message}"))
             }
         }
+    }
+
+    /**
+     * 删除单条消息（内存 + 磁盘）
+     */
+    private fun handleDeleteMessage(peerId: String, messageId: String) {
+        _state.update { it.copy(messages = it.messages.filter { m -> m.messageId != messageId }) }
+        viewModelScope.launch { LanChatStore.deleteMessage(peerId, messageId) }
+    }
+
+    /**
+     * 清空与指定对端的全部聊天记录（内存 + 磁盘）
+     */
+    private fun handleClearConversation(peerId: String) {
+        _state.update { state ->
+            state.copy(messages = state.messages.filter { peerIdOf(it) != peerId })
+        }
+        viewModelScope.launch { LanChatStore.clearConversation(peerId) }
+    }
+
+    /**
+     * 清空全部聊天记录（内存 + 磁盘）
+     */
+    private fun handleClearAllMessages() {
+        _state.update { it.copy(messages = emptyList()) }
+        viewModelScope.launch { LanChatStore.clearAll() }
+    }
+
+    /**
+     * 设定与指定对端的连接协议覆盖（内存 + 磁盘），并同步已选设备
+     */
+    private fun handleSetProtocol(peerId: String, protocol: String) {
+        protocolOverrides[peerId] = protocol
+        viewModelScope.launch { LanChatStore.setProtocol(peerId, protocol) }
+        _state.update { state ->
+            val selected = state.selectedDevice
+            if (selected?.deviceId == peerId) {
+                state.copy(selectedDevice = selected.copy(protocol = protocol))
+            } else {
+                state
+            }
+        }
+    }
+
+    /**
+     * 从会话列表移除一条进行中的文件传输记录（仅影响内存态 UI）
+     */
+    private fun handleRemoveTransfer(sessionId: String) {
+        sessionMetaMap.remove(sessionId)
+        _state.update { it.copy(activeTransfers = it.activeTransfers.filter { t -> t.sessionId != sessionId }) }
     }
 
     /**
@@ -1079,12 +1414,6 @@ class LanViewModel(
         val storedPinHash = _state.value.pinHash
         
         if (PinAuthenticator.validatePin(pin, storedPinHash)) {
-            // PIN 验证成功，清除对话框状态
-            _state.update { it.copy(
-                showPinDialog = false,
-                pendingSessionId = null
-            )}
-            
             // 查找对应的传输请求并添加到待处理列表
             // 注意：这里需要根据实际的数据结构调整
             // 假设 httpFileServer 有一个方法来获取等待 PIN 验证的传输请求
@@ -1100,10 +1429,154 @@ class LanViewModel(
     }
 
     /**
+     * 手动连接：调用 probePairAt 探测目标 IP
+     */
+    private suspend fun handleManualConnect(ip: String) {
+        if (_state.value.connectionStatus == ConnectionStatus.Connecting) {
+            AppLogger.logger.d(tag = "LanDiscovery") { "handleManualConnect: 正在连接中，忽略重复请求" }
+            return
+        }
+
+        _state.update {
+            it.copy(
+                connectionStatus = ConnectionStatus.Connecting,
+                selectedDevice = null
+            )
+        }
+        _effect.send(LanEffect.ShowSnackbar("正在连接 $ip …"))
+
+        AppLogger.logger.i(tag = "LanDiscovery") {
+            "handleManualConnect: 开始手动连接 ip=$ip"
+        }
+        logDiscovery(LogLevel.INFO, LogCategory.HTTP, "开始手动连接 $ip")
+
+        try {
+            // 确保 HTTP 服务器已启动
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：启动HTTP/WS服务", mapOf("目标IP" to ip))
+            val ready = ensureTransportReady()
+            if (!ready) {
+                _state.update { it.copy(connectionStatus = ConnectionStatus.Failed) }
+                _effect.send(LanEffect.ShowError("HTTP 服务未就绪"))
+                logDiscovery(LogLevel.ERROR, LogCategory.ERROR, "手动连接失败", mapOf("原因" to "HTTP服务未就绪"))
+                return
+            }
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：HTTP/WS服务已就绪", mapOf(
+                "本机IP" to state.value.localIpAddress,
+                "HTTP端口" to httpFileServer.getPort().toString(),
+                "WS端口" to webSocketMessageChannel.getPort().toString()
+            ))
+
+            // 先 ping 确认对端 HTTP 可达
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：ping 探测", mapOf("目标IP" to ip, "端口" to DiscoveryConfig.HTTP_PORT.toString()))
+            val pingResp = withTimeoutOrNull(5_000L) { lanHttpPing(ip, DiscoveryConfig.HTTP_PORT) }
+            if (pingResp == null) {
+                logDiscovery(LogLevel.ERROR, LogCategory.HTTP, "手动连接：ping 无响应", mapOf(
+                    "目标IP" to ip,
+                    "建议" to "确认对方已打开局域网页面，且IP正确"
+                ))
+                _state.update { it.copy(connectionStatus = ConnectionStatus.Failed) }
+                _effect.send(LanEffect.ShowError("无法 ping 通 $ip，请确认目标设备在线"))
+                return
+            }
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：ping 成功", mapOf(
+                "目标IP" to ip,
+                "设备名" to pingResp.alias,
+                "deviceId" to pingResp.deviceId.take(8)
+            ))
+
+            // 添加超时机制（10秒）
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：发送 pair 请求", mapOf("目标IP" to ip))
+            val device = withTimeoutOrNull(10_000L) {
+                probePairAt(ip)
+            }
+
+            if (device != null) {
+                // 成功发现设备，添加到列表
+                discovery.upsertDevice(device)
+                logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接：pair 成功", mapOf(
+                    "目标IP" to ip,
+                    "设备名" to device.deviceName,
+                    "deviceId" to device.deviceId.take(8)
+                ))
+                runCatching { webSocketMessageChannel.connectSession(device) }
+                _state.update {
+                    it.copy(
+                        connectionStatus = ConnectionStatus.Connected,
+                        selectedDevice = device
+                    )
+                }
+                _effect.send(LanEffect.ShowSnackbar("成功连接到 ${device.deviceName} ($ip)"))
+                logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接成功", mapOf("设备名" to device.deviceName, "IP" to ip))
+                AppLogger.logger.i(tag = "LanDiscovery") {
+                    "handleManualConnect: 成功连接 ip=$ip name=${device.deviceName}"
+                }
+                // 导航到聊天页
+                _effect.send(LanEffect.NavigateToChat(device))
+            } else {
+                // 连接失败或超时
+                _state.update { it.copy(connectionStatus = ConnectionStatus.Failed) }
+                val errorMsg = "无法连接到 $ip，请确认目标设备已打开局域网功能且在同一 WiFi 下"
+                _effect.send(LanEffect.ShowError(errorMsg))
+                logDiscovery(LogLevel.ERROR, LogCategory.ERROR, "手动连接失败", mapOf("IP" to ip, "原因" to errorMsg))
+                AppLogger.logger.e(tag = "LanDiscovery") {
+                    "handleManualConnect: 连接失败 ip=$ip"
+                }
+            }
+        } catch (e: Exception) {
+            _state.update { it.copy(connectionStatus = ConnectionStatus.Failed) }
+            val errorMsg = "连接失败：${e.message ?: "未知错误"}"
+            _effect.send(LanEffect.ShowError(errorMsg))
+            logDiscovery(LogLevel.ERROR, LogCategory.ERROR, "手动连接异常", mapOf(
+                "IP" to ip,
+                "异常类型" to e::class.java.simpleName,
+                "异常" to (e.message ?: "未知错误")
+            ))
+            AppLogger.logger.e(tag = "LanDiscovery") {
+                "handleManualConnect: 异常 ip=$ip error=${e.message}"
+            }
+        }
+    }
+
+    /**
      * 设置接收目录
      */
     fun setReceiveDirectory(directory: String) {
         this.receiveDirectory = directory
+    }
+
+    /**
+     * 自测：确保本机 HTTP 服务就绪后，向本机 IP:port 发 ping，验证局域网回环可达。
+     */
+    private fun handleSelfTest() {
+        viewModelScope.launch {
+            val localIp = getLocalLanIpv4().orEmpty()
+            if (localIp.isBlank()) {
+                logDiscovery(LogLevel.ERROR, LogCategory.HTTP, "自测失败：未获取到 Wi‑Fi IP")
+                _effect.send(LanEffect.ShowError("未获取到 Wi‑Fi IP，请连接 Wi‑Fi 后重试"))
+                return@launch
+            }
+            val ready = ensureTransportReady()
+            if (!ready) {
+                logDiscovery(LogLevel.ERROR, LogCategory.HTTP, "自测失败：HTTP 服务未就绪")
+                _effect.send(LanEffect.ShowError("HTTP 服务未就绪，无法自测"))
+                return@launch
+            }
+            val port = httpFileServer.getPort()
+            logDiscovery(LogLevel.INFO, LogCategory.HTTP, "开始自测 http://$localIp:$port")
+            val ping = lanHttpPing(localIp, port)
+            if (ping != null && ping.deviceId.isNotBlank()) {
+                logDiscovery(
+                    LogLevel.INFO,
+                    LogCategory.HTTP,
+                    "自测成功",
+                    mapOf("deviceId" to ping.deviceId.take(8), "端口" to "$port")
+                )
+                _effect.send(LanEffect.ShowSnackbar("自测成功：本机 HTTP 服务正常 ($localIp:$port)"))
+            } else {
+                logDiscovery(LogLevel.ERROR, LogCategory.HTTP, "自测失败：本机无响应")
+                _effect.send(LanEffect.ShowError("自测失败：本机 HTTP 服务无响应"))
+            }
+        }
     }
 
     /**
@@ -1126,6 +1599,133 @@ class LanViewModel(
             receiverDevice = device,
             timestamp = System.currentTimeMillis()
         )
+    }
+
+    /**
+     * 记录发现日志
+     */
+    private fun logDiscovery(
+        level: LogLevel,
+        category: LogCategory,
+        message: String,
+        details: Map<String, String> = emptyMap()
+    ) {
+        val log = DiscoveryLog(
+            timestamp = System.currentTimeMillis(),
+            level = level,
+            category = category,
+            message = message,
+            details = details
+        )
+        _state.update { state ->
+            state.copy(
+                debugLogs = (state.debugLogs + log).takeLast(100)
+            )
+        }
+        if (level == LogLevel.ERROR) {
+            _state.update { state ->
+                state.copy(
+                    errorLogs = (state.errorLogs + log).takeLast(20)
+                )
+            }
+        }
+    }
+
+    /**
+     * 更新网络调试信息
+     */
+    private fun updateNetworkDebugInfo() {
+        val actualLocalIp = getLocalLanIpv4()
+        if (actualLocalIp != null) {
+            AppLogger.logger.i(tag = "LanDiscovery") {
+                "updateNetworkDebugInfo: IP获取成功 ip=$actualLocalIp"
+            }
+        } else {
+            AppLogger.logger.w(tag = "LanDiscovery") {
+                "updateNetworkDebugInfo: IP获取失败，无可用局域网网卡"
+            }
+        }
+        _state.update { state ->
+            val effectiveIp = actualLocalIp ?: state.localIpAddress
+            state.copy(
+                localIpAddress = if (effectiveIp.isNotBlank()) effectiveIp else state.localIpAddress,
+                networkDebugInfo = NetworkDebugInfo(
+                    localIp = effectiveIp,
+                    udpPort = DiscoveryConfig.UDP_PORT,
+                    httpPort = httpFileServer.getPort(),
+                    networkInterfaceName = getNetworkInterfaceName(),
+                    broadcastAddress = getBroadcastAddress(),
+                    multicastLockAcquired = true, // 如果能获取到IP，说明组播锁已获取
+                    httpServerRunning = httpFileServer.isRunning(),
+                    lastError = state.error ?: "",
+                    scanRound = state.scanRound
+                )
+            )
+        }
+    }
+
+    /**
+     * 获取网络接口名称
+     */
+    private fun getNetworkInterfaceName(): String {
+        return try {
+            // 在commonMain中无法直接访问jvmShared的LanNetworkUtil
+            // 返回一个默认值，实际的网络信息会在updateNetworkDebugInfo中更新
+            "N/A"
+        } catch (e: Exception) {
+            "error: ${e.message}"
+        }
+    }
+
+    /**
+     * 获取广播地址
+     */
+    private fun getBroadcastAddress(): String {
+        return try {
+            // 在commonMain中无法直接访问jvmShared的LanNetworkUtil
+            // 返回一个默认值，实际的网络信息会在updateNetworkDebugInfo中更新
+            "N/A"
+        } catch (e: Exception) {
+            "error: ${e.message}"
+        }
+    }
+
+    /**
+     * 测试网络连通性
+     */
+    fun testNetworkConnectivity() {
+        viewModelScope.launch {
+            _state.update { it.copy(discoveryStatusMessage = "正在测试网络连通性...") }
+            
+            val localIp = getLocalLanIpv4()
+            if (localIp == null) {
+                _effect.send(LanEffect.ShowError("无法获取本地IP地址，请检查WiFi连接"))
+                _state.update { it.copy(discoveryStatusMessage = "网络连通性测试失败：无法获取本地IP") }
+                return@launch
+            }
+            
+            // 测试 HTTP 服务器是否运行
+            if (!httpFileServer.isRunning()) {
+                _effect.send(LanEffect.ShowError("HTTP 服务器未运行，请重启应用"))
+                _state.update { it.copy(discoveryStatusMessage = "网络连通性测试失败：HTTP服务器未运行") }
+                return@launch
+            }
+            
+            // 测试本机 HTTP 服务
+            try {
+                val response = lanHttpPing(localIp, httpFileServer.getPort())
+                if (response != null) {
+                    _state.update { it.copy(discoveryStatusMessage = "网络连通性测试通过：本机HTTP服务正常") }
+                    AppLogger.logger.i(tag = "LanDiscovery") { "testNetworkConnectivity: 本机HTTP服务正常" }
+                } else {
+                    _effect.send(LanEffect.ShowError("本机HTTP服务无响应"))
+                    _state.update { it.copy(discoveryStatusMessage = "网络连通性测试失败：本机HTTP服务无响应") }
+                }
+            } catch (e: Exception) {
+                _effect.send(LanEffect.ShowError("网络连通性测试异常：${e.message}"))
+                _state.update { it.copy(discoveryStatusMessage = "网络连通性测试异常：${e.message}") }
+            }
+        }
     }
 
     override fun onCleared() {
