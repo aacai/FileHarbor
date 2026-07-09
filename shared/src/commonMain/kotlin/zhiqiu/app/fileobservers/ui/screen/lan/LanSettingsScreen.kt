@@ -1,0 +1,163 @@
+package zhiqiu.app.fileobservers.ui.screen.lan
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.lan_settings_title
+import fileobserverskm.shared.generated.resources.lan_settings_device_name
+import fileobserverskm.shared.generated.resources.lan_settings_device_name_hint
+import fileobserverskm.shared.generated.resources.lan_settings_pin
+import fileobserverskm.shared.generated.resources.lan_settings_pin_summary
+import fileobserverskm.shared.generated.resources.lan_settings_pin_set
+import fileobserverskm.shared.generated.resources.lan_settings_pin_hint
+import fileobserverskm.shared.generated.resources.lan_back
+
+/**
+ * 局域网设置页面
+ */
+class LanSettingsScreen : Screen {
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        LanSettingsScreenContent(
+            onBack = { navigator.pop() }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LanSettingsScreenContent(
+    onBack: () -> Unit,
+    settingsRepository: SettingsRepository = remember { SettingsRepository() }
+) {
+    val deviceName by settingsRepository.lanDeviceName.collectAsState(initial = "")
+    val pinEnabled by settingsRepository.lanPinEnabled.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+
+    var editedDeviceName by remember { mutableStateOf(deviceName) }
+    var editedPin by remember { mutableStateOf("") }
+    var editedPinEnabled by remember { mutableStateOf(pinEnabled == SettingsRepository.VALUE_TRUE) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(Res.string.lan_settings_title),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.lan_back)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp)
+        ) {
+            // 设备名称
+            Text(
+                text = stringResource(Res.string.lan_settings_device_name),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = editedDeviceName,
+                onValueChange = { editedDeviceName = it },
+                placeholder = { Text(stringResource(Res.string.lan_settings_device_name_hint)) },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // PIN 保护开关
+            Text(
+                text = stringResource(Res.string.lan_settings_pin),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = stringResource(Res.string.lan_settings_pin_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Switch(
+                checked = editedPinEnabled,
+                onCheckedChange = { editedPinEnabled = it }
+            )
+
+            if (editedPinEnabled) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = stringResource(Res.string.lan_settings_pin_set),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = editedPin,
+                    onValueChange = { input ->
+                        if (input.length <= 6 && input.all { it.isDigit() }) {
+                            editedPin = input
+                        }
+                    },
+                    placeholder = { Text(stringResource(Res.string.lan_settings_pin_hint)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}

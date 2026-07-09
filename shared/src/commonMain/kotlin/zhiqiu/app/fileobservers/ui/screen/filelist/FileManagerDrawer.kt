@@ -26,6 +26,7 @@ fun FileManagerDrawer(
     onNavigateToSettings: () -> Unit,
     onNavigateToTranslate: () -> Unit,
     onNavigateToFtpServer: () -> Unit,
+    onNavigateToLan: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -55,6 +56,10 @@ fun FileManagerDrawer(
                     onFtpServerClick = {
                         scope.launch { drawerState.close() }
                         onNavigateToFtpServer()
+                    },
+                    onLanClick = {
+                        scope.launch { drawerState.close() }
+                        onNavigateToLan()
                     },
                     ftpMounts = ftpMounts,
                     onAddFtpClick = {

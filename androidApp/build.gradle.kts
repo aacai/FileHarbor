@@ -56,6 +56,8 @@ android {
             excludes += "/META-INF/LICENSE.txt"
             excludes += "/META-INF/NOTICE"
             excludes += "/META-INF/NOTICE.txt"
+            pickFirsts += "META-INF/io.netty.versions.properties"
+            pickFirsts += "META-INF/INDEX.LIST"
         }
     }
     buildTypes {

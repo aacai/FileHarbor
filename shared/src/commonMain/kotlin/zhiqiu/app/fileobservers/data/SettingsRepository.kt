@@ -44,6 +44,10 @@ class SettingsRepository {
         const val KEY_APK_SIGN_V2 = "apk_sign_v2"
         const val KEY_APK_SIGN_V3 = "apk_sign_v3"
         const val KEY_APK_EXTRACT_DIR = "apk_extract_dir"
+        // LAN Settings
+        const val KEY_LAN_DEVICE_NAME = "lan_device_name"
+        const val KEY_LAN_PIN_ENABLED = "lan_pin_enabled"
+        const val KEY_LAN_PIN = "lan_pin"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -109,6 +113,19 @@ class SettingsRepository {
     val apkExtractDir: Flow<String> = _apkExtractDir.asStateFlow()
     val apkExtractDirFirst: String get() = _apkExtractDir.value
 
+    // LAN Settings
+    private val _lanDeviceName = MutableStateFlow("")
+    val lanDeviceName: Flow<String> = _lanDeviceName.asStateFlow()
+    val lanDeviceNameFirst: String get() = _lanDeviceName.value
+
+    private val _lanPinEnabled = MutableStateFlow(VALUE_FALSE)
+    val lanPinEnabled: Flow<String> = _lanPinEnabled.asStateFlow()
+    val lanPinEnabledFirst: Boolean get() = _lanPinEnabled.value == VALUE_TRUE
+
+    private val _lanPin = MutableStateFlow("")
+    val lanPin: Flow<String> = _lanPin.asStateFlow()
+    val lanPinFirst: String get() = _lanPin.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -137,6 +154,12 @@ class SettingsRepository {
         _apkSignV2.value = store[KEY_APK_SIGN_V2] ?: VALUE_TRUE
         _apkSignV3.value = store[KEY_APK_SIGN_V3] ?: VALUE_TRUE
         _apkExtractDir.value = store[KEY_APK_EXTRACT_DIR] ?: getDefaultWorkDirPath()
+
+        // Load LAN settings
+        val lanStore = LanSettingsPersistence.load()
+        _lanDeviceName.value = lanStore[KEY_LAN_DEVICE_NAME] ?: ""
+        _lanPinEnabled.value = lanStore[KEY_LAN_PIN_ENABLED] ?: VALUE_FALSE
+        _lanPin.value = lanStore[KEY_LAN_PIN] ?: ""
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -227,5 +250,24 @@ class SettingsRepository {
     suspend fun setApkExtractDir(path: String) {
         _apkExtractDir.value = path
         SettingsPersistence.save(KEY_APK_EXTRACT_DIR, path)
+    }
+
+    // LAN Settings methods
+    suspend fun setLanDeviceName(name: String) {
+        _lanDeviceName.value = name
+        LanSettingsPersistence.save(KEY_LAN_DEVICE_NAME, name)
+    }
+
+    fun getLanDeviceName(): String = _lanDeviceName.value
+
+    suspend fun setLanPinEnabled(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _lanPinEnabled.value = value
+        LanSettingsPersistence.save(KEY_LAN_PIN_ENABLED, value)
+    }
+
+    suspend fun setLanPin(pin: String) {
+        _lanPin.value = pin
+        LanSettingsPersistence.save(KEY_LAN_PIN, pin)
     }
 }

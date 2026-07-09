@@ -51,6 +51,16 @@ kotlin {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.apksig)
+                implementation(libs.ktor.server.netty)
+                implementation(libs.ktor.server.cio)
+                implementation(libs.ktor.server.core)
+                implementation(libs.ktor.server.websockets)
+                implementation(libs.ktor.server.content.negotiation)
+                implementation(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.bouncycastle.prov)
+                implementation(libs.bouncycastle.pkix)
             }
         }
         androidMain.dependencies {
@@ -64,6 +74,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.jcodec)
             implementation("javazoom:jlayer:1.0.1")
+            implementation(libs.ktor.server.netty)
+            implementation(libs.bouncycastle.prov)
+            implementation(libs.bouncycastle.pkix)
         }
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {
@@ -104,9 +117,19 @@ kotlin {
             implementation(libs.sqlite.bundled)
             implementation(libs.multiplatformMarkdownRenderer)
             implementation(libs.multiplatformMarkdownRendererM3)
+            implementation(libs.ktor.server.core)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
+            implementation(libs.ktor.server.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.cio)
+            implementation(libs.ktor.client.content.negotiation)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.turbine)
         }
     }
 }

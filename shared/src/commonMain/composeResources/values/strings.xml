@@ -559,4 +559,66 @@
     <string name="quick_text_editor_save_failed">Save failed: %1$s</string>
     <string name="quick_text_editor_clear">Clear</string>
     <string name="quick_text_editor_clear_confirm">Clear all content?</string>
+
+    <!-- LAN -->
+    <string name="lan_screen_title">LAN</string>
+    <string name="lan_screen_discovering">Discovering devices...</string>
+    <string name="lan_screen_no_devices">No devices found</string>
+    <string name="lan_screen_select_file_hint">Select file</string>
+    <string name="lan_screen_transfer_complete">Transfer complete</string>
+    <string name="lan_screen_transfer_failed">Transfer failed</string>
+    <string name="lan_settings_title">LAN Settings</string>
+    <string name="lan_settings_device_name">Device Name</string>
+    <string name="lan_settings_device_name_hint">Enter device name</string>
+    <string name="lan_settings_pin">PIN Protection</string>
+    <string name="lan_settings_pin_summary">Require PIN for receiving files</string>
+    <string name="lan_settings_pin_set">Set PIN</string>
+    <string name="lan_settings_pin_hint">Enter 4-6 digit PIN</string>
+    
+    <!-- LAN Device -->
+    <string name="lan_device_discovered">Discovered devices (%1$d)</string>
+    <string name="lan_device_searching">Searching for devices...</string>
+    <string name="lan_device_none">No devices available</string>
+    <string name="lan_device_refresh_hint">Tap refresh button to search</string>
+    <string name="lan_device_connected">Connected</string>
+    <string name="lan_device_offline">Offline</string>
+    <string name="lan_device_selected">Selected</string>
+    
+    <!-- LAN Transfer -->
+    <string name="lan_transfer_send_files">Send files</string>
+    <string name="lan_transfer_select_file">Select file</string>
+    <string name="lan_transfer_selected_files">Selected files (%1$d)</string>
+    <string name="lan_transfer_target_device">Target device</string>
+    <string name="lan_transfer_no_devices">No devices available</string>
+    <string name="lan_transfer_send">Send</string>
+    <string name="lan_transfer_sending">Sending...</string>
+    <string name="lan_transfer_remove">Remove</string>
+    <string name="lan_transfer_cancel">Cancel</string>
+    <string name="lan_transfer_speed">Speed: %1$s/s</string>
+    <string name="lan_transfer_remaining">Remaining: %1$s</string>
+    <string name="lan_transfer_minutes_seconds">%1$d min %2$d sec</string>
+    <string name="lan_transfer_seconds">%1$d sec</string>
+    <string name="lan_transfer_file">File transfer</string>
+    
+    <!-- LAN Receive -->
+    <string name="lan_receive_title">Receive file</string>
+    <string name="lan_receive_source_device">Source device</string>
+    <string name="lan_receive_file_info">File info</string>
+    <string name="lan_receive_file_name">File name</string>
+    <string name="lan_receive_file_size">File size</string>
+    <string name="lan_receive_accept">Accept</string>
+    <string name="lan_receive_reject">Reject</string>
+    
+    <!-- LAN PIN -->
+    <string name="lan_pin_verify_title">PIN Verification</string>
+    <string name="lan_pin_verify_desc">Enter PIN to receive file</string>
+    <string name="lan_pin_code">PIN code</string>
+    <string name="lan_pin_placeholder">Enter 4-6 digits</string>
+    <string name="lan_pin_error_length">PIN must be 4-6 digits</string>
+    
+    <!-- LAN Common -->
+    <string name="lan_back">Back</string>
+    <string name="lan_settings">Settings</string>
+    <string name="lan_refresh">Refresh</string>
+    <string name="lan_file_picker_placeholder">File selection will be implemented soon.\nPlease configure file picker in settings later.</string>
 </resources>

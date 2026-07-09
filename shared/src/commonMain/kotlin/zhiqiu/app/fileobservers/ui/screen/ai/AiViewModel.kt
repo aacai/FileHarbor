@@ -34,9 +34,9 @@ import zhiqiu.app.fileobservers.ui.screen.ai.provider.AnthropicProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.OpenAiProvider
 import zhiqiu.app.fileobservers.ui.screen.ai.provider.parseAiErrorBody
 import zhiqiu.app.fileobservers.core.media.createAudioPlayer
+import zhiqiu.app.fileobservers.core.util.HttpException
+import zhiqiu.app.fileobservers.core.util.HttpUtils
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class AiChatState(
     val conversations: List<AiConversation> = emptyList(),
@@ -803,31 +803,20 @@ $trendingContext$existingHint
         fetchFromUrl("https://tenapi.cn/v2/baiduhot", "data", "name")
     }
 
-    private fun fetchFromUrl(urlStr: String, arrayKey: String, nameKey: String): List<String> {
+    private suspend fun fetchFromUrl(urlStr: String, arrayKey: String, nameKey: String): List<String> {
         return try {
-            val url = URL(urlStr)
-            val connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.setRequestProperty("Accept", "application/json")
-
-            if (connection.responseCode == 200) {
-                val response = connection.inputStream.bufferedReader().readText()
-                val jsonResponse = Json.parseToJsonElement(response).jsonObject
-                val data = jsonResponse[arrayKey]?.jsonArray
-                val topics = mutableListOf<String>()
-                data?.forEach { element ->
-                    val obj = element.jsonObject
-                    val name = obj[nameKey]?.jsonPrimitive?.content
-                    if (name != null) {
-                        topics.add(name)
-                    }
+            val response = HttpUtils.get(urlStr, timeoutMs = 5000).getOrElse { return emptyList() }
+            val jsonResponse = Json.parseToJsonElement(response).jsonObject
+            val data = jsonResponse[arrayKey]?.jsonArray
+            val topics = mutableListOf<String>()
+            data?.forEach { element ->
+                val obj = element.jsonObject
+                val name = obj[nameKey]?.jsonPrimitive?.content
+                if (name != null) {
+                    topics.add(name)
                 }
-                topics
-            } else {
-                emptyList()
             }
+            topics
         } catch (_: Exception) {
             emptyList()
         }
@@ -1512,30 +1501,23 @@ $trendingContext$existingHint
         viewModelScope.launch {
             _state.update { it.copy(isLoadingRemoteModels = true, remoteModelsError = null) }
             try {
-                val url = URL("$baseUrl/models")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 300000
-                connection.readTimeout = 300000
-                connection.setRequestProperty("Accept", "application/json")
-
-                val responseCode = connection.responseCode
-                if (responseCode == 200) {
-                    val response = connection.inputStream.bufferedReader().readText()
-                    val jsonResponse = Json.parseToJsonElement(response).jsonObject
-                    val data = jsonResponse["data"]?.jsonArray
-                    val models = mutableListOf<String>()
-                    data?.forEach { element ->
-                        val modelObj = element.jsonObject
-                        val id = modelObj["id"]?.jsonPrimitive?.content
-                        if (id != null) {
-                            models.add(id)
-                        }
+                val response = HttpUtils.get("$baseUrl/models", timeoutMs = 300000)
+                    .getOrElse { e ->
+                        val msg = if (e is Exception) e.message ?: "获取模型列表失败" else "获取模型列表失败"
+                        _state.update { it.copy(remoteModelsError = msg, isLoadingRemoteModels = false) }
+                        return@launch
                     }
-                    _state.update { it.copy(remoteModels = models, isLoadingRemoteModels = false) }
-                } else {
-                    _state.update { it.copy(remoteModelsError = "HTTP $responseCode", isLoadingRemoteModels = false) }
+                val jsonResponse = Json.parseToJsonElement(response).jsonObject
+                val data = jsonResponse["data"]?.jsonArray
+                val models = mutableListOf<String>()
+                data?.forEach { element ->
+                    val modelObj = element.jsonObject
+                    val id = modelObj["id"]?.jsonPrimitive?.content
+                    if (id != null) {
+                        models.add(id)
+                    }
                 }
+                _state.update { it.copy(remoteModels = models, isLoadingRemoteModels = false) }
             } catch (e: Exception) {
                 _state.update { it.copy(remoteModelsError = e.message ?: "获取模型列表失败", isLoadingRemoteModels = false) }
             }
@@ -1578,41 +1560,33 @@ $trendingContext$existingHint
                     append("}")
                 }
 
-                val url = URL("${ttsModel.baseUrl}/run/${ttsModel.modelName}")
-                val connection = url.openConnection() as java.net.HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("Authorization", "Bearer ${ttsModel.apiKey}")
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.doOutput = true
-                connection.connectTimeout = 30_000
-                connection.readTimeout = 60_000
-
-                connection.outputStream.use { os ->
-                    os.write(body.toByteArray(Charsets.UTF_8))
+                val audioBytes = HttpUtils.postBytes(
+                    "${ttsModel.baseUrl}/run/${ttsModel.modelName}",
+                    body,
+                    headers = mapOf(
+                        "Authorization" to "Bearer ${ttsModel.apiKey}",
+                        "Content-Type" to "application/json"
+                    ),
+                    timeoutMs = 60_000
+                ).getOrElse { e ->
+                    val msg = if (e is HttpException) parseAiErrorBody(e.code, e.body) else (e.message ?: "语音合成失败")
+                    AppLogger.logger.w(tag = "AiVM") { "readAloud failed: ${e.message}" }
+                    _state.update { it.copy(error = "语音合成失败: $msg") }
+                    return@launch
                 }
+                AppLogger.logger.d(tag = "AiVM") { "readAloud: got ${audioBytes.size} bytes audio" }
 
-                val responseCode = connection.responseCode
-                if (responseCode == 200) {
-                    val audioBytes = connection.inputStream.readBytes()
-                    AppLogger.logger.d(tag = "AiVM") { "readAloud: got ${audioBytes.size} bytes audio" }
+                val tempFile = File.createTempFile("tts_", ".wav")
+                tempFile.deleteOnExit()
+                tempFile.writeBytes(audioBytes)
 
-                    val tempFile = File.createTempFile("tts_", ".wav")
-                    tempFile.deleteOnExit()
-                    tempFile.writeBytes(audioBytes)
-
-                    withContext(Dispatchers.Main) {
-                        val player = createAudioPlayer()
-                        player.setOnCompletionListener {
-                            AppLogger.logger.d(tag = "AiVM") { "readAloud: playback completed" }
-                            tempFile.delete()
-                        }
-                        player.play(tempFile.absolutePath)
+                withContext(Dispatchers.Main) {
+                    val player = createAudioPlayer()
+                    player.setOnCompletionListener {
+                        AppLogger.logger.d(tag = "AiVM") { "readAloud: playback completed" }
+                        tempFile.delete()
                     }
-                } else {
-                    val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
-                    AppLogger.logger.w(tag = "AiVM") { "readAloud failed: HTTP $responseCode, $errorBody" }
-                    val errorMsg = parseAiErrorBody(responseCode, errorBody)
-                    _state.update { it.copy(error = "语音合成失败: $errorMsg") }
+                    player.play(tempFile.absolutePath)
                 }
             } catch (e: Exception) {
                 AppLogger.logger.w(tag = "AiVM") { "readAloud error: ${e.message}" }
@@ -1670,22 +1644,17 @@ $trendingContext$existingHint
                     append("}")
                 }
 
-                val url = URL("${modelConfig.baseUrl}/run/${modelConfig.modelName}")
-                val connection = url.openConnection() as java.net.HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("Authorization", "Bearer ${modelConfig.apiKey}")
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.doOutput = true
-                connection.connectTimeout = 60_000
-                connection.readTimeout = 120_000
-
-                connection.outputStream.use { os ->
-                    os.write(body.toByteArray(Charsets.UTF_8))
-                }
-
-                val responseCode = connection.responseCode
-                if (responseCode == 200) {
-                    val imageBytes = connection.inputStream.readBytes()
+                val imageResult = HttpUtils.postBytes(
+                    "${modelConfig.baseUrl}/run/${modelConfig.modelName}",
+                    body,
+                    headers = mapOf(
+                        "Authorization" to "Bearer ${modelConfig.apiKey}",
+                        "Content-Type" to "application/json"
+                    ),
+                    timeoutMs = 120_000
+                )
+                val imageBytes = imageResult.getOrNull()
+                if (imageBytes != null) {
                     AppLogger.logger.d(tag = "AiVM") { "generateImage: got ${imageBytes.size} bytes" }
 
                     // 将图片保存为临时文件并获取 URI
@@ -1717,9 +1686,10 @@ $trendingContext$existingHint
                     }
                     saveConversations()
                 } else {
-                    val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: ""
-                    AppLogger.logger.w(tag = "AiVM") { "generateImage failed: HTTP $responseCode, $errorBody" }
-                    val errorMsg = parseAiErrorBody(responseCode, errorBody)
+                    val errorMsg = imageResult.exceptionOrNull()?.let { e ->
+                        if (e is HttpException) parseAiErrorBody(e.code, e.body) else (e.message ?: "图片生成失败")
+                    } ?: "图片生成失败"
+                    AppLogger.logger.w(tag = "AiVM") { "generateImage failed: $errorMsg" }
                     _state.update {
                         val conversations = it.conversations.map { conv ->
                             if (conv.id == conversationId) {

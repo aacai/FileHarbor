@@ -5,8 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.ui.screen.ai.model.WebSearchResultItem
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 object NewsUtil {
@@ -146,26 +144,18 @@ object NewsUtil {
         source = source
     )
 
-    private fun httpGet(urlStr: String, timeout: Int = TIMEOUT): String? {
-        return try {
-            val url = URL(urlStr)
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            conn.connectTimeout = timeout
-            conn.readTimeout = timeout
-            conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", USER_AGENT)
-            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9")
-            val code = conn.responseCode
-            AppLogger.logger.d(tag = "NewsUtil") { "httpGet $urlStr -> code=$code" }
-            if (code == 200) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
-            } else null
-        } catch (e: Exception) {
+    private suspend fun httpGet(urlStr: String, timeout: Int = TIMEOUT): String? {
+        return HttpUtils.get(
+            url = urlStr,
+            timeoutMs = timeout,
+            headers = mapOf(
+                "User-Agent" to USER_AGENT,
+                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language" to "zh-CN,zh;q=0.9"
+            )
+        ).onFailure { e ->
             AppLogger.logger.w(tag = "NewsUtil") { "httpGet error: ${e.message}" }
-            null
-        }
+        }.getOrNull()
     }
 
     private fun cleanText(s: String): String {

@@ -1,21 +1,16 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.provider
 
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.HttpException
+import zhiqiu.app.fileobservers.core.util.HttpUtils
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 data class AiConfig(
     val temperature: Float = 0.7f,
@@ -101,22 +96,15 @@ interface AiChatProvider {
                 "${v.take(8)}..." else v
         }
         AppLogger.logger.d(tag = "AiProvider") { "sendRequest >> url=$url, headers=$maskedHeaders, body=$body" }
-        val connection = URL(url).openConnection() as HttpsURLConnection
-        connection.requestMethod = "POST"
-        connection.doOutput = true
-        connection.connectTimeout = timeoutSeconds * 1000
-        connection.readTimeout = timeoutSeconds * 1000
-        connection.setRequestProperty("Content-Type", "application/json")
-        headers.forEach { (key, value) ->
-            connection.setRequestProperty(key, value)
-        }
-        OutputStreamWriter(connection.outputStream).use { it.write(body) }
-        val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val response = stream.bufferedReader().use { it.readText() }
-        connection.disconnect()
-        AppLogger.logger.d(tag = "AiProvider") { "sendRequest << code=$code, response=${response.take(500)}" }
-        if (code in 200..299) response else throw Exception(parseAiErrorBody(code, response))
+        val response = HttpUtils.post(url, body, headers, timeoutSeconds * 1000)
+            .getOrElse { e ->
+                if (e is HttpException) {
+                    AppLogger.logger.d(tag = "AiProvider") { "sendRequest << error: HTTP ${e.code}" }
+                    throw Exception(parseAiErrorBody(e.code, e.body))
+                } else throw e
+            }
+        AppLogger.logger.d(tag = "AiProvider") { "sendRequest << code=success, response=${response.take(500)}" }
+        response
     }
 
     fun sendStreamRequest(
@@ -124,51 +112,18 @@ interface AiChatProvider {
         body: String,
         headers: Map<String, String>,
         timeoutSeconds: Int = 300
-    ): Flow<String> = flow {
+    ): Flow<String> {
         val maskedHeaders = headers.mapValues { (k, v) ->
             if (k.equals("Authorization", ignoreCase = true) || k.equals("x-api-key", ignoreCase = true))
                 "${v.take(8)}..." else v
         }
         AppLogger.logger.d(tag = "AiProvider") { "sendStreamRequest >> url=$url, headers=$maskedHeaders, body=$body" }
-        val connection = URL(url).openConnection() as HttpsURLConnection
-        connection.requestMethod = "POST"
-        connection.doOutput = true
-        connection.connectTimeout = timeoutSeconds * 1000
-        connection.readTimeout = timeoutSeconds * 1000
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.setRequestProperty("Cache-Control", "no-cache")
-        headers.forEach { (key, value) ->
-            connection.setRequestProperty(key, value)
-        }
-        OutputStreamWriter(connection.outputStream).use { it.write(body) }
-        val code = connection.responseCode
-        AppLogger.logger.d(tag = "AiProvider") { "sendStreamRequest responseCode=$code" }
-        if (code !in 200..299) {
-            val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: "no error body"
-            AppLogger.logger.e(tag = "AiProvider") { "sendStreamRequest error: HTTP $code, body=$errorBody" }
-            connection.disconnect()
-            throw Exception(parseAiErrorBody(code, errorBody))
-        }
-        try {
-            val reader = BufferedReader(InputStreamReader(connection.inputStream))
-            var line: String?
-            var lineCount = 0
-            while (reader.readLine().also { line = it } != null) {
-                val currentLine = line ?: continue
-                if (currentLine.startsWith("data: ")) {
-                    val data = currentLine.removePrefix("data: ").trim()
-                    if (data == "[DONE]") break
-                    lineCount++
-                    if (lineCount <= 50) {
-                        AppLogger.logger.v(tag = "AiProvider") { "sendStreamRequest chunk #$lineCount: $data" }
-                    }
-                    emit(data)
-                }
-            }
-            AppLogger.logger.d(tag = "AiProvider") { "sendStreamRequest completed: $lineCount chunks received" }
-            reader.close()
-        } finally {
-            connection.disconnect()
-        }
-    }.flowOn(Dispatchers.IO)
+        return HttpUtils.postStream(
+            url = url,
+            body = body,
+            headers = headers,
+            timeoutMs = timeoutSeconds * 1000,
+            errorFormatter = { code, err -> parseAiErrorBody(code, err) }
+        )
+    }
 }
