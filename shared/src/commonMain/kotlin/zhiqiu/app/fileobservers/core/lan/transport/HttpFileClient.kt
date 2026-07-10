@@ -75,9 +75,6 @@ class HttpFileClient {
      * socket 空闲超时以侦测断连。避免大文件因 30s 总超时被中断。
      */
     private val fileClient = HttpClient(CIO) {
-        install(ContentNegotiation) {
-            json(jsonConfig)
-        }
         install(HttpTimeout) {
             requestTimeoutMillis = Long.MAX_VALUE // 不设总超时：大文件耗时不可预估
             connectTimeoutMillis = 10000
@@ -175,19 +172,30 @@ class HttpFileClient {
     }
 
     /**
-     * 发送文件传输请求（元数据）
-     * @param targetAddress 目标设备地址（格式：https://ip:port）
-     * @param request 传输请求
-     * @return 传输状态（ACCEPTED 或 REJECTED）
+     * 发送文件传输请求（元数据）。
+     * 关键：必须发送服务端期望的 [FileTransferRequest] 结构，且携带客户端生成的
+     * sessionId，使收发双方使用同一 sessionId（否则接收端授权/写盘 sessionId 不匹配）。
+     * @param targetAddress 目标设备地址（格式：http(s)://ip:port）
+     * @return 传输状态（ACCEPTED / REJECTED / FAILED）
      */
     suspend fun sendTransferRequest(
         targetAddress: String,
-        request: TransferRequest
+        sessionId: String,
+        fileName: String,
+        fileSize: Long,
+        sourceDevice: DeviceInfo
     ): TransferStatus = withContext(Dispatchers.IO) {
         try {
             val response = client.post("$targetAddress/api/transfer/request") {
                 contentType(ContentType.Application.Json)
-                setBody(request)
+                setBody(
+                    FileTransferRequest(
+                        sessionId = sessionId,
+                        fileName = fileName,
+                        fileSize = fileSize,
+                        sourceDevice = sourceDevice
+                    )
+                )
             }
 
             when (response.status) {
@@ -203,6 +211,9 @@ class HttpFileClient {
                 else -> TransferStatus.FAILED
             }
         } catch (e: Exception) {
+            AppLogger.logger.w(tag = "LanDiscovery") {
+                "sendTransferRequest: 异常 ${e::class.java.simpleName}: ${e.message}"
+            }
             TransferStatus.FAILED
         }
     }
@@ -236,16 +247,18 @@ class HttpFileClient {
 
                     override suspend fun writeTo(channel: ByteWriteChannel) {
                         FileInputStream(file).use { input ->
-                            val buffer = ByteArray(64 * 1024) // 64KB
+                            val buffer = ByteArray(256 * 1024) // 256KB
                             var read: Int
                             var lastEmit = 0L
+                            var chunkCount = 0
                             while (input.read(buffer).also { read = it } != -1) {
                                 channel.writeFully(buffer, 0, read)
                                 bytesTransferred += read
 
-                                // 节流：至多每 100ms 上报一次进度，避免刷屏与回压
+                                // 节流：至多每100ms或每4个chunk上报一次进度
+                                chunkCount++
                                 val now = System.currentTimeMillis()
-                                if (now - lastEmit >= 100L) {
+                                if (chunkCount % 4 == 0 || now - lastEmit >= 100L) {
                                     emitProgress(sessionId, bytesTransferred, fileSize, startTime)
                                     lastEmit = now
                                 }

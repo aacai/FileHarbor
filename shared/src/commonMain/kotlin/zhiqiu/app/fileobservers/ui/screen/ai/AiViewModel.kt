@@ -7,22 +7,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.decodeFromString
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.NewsUtil
 import zhiqiu.app.fileobservers.core.util.SearchQueryBuilder
+import zhiqiu.app.fileobservers.core.util.formatDate
 import zhiqiu.app.fileobservers.data.SettingsPersistence
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiConversation
 import zhiqiu.app.fileobservers.ui.screen.ai.model.AiMessage
@@ -37,6 +36,25 @@ import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import zhiqiu.app.fileobservers.core.util.HttpException
 import zhiqiu.app.fileobservers.core.util.HttpUtils
 import java.io.File
+
+private const val CLOUDFLARE_BASE_URL =
+    "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1"
+private const val CLOUDFLARE_API_KEY = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5"
+
+private fun cf(modelName: String, category: String, vision: Boolean = false): AiModelConfig =
+    AiModelConfig(
+        providerId = "cloudflare",
+        providerName = "Cloudflare",
+        baseUrl = CLOUDFLARE_BASE_URL,
+        apiKey = CLOUDFLARE_API_KEY,
+        modelName = modelName,
+        apiFormat = "OpenAI",
+        supportsVision = vision,
+        category = category
+    )
+
+private fun providerFor(apiFormat: String): AiChatProvider =
+    if (apiFormat == "Anthropic") AnthropicProvider() else OpenAiProvider()
 
 data class AiChatState(
     val conversations: List<AiConversation> = emptyList(),
@@ -53,231 +71,75 @@ data class AiChatState(
     val providerConfigs: MutableMap<String, ProviderConfig> = mutableMapOf(),
     val isTestingConnection: Boolean = false,
     val testResult: String? = null,
-    val existingModelConfigs: List<AiModelConfig> = listOf(
+    val existingModelConfigs: List<AiModelConfig> = buildList {
         // ══════════════════════════════════════════
         // 💬 对话模型 (Chat)
         // ══════════════════════════════════════════
-        AiModelConfig(
-            providerId = "zhipu", providerName = "智谱 AI",
-            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
-            apiKey = "ae9ee004546d4285a90e968a74dc12d4.oMbzXUEnjB8RHIUd",
-            modelName = "glm-4.7-flash", apiFormat = "OpenAI",
-            supportsVision = true, category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/openai/gpt-oss-120b", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/openai/gpt-oss-20b", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/moonshotai/kimi-k2.6", apiFormat = "OpenAI",
-            supportsVision = true, category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/moonshotai/kimi-k2.7-code", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/qwen/qwen2.5-coder-32b-instruct", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/qwen/qwen3-30b-a3b-fp8", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/qwen/qwq-32b", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/mistralai/mistral-small-3.1-24b-instruct", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/google/gemma-4-26b-a4b-it", apiFormat = "OpenAI",
-            supportsVision = true, category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/google/gemma-2b-it-lora", apiFormat = "OpenAI", category = "chat"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/z-ai/glm-5.2", apiFormat = "OpenAI",
-            supportsVision = true, category = "chat"
-        ),
+        add(
+            AiModelConfig(
+                providerId = "zhipu", providerName = "智谱 AI",
+                baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+                apiKey = "ae9ee004546d4285a90e968a74dc12d4.oMbzXUEnjB8RHIUd",
+                modelName = "glm-4.7-flash", apiFormat = "OpenAI",
+                supportsVision = true, category = "chat"
+            )
+        )
+        addAll(listOf(
+            cf("@cf/openai/gpt-oss-120b", "chat"),
+            cf("@cf/openai/gpt-oss-20b", "chat"),
+            cf("@cf/moonshotai/kimi-k2.6", "chat", vision = true),
+            cf("@cf/moonshotai/kimi-k2.7-code", "chat"),
+            cf("@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", "chat"),
+            cf("@cf/qwen/qwen2.5-coder-32b-instruct", "chat"),
+            cf("@cf/qwen/qwen3-30b-a3b-fp8", "chat"),
+            cf("@cf/qwen/qwq-32b", "chat"),
+            cf("@cf/mistralai/mistral-small-3.1-24b-instruct", "chat"),
+            cf("@cf/google/gemma-4-26b-a4b-it", "chat", vision = true),
+            cf("@cf/google/gemma-2b-it-lora", "chat"),
+            cf("@cf/z-ai/glm-5.2", "chat", vision = true)
+        ))
         // ══════════════════════════════════════════
         // 🖼️ 文生图 (Image Generation)
         // ══════════════════════════════════════════
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/black-forest-labs/flux-2-klein-9b", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/black-forest-labs/flux-2-klein-4b", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/black-forest-labs/flux-2-dev", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/black-forest-labs/flux-1-schnell", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/stabilityai/stable-diffusion-xl-base-1.0", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/bytedance/stable-diffusion-xl-lightning", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/leonardo/phoenix-1.0", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/leonardo/lucid-origin", apiFormat = "OpenAI", category = "image"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/lykon/dreamshaper-8-lcm", apiFormat = "OpenAI", category = "image"
-        ),
+        addAll(listOf(
+            cf("@cf/black-forest-labs/flux-2-klein-9b", "image"),
+            cf("@cf/black-forest-labs/flux-2-klein-4b", "image"),
+            cf("@cf/black-forest-labs/flux-2-dev", "image"),
+            cf("@cf/black-forest-labs/flux-1-schnell", "image"),
+            cf("@cf/stabilityai/stable-diffusion-xl-base-1.0", "image"),
+            cf("@cf/bytedance/stable-diffusion-xl-lightning", "image"),
+            cf("@cf/leonardo/phoenix-1.0", "image"),
+            cf("@cf/leonardo/lucid-origin", "image"),
+            cf("@cf/lykon/dreamshaper-8-lcm", "image")
+        ))
         // ══════════════════════════════════════════
         // 🎤 语音识别 (ASR)
         // ══════════════════════════════════════════
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/openai/whisper", apiFormat = "OpenAI", category = "asr"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/openai/whisper-large-v3-turbo", apiFormat = "OpenAI", category = "asr"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/openai/whisper-tiny-en", apiFormat = "OpenAI", category = "asr"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepgram/nova-3", apiFormat = "OpenAI", category = "asr"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepgram/flux", apiFormat = "OpenAI", category = "asr"
-        ),
+        addAll(listOf(
+            cf("@cf/openai/whisper", "asr"),
+            cf("@cf/openai/whisper-large-v3-turbo", "asr"),
+            cf("@cf/openai/whisper-tiny-en", "asr"),
+            cf("@cf/deepgram/nova-3", "asr"),
+            cf("@cf/deepgram/flux", "asr")
+        ))
         // ══════════════════════════════════════════
         // 🔊 文本转语音 (TTS)
         // ══════════════════════════════════════════
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/myshell-ai/melotts", apiFormat = "OpenAI", category = "tts"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepgram/aura-2-en", apiFormat = "OpenAI", category = "tts"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepgram/aura-2-es", apiFormat = "OpenAI", category = "tts"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/deepgram/aura-1", apiFormat = "OpenAI", category = "tts"
-        ),
+        addAll(listOf(
+            cf("@cf/myshell-ai/melotts", "tts"),
+            cf("@cf/deepgram/aura-2-en", "tts"),
+            cf("@cf/deepgram/aura-2-es", "tts"),
+            cf("@cf/deepgram/aura-1", "tts")
+        ))
         // ══════════════════════════════════════════
         // 🔢 文本嵌入 (Embeddings)
         // ══════════════════════════════════════════
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/baai/bge-m3", apiFormat = "OpenAI", category = "embedding"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/baai/bge-small-en-v1.5", apiFormat = "OpenAI", category = "embedding"
-        ),
-        AiModelConfig(
-            providerId = "cloudflare", providerName = "Cloudflare",
-            baseUrl = "https://api.cloudflare.com/client/v4/accounts/a4f028827fef5bb3bc90fe7d22893299/ai/v1",
-            apiKey = "cfut_ICmJp4U4MTAGWAxmYkbsp4uBLw12Z4U8QYh0YhQB0b7e00b5",
-            modelName = "@cf/baai/bge-base-en-v1.5", apiFormat = "OpenAI", category = "embedding"
-        )
-    ),
+        addAll(listOf(
+            cf("@cf/baai/bge-m3", "embedding"),
+            cf("@cf/baai/bge-small-en-v1.5", "embedding"),
+            cf("@cf/baai/bge-base-en-v1.5", "embedding")
+        ))
+    },
     val selectedModelIndex: Int = 0,
     val remoteModels: List<String> = emptyList(),
     val isLoadingRemoteModels: Boolean = false,
@@ -541,13 +403,7 @@ class AiViewModel : ViewModel() {
         } catch (_: Exception) { }
     }
 
-    private fun todayDateString(): String {
-        val cal = java.util.Calendar.getInstance()
-        val year = cal.get(java.util.Calendar.YEAR)
-        val month = cal.get(java.util.Calendar.MONTH) + 1
-        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-        return "$year-$month-$day"
-    }
+    private fun todayDateString(): String = System.currentTimeMillis().formatDate()
 
     private fun pickDisplaySuggestions(pool: List<String>): List<String> =
         pool.shuffled().take(DISPLAY_SUGGESTIONS_COUNT)
@@ -648,10 +504,7 @@ $trendingContext$existingHint
                     timeoutSeconds = 45
                 )
 
-                val provider = when (model.apiFormat) {
-                    "Anthropic" -> AnthropicProvider()
-                    else -> OpenAiProvider()
-                }
+                val provider = providerFor(model.apiFormat)
 
                 val result = provider.chat(
                     messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
@@ -729,10 +582,7 @@ $trendingContext$existingHint
                     timeoutSeconds = 30
                 )
 
-                val provider = when (model.apiFormat) {
-                    "Anthropic" -> AnthropicProvider()
-                    else -> OpenAiProvider()
-                }
+                val provider = providerFor(model.apiFormat)
 
                 val result = provider.chat(
                     messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
@@ -769,38 +619,19 @@ $trendingContext$existingHint
         generateFollowUpSuggestions(conversationId)
     }
 
-    private suspend fun fetchTrendingTopics(): List<String> {
-        val allTopics = mutableListOf<String>()
-        coroutineScope {
-            val deferreds = listOf(
-                async { fetchToutiaoHot() },
-                async { fetchWeiboHot() },
-                async { fetchZhihuHot() },
-                async { fetchBaiduHot() }
-            )
-            deferreds.forEach { deferred ->
-                try {
-                    allTopics.addAll(deferred.await())
-                } catch (_: Exception) { }
-            }
-        }
-        return allTopics.distinct().shuffled()
-    }
+    private val HOT_TOPIC_URLS = listOf(
+        "https://tenapi.cn/v2/toutiaohot",
+        "https://tenapi.cn/v2/weibohot",
+        "https://tenapi.cn/v2/zhihuhot",
+        "https://tenapi.cn/v2/baiduhot"
+    )
 
-    private suspend fun fetchToutiaoHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
-        fetchFromUrl("https://tenapi.cn/v2/toutiaohot", "data", "name")
-    }
-
-    private suspend fun fetchWeiboHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
-        fetchFromUrl("https://tenapi.cn/v2/weibohot", "data", "name")
-    }
-
-    private suspend fun fetchZhihuHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
-        fetchFromUrl("https://tenapi.cn/v2/zhihuhot", "data", "name")
-    }
-
-    private suspend fun fetchBaiduHot(): List<String> = withContext(kotlinx.coroutines.Dispatchers.IO) {
-        fetchFromUrl("https://tenapi.cn/v2/baiduhot", "data", "name")
+    private suspend fun fetchTrendingTopics(): List<String> = coroutineScope {
+        HOT_TOPIC_URLS.map { url -> async { fetchFromUrl(url, "data", "name") } }
+            .awaitAll()
+            .flatten()
+            .distinct()
+            .shuffled()
     }
 
     private suspend fun fetchFromUrl(urlStr: String, arrayKey: String, nameKey: String): List<String> {
@@ -1004,10 +835,7 @@ $trendingContext$existingHint
                     timeoutSeconds = 30
                 )
 
-                val provider = when (config.apiFormat) {
-                    "Anthropic" -> AnthropicProvider()
-                    else -> OpenAiProvider()
-                }
+                val provider = providerFor(config.apiFormat)
 
                 val result = provider.chat(
                     messages = testMessage,
@@ -1230,10 +1058,7 @@ $trendingContext$existingHint
                     timeoutSeconds = 300
                 )
 
-                val provider = when (modelConfig.apiFormat) {
-                    "Anthropic" -> AnthropicProvider()
-                    else -> OpenAiProvider()
-                }
+                val provider = providerFor(modelConfig.apiFormat)
 
                 AppLogger.logger.d(tag = "AiVM") { "streamResponse: starting chatStream, messageCount=${allMessages.size}" }
 
@@ -1392,10 +1217,7 @@ $trendingContext$existingHint
                     stream = false,
                     timeoutSeconds = 30
                 )
-                val provider = when (modelConfig.apiFormat) {
-                    "Anthropic" -> AnthropicProvider()
-                    else -> OpenAiProvider()
-                }
+                val provider = providerFor(modelConfig.apiFormat)
                 val result = provider.chat(
                     messages = listOf(AiMessage(role = AiRole.USER, content = prompt)),
                     model = modelConfig.modelName,
@@ -1444,10 +1266,7 @@ $trendingContext$existingHint
                 val winnerLocalIdx = coroutineScope {
                     val deferreds = configs.map { config ->
                         async {
-                            val provider = when (config.apiFormat) {
-                                "Anthropic" -> AnthropicProvider()
-                                else -> OpenAiProvider()
-                            }
+                            val provider = providerFor(config.apiFormat)
                             val start = System.currentTimeMillis()
                             val res = provider.chat(
                                 messages = testMsg,
@@ -1526,10 +1345,6 @@ $trendingContext$existingHint
 
     fun clearRemoteModels() {
         _state.update { it.copy(remoteModels = emptyList(), remoteModelsError = null) }
-    }
-
-    fun getCurrentConversation(): AiConversation? {
-        return _state.value.conversations.find { it.id == _state.value.currentConversationId }
     }
 
     fun readAloud(text: String) {

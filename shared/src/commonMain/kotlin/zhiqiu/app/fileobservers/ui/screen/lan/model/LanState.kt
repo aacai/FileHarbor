@@ -37,6 +37,8 @@ data class LanState(
     val manualIpInput: String = "192.168.",
     /** 当前扫描轮次 */
     val scanRound: Int = 0,
+    /** 各对端在线状态（deviceId -> 是否在线），由 WS 连接态与心跳共同维护 */
+    val peerOnlineStatus: Map<String, Boolean> = emptyMap(),
 ) {
     /** 仅当子网扫描协程在跑时为 true（与日志 activeScan 一致） */
     val isDiscovering: Boolean get() = discoveryPhase == LanDiscoveryPhase.Scanning || discoveryPhase == LanDiscoveryPhase.Preparing

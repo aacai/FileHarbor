@@ -58,7 +58,8 @@ data class LocalSendAnnouncement(
             port = if (httpPort > 0) httpPort else DiscoveryConfig.HTTP_PORT,
             protocolVersion = appProtocol,
             protocol = if (protocol.isBlank()) "http" else protocol,
-            lastSeenTime = System.currentTimeMillis()
+            lastSeenTime = System.currentTimeMillis(),
+            wsPort = if (wsPort > 0) wsPort else DiscoveryConfig.WS_PORT
         )
     }
 }

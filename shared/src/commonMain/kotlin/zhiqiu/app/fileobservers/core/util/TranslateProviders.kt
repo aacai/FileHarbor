@@ -10,52 +10,83 @@ interface TranslateProvider {
     suspend fun translate(text: String, from: String, to: String): Result<String>
 }
 
+/**
+ * 基于 HTTP 的翻译供应商基类。
+ * - 持有多个端点，按顺序回退（前一个失败自动尝试下一个）。
+ * - 每个端点带超时，避免无限挂起。
+ * 子类只需实现请求构造 (performRequest) 与响应解析 (parse)。
+ */
+abstract class HttpTranslateProvider(
+    override val id: String,
+    override val displayName: String,
+    protected val endpoints: List<String>,
+    protected val timeoutMs: Int = 8000
+) : TranslateProvider {
+
+    final override suspend fun translate(text: String, from: String, to: String): Result<String> {
+        if (text.isBlank()) return Result.success("")
+        var lastError: Throwable? = null
+        for (endpoint in endpoints) {
+            performRequest(endpoint, text, from, to)
+                .onSuccess { return Result.success(parse(it)) }
+                .onFailure { lastError = it }
+        }
+        return Result.failure(lastError ?: IllegalStateException("No endpoints configured"))
+    }
+
+    protected abstract suspend fun performRequest(
+        endpoint: String,
+        text: String,
+        from: String,
+        to: String
+    ): Result<String>
+
+    internal abstract fun parse(json: String): String
+}
+
 object TranslateProviders {
     const val DEFAULT_ID = "mymemory"
 
     val all: List<TranslateProvider> = listOf(
         MyMemoryTranslateProvider,
         GoogleTranslateProvider,
-        LibreTranslateProvider
+        AutoTranslateProvider
     )
 
     fun byId(id: String): TranslateProvider =
         all.firstOrNull { it.id == id } ?: all.first()
 }
 
-object MyMemoryTranslateProvider : TranslateProvider {
-    override val id = "mymemory"
-    override val displayName = "MyMemory"
-
-    override suspend fun translate(text: String, from: String, to: String): Result<String> {
-        if (text.isBlank()) return Result.success("")
+object MyMemoryTranslateProvider : HttpTranslateProvider(
+    id = "mymemory",
+    displayName = "MyMemory",
+    endpoints = listOf("https://api.mymemory.translated.net")
+) {
+    override suspend fun performRequest(endpoint: String, text: String, from: String, to: String): Result<String> {
         val encoded = withContext(Dispatchers.IO) { URLEncoder.encode(text, "UTF-8") }
-        val url = "https://api.mymemory.translated.net/get?q=$encoded&langpair=$from|$to"
-        return HttpUtils.get(url).mapCatching { parseResponse(it) }
+        val url = "$endpoint/get?q=$encoded&langpair=$from|$to"
+        return HttpUtils.get(url, timeoutMs = timeoutMs)
     }
 
-    private fun parseResponse(json: String): String {
+    override fun parse(json: String): String {
         val match = """"translatedText"\s*:\s*"((?:[^"\\]|\\.)*)"""".toRegex().find(json)
             ?: throw IllegalStateException("Failed to parse MyMemory response")
         return unescapeJsonString(match.groupValues[1])
     }
 }
 
-object GoogleTranslateProvider : TranslateProvider {
-    override val id = "google"
-    override val displayName = "Google"
-
-    override suspend fun translate(text: String, from: String, to: String): Result<String> {
-        if (text.isBlank()) return Result.success("")
+object GoogleTranslateProvider : HttpTranslateProvider(
+    id = "google",
+    displayName = "Google",
+    endpoints = listOf("https://translate.googleapis.com")
+) {
+    override suspend fun performRequest(endpoint: String, text: String, from: String, to: String): Result<String> {
         val encoded = withContext(Dispatchers.IO) { URLEncoder.encode(text, "UTF-8") }
-        val url = "https://translate.googleapis.com/translate_a/single?client=gtx" +
-            "&sl=$from&tl=$to&dt=t&q=$encoded"
-        return HttpUtils.get(url).mapCatching { parseResponse(it) }
+        val url = "$endpoint/translate_a/single?client=gtx&sl=$from&tl=$to&dt=t&q=$encoded"
+        return HttpUtils.get(url, timeoutMs = timeoutMs)
     }
 
-    private fun parseResponse(json: String): String {
-        // 响应形如 [[["translated","original",null,null,1],...],...]
-        // 提取每个内层数组的第一个字符串拼接
+    override fun parse(json: String): String {
         val pattern = """\["((?:[^"\\]|\\.)*)","(?:[^"\\]|\\.)*"(?:,[^]]*)?\]""".toRegex()
         val matches = pattern.findAll(json).toList()
         if (matches.isEmpty()) throw IllegalStateException("Failed to parse Google response")
@@ -63,27 +94,11 @@ object GoogleTranslateProvider : TranslateProvider {
     }
 }
 
-object LibreTranslateProvider : TranslateProvider {
-    override val id = "libre"
-    override val displayName = "LibreTranslate"
-
-    private const val ENDPOINT = "https://translate.terraprint.co/translate"
-
-    override suspend fun translate(text: String, from: String, to: String): Result<String> {
-        if (text.isBlank()) return Result.success("")
-        val src = mapLang(from)
-        val tgt = mapLang(to)
-        val body = """{"q":${JsonStringEncoder.encode(text)},"source":"$src","target":"$tgt","format":"text"}"""
-        return HttpUtils.post(ENDPOINT, body).mapCatching { parseResponse(it) }
-    }
-
-    private fun mapLang(code: String): String = code.substringBefore('-').lowercase()
-
-    private fun parseResponse(json: String): String {
-        val match = """"translatedText"\s*:\s*"((?:[^"\\]|\\.)*)"""".toRegex().find(json)
-            ?: throw IllegalStateException("Failed to parse LibreTranslate response")
-        return unescapeJsonString(match.groupValues[1])
-    }
+object AutoTranslateProvider : TranslateProvider {
+    override val id = "auto"
+    override val displayName = "Auto"
+    override suspend fun translate(text: String, from: String, to: String): Result<String> =
+        TranslateUtils.autoTranslate(text, from, to)
 }
 
 private fun unescapeJsonString(s: String): String = s
@@ -95,21 +110,3 @@ private fun unescapeJsonString(s: String): String = s
         m.groupValues[1].toInt(16).toChar().toString()
     }
     .replace("\u0000", "\\")
-
-private object JsonStringEncoder {
-    fun encode(s: String): String {
-        val sb = StringBuilder("\"")
-        for (c in s) {
-            when (c) {
-                '\\' -> sb.append("\\\\")
-                '"' -> sb.append("\\\"")
-                '\n' -> sb.append("\\n")
-                '\r' -> sb.append("\\r")
-                '\t' -> sb.append("\\t")
-                else -> if (c.code < 0x20) sb.append("\\u%04x".format(c.code)) else sb.append(c)
-            }
-        }
-        sb.append('"')
-        return sb.toString()
-    }
-}

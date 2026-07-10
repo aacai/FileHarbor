@@ -34,24 +34,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.core.util.formatHm
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.LanDevice
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.lan_device_connected
 import fileobserverskm.shared.generated.resources.lan_device_offline
+import fileobserverskm.shared.generated.resources.lan_last_seen_just_now
+import fileobserverskm.shared.generated.resources.lan_last_seen_minutes_ago
 
+@Composable
 fun formatLastSeen(time: Long): String {
+    val justNow = stringResource(Res.string.lan_last_seen_just_now)
+    val minutesAgo = stringResource(Res.string.lan_last_seen_minutes_ago)
     val diff = System.currentTimeMillis() - time
     return when {
-        diff < 60_000 -> "刚刚"
-        diff < 3_600_000 -> "${diff / 60_000} 分钟前"
-        else -> {
-            val cal = java.util.Calendar.getInstance().apply { timeInMillis = time }
-            "%02d:%02d".format(
-                cal.get(java.util.Calendar.HOUR_OF_DAY),
-                cal.get(java.util.Calendar.MINUTE)
-            )
-        }
+        diff < 60_000 -> justNow
+        diff < 3_600_000 -> minutesAgo.format(diff / 60_000)
+        else -> time.formatHm()
     }
 }
 

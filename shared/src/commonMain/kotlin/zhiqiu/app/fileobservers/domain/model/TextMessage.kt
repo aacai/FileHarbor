@@ -17,5 +17,7 @@ data class TextMessage(
     val content: String,
     val senderDevice: LanDevice,
     val receiverDevice: LanDevice,
-    val timestamp: Long
+    val timestamp: Long,
+    /** 可选附件：非空表示这是一条文件/图片/语音/音频消息 */
+    val attachment: MessageAttachment? = null
 )

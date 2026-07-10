@@ -381,21 +381,23 @@ class HttpFileServer(
 
         try {
             val channel = call.request.receiveChannel()
-            val buffer = ByteArray(64 * 1024) // 64KB chunks
+            val buffer = ByteArray(256 * 1024) // 256KB chunks
             var totalRead = 0L
             var startTime = System.currentTimeMillis()
             var lastProgressTime = startTime
+            var chunkCount = 0
 
-            FileOutputStream(tempFile).use { output ->
+            java.io.BufferedOutputStream(FileOutputStream(tempFile)).use { output ->
                 while (totalRead < fileSize) {
                     val read = channel.readAvailable(buffer, 0, buffer.size)
                     if (read <= 0) break
                     output.write(buffer, 0, read)
                     totalRead += read
 
-                    // 每 100ms 更新一次进度
+                    // 每4个chunk或每100ms更新一次进度
+                    chunkCount++
                     val now = System.currentTimeMillis()
-                    if (now - lastProgressTime >= 100) {
+                    if (chunkCount % 4 == 0 || now - lastProgressTime >= 100) {
                         val elapsedTime = now - startTime
                         val speed = if (elapsedTime > 0) totalRead * 1000 / elapsedTime else 0L
                         val remainingBytes = fileSize - totalRead

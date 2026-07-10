@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiFind
 import androidx.compose.material3.Card
@@ -140,7 +141,8 @@ fun LanScreenContent(
     var pendingSessionId by remember { mutableStateOf<String?>(null) }
     var permissionTrigger by remember { mutableStateOf(0) }
     var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
-    var debugExpanded by remember { mutableStateOf(true) }
+    var debugExpanded by remember { mutableStateOf(false) }
+    var advancedExpanded by remember { mutableStateOf(false) }
 
     RequestLanLocalNetworkPermission(permissionTrigger) { granted ->
         permissionGranted = granted
@@ -157,6 +159,13 @@ fun LanScreenContent(
         if (permissionGranted == true) {
             viewModel.onEvent(LanEvent.StartDiscovery)
         }
+    }
+
+    // 真正退出局域网功能（返回上级）时彻底关闭所有服务
+    val exitLan: () -> Unit = {
+        viewModel.shutdownAll()
+        LanViewModelHolder.clearViewModel()
+        onBack()
     }
 
     LaunchedEffect(viewModel.effect) {
@@ -178,7 +187,7 @@ fun LanScreenContent(
                 }
                 is LanEffect.NavigateToSettings -> onNavigateToSettings()
                 is LanEffect.NavigateToChat -> onOpenDevice(effect.device)
-                is LanEffect.NavigateBack -> onBack()
+                is LanEffect.NavigateBack -> exitLan()
                 is LanEffect.ShowSnackbar -> toastState.show(effect.message, position = ToastPosition.Bottom)
                 is LanEffect.ShowTransferProgress -> Unit
             }
@@ -224,7 +233,7 @@ fun LanScreenContent(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = exitLan) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.lan_back)
@@ -362,47 +371,83 @@ fun LanScreenContent(
                     }
                 }
 
-                // Task 4-5: 调试Section（可展开）
-                LanDebugSection(
-                    networkDebugInfo = state.networkDebugInfo,
-                    discoveryPhase = state.discoveryPhase,
-                    deviceCount = state.discoveredDevices.size,
-                    debugLogs = state.debugLogs,
-                    errorLogs = state.errorLogs,
-                    expanded = debugExpanded,
-                    onToggle = { debugExpanded = !debugExpanded }
-                )
-
-                // 手动连接输入框（始终可见）
-                val ipRegex = remember { Regex("^192\\.168\\.\\d{1,3}\\.\\d{1,3}$") }
-                val isManualIpValid = state.manualIpInput.matches(ipRegex) &&
-                    state.manualIpInput.split(".").all { it.toIntOrNull()?.let { n -> n in 0..255 } ?: false }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = state.manualIpInput,
-                        onValueChange = { input ->
-                            if (input.length <= 15 && input.all { it.isDigit() || it == '.' }) {
-                                viewModel.onEvent(LanEvent.ManualIpChanged(input))
-                            }
-                        },
-                        label = { Text("手动连接 IP") },
-                        placeholder = { Text("192.168.x.x") },
-                        singleLine = true,
-                        isError = state.manualIpInput.isNotBlank() && !isManualIpValid,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    FilledTonalButton(
-                        onClick = { viewModel.onEvent(LanEvent.ManualConnect(state.manualIpInput)) },
-                        enabled = isManualIpValid
+                // 底部「更多选项」：手动连接 + 调试信息，默认折叠，主界面更清爽
+                Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { advancedExpanded = !advancedExpanded }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "更多选项",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            imageVector = if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = advancedExpanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val ipRegex = remember { Regex("^192\\.168\\.\\d{1,3}\\.\\d{1,3}$") }
+                            val isManualIpValid = state.manualIpInput.matches(ipRegex) &&
+                                state.manualIpInput.split(".").all { it.toIntOrNull()?.let { n -> n in 0..255 } ?: false }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = state.manualIpInput,
+                                    onValueChange = { input ->
+                                        if (input.length <= 15 && input.all { it.isDigit() || it == '.' }) {
+                                            viewModel.onEvent(LanEvent.ManualIpChanged(input))
+                                        }
+                                    },
+                                    label = { Text("手动连接 IP") },
+                                    placeholder = { Text("192.168.x.x") },
+                                    singleLine = true,
+                                    isError = state.manualIpInput.isNotBlank() && !isManualIpValid,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                FilledTonalButton(
+                                    onClick = { viewModel.onEvent(LanEvent.ManualConnect(state.manualIpInput)) },
+                                    enabled = isManualIpValid
+                                ) {
+                                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+
+                            LanDebugSection(
+                                networkDebugInfo = state.networkDebugInfo,
+                                discoveryPhase = state.discoveryPhase,
+                                deviceCount = state.discoveredDevices.size,
+                                debugLogs = state.debugLogs,
+                                errorLogs = state.errorLogs,
+                                expanded = debugExpanded,
+                                onToggle = { debugExpanded = !debugExpanded }
+                            )
+                        }
                     }
                 }
             }

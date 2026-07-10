@@ -44,6 +44,32 @@ fun Long.formatDateTimeWithSeconds(): String {
     return sdf.format(Date(this))
 }
 
+/** 时:分，如 "14:32" */
+fun Long.formatHm(): String {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = this@formatHm }
+    return "%02d:%02d".format(
+        cal.get(java.util.Calendar.HOUR_OF_DAY),
+        cal.get(java.util.Calendar.MINUTE)
+    )
+}
+
+/** 时:分:秒.毫秒，用于调试日志，如 "14:32:05.123" */
+fun Long.formatHmsMilli(): String {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = this@formatHmsMilli }
+    return "%02d:%02d:%02d.%03d".format(
+        cal.get(java.util.Calendar.HOUR_OF_DAY),
+        cal.get(java.util.Calendar.MINUTE),
+        cal.get(java.util.Calendar.SECOND),
+        cal.get(java.util.Calendar.MILLISECOND)
+    )
+}
+
+/** 本地日期 y-M-d，如 "2026-7-10" */
+fun Long.formatDate(): String {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = this@formatDate }
+    return "${cal.get(java.util.Calendar.YEAR)}-${cal.get(java.util.Calendar.MONTH) + 1}-${cal.get(java.util.Calendar.DAY_OF_MONTH)}"
+}
+
 private val EDITABLE_EXTENSIONS = setOf(
     "txt", "log", "conf", "cfg", "ini", "properties", "toml", "env",
     "kt", "kts", "java", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx",

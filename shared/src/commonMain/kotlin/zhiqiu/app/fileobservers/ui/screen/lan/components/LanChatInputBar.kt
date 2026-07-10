@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,11 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,10 +53,15 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.lan_chat_attach_file
+import fileobserverskm.shared.generated.resources.lan_chat_input_placeholder
+import fileobserverskm.shared.generated.resources.lan_chat_offline
+import fileobserverskm.shared.generated.resources.lan_transfer_send
 import fileobserverskm.shared.generated.resources.lan_transfer_send_files
 
 /**
  * 局域网聊天底部输入栏（胶囊风格：圆角外框 + 无边框输入框 + 圆形发送按钮）。
+ * 无文本时尾部显示麦克风（点按录音），录音中显示录音条（取消 / 发送）。
  */
 @Composable
 fun LanChatInputBar(
@@ -63,6 +72,11 @@ fun LanChatInputBar(
     onToggleAttachPanel: () -> Unit,
     onPickFile: () -> Unit,
     enabled: Boolean,
+    isRecording: Boolean = false,
+    recordSeconds: Int = 0,
+    onStartVoice: () -> Unit = {},
+    onSendVoice: () -> Unit = {},
+    onCancelVoice: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -78,7 +92,7 @@ fun LanChatInputBar(
             .background(colors.surface)
     ) {
         AnimatedVisibility(
-            visible = showPanel,
+            visible = showPanel && !isRecording,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
@@ -88,7 +102,6 @@ fun LanChatInputBar(
             )
         }
 
-        // 胶囊容器：圆角外框 + 描边，内部「+」/输入框/发送按钮
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = colors.surfaceVariant.copy(alpha = 0.5f),
@@ -100,95 +113,159 @@ fun LanChatInputBar(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IconButton(
-                    onClick = {
-                        if (!attachPanelOpen) {
-                            focusManager.clearFocus()
-                        }
-                        onToggleAttachPanel()
-                    },
-                    enabled = enabled,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(Res.string.lan_transfer_send_files),
-                        tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.3f),
-                        modifier = Modifier
-                            .size(26.dp)
-                            .rotate(if (showPanel) 45f else 0f)
-                    )
-                }
-
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = {
-                        onTextChange(it)
-                        if (it.isNotEmpty() && attachPanelOpen) {
-                            onToggleAttachPanel()
-                        }
-                    },
-                    enabled = enabled,
+            if (isRecording) {
+                RecordingBar(seconds = recordSeconds, onCancel = onCancelVoice, onSend = onSendVoice)
+            } else {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(IntrinsicSize.Min),
-                    placeholder = {
-                        Text(
-                            text = if (enabled) "输入消息..." else "设备离线",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        disabledBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        cursorColor = LanPrimary,
-                        focusedTextColor = colors.onSurface,
-                        unfocusedTextColor = colors.onSurface
-                    ),
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    maxLines = 5,
-                    minLines = 1
-                )
-
-                if (hasText) {
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     IconButton(
-                        onClick = onSend,
+                        onClick = {
+                            if (!attachPanelOpen) focusManager.clearFocus()
+                            onToggleAttachPanel()
+                        },
                         enabled = enabled,
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = LanPrimary,
-                            contentColor = Color.White,
-                            disabledContainerColor = colors.surfaceVariant,
-                            disabledContentColor = colors.onSurfaceVariant
-                        ),
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "发送",
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(Res.string.lan_transfer_send_files),
+                            tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.3f),
+                            modifier = Modifier
+                                .size(26.dp)
+                                .rotate(if (showPanel) 45f else 0f)
                         )
                     }
-                } else {
-                    Spacer(Modifier.width(40.dp))
+
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            onTextChange(it)
+                            if (it.isNotEmpty() && attachPanelOpen) onToggleAttachPanel()
+                        },
+                        enabled = enabled,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(IntrinsicSize.Min),
+                        placeholder = {
+                            Text(
+                                text = if (enabled) {
+                                    stringResource(Res.string.lan_chat_input_placeholder)
+                                } else {
+                                    stringResource(Res.string.lan_chat_offline)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            cursorColor = LanPrimary,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface
+                        ),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        maxLines = 5,
+                        minLines = 1
+                    )
+
+                    if (hasText) {
+                        IconButton(
+                            onClick = onSend,
+                            enabled = enabled,
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = LanPrimary,
+                                contentColor = Color.White,
+                                disabledContainerColor = colors.surfaceVariant,
+                                disabledContentColor = colors.onSurfaceVariant
+                            ),
+                            modifier = Modifier.size(40.dp).clip(CircleShape)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Send,
+                                contentDescription = stringResource(Res.string.lan_transfer_send),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onStartVoice,
+                            enabled = enabled,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Mic,
+                                contentDescription = "录音",
+                                tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.3f),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RecordingBar(
+    seconds: Int,
+    onCancel: () -> Unit,
+    onSend: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IconButton(onClick = onCancel, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "取消", tint = colors.onSurfaceVariant)
+        }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                Modifier.size(9.dp).clip(CircleShape).background(colors.error)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "录音中  " + formatSeconds(seconds),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface
+            )
+        }
+        IconButton(
+            onClick = onSend,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = LanPrimary,
+                contentColor = Color.White
+            ),
+            modifier = Modifier.size(40.dp).clip(CircleShape)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送", modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+private fun formatSeconds(sec: Int): String {
+    val m = sec / 60
+    val s = sec % 60
+    return (if (m < 10) "0$m" else "$m") + ":" + (if (s < 10) "0$s" else "$s")
 }
 
 @Composable
@@ -204,18 +281,19 @@ private fun AttachExtensionPanel(
             .background(colors.surface)
             .padding(bottom = 8.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(32.dp)
         ) {
-            AttachAction(
-                icon = Icons.Default.InsertDriveFile,
-                label = "文件",
-                enabled = enabled,
-                onClick = onPickFile
-            )
+            item {
+                AttachAction(
+                    icon = Icons.Default.InsertDriveFile,
+                    label = stringResource(Res.string.lan_chat_attach_file),
+                    enabled = enabled,
+                    onClick = onPickFile
+                )
+            }
         }
     }
 }

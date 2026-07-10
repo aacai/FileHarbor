@@ -55,5 +55,7 @@ data class LanDevice(
     val port: Int,
     val protocolVersion: String,
     val protocol: String = "https",
-    val lastSeenTime: Long
+    val lastSeenTime: Long,
+    /** 对端 WebSocket 聊天端口；0 表示未知，连接时回退到通道默认 WS 端口 */
+    val wsPort: Int = 0
 )

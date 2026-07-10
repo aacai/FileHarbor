@@ -343,6 +343,12 @@
     <string name="translate_result">Result</string>
     <string name="translate_selected_text">Translate</string>
     <string name="translate_service">Service</string>
+    <string name="translate_auto">Auto</string>
+    <string name="translate_copy">Copy</string>
+    <string name="translate_clear">Clear</string>
+    <string name="translate_chars">%1$d characters</string>
+    <string name="translate_result_placeholder">Translation will appear here</string>
+    <string name="translate_swap">Swap languages</string>
     <string name="split_camel_case">Camel</string>
     <string name="split_snake_case">Snake</string>
     <string name="split_result">Split Result</string>
@@ -590,6 +596,8 @@
     <string name="lan_device_refresh_hint">Tap refresh button to search</string>
     <string name="lan_device_connected">Connected</string>
     <string name="lan_device_offline">Offline</string>
+    <string name="lan_last_seen_just_now">Just now</string>
+    <string name="lan_last_seen_minutes_ago">%1$d min ago</string>
     <string name="lan_device_selected">Selected</string>
     
     <!-- LAN Transfer -->
@@ -652,6 +660,12 @@
     <string name="lan_chat_delete_message">Delete message</string>
     <string name="lan_chat_copy">Copy</string>
     <string name="lan_chat_copied">Copied</string>
+    <string name="lan_chat_greeting">Say hi to start the conversation</string>
+    <string name="lan_chat_offline">Device offline</string>
+    <string name="lan_chat_input_placeholder">Type a message…</string>
+    <string name="lan_chat_attach_file">File</string>
+    <string name="lan_chat_just_now">Just now</string>
+    <string name="lan_chat_completed">Completed</string>
 
     <!-- SO Viewer -->
     <string name="so_tab_overview">Overview</string>

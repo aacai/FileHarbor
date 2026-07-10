@@ -39,20 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import zhiqiu.app.fileobservers.core.util.formatHmsMilli
 import zhiqiu.app.fileobservers.ui.screen.lan.model.DiscoveryLog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanDiscoveryPhase
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LogCategory
 import zhiqiu.app.fileobservers.ui.screen.lan.model.NetworkDebugInfo
 
-private fun formatTimestamp(timestamp: Long): String {
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
-    return "%02d:%02d:%02d.%03d".format(
-        cal.get(java.util.Calendar.HOUR_OF_DAY),
-        cal.get(java.util.Calendar.MINUTE),
-        cal.get(java.util.Calendar.SECOND),
-        cal.get(java.util.Calendar.MILLISECOND)
-    )
-}
+private fun formatTimestamp(timestamp: Long): String = timestamp.formatHmsMilli()
 
 private fun getSolutionSuggestion(info: NetworkDebugInfo): String {
     val suggestions = mutableListOf<String>()

@@ -337,6 +337,12 @@
     <string name="translate_result">结果</string>
     <string name="translate_selected_text">翻译</string>
     <string name="translate_service">翻译服务</string>
+    <string name="translate_auto">自动</string>
+    <string name="translate_copy">复制</string>
+    <string name="translate_clear">清空</string>
+    <string name="translate_chars">%1$d 字符</string>
+    <string name="translate_result_placeholder">翻译结果将显示在这里</string>
+    <string name="translate_swap">交换语言</string>
     <string name="split_camel_case">驼峰</string>
     <string name="split_snake_case">下划线</string>
     <string name="split_result">拆分结果</string>
@@ -584,6 +590,8 @@
     <string name="lan_device_refresh_hint">点击刷新按钮开始搜索</string>
     <string name="lan_device_connected">已连接</string>
     <string name="lan_device_offline">离线</string>
+    <string name="lan_last_seen_just_now">刚刚</string>
+    <string name="lan_last_seen_minutes_ago">%1$d 分钟前</string>
     <string name="lan_device_selected">已选中</string>
     
     <!-- 局域网传输 -->
@@ -646,6 +654,12 @@
     <string name="lan_chat_delete_message">删除消息</string>
     <string name="lan_chat_copy">复制</string>
     <string name="lan_chat_copied">已复制</string>
+    <string name="lan_chat_greeting">还没有消息，打个招呼吧</string>
+    <string name="lan_chat_offline">设备离线</string>
+    <string name="lan_chat_input_placeholder">输入消息…</string>
+    <string name="lan_chat_attach_file">文件</string>
+    <string name="lan_chat_just_now">刚刚</string>
+    <string name="lan_chat_completed">已完成</string>
 
     <!-- SO 查看器 -->
     <string name="so_tab_overview">概览</string>

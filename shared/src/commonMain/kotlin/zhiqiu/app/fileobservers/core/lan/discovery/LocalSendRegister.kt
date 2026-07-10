@@ -33,7 +33,8 @@ data class LocalSendRegisterDto(
             port = if (port > 0) port else DiscoveryConfig.HTTP_PORT,
             protocolVersion = version.ifBlank { DiscoveryConfig.PROTOCOL_VERSION },
             protocol = if (protocol.isBlank()) "http" else protocol,
-            lastSeenTime = System.currentTimeMillis()
+            lastSeenTime = System.currentTimeMillis(),
+            wsPort = if (wsPort > 0) wsPort else DiscoveryConfig.WS_PORT
         )
     }
 }

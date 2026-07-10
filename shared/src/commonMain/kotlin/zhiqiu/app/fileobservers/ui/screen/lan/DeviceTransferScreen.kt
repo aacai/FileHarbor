@@ -45,6 +45,7 @@ import androidx.compose.material3.DropdownMenuItem
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.formatSpeed
 import zhiqiu.app.fileobservers.core.util.formatDuration
+import zhiqiu.app.fileobservers.core.util.formatHm
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -88,6 +89,14 @@ import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanChatInputBar
 import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberFilePickerLauncher
+import zhiqiu.app.fileobservers.ui.screen.lan.components.AttachmentBubble
+import zhiqiu.app.fileobservers.ui.screen.lan.components.AudioMiniPlayer
+import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberChatMediaController
+import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberAudioRecordPermission
+import zhiqiu.app.fileobservers.core.media.createAudioRecorder
+import zhiqiu.app.fileobservers.domain.model.AttachmentKind
+import zhiqiu.app.fileobservers.domain.model.MessageAttachment
+import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanOnline
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimary
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimaryDark
@@ -104,6 +113,11 @@ import fileobserverskm.shared.generated.resources.lan_chat_clear_conversation
 import fileobserverskm.shared.generated.resources.lan_chat_clear_all_confirm
 import fileobserverskm.shared.generated.resources.lan_chat_copy
 import fileobserverskm.shared.generated.resources.lan_chat_copied
+import fileobserverskm.shared.generated.resources.lan_chat_greeting
+import fileobserverskm.shared.generated.resources.lan_chat_offline
+import fileobserverskm.shared.generated.resources.lan_chat_just_now
+import fileobserverskm.shared.generated.resources.lan_chat_completed
+import fileobserverskm.shared.generated.resources.lan_screen_transfer_failed
 import fileobserverskm.shared.generated.resources.lan_chat_delete_message
 import fileobserverskm.shared.generated.resources.lan_chat_protocol
 import fileobserverskm.shared.generated.resources.lan_chat_protocol_http
@@ -122,7 +136,8 @@ class DeviceTransferScreen(
         val navigator = LocalNavigator.currentOrThrow
         DeviceChatContent(
             peer = device,
-            onBack = { navigator.pop() }
+            onBack = { navigator.pop() },
+            onOpenImage = { path -> navigator.push(ImagePreviewScreen(imagePaths = listOf(path), initialIndex = 0)) }
         )
     }
 }
@@ -132,6 +147,7 @@ class DeviceTransferScreen(
 private fun DeviceChatContent(
     peer: LanDevice,
     onBack: () -> Unit,
+    onOpenImage: (String) -> Unit,
     viewModel: LanViewModel = remember { LanViewModelHolder.getViewModel() }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -139,6 +155,7 @@ private fun DeviceChatContent(
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val mediaController = rememberChatMediaController()
 
     var input by remember { mutableStateOf("") }
     var showAttachPanel by remember { mutableStateOf(false) }
@@ -154,22 +171,82 @@ private fun DeviceChatContent(
     val deleteText: (String) -> Unit = { id ->
         viewModel.onEvent(LanEvent.DeleteMessage(peer.deviceId, id))
     }
-    val deleteFile: (String) -> Unit = { sessionId ->
-        viewModel.onEvent(LanEvent.RemoveTransfer(sessionId))
-    }
     val filePicker = rememberFilePickerLauncher { fileInfo ->
         fileInfo?.let { viewModel.onEvent(LanEvent.SendFile(it, peer)) }
     }
     val currentProtocol = viewModel.protocolOverridesView[peer.deviceId] ?: peer.protocol
 
-    val online = System.currentTimeMillis() - peer.lastSeenTime < 30_000
+    // ── 语音录制 ──
+    val recorder = remember { createAudioRecorder() }
+    var isRecording by remember { mutableStateOf(false) }
+    var recordSeconds by remember { mutableStateOf(0) }
+    var voicePath by remember { mutableStateOf<String?>(null) }
+    var recordStartMs by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(isRecording) {
+        while (isRecording) {
+            recordSeconds = ((System.currentTimeMillis() - recordStartMs) / 1000).toInt()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val startVoice = {
+        val dir = System.getProperty("java.io.tmpdir") ?: "."
+        val f = java.io.File(dir, "${AttachmentKind.VOICE_PREFIX}${System.currentTimeMillis()}.${recorder.fileExtension}")
+        if (recorder.start(f.absolutePath)) {
+            voicePath = f.absolutePath
+            recordStartMs = System.currentTimeMillis()
+            recordSeconds = 0
+            isRecording = true
+        } else {
+            toastState.show("无法开始录音", position = ToastPosition.Top)
+        }
+    }
+    val micPermission = rememberAudioRecordPermission { granted ->
+        if (granted) startVoice() else toastState.show("需要录音权限", position = ToastPosition.Top)
+    }
+    val finishVoice: (Boolean) -> Unit = { send ->
+        val dur = recorder.stop()
+        isRecording = false
+        val p = voicePath
+        voicePath = null
+        if (send && dur > 0 && p != null) {
+            // 在文件名中嵌入时长：voice_<ts>_<durMs>.<ext>，供对端解析显示
+            val src = java.io.File(p)
+            val base = src.name.substringBeforeLast('.')
+            val ext = src.name.substringAfterLast('.', recorder.fileExtension)
+            val named = java.io.File(src.parentFile, "${base}_${dur}.$ext")
+            val finalFile = if (src.renameTo(named)) named else src
+            viewModel.onEvent(LanEvent.SendFile(
+                FileInfo(
+                    name = finalFile.name,
+                    path = finalFile.absolutePath,
+                    size = finalFile.length(),
+                    lastModified = finalFile.lastModified(),
+                    isDirectory = false,
+                    mimeType = "audio/mp4"
+                ),
+                peer
+            ))
+        } else if (p != null) {
+            runCatching { java.io.File(p).delete() }
+            if (send) toastState.show("录音太短", position = ToastPosition.Top)
+        }
+    }
+
+    // 进入聊天页即停止扫描，释放 UDP/子网扫描资源
+    LaunchedEffect(Unit) {
+        viewModel.stopDiscoveryForChat()
+    }
+
+    // 实时在线状态：优先取 ViewModel 维护的连接态，回退到 lastSeenTime 心跳窗口
+    val online = state.peerOnlineStatus[peer.deviceId]
+        ?: (System.currentTimeMillis() - peer.lastSeenTime < 30_000)
     val listState = rememberLazyListState()
 
-    val items = remember(state.messages, state.activeTransfers, viewModel.sessionMeta, peer.deviceId) {
+    val items = remember(state.messages, state.activeTransfers, peer.deviceId) {
         buildSessionItems(
             messages = state.messages,
             transfers = state.activeTransfers,
-            meta = viewModel.sessionMeta,
             peerId = peer.deviceId
         )
     }
@@ -246,15 +323,24 @@ private fun DeviceChatContent(
                                 overflow = TextOverflow.Ellipsis,
                                 color = colors.onSurface
                             )
-                            Text(
-                            text = if (online) {
-                                stringResource(Res.string.lan_device_connected)
-                            } else {
-                                stringResource(Res.string.lan_device_offline)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (online) LanOnline else colors.onSurfaceVariant
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (online) LanOnline else colors.outline)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (online) {
+                                        stringResource(Res.string.lan_device_connected)
+                                    } else {
+                                        stringResource(Res.string.lan_device_offline)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (online) LanOnline else colors.onSurfaceVariant
+                                )
+                            }
                         }
                         }
                     },
@@ -333,6 +419,7 @@ private fun DeviceChatContent(
                     )
                 )
                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                AudioMiniPlayer(controller = mediaController)
             }
         }
     ) { innerPadding ->
@@ -350,7 +437,11 @@ private fun DeviceChatContent(
             ) {
                 if (items.isEmpty()) {
                     Text(
-                        text = if (online) "还没有消息，打个招呼吧" else "设备离线",
+                        text = if (online) {
+                            stringResource(Res.string.lan_chat_greeting)
+                        } else {
+                            stringResource(Res.string.lan_chat_offline)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center)
@@ -372,11 +463,13 @@ private fun DeviceChatContent(
                                     onCopy = copyText,
                                     onDelete = deleteText
                                 )
-                                is SessionItem.File -> FileBubbleRow(
+                                is SessionItem.Attachment -> AttachmentRow(
                                     item = item,
                                     peerType = peer.deviceType,
                                     online = online,
-                                    onDelete = deleteFile
+                                    controller = mediaController,
+                                    onOpenImage = onOpenImage,
+                                    onDelete = { deleteText(item.id) }
                                 )
                             }
                         }
@@ -403,6 +496,11 @@ private fun DeviceChatContent(
                     filePicker.launch()
                 },
                 enabled = online,
+                isRecording = isRecording,
+                recordSeconds = recordSeconds,
+                onStartVoice = { micPermission() },
+                onSendVoice = { finishVoice(true) },
+                onCancelVoice = { finishVoice(false) },
                 modifier = Modifier.imePadding()
             )
         }
@@ -428,62 +526,55 @@ private sealed interface SessionItem {
         override val key get() = "m_$id"
     }
 
-    data class File(
+    data class Attachment(
         override val time: Long,
-        val sessionId: String,
+        val id: String,
         val outgoing: Boolean,
-        val name: String,
-        val size: Long,
+        val attachment: MessageAttachment,
         val percent: Int,
-        val status: TransferStatus,
-        val speed: Long = 0L,
-        val remainingTime: Long = 0L
+        val speed: Long
     ) : SessionItem {
-        override val key get() = "f_$sessionId"
+        override val key get() = "a_$id"
     }
 }
 
 private fun buildSessionItems(
     messages: List<TextMessage>,
     transfers: List<TransferProgress>,
-    meta: Map<String, SessionTransferMeta>,
     peerId: String
 ): List<SessionItem> {
+    val progressBySession = transfers.associateBy { it.sessionId }
     val raw = buildList {
         messages.forEach { msg ->
             val hit = msg.senderDevice.deviceId == peerId ||
                 msg.receiverDevice.deviceId == peerId
             if (!hit) return@forEach
-            add(
-                SessionItem.Text(
-                    time = msg.timestamp,
-                    id = msg.messageId,
-                    outgoing = msg.senderDevice.deviceId != peerId,
-                    content = msg.content
+            val outgoing = msg.senderDevice.deviceId != peerId
+            val att = msg.attachment
+            if (att != null) {
+                val live = progressBySession[att.sessionId]
+                // 无实时进度时：有本地路径视为完成(100)，否则视为进行中(0)
+                val percent = live?.percentage ?: if (att.localPath != null) 100 else 0
+                add(
+                    SessionItem.Attachment(
+                        time = msg.timestamp,
+                        id = msg.messageId,
+                        outgoing = outgoing,
+                        attachment = att,
+                        percent = percent,
+                        speed = live?.speed ?: 0L
+                    )
                 )
-            )
-        }
-        transfers.forEach { p ->
-            val m = meta[p.sessionId] ?: return@forEach
-            if (m.deviceId != peerId) return@forEach
-            val status = when {
-                p.percentage == 100 -> TransferStatus.COMPLETED
-                p.percentage == -1 -> TransferStatus.FAILED
-                else -> TransferStatus.IN_PROGRESS
+            } else {
+                add(
+                    SessionItem.Text(
+                        time = msg.timestamp,
+                        id = msg.messageId,
+                        outgoing = outgoing,
+                        content = msg.content
+                    )
+                )
             }
-            add(
-                SessionItem.File(
-                    time = m.startTime,
-                    sessionId = p.sessionId,
-                    outgoing = m.isOutgoing,
-                    name = m.fileName,
-                    size = m.fileSize,
-                    percent = p.percentage,
-                    status = status,
-                    speed = p.speed,
-                    remainingTime = p.remainingTime
-                )
-            )
         }
     }.sortedBy { it.time }
 
@@ -576,163 +667,54 @@ private fun TextBubbleRow(
 }
 
 @Composable
-private fun FileBubbleRow(
-    item: SessionItem.File,
+private fun AttachmentRow(
+    item: SessionItem.Attachment,
     peerType: DeviceType,
     online: Boolean,
-    onDelete: (String) -> Unit
+    controller: zhiqiu.app.fileobservers.ui.screen.lan.components.ChatMediaController,
+    onOpenImage: (String) -> Unit,
+    onDelete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val bubbleBg = if (item.outgoing) LanPrimary else colors.surface
-    val titleFg = if (item.outgoing) Color.White else colors.onSurface
-    val subFg = if (item.outgoing) Color.White.copy(alpha = 0.85f) else colors.onSurfaceVariant
-
     var showMenu by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    onClick = {},
-                    onLongClick = { showMenu = true }
-                ),
+                .combinedClickable(onClick = {}, onLongClick = { showMenu = true }),
             horizontalArrangement = if (item.outgoing) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.Top
         ) {
-        if (!item.outgoing) {
-            Avatar(peerType, online)
-            Spacer(Modifier.width(8.dp))
-        }
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = bubbleBg,
-            shadowElevation = 1.dp,
-            modifier = Modifier.widthIn(max = 260.dp)
-        ) {
-            Column(Modifier.padding(12.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (item.outgoing) Color.White.copy(alpha = 0.2f)
-                                else LanPrimary.copy(alpha = 0.12f)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.InsertDriveFile,
-                            contentDescription = null,
-                            tint = if (item.outgoing) Color.White else LanPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = titleFg,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = item.size.formatFileSize(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = subFg
-                        )
-                    }
-                    when (item.status) {
-                        TransferStatus.COMPLETED -> Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = if (item.outgoing) Color.White else LanOnline,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        TransferStatus.FAILED -> Icon(
-                            Icons.Default.Error,
-                            contentDescription = null,
-                            tint = colors.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        else -> Unit
-                    }
-                }
-                when (item.status) {
-                    TransferStatus.IN_PROGRESS -> {
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { item.percent.coerceIn(0, 100) / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = if (item.outgoing) Color.White else LanPrimary,
-                            trackColor = if (item.outgoing) {
-                                Color.White.copy(alpha = 0.25f)
-                            } else {
-                                LanPrimary.copy(alpha = 0.2f)
-                            }
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        val speedText = item.speed.formatSpeed()
-                        val etaText = item.remainingTime.formatDuration()
-                        val progressLine = buildString {
-                            append("${item.percent.coerceIn(0, 100)}%")
-                            if (speedText.isNotEmpty()) append("  ·  $speedText")
-                            if (etaText.isNotEmpty()) append("  ·  $etaText")
-                        }
-                        Text(
-                            text = progressLine,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = subFg
-                        )
-                    }
-                    TransferStatus.COMPLETED -> {
-                        Spacer(Modifier.height(4.dp))
-                        Text("已完成", style = MaterialTheme.typography.labelSmall, color = subFg)
-                    }
-                    TransferStatus.FAILED -> {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "传输失败",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (item.outgoing) Color.White else colors.error
-                        )
-                    }
-                    else -> Unit
-                }
+            if (!item.outgoing) {
+                Avatar(peerType, online)
+                Spacer(Modifier.width(8.dp))
             }
+            AttachmentBubble(
+                attachment = item.attachment,
+                outgoing = item.outgoing,
+                percent = item.percent,
+                speed = item.speed,
+                controller = controller,
+                onOpenImage = onOpenImage
+            )
         }
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false }
-        ) {
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(Res.string.lan_chat_delete_message),
-                        color = colors.error
-                    )
-                },
-                onClick = {
-                    showMenu = false
-                    onDelete(item.sessionId)
-                }
+                text = { Text(stringResource(Res.string.lan_chat_delete_message), color = colors.error) },
+                onClick = { showMenu = false; onDelete() }
             )
         }
     }
-}
 }
 
 @Composable
 private fun TimeChip(time: Long) {
     val colors = MaterialTheme.colorScheme
+    val text = formatTime(time, stringResource(Res.string.lan_chat_just_now))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Text(
-            text = formatTime(time),
+            text = text,
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
             modifier = Modifier
@@ -784,10 +766,7 @@ private fun deviceTypeIcon(type: DeviceType) = when (type) {
     DeviceType.DESKTOP -> Icons.Default.DesktopWindows
 }
 
-private fun formatTime(time: Long): String {    if (System.currentTimeMillis() - time < 60_000) return "刚刚"
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = time }
-    return "%02d:%02d".format(
-        cal.get(java.util.Calendar.HOUR_OF_DAY),
-        cal.get(java.util.Calendar.MINUTE)
-    )
+private fun formatTime(time: Long, justNow: String): String {
+    if (System.currentTimeMillis() - time < 60_000) return justNow
+    return time.formatHm()
 }

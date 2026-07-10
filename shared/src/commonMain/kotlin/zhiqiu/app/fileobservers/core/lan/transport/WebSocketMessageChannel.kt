@@ -18,6 +18,8 @@ import io.ktor.websocket.*
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import zhiqiu.app.fileobservers.core.lan.discovery.DiscoveryConfig
@@ -36,10 +38,13 @@ import java.util.concurrent.ConcurrentHashMap
 class WebSocketMessageChannel(
     private val tlsManager: TlsCertificateManager,
     private val port: Int = DiscoveryConfig.WS_PORT
-) : MessageChannel {
+) : MessageChannel, AutoCloseable {
     private var server: EmbeddedServer<*, *>? = null
     private var isRunning = false
     private var tlsEnabled = false
+
+    // 通道生命周期作用域：承载各会话的接收协程，stop() 时统一取消
+    private val channelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // WebSocket 客户端连接（局域网明文 WS）
     private val client = HttpClient(CIO) {
@@ -54,6 +59,11 @@ class WebSocketMessageChannel(
     // 连接会话管理
     private val activeSessions = ConcurrentHashMap<String, WebSocketSession>()
     private val sessionLock = Any()
+
+    // 每对端一个连接互斥锁，避免并发重连产生重复会话（多轮互发的竞态根因之一）
+    private val connectMutexes = ConcurrentHashMap<String, Mutex>()
+    private fun connectMutexFor(deviceId: String): Mutex =
+        connectMutexes.getOrPut(deviceId) { Mutex() }
 
     // 接收消息流
     private val _receivedMessages = MutableSharedFlow<TextMessage>(replay = 0, extraBufferCapacity = 64)
@@ -151,6 +161,9 @@ class WebSocketMessageChannel(
             activeSessions[deviceId] = session
         }
 
+        // 标记对端在线（服务端方向）
+        _connectionStates.value = _connectionStates.value + (deviceId to ConnectionState.CONNECTED)
+
         // 通知上层：对端主动连入，可用于接收方自动进入聊天页
         _incomingConnections.tryEmit(deviceId)
 
@@ -183,10 +196,11 @@ class WebSocketMessageChannel(
         } catch (e: Exception) {
             AppLogger.logger.w(tag = "WsChannel") { "handleIncomingConnection: 连接异常 ${e.message}" }
         } finally {
-            // 移除会话
+            // 移除会话并标记对端离线
             synchronized(sessionLock) {
                 activeSessions.remove(deviceId)
             }
+            _connectionStates.value = _connectionStates.value + (deviceId to ConnectionState.DISCONNECTED)
         }
     }
 
@@ -194,21 +208,40 @@ class WebSocketMessageChannel(
      * 连接到目标设备的 WebSocket 服务
      */
     suspend fun connectSession(targetDevice: LanDevice): Result<WebSocketSession> = withContext(Dispatchers.IO) {
-        try {
-            val deviceId = currentDeviceInfo?.deviceId ?: return@withContext Result.failure(
+        // 同一对端的连接过程串行化，避免并发重连产生多个会话导致收发错乱
+        connectMutexFor(targetDevice.deviceId).withLock {
+            // 双检：进入锁后若已有存活会话则直接复用
+            val existing = synchronized(sessionLock) { activeSessions[targetDevice.deviceId] }
+            if (existing != null && existing.isActive) {
+                return@withContext Result.success(existing)
+            }
+            connectSessionLocked(targetDevice)
+        }
+    }
+
+    private suspend fun connectSessionLocked(targetDevice: LanDevice): Result<WebSocketSession> {
+        return try {
+            val deviceId = currentDeviceInfo?.deviceId ?: return Result.failure(
                 IllegalStateException("Current device info not set")
             )
 
             // 局域网内统一使用明文 WS；自签名 TLS 在跨端首次连接时容易失败
             val wsProtocol = URLProtocol.WS
 
-            val session = client.webSocketSession {
-                url {
-                    protocol = wsProtocol
-                    host = targetDevice.ipAddress
-                    port = this@WebSocketMessageChannel.port
-                    path("ws/message")
-                    parameters.append("deviceId", deviceId)
+            // WS 握手：Ktor CIO 的 HttpTimeout 插件不作用于 webSocketSession，
+            // 需在此显式加超时，否则对端不可达/握手异常时会无限挂起，调用方（含连接页）卡死。
+            // 必须连接对端的 WS 端口（wsPort）；未知时回退到本通道默认 WS 端口。
+            // 注意：targetDevice.port 是 HTTP 端口，不能用于 WS 连接。
+            val targetPort = if (targetDevice.wsPort > 0) targetDevice.wsPort else this@WebSocketMessageChannel.port
+            val session = withTimeout(8_000) {
+                client.webSocketSession {
+                    url {
+                        protocol = wsProtocol
+                        host = targetDevice.ipAddress
+                        port = targetPort
+                        path("ws/message")
+                        parameters.append("deviceId", deviceId)
+                    }
                 }
             }
 
@@ -220,8 +253,8 @@ class WebSocketMessageChannel(
             // 更新连接状态
             _connectionStates.value = _connectionStates.value + (targetDevice.deviceId to ConnectionState.CONNECTED)
 
-            // 启动接收协程
-            launch {
+            // 启动接收协程（使用通道自身作用域，避免绑定到调用方协程被提前取消）
+            channelScope.launch {
                 try {
                     for (frame in session.incoming) {
                         if (frame is Frame.Text) {
@@ -266,13 +299,37 @@ class WebSocketMessageChannel(
     }
 
     /**
+     * 获取一个存活的会话：复用现有存活会话，否则重连。
+     */
+    private suspend fun obtainLiveSession(targetDevice: LanDevice): WebSocketSession {
+        val existing = synchronized(sessionLock) { activeSessions[targetDevice.deviceId] }
+        if (existing != null && existing.isActive) return existing
+        if (existing != null) invalidateSession(targetDevice.deviceId)
+        val result = connectSession(targetDevice)
+        return result.getOrElse { throw it }
+    }
+
+    /**
+     * 使某对端的会话失效并从缓存移除（不阻塞关闭）。
+     */
+    private fun invalidateSession(deviceId: String) {
+        val session = synchronized(sessionLock) { activeSessions.remove(deviceId) }
+        if (session != null) {
+            channelScope.launch {
+                runCatching { session.close(CloseReason(CloseReason.Codes.NORMAL, "Stale session")) }
+            }
+        }
+        _connectionStates.value = _connectionStates.value + (deviceId to ConnectionState.DISCONNECTED)
+    }
+
+    /**
      * 发送文本消息到目标设备
      */
     suspend fun sendMessage(
         text: String,
         targetDevice: LanDevice,
         maxRetries: Int = 3,
-        retryDelayMs: Long = 5000
+        retryDelayMs: Long = 1000
     ): Result<TextMessage> = withContext(Dispatchers.IO) {
         val message = TextMessage(
             messageId = UUID.randomUUID().toString(),
@@ -281,18 +338,6 @@ class WebSocketMessageChannel(
             receiverDevice = targetDevice,
             timestamp = System.currentTimeMillis()
         )
-
-        // 检查是否已有连接
-        var session = synchronized(sessionLock) { activeSessions[targetDevice.deviceId] }
-
-        // 如果没有连接,尝试连接
-        if (session == null) {
-            val connectResult = connectSession(targetDevice)
-            if (connectResult.isFailure) {
-                return@withContext Result.failure(connectResult.exceptionOrNull()!!)
-            }
-            session = connectResult.getOrNull()!!
-        }
 
         // 准备 WebSocket 消息
         val wsMessage = WebSocketMessage(
@@ -310,21 +355,19 @@ class WebSocketMessageChannel(
 
         val messageJson = json.encodeToString(WebSocketMessage.serializer(), wsMessage)
 
-        // 发送消息,带重试机制
+        // 发送消息，带重试机制：每轮都获取「存活」会话，失效则失效缓存并重连
         var lastException: Exception? = null
         repeat(maxRetries) { attempt ->
             try {
-                session!!.send(Frame.Text(messageJson))
+                val session = obtainLiveSession(targetDevice)
+                session.send(Frame.Text(messageJson))
                 return@withContext Result.success(message)
             } catch (e: Exception) {
                 lastException = e
+                // 发送失败：清除失效会话，下一轮强制重连
+                invalidateSession(targetDevice.deviceId)
                 if (attempt < maxRetries - 1) {
-                    // 尝试重连
                     delay(retryDelayMs)
-                    val reconnectResult = connectSession(targetDevice)
-                    if (reconnectResult.isSuccess) {
-                        session = reconnectResult.getOrNull()!!
-                    }
                 }
             }
         }
@@ -357,6 +400,9 @@ class WebSocketMessageChannel(
             }
         }
 
+        // 取消所有会话接收协程（保留 scope 以便再次 start）
+        channelScope.coroutineContext.cancelChildren()
+
         server?.stop(1000, 2000)
         server = null
         isRunning = false
@@ -367,6 +413,13 @@ class WebSocketMessageChannel(
      * 检查服务器是否运行
      */
     fun isRunning(): Boolean = isRunning
+
+    /**
+     * Closeable 实现：释放 WS 服务器资源（供测试 use{} 使用）
+     */
+    override fun close() {
+        runBlocking { stop() }
+    }
 
     /**
      * 获取服务器端口
