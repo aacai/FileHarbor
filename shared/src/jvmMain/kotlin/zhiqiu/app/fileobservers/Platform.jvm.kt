@@ -23,6 +23,9 @@ actual fun getDefaultStoragePath(): String = System.getProperty("user.home") ?: 
 
 actual fun getDefaultWorkDirPath(): String = System.getProperty("user.home")?.let { "$it/Downloads" } ?: "/"
 
+actual fun getDefaultReceiveDir(): String =
+    File(getDefaultWorkDirPath(), "FileObserversReceived").absolutePath
+
 actual fun hasStoragePermission(): Boolean = true
 
 actual fun installApk(filePath: String): Boolean = false
@@ -109,6 +112,27 @@ private fun scaleImage(image: BufferedImage, maxWidth: Int): ImageBitmap {
 }
 
 actual fun openVideoFile(filePath: String): Boolean {
+    val file = File(filePath)
+    if (!file.exists()) return false
+
+    return runCatching {
+        val desktop = java.awt.Desktop.getDesktop()
+        if (desktop.isSupported(java.awt.Desktop.Action.OPEN)) {
+            desktop.open(file)
+            true
+        } else {
+            val os = System.getProperty("os.name").lowercase()
+            val process = when {
+                os.contains("mac") -> Runtime.getRuntime().exec(arrayOf("open", filePath))
+                os.contains("win") -> Runtime.getRuntime().exec(arrayOf("cmd", "/c", "start", "", filePath))
+                else -> Runtime.getRuntime().exec(arrayOf("xdg-open", filePath))
+            }
+            process.waitFor() == 0
+        }
+    }.getOrDefault(false)
+}
+
+actual fun openFileWithSystem(filePath: String): Boolean {
     val file = File(filePath)
     if (!file.exists()) return false
 

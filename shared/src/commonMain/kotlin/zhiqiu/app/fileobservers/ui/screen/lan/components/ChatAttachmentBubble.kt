@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,7 +58,8 @@ fun AttachmentBubble(
     percent: Int,
     speed: Long,
     controller: ChatMediaController,
-    onOpenImage: (String) -> Unit
+    onOpenImage: (String) -> Unit,
+    onOpenFile: (String) -> Unit
 ) {
     val transferring = percent in 0..99
     val failed = percent == -1
@@ -65,7 +67,7 @@ fun AttachmentBubble(
         AttachmentKind.IMAGE -> ImageBubble(attachment, outgoing, transferring, failed, percent, onOpenImage)
         AttachmentKind.VOICE -> VoiceBubble(attachment, outgoing, transferring, failed, controller)
         AttachmentKind.AUDIO -> AudioBubble(attachment, outgoing, transferring, failed, percent, speed, controller)
-        AttachmentKind.FILE -> FileBubble(attachment, outgoing, transferring, failed, percent, speed)
+        AttachmentKind.FILE -> FileBubble(attachment, outgoing, transferring, failed, percent, speed, onOpenFile)
     }
 }
 
@@ -92,14 +94,15 @@ private fun ImageBubble(
             contentAlignment = Alignment.Center
         ) {
             if (path != null) {
-                // 按图片原始比例完整显示（Fit），限制最大尺寸，避免强制方形裁剪导致「展示不全」
+                // 按图片原始比例完整显示：用 success 拿到 painter 的 intrinsicSize，
+                // 再以 aspectRatio 锁定宽高比，只在单方向上做 max 上限约束。
+                // 这样竖图/横图都不会被硬塞进近方形盒子而变成「长长的一条」。
                 SubcomposeAsyncImage(
                     model = File(path),
                     contentDescription = att.fileName,
-                    contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .widthIn(min = 120.dp, max = 220.dp)
-                        .heightIn(min = 120.dp, max = 280.dp),
+                        .heightIn(max = 280.dp),
                     loading = {
                         Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = LanPrimary)
@@ -107,6 +110,23 @@ private fun ImageBubble(
                     },
                     error = {
                         Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) { FileFallbackIcon() }
+                    },
+                    success = { state ->
+                        val intrinsic = state.painter.intrinsicSize
+                        val ratio = if (intrinsic.width > 0 && intrinsic.height > 0) {
+                            intrinsic.width / intrinsic.height
+                        } else {
+                            1f
+                        }
+                        Image(
+                            painter = state.painter,
+                            contentDescription = att.fileName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .widthIn(min = 120.dp, max = 220.dp)
+                                .heightIn(max = 280.dp)
+                                .aspectRatio(ratio, matchHeightConstraintsFirst = true)
+                        )
                     }
                 )
             } else {
@@ -249,17 +269,21 @@ private fun FileBubble(
     transferring: Boolean,
     failed: Boolean,
     percent: Int,
-    speed: Long
+    speed: Long,
+    onOpenFile: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val bg = if (outgoing) LanPrimary else colors.surface
     val fg = if (outgoing) Color.White else colors.onSurface
     val sub = if (outgoing) Color.White.copy(alpha = 0.85f) else colors.onSurfaceVariant
+    val path = att.localPath
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = bg,
         shadowElevation = 1.dp,
-        modifier = Modifier.widthIn(max = 260.dp)
+        modifier = Modifier
+            .widthIn(max = 260.dp)
+            .clickable(enabled = path != null && !transferring) { path?.let(onOpenFile) }
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

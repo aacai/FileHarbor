@@ -67,3 +67,9 @@ VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle �
 
 > 说明：Kotlin 语言服务器（FWCD）对 Compose / expect-actual 的支持已可用，但复杂重构仍建议偶尔回到 AS 校验。
 > 若提示内存不足，可在 `settings.json` 调整 `kotlin.languageServer` 相关内存或关闭 `editor.formatOnSave`。
+
+### 关于 androidx 等 Android 依赖「假红」
+FWCD 语言服务器对 Android 依赖（`androidx.*`）解析不全，会误报「找不到引用」的红波浪线，但 `./gradlew` 实际能编过。
+- 已在 `settings.json` 设 `"kotlin.diagnostics.enabled": false` 关闭诊断，消除这些假红；同时保留 `"kotlin.indexing.enabled": true`，**跳转到定义 / 补全 / 悬停** 仍可用。
+- 代价：真实报错也不再标红，请以 Gradle 构建（`./gradlew`）为错误来源。需要红色错误提示时把该行改回 `true` 即可。
+- 跳转到**你自己的代码**始终正常；跳进 **androidx 库源码** 受限于 VSCode 的 Kotlin LSP，可能仍无法解析（需看源码请回 AS）。

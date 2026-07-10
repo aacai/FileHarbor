@@ -1,6 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -21,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +40,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.data.LanChatStore
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.getDefaultReceiveDir
+import zhiqiu.app.fileobservers.openFileWithSystem
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
 import fileobserverskm.shared.generated.resources.Res
@@ -46,6 +52,11 @@ import fileobserverskm.shared.generated.resources.lan_settings_pin
 import fileobserverskm.shared.generated.resources.lan_settings_pin_summary
 import fileobserverskm.shared.generated.resources.lan_settings_pin_set
 import fileobserverskm.shared.generated.resources.lan_settings_pin_hint
+import fileobserverskm.shared.generated.resources.lan_recv_dir_title
+import fileobserverskm.shared.generated.resources.lan_recv_dir_hint
+import fileobserverskm.shared.generated.resources.lan_recv_dir_default
+import fileobserverskm.shared.generated.resources.lan_recv_dir_apply
+import fileobserverskm.shared.generated.resources.lan_recv_dir_open
 import fileobserverskm.shared.generated.resources.lan_back
 import fileobserverskm.shared.generated.resources.lan_chat_clear_all
 import fileobserverskm.shared.generated.resources.lan_chat_clear_all_confirm
@@ -73,6 +84,9 @@ fun LanSettingsScreenContent(
 ) {
     val deviceName by settingsRepository.lanDeviceName.collectAsState(initial = "")
     val pinEnabled by settingsRepository.lanPinEnabled.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+    val receiveDir by settingsRepository.lanReceiveDir.collectAsState(initial = settingsRepository.lanReceiveDirFirst)
+    var editedReceiveDir by remember { mutableStateOf(receiveDir) }
+    LaunchedEffect(receiveDir) { editedReceiveDir = receiveDir }
 
     var editedDeviceName by remember { mutableStateOf(deviceName) }
     var editedPin by remember { mutableStateOf("") }
@@ -167,6 +181,49 @@ fun LanSettingsScreenContent(
                     placeholder = { Text(stringResource(Res.string.lan_settings_pin_hint)) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+
+            // 文件保存路径
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = stringResource(Res.string.lan_recv_dir_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(Res.string.lan_recv_dir_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = editedReceiveDir,
+                onValueChange = { editedReceiveDir = it },
+                placeholder = { Text(getDefaultReceiveDir()) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val pathScope = rememberCoroutineScope()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { editedReceiveDir = getDefaultReceiveDir() }) {
+                    Text(stringResource(Res.string.lan_recv_dir_default))
+                }
+                OutlinedButton(onClick = {
+                    val dir = editedReceiveDir.trim()
+                    if (dir.isNotEmpty()) {
+                        pathScope.launch { settingsRepository.setLanReceiveDir(dir) }
+                        LanViewModelHolder.current()?.setReceiveDirectory(dir)
+                    }
+                }) {
+                    Text(stringResource(Res.string.lan_recv_dir_apply))
+                }
+                OutlinedButton(onClick = {
+                    val dir = editedReceiveDir.trim()
+                    if (dir.isNotEmpty()) openFileWithSystem(dir)
+                }) {
+                    Text(stringResource(Res.string.lan_recv_dir_open))
+                }
             }
 
             // 聊天记录

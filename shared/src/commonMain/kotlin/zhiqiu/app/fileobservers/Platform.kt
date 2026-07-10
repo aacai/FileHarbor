@@ -39,6 +39,12 @@ expect fun currentTimeMillis(): Long
 
 expect fun openVideoFile(filePath: String): Boolean
 
+/** 用系统默认应用打开任意文件（按扩展名自动推断 MIME）。失败时返回 false。 */
+expect fun openFileWithSystem(filePath: String): Boolean
+
+/** 接收文件的默认保存目录（默认位于「下载」目录下的 FileObserversReceived）。 */
+expect fun getDefaultReceiveDir(): String
+
 data class InstalledAppInfo(
     val appName: String,
     val packageName: String,

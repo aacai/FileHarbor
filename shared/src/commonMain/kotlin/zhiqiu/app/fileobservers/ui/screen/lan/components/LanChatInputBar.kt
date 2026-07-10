@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +52,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -105,7 +115,7 @@ fun LanChatInputBar(
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = colors.surfaceVariant.copy(alpha = 0.5f),
-            border = androidx.compose.foundation.BorderStroke(
+            border = BorderStroke(
                 1.dp,
                 colors.outlineVariant.copy(alpha = 0.6f)
             ),
@@ -150,7 +160,19 @@ fun LanChatInputBar(
                         enabled = enabled,
                         modifier = Modifier
                             .weight(1f)
-                            .height(IntrinsicSize.Min),
+                            .height(IntrinsicSize.Min)
+                            .onKeyEvent { event ->
+                                if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
+                                    if (!event.isShiftPressed) {
+                                        if (text.trim().isNotEmpty()) onSend()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                }
+                            },
                         placeholder = {
                             Text(
                                 text = if (enabled) {
@@ -176,7 +198,11 @@ fun LanChatInputBar(
                         ),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         maxLines = 5,
-                        minLines = 1
+                        minLines = 1,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(
+                            onSend = { if (text.trim().isNotEmpty()) onSend() }
+                        )
                     )
 
                     if (hasText) {
@@ -315,7 +341,7 @@ private fun AttachAction(
             shape = RoundedCornerShape(16.dp),
             color = colors.surface,
             shadowElevation = 1.dp,
-            border = androidx.compose.foundation.BorderStroke(
+            border = BorderStroke(
                 1.dp,
                 colors.outlineVariant.copy(alpha = 0.5f)
             ),

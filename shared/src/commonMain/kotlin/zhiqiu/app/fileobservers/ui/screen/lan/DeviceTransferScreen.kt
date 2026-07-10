@@ -97,6 +97,7 @@ import zhiqiu.app.fileobservers.core.media.createAudioRecorder
 import zhiqiu.app.fileobservers.domain.model.AttachmentKind
 import zhiqiu.app.fileobservers.domain.model.MessageAttachment
 import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
+import zhiqiu.app.fileobservers.openFileWithSystem
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanOnline
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimary
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimaryDark
@@ -137,7 +138,8 @@ class DeviceTransferScreen(
         DeviceChatContent(
             peer = device,
             onBack = { navigator.pop() },
-            onOpenImage = { path -> navigator.push(ImagePreviewScreen(imagePaths = listOf(path), initialIndex = 0)) }
+            onOpenImage = { path -> navigator.push(ImagePreviewScreen(imagePaths = listOf(path), initialIndex = 0)) },
+            onOpenFile = { path -> openFileWithSystem(path) }
         )
     }
 }
@@ -148,6 +150,7 @@ private fun DeviceChatContent(
     peer: LanDevice,
     onBack: () -> Unit,
     onOpenImage: (String) -> Unit,
+    onOpenFile: (String) -> Unit,
     viewModel: LanViewModel = remember { LanViewModelHolder.getViewModel() }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -469,6 +472,7 @@ private fun DeviceChatContent(
                                     online = online,
                                     controller = mediaController,
                                     onOpenImage = onOpenImage,
+                                    onOpenFile = onOpenFile,
                                     onDelete = { deleteText(item.id) }
                                 )
                             }
@@ -538,6 +542,18 @@ private sealed interface SessionItem {
     }
 }
 
+/**
+ * 计算接收/发送气泡应显示的百分比。
+ *
+ * 优先使用实时进度 [live]（包含服务端一开始就上报的 0% 种子、以及 -1 失败态）；
+ * 仅当没有任何实时进度时，才用 [hasLocalPath] 兜底：有本地路径视为完成(100)，否则进行中(0)。
+ *
+ * 注意：高速/小文件接收端曾因节流跳过中间进度、live 长期为 null 而全程显示 0%，
+ * 现由服务端 0% 种子 + 会话建立时的 activeTransfers 种子保证 live 一定存在，此兜底仅作最后防线。
+ */
+internal fun resolveAttachmentPercent(live: TransferProgress?, hasLocalPath: Boolean): Int =
+    live?.percentage ?: if (hasLocalPath) 100 else 0
+
 private fun buildSessionItems(
     messages: List<TextMessage>,
     transfers: List<TransferProgress>,
@@ -553,8 +569,7 @@ private fun buildSessionItems(
             val att = msg.attachment
             if (att != null) {
                 val live = progressBySession[att.sessionId]
-                // 无实时进度时：有本地路径视为完成(100)，否则视为进行中(0)
-                val percent = live?.percentage ?: if (att.localPath != null) 100 else 0
+                val percent = resolveAttachmentPercent(live, att.localPath != null)
                 add(
                     SessionItem.Attachment(
                         time = msg.timestamp,
@@ -673,6 +688,7 @@ private fun AttachmentRow(
     online: Boolean,
     controller: zhiqiu.app.fileobservers.ui.screen.lan.components.ChatMediaController,
     onOpenImage: (String) -> Unit,
+    onOpenFile: (String) -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -696,7 +712,8 @@ private fun AttachmentRow(
                 percent = item.percent,
                 speed = item.speed,
                 controller = controller,
-                onOpenImage = onOpenImage
+                onOpenImage = onOpenImage,
+                onOpenFile = onOpenFile
             )
         }
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {

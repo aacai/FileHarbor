@@ -12,6 +12,8 @@ import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.origin
 import io.ktor.utils.io.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -379,6 +381,20 @@ class HttpFileServer(
         )
         _activeTransfers.value = _activeTransfers.value + activeTransfer
 
+        // 立即上报 0% 进度：接收端即使极快完成，也能先进入“进行中”态，
+        // 而不依赖终态 100% 与 localPath 回填（否则小文件/高性能接收端会全程显示 0%）。
+        _transferProgress.emit(
+            TransferProgressData(
+                sessionId = sessionId,
+                fileName = fileName,
+                bytesTransferred = 0,
+                totalBytes = fileSize,
+                percentage = 0,
+                speed = 0,
+                remainingTime = 0
+            )
+        )
+
         try {
             val channel = call.request.receiveChannel()
             val buffer = ByteArray(256 * 1024) // 256KB chunks
@@ -479,12 +495,15 @@ class HttpFileServer(
      */
     fun moveFileToDestination(sessionId: String, fileName: String, destinationDir: String): Result<File> {
         val tempDir = File(tempDirectory, "lan-transfer")
-        val tempFileName = "${sessionId}_${fileName}"
-        val tempFile = File(tempDir, tempFileName)
 
-        if (!tempFile.exists()) {
-            return Result.failure(FileNotFoundException("Temporary file not found: $tempFileName"))
-        }
+        // 用 sessionId_ 前缀定位临时文件，而非精确重建 "sessionId_fileName"。
+        // 发送端在 /api/transfer/file 的 query 参数里会把 fileName 做 URL 编码，
+        // 而 /api/transfer/request 的 JSON 元数据里是原文；两端 fileName 在接收端可能不一致，
+        // 精确拼接会找不到临时文件 → moveFileToDestination 失败 → 接收端图片长期失败态
+        // （气泡显示感叹号且无法预览）。sessionId 全局唯一，用它做前缀即可无歧义定位。
+        val tempFile = tempDir.listFiles { f -> f.isFile && f.name.startsWith("${sessionId}_") }
+            ?.firstOrNull()
+            ?: return Result.failure(FileNotFoundException("Temporary file not found for session: $sessionId"))
 
         val destDir = File(destinationDir)
         if (!destDir.exists()) {
@@ -527,25 +546,57 @@ class HttpFileServer(
      */
     fun cleanupTempFile(sessionId: String, fileName: String) {
         val tempDir = File(tempDirectory, "lan-transfer")
-        val tempFileName = "${sessionId}_${fileName}"
-        val tempFile = File(tempDir, tempFileName)
-        if (tempFile.exists()) {
-            tempFile.delete()
-        }
+        // 与 moveFileToDestination 保持一致：用 sessionId_ 前缀定位，避免文件名编码差异。
+        tempDir.listFiles { f -> f.isFile && f.name.startsWith("${sessionId}_") }
+            ?.forEach { it.delete() }
     }
 
     /**
      * 停止HTTP服务器
+     *
+     * 实现说明：
+     * 1. 整个流程包在 [kotlinx.coroutines.NonCancellable] 中，保证即使外层
+     *    ViewModel / lifecycleScope 被取消也能跑完收尾——否则 netty engine.stop
+     *    在断网/切前后台等场景下只关一半，下次 start 会卡住端口。
+     * 2. 所有 IO 步骤单独 try-catch，避免一个失败把整个 stop 链路带崩。
+     * 3. 用 [runInterruptible] 包 server.stop，让 [Job] 取消时能真正中断
+     *    阻塞的 close 等待，而不是让 continuation 栈被反射重建。
+     *
+     * 之前版本用 suspend withContext(Dispatchers.IO) + 整体 lambda，
+     * 编译产生 HttpFileServer$stop$2 内部类。协程被取消时
+     * DiagnosticCoroutineContextException 触发 stack recovery 反射
+     * Class.forName 找不到这个 inner class（部分桌面端 ClassLoader 场景），
+     * 表现为日志里 ClassNotFoundException 噪音但不影响 stop 实际收尾。
      */
-    suspend fun stop() = withContext(Dispatchers.IO) {
-        // 关闭所有决定通道
-        decisionChannels.values.forEach { it.close() }
-        decisionChannels.clear()
-        pendingDecisions.clear()
+    suspend fun stop() {
+        withContext(NonCancellable + Dispatchers.IO) {
+            // 1. 关闭所有决定通道（让等决定的协程收到取消/异常退出）
+            try {
+                decisionChannels.values.forEach { runCatching { it.close() } }
+                decisionChannels.clear()
+                pendingDecisions.clear()
+            } catch (e: Exception) {
+                AppLogger.logger.w(tag = "LanDiscovery") {
+                    "HttpFileServer.stop: 关闭 decisionChannels 失败 ${e.message}"
+                }
+            }
 
-        server?.stop(1000, 2000)
-        server = null
-        isRunning = false
+            // 2. 停 server 引擎（关键步骤，必须跑完）
+            val srv = server
+            server = null
+            if (srv != null) {
+                try {
+                    runInterruptible(Dispatchers.IO) {
+                        srv.stop(1000, 2000)
+                    }
+                } catch (e: Exception) {
+                    AppLogger.logger.w(tag = "LanDiscovery") {
+                        "HttpFileServer.stop: server.stop 异常 ${e::class.java.simpleName}: ${e.message}"
+                    }
+                }
+            }
+            isRunning = false
+        }
     }
 
     /**

@@ -588,7 +588,14 @@
     <string name="lan_settings_pin_summary">Require PIN for receiving files</string>
     <string name="lan_settings_pin_set">Set PIN</string>
     <string name="lan_settings_pin_hint">Enter 4-6 digit PIN</string>
-    
+
+    <!-- LAN Receive Path -->
+    <string name="lan_recv_dir_title">File save path</string>
+    <string name="lan_recv_dir_hint">Received images and files will be saved to this directory (defaults to the system Downloads folder; any writable path can be set).</string>
+    <string name="lan_recv_dir_default">Downloads (default)</string>
+    <string name="lan_recv_dir_apply">Apply path</string>
+    <string name="lan_recv_dir_open">Open folder</string>
+
     <!-- LAN Device -->
     <string name="lan_device_discovered">Discovered devices (%1$d)</string>
     <string name="lan_device_searching">Searching for devices...</string>

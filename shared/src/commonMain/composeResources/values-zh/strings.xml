@@ -582,7 +582,14 @@
     <string name="lan_settings_pin_summary">接收文件时需要 PIN 验证</string>
     <string name="lan_settings_pin_set">设置 PIN</string>
     <string name="lan_settings_pin_hint">输入 4-6 位数字 PIN</string>
-    
+
+    <!-- 局域网接收路径 -->
+    <string name="lan_recv_dir_title">文件保存路径</string>
+    <string name="lan_recv_dir_hint">接收到的图片、文件将保存到该目录下（默认位于系统「下载」目录，可自定义任意可写路径）。</string>
+    <string name="lan_recv_dir_default">下载目录（默认）</string>
+    <string name="lan_recv_dir_apply">保存路径</string>
+    <string name="lan_recv_dir_open">打开目录</string>
+
     <!-- 局域网设备 -->
     <string name="lan_device_discovered">发现设备 (%1$d)</string>
     <string name="lan_device_searching">正在搜索设备...</string>

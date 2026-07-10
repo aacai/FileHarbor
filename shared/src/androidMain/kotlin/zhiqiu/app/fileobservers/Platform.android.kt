@@ -36,6 +36,14 @@ actual fun getDefaultStoragePath(): String = Environment.getExternalStorageDirec
 actual fun getDefaultWorkDirPath(): String =
     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
 
+actual fun getDefaultReceiveDir(): String {
+    // 公共「下载」目录下的 FileObserversReceived。
+    // 本 App 已声明并申请 MANAGE_EXTERNAL_STORAGE（hasStoragePermission 也据此判断），
+    // 因此 Android 11+ 也能直接对该目录做 File 读写（moveFileToDestination 内部已 mkdirs）。
+    val base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    return File(base, "FileObserversReceived").absolutePath
+}
+
 actual fun hasStoragePermission(): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()
@@ -234,6 +242,35 @@ actual fun openVideoFile(filePath: String): Boolean {
 
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "video/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+actual fun openFileWithSystem(filePath: String): Boolean {
+    val context = _applicationContext ?: return false
+    val file = File(filePath)
+    if (!file.exists()) return false
+
+    // 按扩展名推断 MIME；推断不出则回退 */*（交由系统自行选择应用）
+    val ext = file.extension.lowercase()
+    val mime = if (ext.isNotEmpty()) {
+        android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    } else {
+        "*/*"
+    }
+
+    return runCatching {
+        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } else {
+            Uri.fromFile(file)
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

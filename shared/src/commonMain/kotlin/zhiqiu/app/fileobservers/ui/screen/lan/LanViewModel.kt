@@ -42,6 +42,7 @@ import zhiqiu.app.fileobservers.core.lan.discovery.lanHttpPing
 import zhiqiu.app.fileobservers.core.lan.discovery.getLocalLanIpv4
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.getDefaultReceiveDir
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
@@ -68,6 +69,32 @@ import java.net.SocketTimeoutException
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+
+/**
+ * 合并一条实时进度到现有的 activeTransfers 列表（纯函数，便于单测）。
+ *
+ * 规则：
+ * - 若 [progress] 所属 session 已在 [finished] 中，则忽略（不复活已完成/失败的条目）。
+ * - 若列表中已存在同 sessionId，则原地替换为最新进度。
+ * - 否则追加。
+ *
+ * 这保证了高速/小文件接收端也能被服务端 0% 种子及后续进度稳定驱动，而不会因终态覆盖丢失。
+ */
+internal fun mergeTransferProgress(
+    existing: List<TransferProgress>,
+    progress: TransferProgress,
+    finished: Set<String>
+): List<TransferProgress> {
+    if (progress.sessionId in finished) return existing
+    val result = existing.toMutableList()
+    val index = result.indexOfFirst { it.sessionId == progress.sessionId }
+    if (index >= 0) {
+        result[index] = progress
+    } else {
+        result.add(progress)
+    }
+    return result
+}
 
 /**
  * 局域网功能 ViewModel（MVI架构）。
@@ -100,8 +127,7 @@ class LanViewModel(
 
     private val localDeviceId: String = "fo-${UUID.randomUUID()}"
 
-    private var receiveDirectory: String =
-        File(System.getProperty("java.io.tmpdir") ?: ".", "FileObserversReceived").absolutePath
+    private var receiveDirectory: String = getDefaultReceiveDir()
 
     private val maxConcurrentTransfers = 3
     private val activeJobs = mutableMapOf<String, Job>()
@@ -139,6 +165,7 @@ class LanViewModel(
         loadPinSettings()
         loadDeviceName()
         loadLastManualIp()
+        loadReceiveDir()
         startTransportServers()
         subscribeSendProgress()
         subscribeWebSocketMessages()
@@ -520,6 +547,15 @@ class LanViewModel(
         }
     }
 
+    /** 载入持久化的接收目录（未配置则用默认下载目录），供文件落盘使用。 */
+    private fun loadReceiveDir() {
+        viewModelScope.launch {
+            receiveDirectory = settingsRepository.lanReceiveDirFirst
+            // 确保接收目录（公共下载下的子目录）存在，文件管理器可立即看到。
+            runCatching { File(receiveDirectory).mkdirs() }
+        }
+    }
+
     private fun persistLastManualIp(ip: String) {
         viewModelScope.launch {
             settingsRepository.setLanLastManualIp(ip)
@@ -751,7 +787,21 @@ class LanViewModel(
                 durationMs = AttachmentKind.voiceDurationOf(transfer.fileName)
             )
         )
-        _state.update { it.copy(messages = it.messages + inMessage) }
+        _state.update { st ->
+            st.copy(
+                messages = st.messages + inMessage,
+                // 种子进度：让接收端气泡立刻由 live 进度驱动（而非依赖 localPath 兜底），
+                // 高速/小文件场景下也不会全程卡在 0%。
+                activeTransfers = st.activeTransfers + TransferProgress(
+                    sessionId = transfer.sessionId,
+                    bytesTransferred = 0,
+                    totalBytes = transfer.fileSize,
+                    percentage = 0,
+                    speed = 0,
+                    remainingTime = 0
+                )
+            )
+        }
     }
 
     /**
@@ -760,16 +810,7 @@ class LanViewModel(
     private fun handleTransferProgress(progress: TransferProgress) {
         if (progress.sessionId in finishedTransfers) return
         _state.update { state ->
-            val existingTransfers = state.activeTransfers.toMutableList()
-            val index = existingTransfers.indexOfFirst { it.sessionId == progress.sessionId }
-
-            if (index >= 0) {
-                existingTransfers[index] = progress
-            } else {
-                existingTransfers.add(progress)
-            }
-
-            state.copy(activeTransfers = existingTransfers)
+            state.copy(activeTransfers = mergeTransferProgress(state.activeTransfers, progress, finishedTransfers))
         }
     }
 
@@ -1471,9 +1512,22 @@ class LanViewModel(
 
             httpFileServer.cleanupTempFile(sessionId, fileName)
 
-            _state.update { it.copy(
-                activeTransfers = it.activeTransfers.filter { t -> t.sessionId != sessionId }
-            )}
+            // 落盘失败：保留一条 -1（失败态）进度，避免气泡因 localPath 为 null 而永久卡在 0%。
+            // 注意：finishedTransfers 已包含该 session，handleTransferProgress 不会再覆盖此条目。
+            _state.update { st ->
+                st.copy(
+                    activeTransfers = st.activeTransfers
+                        .filter { t -> t.sessionId != sessionId }
+                        + TransferProgress(
+                            sessionId = sessionId,
+                            bytesTransferred = 0,
+                            totalBytes = 0,
+                            percentage = -1,
+                            speed = 0,
+                            remainingTime = 0
+                        )
+                )
+            }
         }
     }
 
@@ -1626,10 +1680,13 @@ class LanViewModel(
     }
 
     /**
-     * 设置接收目录
+     * 设置接收目录（同时持久化，重启后保留）
      */
     fun setReceiveDirectory(directory: String) {
         this.receiveDirectory = directory
+        // 立即创建该目录（公共下载下），方便用户在文件管理器中定位。
+        runCatching { File(directory).mkdirs() }
+        viewModelScope.launch { settingsRepository.setLanReceiveDir(directory) }
     }
 
     /**

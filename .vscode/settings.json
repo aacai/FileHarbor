@@ -11,6 +11,12 @@
   "kotlin.languageServer.java.home": "/opt/homebrew/opt/openjdk@17",
   "kotlin.trace.server": "off",
   "kotlin.compiler.jvm.target": "17",
+  // 关闭诊断（红色波浪线）以屏蔽 FWCD 对 androidx 等 Android 依赖的「假红」。
+  // 注意：设为 false 后真实报错也不再标红，请以 Gradle 构建（./gradlew）为准。
+  // 想恢复红色错误提示时，把这行改成 true 即可。
+  "kotlin.diagnostics.enabled": false,
+  // 保留全局符号索引，确保「跳转到定义 / 补全 / 悬停」仍然可用（与诊断相互独立）。
+  "kotlin.indexing.enabled": true,
   "[kotlin]": {
     "editor.defaultFormatter": "fwcd.kotlin",
     "editor.formatOnSave": true,

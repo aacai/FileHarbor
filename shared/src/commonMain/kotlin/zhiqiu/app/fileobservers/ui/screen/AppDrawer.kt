@@ -10,8 +10,9 @@ import fileobserverskm.shared.generated.resources.translate_title
 import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -73,107 +74,136 @@ fun AppDrawer(
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val strFileManager = stringResource(Res.string.file_manager)
 
-    Column(modifier = modifier.padding(vertical = 12.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = strFileManager,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f)
-            )
-            ThemeToggleButton(
-                isDark = isDark,
-                onToggle = { dark, center ->
-                    animationState.startAnimation(center, dark)
-                }
-            )
+    LazyColumn(
+        modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strFileManager,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                ThemeToggleButton(
+                    isDark = isDark,
+                    onToggle = { dark, center ->
+                        animationState.startAnimation(center, dark)
+                    }
+                )
+            }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+        item {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+        }
 
         // 主功能组
-        DrawerSectionHeader(text = "主功能")
+        item { DrawerSectionHeader(text = "主功能") }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-            label = { Text(stringResource(Res.string.work_dir)) },
-            selected = false,
-            onClick = onWorkDirClick
-        )
-
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Translate, contentDescription = null) },
-            label = { Text(stringResource(Res.string.translate_title)) },
-            selected = false,
-            onClick = onTranslateClick
-        )
-
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.SmartToy, contentDescription = null) },
-            label = { Text("AI Chat") },
-            selected = false,
-            onClick = onAiChatClick
-        )
-
-        if (isAndroid) {
+        item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Android, contentDescription = null) },
-                label = { Text(stringResource(Res.string.apk_extractor_title)) },
+                icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                label = { Text(stringResource(Res.string.work_dir)) },
                 selected = false,
-                onClick = onApkExtractorClick
+                onClick = onWorkDirClick
             )
         }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-            label = { Text(stringResource(Res.string.quick_text_editor_title)) },
-            selected = false,
-            onClick = onTextEditorClick
-        )
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                label = { Text(stringResource(Res.string.translate_title)) },
+                selected = false,
+                onClick = onTranslateClick
+            )
+        }
 
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.SmartToy, contentDescription = null) },
+                label = { Text("AI Chat") },
+                selected = false,
+                onClick = onAiChatClick
+            )
+        }
+
+        if (isAndroid) {
+            item {
+                DrawerNavigationItem(
+                    icon = { Icon(Icons.Default.Android, contentDescription = null) },
+                    label = { Text(stringResource(Res.string.apk_extractor_title)) },
+                    selected = false,
+                    onClick = onApkExtractorClick
+                )
+            }
+        }
+
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                label = { Text(stringResource(Res.string.quick_text_editor_title)) },
+                selected = false,
+                onClick = onTextEditorClick
+            )
+        }
+
+        item {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
 
         // 工具组
-        DrawerSectionHeader(text = "工具")
+        item { DrawerSectionHeader(text = "工具") }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Wifi, contentDescription = null) },
-            label = { Text("局域网") },
-            selected = false,
-            onClick = onLanClick
-        )
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Wifi, contentDescription = null) },
+                label = { Text("局域网") },
+                selected = false,
+                onClick = onLanClick
+            )
+        }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Share, contentDescription = null) },
-            label = { Text(stringResource(Res.string.ftp_server_title)) },
-            selected = false,
-            onClick = onFtpServerClick
-        )
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Share, contentDescription = null) },
+                label = { Text(stringResource(Res.string.ftp_server_title)) },
+                selected = false,
+                onClick = onFtpServerClick
+            )
+        }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            label = { Text(stringResource(Res.string.settings)) },
-            selected = false,
-            onClick = onSettingsClick
-        )
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                label = { Text(stringResource(Res.string.settings)) },
+                selected = false,
+                onClick = onSettingsClick
+            )
+        }
 
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        item {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
 
         // FTP 挂载组
-        DrawerSectionHeader(text = "FTP 挂载")
+        item { DrawerSectionHeader(text = "FTP 挂载") }
 
         if (ftpMounts.isEmpty()) {
-            Text(
-                text = "暂无挂载，点击下方按钮添加",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-            )
+            item {
+                Text(
+                    text = "暂无挂载，点击下方按钮添加",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                )
+            }
         } else {
-            ftpMounts.forEach { mount ->
+            items(ftpMounts) { mount ->
                 FtpMountItem(
                     mount = mount,
                     onClick = { onFtpMountClick(mount) },
@@ -182,11 +212,13 @@ fun AppDrawer(
             }
         }
 
-        DrawerNavigationItem(
-            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            label = { Text("添加 FTP 挂载") },
-            selected = false,
-            onClick = onAddFtpClick
-        )
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                label = { Text("添加 FTP 挂载") },
+                selected = false,
+                onClick = onAddFtpClick
+            )
+        }
     }
 }
