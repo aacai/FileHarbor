@@ -10,6 +10,7 @@
     <string name="rename">重命名</string>
     <string name="copy">复制</string>
     <string name="move">移动</string>
+    <string name="sync_directory">同步目录</string>
     <string name="details">详情</string>
     <string name="refresh">刷新</string>
     <string name="search">搜索</string>
@@ -423,6 +424,13 @@
     <string name="ftp_select_dir">选择目录</string>
     <string name="ftp_server_error">服务器错误：%1$s</string>
     <string name="ftp_scan_to_connect">扫描二维码连接</string>
+    <string name="ftp_server_config">服务器配置</string>
+    <string name="ftp_auth_settings">认证设置</string>
+    <string name="ftp_request_battery_exemption">申请电池优化排除</string>
+    <string name="ftp_self_test">自测 FTP 服务</string>
+    <string name="ftp_self_testing">自测中...</string>
+    <string name="ftp_self_test_success">自测成功！共 %1$d 个文件/目录</string>
+    <string name="ftp_self_test_failed">自测失败：%1$s</string>
     <string name="qr_scan_hint">将二维码放入框内，即可自动扫描</string>
     <string name="qr_scan_permission_required">需要相机权限才能扫描二维码</string>
     <string name="qr_scan_point_camera">将相机对准二维码</string>
@@ -638,4 +646,35 @@
     <string name="lan_chat_delete_message">删除消息</string>
     <string name="lan_chat_copy">复制</string>
     <string name="lan_chat_copied">已复制</string>
+
+    <!-- SO 查看器 -->
+    <string name="so_tab_overview">概览</string>
+    <string name="so_tab_hex">十六进制</string>
+    <string name="so_tab_symbols">符号</string>
+    <string name="so_tab_sections">区块</string>
+    <string name="so_tab_deps">依赖</string>
+    <string name="so_unsaved_title">未保存的修改</string>
+    <string name="so_unsaved_message">你有未保存的修改，是否丢弃？</string>
+    <string name="so_save_title">保存修改</string>
+    <string name="so_save_message">将 %1$s 写入文件？此操作不可撤销。</string>
+    <string name="so_modifications">修改</string>
+    <string name="so_nothing">无内容</string>
+    <string name="so_discard">丢弃</string>
+    <string name="so_save">保存</string>
+    <string name="so_ok">确定</string>
+    <string name="so_go_to_addr">跳转地址（十六进制）</string>
+    <string name="so_go">跳转</string>
+    <string name="so_search_symbols">搜索符号…</string>
+    <string name="so_no_symbols">未找到符号</string>
+    <string name="so_no_sections">无区块</string>
+    <string name="so_no_dynamic">无动态信息</string>
+
+    <!-- ARSC 查看器 -->
+    <string name="arsc_unsaved_title">未保存的修改</string>
+    <string name="arsc_unsaved_message">你有未保存的修改，是否丢弃？</string>
+    <string name="arsc_save_title">保存修改</string>
+    <string name="arsc_save_message">将修改写入文件？此操作不可撤销。</string>
+    <string name="arsc_discard">丢弃</string>
+    <string name="arsc_save">保存</string>
+    <string name="arsc_search_placeholder">搜索资源名、值或 ID…</string>
 </resources>

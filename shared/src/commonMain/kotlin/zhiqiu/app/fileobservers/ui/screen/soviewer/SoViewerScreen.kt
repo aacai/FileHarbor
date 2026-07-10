@@ -37,10 +37,32 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.so_discard
+import fileobserverskm.shared.generated.resources.so_go
+import fileobserverskm.shared.generated.resources.so_go_to_addr
+import fileobserverskm.shared.generated.resources.so_no_dynamic
+import fileobserverskm.shared.generated.resources.so_no_sections
+import fileobserverskm.shared.generated.resources.so_no_symbols
+import fileobserverskm.shared.generated.resources.so_ok
+import fileobserverskm.shared.generated.resources.so_save
+import fileobserverskm.shared.generated.resources.so_save_message
+import fileobserverskm.shared.generated.resources.so_save_title
+import fileobserverskm.shared.generated.resources.so_search_symbols
+import fileobserverskm.shared.generated.resources.so_tab_deps
+import fileobserverskm.shared.generated.resources.so_tab_hex
+import fileobserverskm.shared.generated.resources.so_tab_overview
+import fileobserverskm.shared.generated.resources.so_tab_sections
+import fileobserverskm.shared.generated.resources.so_tab_symbols
+import fileobserverskm.shared.generated.resources.so_unsaved_message
+import fileobserverskm.shared.generated.resources.so_unsaved_title
+import fileobserverskm.shared.generated.resources.so_modifications
+import fileobserverskm.shared.generated.resources.so_nothing
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,7 +125,7 @@ fun SoViewerScreenContent(
     viewModel: SoViewerViewModel = remember { SoViewerViewModel() }
 ) {
     val state by viewModel.state.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     var showSaveDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
 
@@ -123,7 +145,7 @@ fun SoViewerScreenContent(
         viewModel.events.collect { event ->
             when (event) {
                 is SoViewerViewModel.SoEvent.SaveResult -> {
-                    snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
+                    toastState.show(event.message)
                 }
             }
         }
@@ -132,16 +154,16 @@ fun SoViewerScreenContent(
     if (showUnsavedDialog) {
         AlertDialog(
             onDismissRequest = { showUnsavedDialog = false },
-            title = { Text("Unsaved Changes") },
-            text = { Text("You have unsaved modifications. Discard them?") },
+            title = { Text(stringResource(Res.string.so_unsaved_title)) },
+            text = { Text(stringResource(Res.string.so_unsaved_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     showUnsavedDialog = false
                     onBack()
-                }) { Text("Discard") }
+                }) { Text(stringResource(Res.string.so_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { showUnsavedDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showUnsavedDialog = false }) { Text(stringResource(Res.string.cancel)) }
             }
         )
     }
@@ -149,23 +171,23 @@ fun SoViewerScreenContent(
     if (showSaveDialog) {
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
-            title = { Text("Save Changes") },
-            text = { Text("Write ${if (state.isModified) "modifications" else "nothing"} to file? This cannot be undone.") },
+            title = { Text(stringResource(Res.string.so_save_title)) },
+            text = { Text(stringResource(Res.string.so_save_message, if (state.isModified) stringResource(Res.string.so_modifications) else stringResource(Res.string.so_nothing))) },
             confirmButton = {
                 TextButton(onClick = {
                     showSaveDialog = false
                     viewModel.savePatches()
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.so_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSaveDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSaveDialog = false }) { Text(stringResource(Res.string.cancel)) }
             }
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,11 +262,11 @@ fun SoViewerScreenContent(
                                 text = {
                                     Text(
                                         when (tab) {
-                                            SoTab.OVERVIEW -> "Overview"
-                                            SoTab.HEX -> "Hex"
-                                            SoTab.SYMBOLS -> "Symbols"
-                                            SoTab.SECTIONS -> "Sections"
-                                            SoTab.DEPENDENCIES -> "Deps"
+                                            SoTab.OVERVIEW -> stringResource(Res.string.so_tab_overview)
+                                            SoTab.HEX -> stringResource(Res.string.so_tab_hex)
+                                            SoTab.SYMBOLS -> stringResource(Res.string.so_tab_symbols)
+                                            SoTab.SECTIONS -> stringResource(Res.string.so_tab_sections)
+                                            SoTab.DEPENDENCIES -> stringResource(Res.string.so_tab_deps)
                                         },
                                         fontSize = 13.sp,
                                         style = MaterialTheme.typography.labelMedium
@@ -266,6 +288,8 @@ fun SoViewerScreenContent(
                 }
             }
         }
+    }
+        CustomToastHost(toastState = toastState)
     }
 }
 
@@ -309,7 +333,7 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
             OutlinedTextField(
                 value = jumpAddr,
                 onValueChange = { jumpAddr = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' } },
-                label = { Text("Go to addr (hex)", fontSize = 11.sp) },
+                label = { Text(stringResource(Res.string.so_go_to_addr), fontSize = 11.sp) },
                 singleLine = true,
                 modifier = Modifier.width(160.dp),
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -327,7 +351,7 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                     viewModel.navigateToAddress(addr)
                 }
             }) {
-                Text("Go", fontSize = 12.sp)
+                Text(stringResource(Res.string.so_go), fontSize = 12.sp)
             }
 
             Spacer(modifier = Modifier.weight(1f))
@@ -432,11 +456,11 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                                 state.editingByteValue
                             )
                         }) {
-                            Text("OK", fontSize = 12.sp)
+                            Text(stringResource(Res.string.so_ok), fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.cancelEditByte() }) {
-                            Text("Cancel", fontSize = 12.sp)
+                            Text(stringResource(Res.string.cancel), fontSize = 12.sp)
                         }
                     }
                 }
@@ -697,7 +721,7 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No symbols found", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.so_no_symbols), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(
@@ -784,7 +808,7 @@ private fun SectionsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("No sections", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.so_no_sections), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -973,7 +997,7 @@ private fun DependenciesTab(state: SoViewerState) {
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No dynamic information", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.so_no_dynamic), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

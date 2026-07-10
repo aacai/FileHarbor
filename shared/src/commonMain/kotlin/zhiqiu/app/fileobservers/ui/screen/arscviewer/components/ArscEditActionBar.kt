@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -51,16 +52,11 @@ fun ArscEditActionBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(
+                    ActionIconButton(
                         onClick = onClose,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close selection",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close selection"
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "$selectedCount selected",
@@ -68,17 +64,24 @@ fun ArscEditActionBar(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                FilledTonalIconButton(
+                ActionIconButton(
                     onClick = onEdit,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Edit selected",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit selected"
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun ActionIconButton(
+    onClick: () -> Unit,
+    imageVector: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    FilledTonalIconButton(onClick = onClick, modifier = modifier.size(36.dp)) {
+        Icon(imageVector, contentDescription = contentDescription, modifier = Modifier.size(18.dp))
     }
 }

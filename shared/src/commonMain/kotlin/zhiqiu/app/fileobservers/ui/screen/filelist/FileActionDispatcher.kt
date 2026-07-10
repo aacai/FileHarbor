@@ -459,111 +459,67 @@ class FileActionDispatcher(
                         isSplitZipSelection
                 }
 
-            if (isSelectionMode) {
-                ActionGridDialog(
-                    title = strSelectedCount,
-                    actions = buildList {
-                        add(ActionItem(Icons.Default.Archive, strCompress) {
-                            compressSelection = true
-                            actionFile = null
-                        })
-                        if (canExtractSelection) {
-                            add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                                extractSelection = true
-                                actionFile = null
-                            })
-                        }
-                        add(
-                            ActionItem(Icons.Default.Delete, strDelete) {
-                                if (isArchivePreview) {
-                                    onDeleteSelectedArchiveEntries()
-                                } else {
-                                    onBatchDelete()
-                                }
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Edit, strBatchRename) {
-                                batchRenameFileNames = panelState.selectedFiles.map { File(it).name }
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.ContentCopy, strCopy) {
-                                onBatchCopy()
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.DriveFileMove, strMove) {
-                                onBatchMove()
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Info, strDetails) {
-                                detailFile = file
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Refresh, strClose) {
-                                actionFile = null
-                            })
-                    },
-                    onDismiss = { actionFile = null }
-                )
-            } else {
-                val archiveFile = isArchiveFile(file.path)
-                val previewableArchive = isPreviewableArchive(file.path)
-                ActionGridDialog(
-                    title = file.name,
-                    actions = buildList {
-                        add(ActionItem(Icons.Default.Archive, strCompress) {
-                            compressFile = file
-                            actionFile = null
-                        })
-                        if (previewableArchive) {
-                            add(ActionItem(Icons.Default.Visibility, strPreview) {
-                                onPreviewArchiveFile(file)
-                                actionFile = null
-                            })
-                        }
-                        if (archiveFile) {
-                            add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                                extractFile = file
-                                actionFile = null
-                            })
-                        }
-                        add(
-                            ActionItem(Icons.Default.Delete, strDelete) {
-                                deleteFile = file
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Edit, strRename) {
-                                renameFile = file
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.ContentCopy, strCopy) {
-                                onCopyFile(file.path)
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.DriveFileMove, strMove) {
-                                onMoveFile(file.path)
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Info, strDetails) {
-                                detailFile = file
-                                actionFile = null
-                            })
-                        add(
-                            ActionItem(Icons.Default.Refresh, strClose) {
-                                actionFile = null
-                            })
-                    },
-                    onDismiss = { actionFile = null }
-                )
+            val archiveFile = isArchiveFile(file.path)
+            val previewableArchive = isPreviewableArchive(file.path)
+
+            val actions = buildList {
+                add(ActionItem(Icons.Default.Archive, strCompress) {
+                    if (isSelectionMode) compressSelection = true else compressFile = file
+                    actionFile = null
+                })
+                if (isSelectionMode && canExtractSelection) {
+                    add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                        extractSelection = true
+                        actionFile = null
+                    })
+                }
+                if (!isSelectionMode && previewableArchive) {
+                    add(ActionItem(Icons.Default.Visibility, strPreview) {
+                        onPreviewArchiveFile(file)
+                        actionFile = null
+                    })
+                }
+                if (!isSelectionMode && archiveFile) {
+                    add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                        extractFile = file
+                        actionFile = null
+                    })
+                }
+                add(ActionItem(Icons.Default.Delete, strDelete) {
+                    if (isSelectionMode) {
+                        if (isArchivePreview) onDeleteSelectedArchiveEntries() else onBatchDelete()
+                    } else {
+                        deleteFile = file
+                    }
+                    actionFile = null
+                })
+                add(ActionItem(Icons.Default.Edit, if (isSelectionMode) strBatchRename else strRename) {
+                    if (isSelectionMode) batchRenameFileNames = panelState.selectedFiles.map { File(it).name }
+                    else renameFile = file
+                    actionFile = null
+                })
+                add(ActionItem(Icons.Default.ContentCopy, strCopy) {
+                    if (isSelectionMode) onBatchCopy() else onCopyFile(file.path)
+                    actionFile = null
+                })
+                add(ActionItem(Icons.Default.DriveFileMove, strMove) {
+                    if (isSelectionMode) onBatchMove() else onMoveFile(file.path)
+                    actionFile = null
+                })
+                add(ActionItem(Icons.Default.Info, strDetails) {
+                    detailFile = file
+                    actionFile = null
+                })
+                add(ActionItem(Icons.Default.Refresh, strClose) {
+                    actionFile = null
+                })
             }
+
+            ActionGridDialog(
+                title = if (isSelectionMode) strSelectedCount else file.name,
+                actions = actions,
+                onDismiss = { actionFile = null }
+            )
         }
 
         directoryPickerRequest?.let { request ->
@@ -717,6 +673,23 @@ class FileActionDispatcher(
         val scope = rememberCoroutineScope()
 
         dexActionFile?.let { file ->
+            fun autoLoadAndOpenDex(dir: String) {
+                scope.launch {
+                    isAutoLoadingDex = true
+                    val result = withContext(Dispatchers.IO) {
+                        val files = DexParser.findDexFilesInDirectory(dir)
+                        DexParser.validateDexFiles(files)
+                    }
+                    isAutoLoadingDex = false
+                    if (result.validFiles.isNotEmpty()) {
+                        openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
+                    } else if (result.failedFiles.isNotEmpty()) {
+                        dexDirectoryPath = dir
+                        showDexSelectionDialog = true
+                    }
+                }
+            }
+
             ActionGridDialog(
                 title = file.name,
                 columns = 1,
@@ -729,37 +702,10 @@ class FileActionDispatcher(
                                 dexActionFile = null
                                 if (dexFromArchive) {
                                     viewModel.extractAllDexFromArchive(panelIndex) { dir, _ ->
-                                        scope.launch {
-                                            isAutoLoadingDex = true
-                                            val result = withContext(Dispatchers.IO) {
-                                                val files = DexParser.findDexFilesInDirectory(dir)
-                                                DexParser.validateDexFiles(files)
-                                            }
-                                            isAutoLoadingDex = false
-                                            if (result.validFiles.isNotEmpty()) {
-                                                openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
-                                            } else if (result.failedFiles.isNotEmpty()) {
-                                                dexDirectoryPath = dir
-                                                showDexSelectionDialog = true
-                                            }
-                                        }
+                                        autoLoadAndOpenDex(dir)
                                     }
                                 } else {
-                                    val dir = file.parent ?: file.absolutePath
-                                    scope.launch {
-                                        isAutoLoadingDex = true
-                                        val result = withContext(Dispatchers.IO) {
-                                            val files = DexParser.findDexFilesInDirectory(dir)
-                                            DexParser.validateDexFiles(files)
-                                        }
-                                        isAutoLoadingDex = false
-                                        if (result.validFiles.isNotEmpty()) {
-                                            openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
-                                        } else if (result.failedFiles.isNotEmpty()) {
-                                            dexDirectoryPath = dir
-                                            showDexSelectionDialog = true
-                                        }
-                                    }
+                                    autoLoadAndOpenDex(file.parent ?: file.absolutePath)
                                 }
                             } else {
                                 if (dexFromArchive) {

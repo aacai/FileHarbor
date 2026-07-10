@@ -19,9 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -112,7 +111,7 @@ fun DexViewerScreenContent(
             v3Enabled = apkSignV3 == SettingsRepository.VALUE_TRUE
         )
     }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
     var showUnsavedDialog by remember { mutableStateOf(false) }
     val saveSuccessMsg = stringResource(Res.string.dex_save_success)
@@ -128,9 +127,8 @@ fun DexViewerScreenContent(
             signingApkTitle = signingApkTitle
         ) { success ->
             scope.launch {
-                snackbarHostState.showSnackbar(
-                    if (success) saveSuccessMsg else saveFailedMsg,
-                    duration = SnackbarDuration.Short
+                toastState.show(
+                    if (success) saveSuccessMsg else saveFailedMsg
                 )
             }
             if (success) onSuccess()
@@ -206,9 +204,9 @@ fun DexViewerScreenContent(
 
     if (state.isSelectionMode) {    }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
             DexTopBar(
                 onBack = handleBack,
                 onSave = { runSave() },
@@ -313,6 +311,8 @@ fun DexViewerScreenContent(
                 )
             }
         }
+    }
+        CustomToastHost(toastState = toastState)
     }
 }
 

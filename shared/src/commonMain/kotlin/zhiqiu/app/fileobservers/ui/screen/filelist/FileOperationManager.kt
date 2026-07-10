@@ -143,7 +143,15 @@ internal class FileOperationManager(
         }
     }
 
-    private suspend fun copySingleFile(sourcePath: String, targetDirectoryPath: String) {
+    /**
+     * 统一的单文件传输：复制与移动共用 FTP/本地四种组合的传输逻辑，
+     * 仅通过 [deleteSource] 区分——为 true 时在本地→FTP 分支额外删除源文件（移动语义）。
+     */
+    private suspend fun transferSingleFile(
+        sourcePath: String,
+        targetDirectoryPath: String,
+        deleteSource: Boolean,
+    ) {
         val name = sourcePath.substringAfterLast('/')
         when {
             isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
@@ -163,35 +171,15 @@ internal class FileOperationManager(
             !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
                 uploadTempToFtp(File(sourcePath), targetDirectoryPath, onProgress = ftpProgressHandler(name))
                     .takeIf { it } ?: throw IOException("FTP 上传失败")
+                if (deleteSource) File(sourcePath).delete()
             }
-            else -> FileUtils.copyFile(File(sourcePath), File(targetDirectoryPath))
-        }
-    }
-
-    private suspend fun moveSingleFile(sourcePath: String, targetDirectoryPath: String) {
-        val name = sourcePath.substringAfterLast('/')
-        when {
-            isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
-                val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException("FTP 下载失败")
-                uploadTempToFtp(temp, targetDirectoryPath, remoteName = name).also { temp.delete() }
-                    .takeIf { it } ?: throw IOException("FTP 上传失败")
+            else -> {
+                if (deleteSource) {
+                    FileUtils.moveFile(File(sourcePath), File(targetDirectoryPath))
+                } else {
+                    FileUtils.copyFile(File(sourcePath), File(targetDirectoryPath))
+                }
             }
-            isFtpPath(sourcePath) && !isFtpPath(targetDirectoryPath) -> {
-                val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException("FTP 下载失败")
-                val targetFile = File(targetDirectoryPath, name)
-                targetFile.parentFile?.mkdirs()
-                temp.copyTo(targetFile, overwrite = true)
-                temp.delete()
-            }
-            !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
-                val file = File(sourcePath)
-                uploadTempToFtp(file, targetDirectoryPath, onProgress = ftpProgressHandler(name))
-                    .takeIf { it } ?: throw IOException("FTP 上传失败")
-                file.delete()
-            }
-            else -> FileUtils.moveFile(File(sourcePath), File(targetDirectoryPath))
         }
     }
 
@@ -346,56 +334,10 @@ internal class FileOperationManager(
         copyFileToPath(panelIndex, path, targetPath, extraRefreshPanelIndex = otherIndex)
     }
 
-    fun copyFileToPath(
-        panelIndex: Int,
-        path: String,
-        targetDirectoryPath: String,
-        extraRefreshPanelIndex: Int? = null
-    ) {
-        val panel = provider.getPanel(panelIndex)
-        val name = path.substringAfterLast('/')
-        scope.launch(Dispatchers.IO) {
-            provider.showFileLoading(title = "复制中", message = name)
-            val result = runCatching { copySingleFile(path, targetDirectoryPath) }
-            provider.hideFileLoading()
-            provider.cache().remove(targetDirectoryPath)
-            provider.cache().remove(panel.path)
-            provider.reloadFiles(panelIndex, panel.path)
-            extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            provider.showSnackbar(result.fold({ "复制完成" }, { "复制失败：${it.message}" }))
-        }
-    }
-
     fun moveFileToOtherPanel(panelIndex: Int, path: String) {
         val otherIndex = 1 - panelIndex
         val targetPath = provider.getPanel(otherIndex).path
         moveFileToPath(panelIndex, path, targetPath, extraRefreshPanelIndex = otherIndex)
-    }
-
-    fun moveFileToPath(
-        panelIndex: Int,
-        path: String,
-        targetDirectoryPath: String,
-        extraRefreshPanelIndex: Int? = null
-    ) {
-        val panel = provider.getPanel(panelIndex)
-        val name = path.substringAfterLast('/')
-        scope.launch(Dispatchers.IO) {
-            provider.showFileLoading(title = "移动中", message = name)
-            val result = runCatching { moveSingleFile(path, targetDirectoryPath) }
-            provider.hideFileLoading()
-            cache.remove(panel.path)
-            cache.remove(targetDirectoryPath)
-            provider.updatePanel(panelIndex) {
-                it.copy(
-                    selectedFiles = it.selectedFiles - path,
-                    swipeAnchorPath = if (it.swipeAnchorPath == path) null else it.swipeAnchorPath
-                )
-            }
-            provider.reloadFiles(panelIndex, panel.path)
-            extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            provider.showSnackbar(result.fold({ "移动完成" }, { "移动失败：${it.message}" }))
-        }
     }
 
     fun copySelectionToOtherPanel(panelIndex: Int) {
@@ -404,40 +346,90 @@ internal class FileOperationManager(
         copySelectionToPath(panelIndex, targetPath, extraRefreshPanelIndex = otherIndex)
     }
 
+    fun moveSelectionToOtherPanel(panelIndex: Int) {
+        val otherIndex = 1 - panelIndex
+        val targetPath = provider.getPanel(otherIndex).path
+        moveSelectionToPath(panelIndex, targetPath, extraRefreshPanelIndex = otherIndex)
+    }
+
+    /**
+     * 批量传输的统一实现：复制与移动的加载/循环/刷新/提示脚手架完全一致，
+     * 仅通过 [isCopy] 决定删除源（移动）以及提示文案；[selectionTransform] 用于移动后更新选择态。
+     */
+    private fun transferBatch(
+        panelIndex: Int,
+        targetDirectoryPath: String,
+        paths: List<String>,
+        isCopy: Boolean,
+        extraRefreshPanelIndex: Int? = null,
+        selectionTransform: ((PanelState) -> PanelState)? = null,
+    ) {
+        if (paths.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            val panel = provider.getPanel(panelIndex)
+            val loadingTitle = if (isCopy) "复制中" else "移动中"
+            val loadingMessage = if (paths.size == 1) paths.first().substringAfterLast('/') else "${paths.size} 个文件"
+            provider.showFileLoading(title = loadingTitle, message = loadingMessage)
+            val failures = mutableListOf<String>()
+            var singleError: Throwable? = null
+            paths.forEach { p ->
+                val name = p.substringAfterLast('/')
+                runCatching { transferSingleFile(p, targetDirectoryPath, deleteSource = !isCopy) }
+                    .onFailure { e ->
+                        if (paths.size == 1) singleError = e
+                        failures.add("$name (${e.message})")
+                    }
+            }
+            provider.hideFileLoading()
+            cache.remove(panel.path)
+            cache.remove(targetDirectoryPath)
+            selectionTransform?.let { provider.updatePanel(panelIndex, it) }
+            provider.reloadFiles(panelIndex, panel.path)
+            extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
+            val failedPrefix = if (isCopy) "复制失败" else "移动失败"
+            provider.showSnackbar(
+                if (failures.isEmpty()) {
+                    if (isCopy) "复制完成" else "移动完成"
+                } else if (paths.size == 1 && singleError != null) {
+                    "$failedPrefix：${singleError!!.message}"
+                } else {
+                    "${failures.size} 个文件$failedPrefix：${failures.joinToString("、")}"
+                }
+            )
+        }
+    }
+
+    fun copyFileToPath(
+        panelIndex: Int,
+        path: String,
+        targetDirectoryPath: String,
+        extraRefreshPanelIndex: Int? = null
+    ) {
+        transferBatch(panelIndex, targetDirectoryPath, listOf(path), isCopy = true, extraRefreshPanelIndex = extraRefreshPanelIndex)
+    }
+
+    fun moveFileToPath(
+        panelIndex: Int,
+        path: String,
+        targetDirectoryPath: String,
+        extraRefreshPanelIndex: Int? = null
+    ) {
+        transferBatch(panelIndex, targetDirectoryPath, listOf(path), isCopy = false, extraRefreshPanelIndex = extraRefreshPanelIndex) { st ->
+            val remaining = st.selectedFiles - path
+            st.copy(
+                selectedFiles = remaining,
+                swipeAnchorPath = st.swipeAnchorPath.takeIf { anchor -> anchor != path && remaining.isNotEmpty() }
+            )
+        }
+    }
+
     fun copySelectionToPath(
         panelIndex: Int,
         targetDirectoryPath: String,
         extraRefreshPanelIndex: Int? = null
     ) {
-        val panel = provider.getPanel(panelIndex)
-        val paths = panel.selectedFiles.toList()
-        if (paths.isEmpty()) return
-
-        scope.launch(Dispatchers.IO) {
-            provider.showFileLoading(title = "复制中", message = "${paths.size} 个文件")
-            val failures = mutableListOf<String>()
-            paths.forEach { path ->
-                val name = path.substringAfterLast('/')
-                runCatching { copySingleFile(path, targetDirectoryPath) }
-                    .exceptionOrNull()?.let { failures.add("$name (${it.message})") }
-            }
-            provider.hideFileLoading()
-            provider.cache().remove(targetDirectoryPath)
-            provider.cache().remove(panel.path)
-            provider.reloadFiles(panelIndex, panel.path)
-            extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            provider.showSnackbar(if (failures.isEmpty()) {
-                "复制完成"
-            } else {
-                "${failures.size} 个文件复制失败：${failures.joinToString("、")}"
-            })
-        }
-    }
-
-    fun moveSelectionToOtherPanel(panelIndex: Int) {
-        val otherIndex = 1 - panelIndex
-        val targetPath = provider.getPanel(otherIndex).path
-        moveSelectionToPath(panelIndex, targetPath, extraRefreshPanelIndex = otherIndex)
+        val paths = provider.getPanel(panelIndex).selectedFiles.toList()
+        transferBatch(panelIndex, targetDirectoryPath, paths, isCopy = true, extraRefreshPanelIndex = extraRefreshPanelIndex)
     }
 
     fun moveSelectionToPath(
@@ -445,29 +437,9 @@ internal class FileOperationManager(
         targetDirectoryPath: String,
         extraRefreshPanelIndex: Int? = null
     ) {
-        val panel = provider.getPanel(panelIndex)
-        val paths = panel.selectedFiles.toList()
-        if (paths.isEmpty()) return
-
-        scope.launch(Dispatchers.IO) {
-            provider.showFileLoading(title = "移动中", message = "${paths.size} 个文件")
-            val failures = mutableListOf<String>()
-            paths.forEach { path ->
-                val name = path.substringAfterLast('/')
-                runCatching { moveSingleFile(path, targetDirectoryPath) }
-                    .exceptionOrNull()?.let { failures.add("$name (${it.message})") }
-            }
-            provider.hideFileLoading()
-            cache.remove(panel.path)
-            cache.remove(targetDirectoryPath)
-            provider.updatePanel(panelIndex) {
-                it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
-            }
-            provider.reloadFiles(panelIndex, panel.path)
-            extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            provider.showSnackbar(failures.takeIf { it.isNotEmpty() }?.let {
-                "${it.size} 个文件移动失败：${failures.joinToString("、")}"
-            } ?: "移动完成")
+        val paths = provider.getPanel(panelIndex).selectedFiles.toList()
+        transferBatch(panelIndex, targetDirectoryPath, paths, isCopy = false, extraRefreshPanelIndex = extraRefreshPanelIndex) {
+            it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
         }
     }
 
@@ -508,11 +480,7 @@ internal class FileOperationManager(
             effectivePaths.forEach { path ->
                 val name = path.substringAfterLast('/')
                 val result = runCatching {
-                    if (isCopy) {
-                        copySingleFile(path, targetDirectoryPath)
-                    } else {
-                        moveSingleFile(path, targetDirectoryPath)
-                    }
+                    transferSingleFile(path, targetDirectoryPath, deleteSource = !isCopy)
                 }
                 if (result.isFailure) {
                     failures.add("$name (${result.exceptionOrNull()?.message})")

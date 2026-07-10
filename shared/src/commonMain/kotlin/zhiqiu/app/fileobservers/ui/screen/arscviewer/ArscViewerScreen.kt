@@ -7,17 +7,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.arsc_discard
+import fileobserverskm.shared.generated.resources.arsc_save
+import fileobserverskm.shared.generated.resources.arsc_save_message
+import fileobserverskm.shared.generated.resources.arsc_save_title
+import fileobserverskm.shared.generated.resources.arsc_search_placeholder
+import fileobserverskm.shared.generated.resources.arsc_unsaved_message
+import fileobserverskm.shared.generated.resources.arsc_unsaved_title
+import fileobserverskm.shared.generated.resources.cancel
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,7 +72,7 @@ fun ArscViewerScreenContent(
     viewModel: ArscViewerViewModel = remember { ArscViewerViewModel() }
 ) {
     val state by viewModel.state.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     var showSaveDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
 
@@ -83,49 +92,43 @@ fun ArscViewerScreenContent(
         viewModel.events.collect { event ->
             when (event) {
                 is ArscViewerViewModel.ArscEvent.SaveResult -> {
-                    snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
+                    toastState.show(event.message)
                 }
             }
         }
     }
 
     if (showUnsavedDialog) {
-        AlertDialog(
-            onDismissRequest = { showUnsavedDialog = false },
-            title = { Text("Unsaved Changes") },
-            text = { Text("You have unsaved modifications. Discard them?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showUnsavedDialog = false
-                    onBack()
-                }) { Text("Discard") }
+        MessageDialog(
+            title = stringResource(Res.string.arsc_unsaved_title),
+            message = stringResource(Res.string.arsc_unsaved_message),
+            confirmLabel = stringResource(Res.string.arsc_discard),
+            dismissLabel = stringResource(Res.string.cancel),
+            onConfirm = {
+                showUnsavedDialog = false
+                onBack()
             },
-            dismissButton = {
-                TextButton(onClick = { showUnsavedDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showUnsavedDialog = false }
         )
     }
 
     if (showSaveDialog) {
-        AlertDialog(
-            onDismissRequest = { showSaveDialog = false },
-            title = { Text("Save Changes") },
-            text = { Text("Write modifications to file? This cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSaveDialog = false
-                    viewModel.saveEdits()
-                }) { Text("Save") }
+        MessageDialog(
+            title = stringResource(Res.string.arsc_save_title),
+            message = stringResource(Res.string.arsc_save_message),
+            confirmLabel = stringResource(Res.string.arsc_save),
+            dismissLabel = stringResource(Res.string.cancel),
+            onConfirm = {
+                showSaveDialog = false
+                viewModel.saveEdits()
             },
-            dismissButton = {
-                TextButton(onClick = { showSaveDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showSaveDialog = false }
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
             ArscTopBar(
                 onBack = { handleBack() },
                 onSave = { showSaveDialog = true }
@@ -232,6 +235,8 @@ fun ArscViewerScreenContent(
             }
         }
     }
+        CustomToastHost(toastState = toastState)
+    }
 }
 
 @Composable
@@ -248,7 +253,7 @@ private fun ArscSearchTab(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth()
         ) {
-            androidx.compose.material3.OutlinedTextField(
+            OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onSearchQueryChange,
                 modifier = Modifier
@@ -256,7 +261,7 @@ private fun ArscSearchTab(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 placeholder = {
                     Text(
-                        "Search resource name, value, or ID...",
+                        stringResource(Res.string.arsc_search_placeholder),
                         fontSize = 13.sp
                     )
                 },

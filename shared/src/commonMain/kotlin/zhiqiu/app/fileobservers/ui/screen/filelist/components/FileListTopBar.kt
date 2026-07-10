@@ -1,4 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.filelist
+package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,6 +69,8 @@ import zhiqiu.app.fileobservers.ui.component.DialogCheckboxRow
 import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
+import zhiqiu.app.fileobservers.ui.screen.filelist.DeepSearchState
+import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,52 +110,60 @@ fun FileListTopBar(
             }
         },
         actions = {
-            // 导航按钮组
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                IconButton(onClick = onNavigateUp) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strParentDir)
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // 功能按钮组
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                IconButton(onClick = onSearchClick) {
-                    Icon(Icons.Default.Search, contentDescription = strSearch)
-                }
-                Box {
-                    IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
-                    }
-                    // 当前排序指示器
-                    if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(6.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.primary,
-                                    RoundedCornerShape(50)
-                                )
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = isSortExpanded,
-                        onDismissRequest = { isSortExpanded = false }
-                    ) {
-                        SortMenuItems(
-                            currentConfig = sortConfig,
-                            onSortChange = { config ->
-                                onSort(config)
-                                isSortExpanded = false
-                            }
-                        )
+            LazyRow(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                modifier = Modifier.padding(end = 4.dp)
+            ) {
+                item(key = "navigate_up") {
+                    IconButton(onClick = onNavigateUp) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strParentDir)
                     }
                 }
-                IconButton(onClick = onScanQrClick) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
+                item {
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+                item(key = "search") {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(Icons.Default.Search, contentDescription = strSearch)
+                    }
+                }
+                item(key = "sort") {
+                    Box {
+                        IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
+                        }
+                        // 当前排序指示器
+                        if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(6.dp)
+                                    .size(6.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.primary,
+                                        RoundedCornerShape(50)
+                                    )
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = isSortExpanded,
+                            onDismissRequest = { isSortExpanded = false }
+                        ) {
+                            SortMenuItems(
+                                currentConfig = sortConfig,
+                                onSortChange = { config ->
+                                    onSort(config)
+                                    isSortExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                item(key = "scan_qr") {
+                    IconButton(onClick = onScanQrClick) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
+                    }
                 }
             }
         }

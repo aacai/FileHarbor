@@ -24,16 +24,12 @@ import fileobserverskm.shared.generated.resources.signature_mismatch_title
 import fileobserverskm.shared.generated.resources.signature_mismatch_uninstall_then_install
 import org.jetbrains.compose.resources.stringResource
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -49,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,8 +60,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.Spacer
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -80,17 +73,14 @@ import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.formatFileSize
-import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.data.FtpMountRepository
-import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
-import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
@@ -120,12 +110,14 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
-import zhiqiu.app.fileobservers.ui.screen.filelist.ControlFlowObfuscateScreen
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
 import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
 import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
+import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListBottomBar
+import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListTopBar
+import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
 import zhiqiu.app.fileobservers.ui.screen.quicknote.QuickNoteScreen
 import zhiqiu.app.fileobservers.ui.screen.xmleditor.BinaryXmlEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.lan.LanScreen

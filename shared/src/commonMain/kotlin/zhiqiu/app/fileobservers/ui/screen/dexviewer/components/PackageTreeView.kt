@@ -131,34 +131,27 @@ fun PackageTreeView(
 
 private fun buildFlatList(root: DexPackageNode, expandedPaths: Set<String>): List<TreeNode> {
     val result = mutableListOf<TreeNode>()
-    fun visit(node: DexPackageNode, depth: Int, path: String, displayName: String) {
-        val (resolved, resolvedName) = node.skipBridge(displayName)
-        val resolvedPath = buildString {
-            val base = path.substringBeforeLast('.', "")
-            if (base.isNotEmpty()) append(base).append('.')
-            append(resolvedName)
-        }
+    fun visit(node: DexPackageNode, depth: Int, parentPath: String, displayName: String) {
+        // 折叠单子节点桥接包：a.b.c 显示为单个节点
+        val (resolved, mergedName) = node.skipBridge(displayName)
+        val path = if (parentPath.isEmpty()) mergedName else "$parentPath.$mergedName"
         val childCount = resolved.children.size + resolved.classes.size
-        result.add(TreeNode.Package(resolved, depth, childCount, resolvedPath, resolvedName))
-        if (resolvedPath in expandedPaths) {
+        result.add(TreeNode.Package(resolved, depth, childCount, path, mergedName))
+        if (path in expandedPaths) {
             for (child in resolved.children) {
-                val childPath = if (resolvedPath.isNotEmpty()) "$resolvedPath.${child.name}" else child.name
-                visit(child, depth + 1, childPath, child.name)
+                visit(child, depth + 1, path, child.name)
             }
             for (cls in resolved.classes) {
                 result.add(TreeNode.Class(cls, depth + 1))
             }
         }
     }
-    for (child in root.children) {
-        val (resolved, resolvedName) = child.skipBridge()
-        visit(resolved, 0, resolvedName, resolvedName)
-    }
-    for (cls in root.classes) {
-        result.add(TreeNode.Class(cls, 0))
-    }
+    root.children.forEach { visit(it, 0, "", it.name) }
+    root.classes.forEach { result.add(TreeNode.Class(it, 0)) }
     return result
 }
+
+private fun indentStart(depth: Int) = (depth * 16 + 12).dp
 
 @Composable
 private fun PackageRow(
@@ -173,7 +166,7 @@ private fun PackageRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(start = (depth * 16 + 12).dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
+            .padding(start = indentStart(depth), top = 10.dp, bottom = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -191,8 +184,7 @@ private fun PackageRow(
         )
         Text(
             text = "$childCount",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
@@ -200,8 +192,7 @@ private fun PackageRow(
             contentDescription = null,
             modifier = Modifier
                 .size(16.dp)
-                .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                .graphicsLayer { rotationZ = if (expanded) 90f else 0f }
         )
     }
 }
@@ -231,7 +222,7 @@ private fun ClassRow(
                         }
                     }
                 )
-                .padding(start = (depth * 16 + 12).dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
+                .padding(start = indentStart(depth), top = 8.dp, bottom = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSelectionMode) {

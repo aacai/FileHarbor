@@ -47,9 +47,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -130,7 +129,7 @@ fun AiChatScreenContent(
     val inputText by viewModel.inputText.collectAsState()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     val listState = rememberLazyListState()
 
     var showModelSelector by remember { mutableStateOf(false) }
@@ -259,7 +258,7 @@ fun AiChatScreenContent(
 
     LaunchedEffect(state.error) {
         state.error?.let { error ->
-            snackbarHostState.showSnackbar(error, duration = SnackbarDuration.Short)
+            toastState.show(error)
             viewModel.clearError()
         }
     }
@@ -309,6 +308,7 @@ fun AiChatScreenContent(
             }
         }
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
@@ -350,7 +350,6 @@ fun AiChatScreenContent(
                     )
                 )
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -443,6 +442,8 @@ fun AiChatScreenContent(
                     showImagePicker = showImagePicker
                 )
             }
+        }
+        CustomToastHost(toastState = toastState)
         }
     }
 }

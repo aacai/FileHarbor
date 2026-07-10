@@ -10,6 +10,7 @@
     <string name="rename">Rename</string>
     <string name="copy">Copy</string>
     <string name="move">Move</string>
+    <string name="sync_directory">Sync directory</string>
     <string name="details">Details</string>
     <string name="refresh">Refresh</string>
     <string name="search">Search</string>
@@ -429,6 +430,13 @@
     <string name="ftp_select_dir">Select Directory</string>
     <string name="ftp_server_error">Server error: %1$s</string>
     <string name="ftp_scan_to_connect">Scan to connect</string>
+    <string name="ftp_server_config">Server Config</string>
+    <string name="ftp_auth_settings">Authentication</string>
+    <string name="ftp_request_battery_exemption">Request Battery Optimization Exclusion</string>
+    <string name="ftp_self_test">Self-test FTP Service</string>
+    <string name="ftp_self_testing">Testing…</string>
+    <string name="ftp_self_test_success">Self-test succeeded! %1$d files/dirs</string>
+    <string name="ftp_self_test_failed">Self-test failed: %1$s</string>
     <string name="qr_scan_hint">Place the QR code within the frame to scan automatically</string>
     <string name="qr_scan_permission_required">Camera permission is required to scan QR codes</string>
     <string name="qr_scan_point_camera">Point camera at QR code</string>
@@ -644,4 +652,35 @@
     <string name="lan_chat_delete_message">Delete message</string>
     <string name="lan_chat_copy">Copy</string>
     <string name="lan_chat_copied">Copied</string>
+
+    <!-- SO Viewer -->
+    <string name="so_tab_overview">Overview</string>
+    <string name="so_tab_hex">Hex</string>
+    <string name="so_tab_symbols">Symbols</string>
+    <string name="so_tab_sections">Sections</string>
+    <string name="so_tab_deps">Deps</string>
+    <string name="so_unsaved_title">Unsaved Changes</string>
+    <string name="so_unsaved_message">You have unsaved modifications. Discard them?</string>
+    <string name="so_save_title">Save Changes</string>
+    <string name="so_save_message">Write %1$s to file? This cannot be undone.</string>
+    <string name="so_modifications">modifications</string>
+    <string name="so_nothing">nothing</string>
+    <string name="so_discard">Discard</string>
+    <string name="so_save">Save</string>
+    <string name="so_ok">OK</string>
+    <string name="so_go_to_addr">Go to addr (hex)</string>
+    <string name="so_go">Go</string>
+    <string name="so_search_symbols">Search symbols...</string>
+    <string name="so_no_symbols">No symbols found</string>
+    <string name="so_no_sections">No sections</string>
+    <string name="so_no_dynamic">No dynamic information</string>
+
+    <!-- ARSC Viewer -->
+    <string name="arsc_unsaved_title">Unsaved Changes</string>
+    <string name="arsc_unsaved_message">You have unsaved modifications. Discard them?</string>
+    <string name="arsc_save_title">Save Changes</string>
+    <string name="arsc_save_message">Write modifications to file? This cannot be undone.</string>
+    <string name="arsc_discard">Discard</string>
+    <string name="arsc_save">Save</string>
+    <string name="arsc_search_placeholder">Search resource name, value, or ID...</string>
 </resources>

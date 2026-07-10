@@ -15,10 +15,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,7 +80,7 @@ fun TextEditorScreenContent(
     viewModel: TextEditorViewModel = remember { TextEditorViewModel(filePath) }
 ) {
     val state by viewModel.state.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val toastState = rememberCustomToastState()
     var showExitDialog by remember { mutableStateOf(false) }
 
     val unsavedTitle = stringResource(Res.string.editor_unsaved_changes)
@@ -109,7 +108,7 @@ fun TextEditorScreenContent(
         viewModel.events.collect { event ->
             when (event) {
                 is TextEditorViewModel.EditorEvent.ShowSnackbar -> {
-                    snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
+                    toastState.show(event.message)
                 }
                 is TextEditorViewModel.EditorEvent.NavigateBack -> onBack()
             }
@@ -133,9 +132,9 @@ fun TextEditorScreenContent(
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
             EditorTopBar(
                 state = state,
                 viewModel = viewModel,
@@ -183,5 +182,7 @@ fun TextEditorScreenContent(
                 }
             }
         }
+    }
+        CustomToastHost(toastState = toastState)
     }
 }
