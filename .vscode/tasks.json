@@ -1,0 +1,173 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Desktop: Run",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":desktopApp:run"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Desktop: Hot Run (auto reload)",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":desktopApp:hotRun", "--auto"],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Desktop: Run (Debug @5005)",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":desktopApp:run", "-PdebugJvm=true"],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Assemble Debug APK",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":androidApp:assembleDebug"],
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Assemble Release APK",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":androidApp:assembleRelease"],
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Install Debug to Device",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":androidApp:installDebug"],
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Uninstall from all devices",
+      "type": "shell",
+      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> uninstall on $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers; done",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Reinstall & Launch (all devices)",
+      "type": "shell",
+      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> uninstall on $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers; done && ./gradlew :androidApp:installDebug && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Install & Launch Debug (all devices)",
+      "type": "shell",
+      "command": "./gradlew :androidApp:installDebug && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Android: Launch App on all devices (adb)",
+      "type": "shell",
+      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Build shared (JVM + Android)",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": [":shared:compileKotlinJvm", ":shared:compileKotlinAndroid"],
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Clean",
+      "type": "shell",
+      "command": "./gradlew",
+      "args": ["clean"],
+      "problemMatcher": ["$gradle"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "clear": false
+      }
+    }
+  ]
+}

@@ -56,3 +56,10 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+
+---
+
+## 在 VSCode 中开发（替代 Android Studio）
+
+本项目无需 Android Studio 即可完整开发、构建、调试并安装到设备。VSCode 相关的扩展安装、任务运行、
+多设备安装、WiFi 扫码配对、断点调试等完整说明，见 **[`.vscode/README.md`](.vscode/README.md)**。

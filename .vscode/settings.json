@@ -1,0 +1,56 @@
+{
+  // ===== 运行环境 =====
+  // Gradle 扩展使用的 JDK（需 JDK 17+，AGP 9.1.1 / Kotlin 2.4.0 要求）
+  "gradle.java.home": "/opt/homebrew/opt/openjdk@17",
+  "gradle.reuseTerminal": true,
+  "gradle.focusTaskInExplorer": true,
+
+  // ===== Kotlin 语言服务器（FWCD）=====
+  "kotlin.languageServer.enabled": true,
+  "kotlin.languageServer.script.compiler.jvm.target": "17",
+  "kotlin.languageServer.java.home": "/opt/homebrew/opt/openjdk@17",
+  "kotlin.trace.server": "off",
+  "kotlin.compiler.jvm.target": "17",
+  "[kotlin]": {
+    "editor.defaultFormatter": "fwcd.kotlin",
+    "editor.formatOnSave": true,
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true
+  },
+
+  // ===== Java 语言支持（供 Gradle 扩展 / 调试使用，不导入为 Java 工程）=====
+  "java.import.exclusions": [
+    "**/build",
+    "**/shared",
+    "**/androidApp",
+    "**/desktopApp"
+  ],
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.server.launchMode": "Standard",
+
+  // ===== 性能 / 噪音控制（避免监听大量 build 产物）=====
+  "files.watcherExclude": {
+    "**/build/**": true,
+    "**/.gradle/**": true,
+    "**/.gradle-user-home/**": true,
+    "**/.kotlin/**": true,
+    "**/androidApp/build/**": true,
+    "**/desktopApp/build/**": true,
+    "**/shared/build/**": true
+  },
+  "search.exclude": {
+    "**/build": true,
+    "**/.gradle": true,
+    "**/.gradle-user-home": true,
+    "**/.kotlin": true
+  },
+  "files.exclude": {
+    "**/build": true,
+    "**/.gradle": true,
+    "**/.gradle-user-home": true
+  },
+
+  // 文件保存时只格式化 Kotlin，避免误触
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true
+}
