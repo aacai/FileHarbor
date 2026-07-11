@@ -121,6 +121,7 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
 import zhiqiu.app.fileobservers.ui.screen.quicknote.QuickNoteScreen
 import zhiqiu.app.fileobservers.ui.screen.xmleditor.BinaryXmlEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.lan.LanScreen
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorScreen
 
 // 响应式布局阈值
 private val SCREEN_WIDTH_SMALL = 600.dp
@@ -156,6 +157,7 @@ class FileListScreen : Screen {
                 onNavigateToApkExtractor = { navigator.push(ApkExtractorScreen()) },
                 onNavigateToTextEditor = { navigator.push(QuickNoteScreen()) },
                 onNavigateToLan = { navigator.push(LanScreen()) },
+                onNavigateToNativeEditor = { filePath -> navigator.push(NativeEditorScreen(filePath = filePath)) },
                 onOpenTextFile = { filePath -> navigator.push(TextEditorScreen(filePath = filePath)) },
                 onOpenImageFile = { imagePaths, initialIndex -> navigator.push(ImagePreviewScreen(imagePaths = imagePaths, initialIndex = initialIndex)) },
                 onOpenDexViewer = { dexFiles, archiveContext ->
@@ -706,6 +708,10 @@ fun FileListScreenContent(
                     onLanClick = {
                         scope.launch { drawerState.close() }
                         navCallbacks.onNavigateToLan()
+                    },
+                    onOpenFileInNativeEditor = { path ->
+                        scope.launch { drawerState.close() }
+                        navCallbacks.onNavigateToNativeEditor(path)
                     },
                     ftpMounts = ftpMounts,
                     onAddFtpClick = {

@@ -1,0 +1,19 @@
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+
+sealed interface NativeEditorEvent {
+    data class ContentChanged(val newText: String) : NativeEditorEvent
+    data class LineContentChanged(val lineIndex: Int, val newLineText: String) : NativeEditorEvent
+    data class CursorMoved(val line: Int, val column: Int) : NativeEditorEvent
+    data class LanguageChanged(val language: EditorLanguage) : NativeEditorEvent
+    data class SearchQueryChanged(val query: String) : NativeEditorEvent
+    data object ToggleWordWrap : NativeEditorEvent
+    data object Undo : NativeEditorEvent
+    data object Redo : NativeEditorEvent
+    data class LoadFile(val path: String) : NativeEditorEvent
+    data class LoadFromUrl(val url: String, val fileName: String) : NativeEditorEvent
+    data class FontSizeChanged(val size: Int) : NativeEditorEvent
+    data class TabSizeChanged(val size: Int) : NativeEditorEvent
+    data class SelectionStarted(val line: Int, val col: Int) : NativeEditorEvent
+    data class SelectionUpdated(val line: Int, val col: Int) : NativeEditorEvent
+    data object SelectionCleared : NativeEditorEvent
+}

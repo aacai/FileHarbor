@@ -18,9 +18,20 @@ dependencies {
     implementation(libs.compose.webview.multiplatform.desktop)
     implementation(libs.compose.components.resources)
 }
+
+// runPreview 任务：在配置阶段早期设置 preview 属性，
+// 使 compose.desktop.application.mainClass 选中 PreviewMainKt
+if (gradle.startParameter.taskNames.any { it.endsWith("runPreview") }) {
+    project.ext.set("preview", "true")
+}
+
 compose.desktop {
     application {
-        mainClass = "zhiqiu.app.fileobservers.MainKt"
+        mainClass = if (project.findProperty("preview") == "true") {
+            "zhiqiu.app.fileobservers.PreviewMainKt"
+        } else {
+            "zhiqiu.app.fileobservers.MainKt"
+        }
 
         jvmArgs += listOf(
             "-Xmx4096m",
@@ -48,4 +59,12 @@ tasks.matching { it.name == "run" }.configureEach {
             "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005"
         )
     }
+}
+
+// runPreview 任务：运行 PreviewMain（原生编辑器预览），等同于 run -Ppreview=true
+// 用法：./gradlew :desktopApp:runPreview
+tasks.register("runPreview") {
+    group = "application"
+    description = "Runs the preview application (PreviewMain with native editor)"
+    dependsOn("run")
 }

@@ -1,0 +1,241 @@
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+
+/** 原生编辑器屏幕 整合编辑器组件、下载功能和性能面板 */
+class NativeEditorScreen(private val filePath: String? = null) : Screen {
+
+    override val key = uniqueScreenKey
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        NativeEditorScreenContent(onBack = { navigator.pop() }, initialFilePath = filePath)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NativeEditorScreenContent(
+        onBack: () -> Unit,
+        initialFilePath: String? = null,
+        viewModel: NativeEditorViewModel = remember { NativeEditorViewModel() }
+) {
+    val state by viewModel.state.collectAsState()
+    val clipboardManager = LocalClipboardManager.current
+
+    // 语言选择下拉菜单状态
+    var showLanguageMenu by remember { mutableStateOf(false) }
+
+    // 首次进入时加载传入的文件；若未指定则回退到项目根目录的 TextView.java
+    LaunchedEffect(initialFilePath) {
+        if (state.content.lineCount <= 1 && !state.isLoading) {
+            viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath ?: "TextView.java"))
+        }
+    }
+
+    Scaffold(
+            topBar = {
+                TopAppBar(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                        text = state.fileName.ifEmpty { "Native Editor" },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontSize = 14.sp
+                                )
+                                if (state.isModified) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                            text = "●",
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { onBack() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                            }
+                        },
+                        actions = {
+                            // 语言选择按钮
+                            Box {
+                                TextButton(onClick = { showLanguageMenu = true }) {
+                                    Text(state.language.name, fontSize = 12.sp)
+                                }
+                                DropdownMenu(
+                                        expanded = showLanguageMenu,
+                                        onDismissRequest = { showLanguageMenu = false }
+                                ) {
+                                    EditorLanguage.entries.forEach { language ->
+                                        DropdownMenuItem(
+                                                text = { Text(language.name, fontSize = 12.sp) },
+                                                onClick = {
+                                                    viewModel.onEvent(
+                                                            NativeEditorEvent.LanguageChanged(
+                                                                    language
+                                                            )
+                                                    )
+                                                    showLanguageMenu = false
+                                                }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 打开本地文件按钮
+                            IconButton(
+                                    onClick = {
+                                        viewModel.onEvent(
+                                                NativeEditorEvent.LoadFile("TextView.java")
+                                        )
+                                    },
+                                    enabled = !state.isLoading
+                            ) {
+                                Icon(
+                                        Icons.Filled.FolderOpen,
+                                        contentDescription = "打开 TextView.java"
+                                )
+                            }
+
+                            // 复制选中文本按钮
+                            IconButton(
+                                    onClick = {
+                                        state.selection?.let { selection ->
+                                            val text =
+                                                    selection.getSelectedText(
+                                                            state.content.getLines()
+                                                    )
+                                            clipboardManager.setText(AnnotatedString(text))
+                                        }
+                                    },
+                                    enabled = state.selection != null
+                            ) {
+                                Icon(
+                                        Icons.Filled.ContentCopy,
+                                        contentDescription = "复制选中"
+                                )
+                            }
+                        },
+                        colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
+                )
+            }
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            // 加载进度条
+            if (state.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            // 错误提示
+            state.error?.let { error ->
+                Box(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            // 编辑器区域
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                NativeCodeEditor(
+                        state = state,
+                        onLineContentChange = { lineIndex, newLineText ->
+                            viewModel.onEvent(
+                                    NativeEditorEvent.LineContentChanged(lineIndex, newLineText)
+                            )
+                        },
+                        onCursorChange = { line, column ->
+                            viewModel.onEvent(NativeEditorEvent.CursorMoved(line, column))
+                        },
+                        onSelectionStarted = { line, col ->
+                            viewModel.onEvent(NativeEditorEvent.SelectionStarted(line, col))
+                        },
+                        onSelectionUpdated = { line, col ->
+                            viewModel.onEvent(NativeEditorEvent.SelectionUpdated(line, col))
+                        },
+                        onSelectionCleared = {
+                            viewModel.onEvent(NativeEditorEvent.SelectionCleared)
+                        },
+                        highlightCache = viewModel.highlightCache,
+                        theme =
+                                if (MaterialTheme.colorScheme.background.red < 0.5f) {
+                                    EditorTheme.dark()
+                                } else {
+                                    EditorTheme.light()
+                                },
+                        modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // 性能指标面板
+            if (state.performanceMetrics.lineCount > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                PerformancePanel(
+                        metrics = state.performanceMetrics,
+                        theme =
+                                if (MaterialTheme.colorScheme.background.red < 0.5f) {
+                                    EditorTheme.dark()
+                                } else {
+                                    EditorTheme.light()
+                                },
+                        modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}

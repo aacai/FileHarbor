@@ -61,7 +61,7 @@ fun LazyColumnScrollbar(
                     .fillMaxHeight()
                     .width(12.dp)
                     .padding(vertical = 2.dp)
-                    .scrollbarDrag(thumbHeightFraction, thumbOffsetFraction, maxScroll) { index ->
+                    .scrollbarDrag({ thumbHeightFraction }, { thumbOffsetFraction }, maxScroll) { index ->
                         targetIndex = index
                     }
             ) {
@@ -81,19 +81,19 @@ fun LazyColumnScrollbar(
 }
 
 private fun Modifier.scrollbarDrag(
-    thumbHeightFraction: Float,
-    thumbOffsetFraction: Float,
+    thumbHeightFraction: () -> Float,
+    thumbOffsetFraction: () -> Float,
     maxScroll: Int,
     onScrollTo: (Int) -> Unit
 ): Modifier = this.pointerInput(maxScroll) {
-    val trackHeightPx = size.height.toFloat()
-    val thumbHeightPx = trackHeightPx * thumbHeightFraction
-    val maxThumbTravelPx = trackHeightPx - thumbHeightPx
-
     awaitEachGesture {
+        val trackHeightPx = size.height.toFloat()
+        val thumbHeightPx = trackHeightPx * thumbHeightFraction()
+        val maxThumbTravelPx = trackHeightPx - thumbHeightPx
+
         val down = awaitFirstDown(requireUnconsumed = false)
         val clickY = down.position.y
-        val currentThumbTopPx = thumbOffsetFraction * trackHeightPx
+        val currentThumbTopPx = thumbOffsetFraction() * trackHeightPx
         val isInThumb = clickY in currentThumbTopPx..(currentThumbTopPx + thumbHeightPx)
 
         if (!isInThumb) {

@@ -1,0 +1,67 @@
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+
+import androidx.compose.ui.graphics.Color
+
+data class EditorTheme(
+    val background: Color,
+    val foreground: Color,
+    val lineNumber: Color,
+    val currentLineBackground: Color,
+    val selectionBackground: Color,
+    val keyword: Color,
+    val string: Color,
+    val comment: Color,
+    val number: Color,
+    val type: Color,
+    val function: Color,
+    val operator: Color,
+    val punctuation: Color
+) {
+    companion object {
+        fun light(): EditorTheme = EditorTheme(
+            background = Color(0xFFFAFAFA),
+            foreground = Color(0xFF333333),
+            lineNumber = Color(0xFF999999),
+            currentLineBackground = Color(0xFFFFF9C4),
+            selectionBackground = Color(0xFFE3F2FD),
+            keyword = Color(0xFF1976D2),      // 蓝色
+            string = Color(0xFF388E3C),       // 绿色
+            comment = Color(0xFF757575),      // 灰色
+            number = Color(0xFFF57C00),       // 橙色
+            type = Color(0xFF7B1FA2),         // 紫色
+            function = Color(0xFFC2185B),     // 粉红色
+            operator = Color(0xFF424242),     // 深灰色
+            punctuation = Color(0xFF616161)   // 灰色
+        )
+
+        fun dark(): EditorTheme = EditorTheme(
+            background = Color(0xFF1E1E1E),
+            foreground = Color(0xFFD4D4D4),
+            lineNumber = Color(0xFF858585),
+            currentLineBackground = Color(0xFF2A2D2E),
+            selectionBackground = Color(0xFF264F78),
+            keyword = Color(0xFF569CD6),      // 浅蓝色
+            string = Color(0xFFCE9178),       // 浅橙色
+            comment = Color(0xFF6A9955),      // 浅绿色
+            number = Color(0xFFB5CEA8),       // 浅绿色
+            type = Color(0xFF4EC9B0),         // 青绿色
+            function = Color(0xFFDCDCAA),     // 浅黄色
+            operator = Color(0xFFD4D4D4),     // 浅灰色
+            punctuation = Color(0xFFD4D4D4)   // 浅灰色
+        )
+    }
+}
+
+fun tokenToColor(token: Token, theme: EditorTheme): Color {
+    return when (token.type) {
+        TokenType.Keyword -> theme.keyword
+        TokenType.String -> theme.string
+        TokenType.Comment -> theme.comment
+        TokenType.Number -> theme.number
+        TokenType.Type -> theme.type
+        TokenType.Function -> theme.function
+        TokenType.Operator -> theme.operator
+        TokenType.Punctuation -> theme.punctuation
+        TokenType.Plain -> theme.foreground
+    }
+}
