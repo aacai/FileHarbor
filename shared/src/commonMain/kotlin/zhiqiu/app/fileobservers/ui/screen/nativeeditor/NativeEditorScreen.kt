@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,10 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.DropdownMenu
@@ -63,7 +68,6 @@ fun NativeEditorScreenContent(
 ) {
     val state by viewModel.state.collectAsState()
 
-    // 语言选择下拉菜单状态
     var showLanguageMenu by remember { mutableStateOf(false) }
 
     // 首次进入时加载传入的文件；若未指定则回退到项目根目录的 TextView.java
@@ -101,7 +105,6 @@ fun NativeEditorScreenContent(
                             }
                         },
                         actions = {
-                            // 语言选择按钮
                             Box {
                                 TextButton(onClick = { showLanguageMenu = true }) {
                                     Text(state.language.name, fontSize = 12.sp)
@@ -126,7 +129,7 @@ fun NativeEditorScreenContent(
                                 }
                             }
 
-                            // 只读 / 编辑模式切换（图标按钮）
+                            // 只读 / 编辑模式切换
                             IconButton(
                                     onClick = {
                                         viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
@@ -152,26 +155,37 @@ fun NativeEditorScreenContent(
             }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            // 加载进度条
             if (state.isLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // 错误提示
             state.error?.let { error ->
-                Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+                Row(
+                        modifier =
+                                Modifier.fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.errorContainer)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                             text = error,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier =
+                                    Modifier.weight(1f)
+                                            .heightIn(max = 160.dp)
+                                            .verticalScroll(rememberScrollState())
                     )
+                    IconButton(onClick = { viewModel.onEvent(NativeEditorEvent.DismissError) }) {
+                        Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "关闭错误提示",
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
                 }
             }
 
-            // 编辑器区域
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 NativeCodeEditor(
                         state = state,
@@ -222,7 +236,6 @@ fun NativeEditorScreenContent(
                 )
             }
 
-            // 性能指标面板
             if (state.performanceMetrics.lineCount > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 PerformancePanel(

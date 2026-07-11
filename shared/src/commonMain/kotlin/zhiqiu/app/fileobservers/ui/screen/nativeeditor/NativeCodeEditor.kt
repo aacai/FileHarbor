@@ -191,14 +191,10 @@ fun NativeCodeEditor(
                         }
         }
 
-        // 点击编辑器时请求软键盘焦点：使用 LaunchedEffect 在组合完成、InputLayer（焦点节点）已挂载后执行，
-        // 避免因焦点节点尚未就位导致 requestFocus 抛异常、出现“有时弹不出键盘”的情况。
         val keyboardController = LocalSoftwareKeyboardController.current
 
-        // 点击编辑器时请求软键盘焦点：使用 LaunchedEffect 在组合完成、InputLayer（焦点节点）已挂载后执行，
-        // 避免因焦点节点尚未就位导致 requestFocus 抛异常、出现“有时弹不出键盘”的情况。
-        // requestFocus() 覆盖「焦点丢失」的情况（重新获焦）；keyboardController?.show() 覆盖
-        // 「焦点还在、IME 被收起」的情况（重新唤起）。两者均空安全，桌面端 controller 为 null 时跳过。
+        // 点击编辑器时才唤起软键盘：requestFocus() 覆盖「焦点丢失」（重新获焦），
+        // keyboardController?.show() 覆盖「焦点还在、IME 被收起」（重新唤起）；均空安全。
         LaunchedEffect(focusRequestTick) {
                 if (focusRequestTick > 0) {
                         runCatching { focusRequester.requestFocus() }
@@ -516,7 +512,8 @@ fun NativeCodeEditor(
                                                                                         onSelectionCleared,
                                                                                 onLayout = { lr ->
                                                                                         lineLayouts[index] = lr
-                                                                                }
+                                                                                },
+                                                                                lineLayouts = lineLayouts
                                                                         )
                                                                 }
                                                         }
@@ -632,6 +629,7 @@ private fun ReadOnlyLine(
         onSelectionStarted: (line: Int, col: Int) -> Unit,
         onSelectionUpdated: (line: Int, col: Int) -> Unit,
         onSelectionCleared: () -> Unit,
+        lineLayouts: Map<Int, TextLayoutResult>,
         onLayout: (TextLayoutResult) -> Unit
 ) {
         // base 高亮不依赖 selection：拖动选区时未选中行不会重建整行高亮
@@ -675,7 +673,6 @@ private fun ReadOnlyLine(
                                 baseAnnotated
                         }
                 }
-        var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
         Text(
                 text = annotatedLine,
@@ -685,23 +682,19 @@ private fun ReadOnlyLine(
                 color = theme.foreground,
                 softWrap = isWordWrap,
                 overflow = TextOverflow.Clip,
-                onTextLayout = {
-                        layoutResult = it
-                        onLayout(it)
-                },
+                onTextLayout = onLayout,
                 modifier =
                         Modifier.fillMaxWidth().pointerInput(lineIndex, selection != null) {
                                 detectTapGestures(
                                         onTap = { offset ->
-                                                val lineRight = layoutResult?.getLineRight(0) ?: 0f
+                                                val lr = lineLayouts[lineIndex]
+                                                val lineRight = lr?.getLineRight(0) ?: 0f
                                                 // 点击文本右侧空白区：定位到行末（FR-1）
                                                 val column =
                                                         if (offset.x > lineRight + 4f) {
                                                                 line.length
                                                         } else {
-                                                                layoutResult?.getOffsetForPosition(
-                                                                        offset
-                                                                ) ?: 0
+                                                                lr?.getOffsetForPosition(offset) ?: 0
                                                         }
                                                 if (selection != null) {
                                                         // 点按收起选区并定位光标（Android 习惯）
@@ -837,10 +830,6 @@ private fun HandleLayer(
         onHandleDragActiveChange: (Boolean) -> Unit = {},
         modifier: Modifier = Modifier
 ) {
-        val firstIndex = contentListState.firstVisibleItemIndex
-        val firstOffset = contentListState.firstVisibleItemScrollOffset
-        val top0 = -firstOffset.toFloat()
-
         // 拖拽开始时一次性捕获的锚点（未被拖拽的一端）
         var anchor by remember { mutableStateOf(0 to 0) }
         // 拖拽进行中 + 指针在图层坐标系的 y，供边缘自动滚屏使用
@@ -850,7 +839,11 @@ private fun HandleLayer(
         var dragStartLayouts by remember { mutableStateOf<Map<Int, TextLayoutResult>>(emptyMap()) }
 
 
-        fun lineTop(line: Int): Float = top0 + (line - firstIndex) * lineHeightPx
+        // 行顶 Y：依赖滚动位置，仅在 Canvas 绘制 / offset 布局作用域内读取，
+        // 因此滚动时只触发重绘/重布局，不触发本组件重组（避免每帧重组导致卡顿）
+        fun lineTopY(line: Int): Float =
+                -contentListState.firstVisibleItemScrollOffset.toFloat() +
+                        (line - contentListState.firstVisibleItemIndex) * lineHeightPx
         // 拖拽期间使用冻结的布局快照，避免选区更新导致手柄位置闪烁
         fun effectiveLayouts(): Map<Int, TextLayoutResult> =
                 if (dragging && dragStartLayouts.isNotEmpty()) dragStartLayouts else lineLayouts
@@ -918,16 +911,17 @@ private fun HandleLayer(
                         sel == null ||
                                 (sel.startLine == sel.endLine && sel.startCol == sel.endCol)
 
-                // 插入符（单一来源）：与水滴同列（colX）同坐标系（lineTop），保证永不偏移。
+                // 插入符（单一来源）：与水滴同列（colX）同坐标系（lineTopY），保证永不偏移。
                 // 只读模式恒显；编辑模式在无选区时显（与插入手柄同列）。
-                val caretX = colX(cursorLine, cursorColumn)
-                if (caretX != null && (isReadOnly || collapsed)) {
+                // X/Y 均在 Canvas 绘制作用域内读取（布局快照 / 滚动偏移），滚动时仅重绘不重组。
+                if (isReadOnly || collapsed) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                                val top = lineTop(cursorLine)
+                                val x = colX(cursorLine, cursorColumn) ?: return@Canvas
+                                val top = lineTopY(cursorLine)
                                 drawLine(
                                         color = SELECTION_HANDLE_COLOR,
-                                        start = Offset(caretX, top),
-                                        end = Offset(caretX, top + lineHeightPx),
+                                        start = Offset(x, top),
+                                        end = Offset(x, top + lineHeightPx),
                                         strokeWidth = 2.dp.toPx(),
                                         cap = StrokeCap.Round
                                 )
@@ -938,8 +932,8 @@ private fun HandleLayer(
                         val sx = colX(sel.startLine, sel.startCol)
                         if (sx != null) {
                                 DraggableHandle(
-                                        hotspotX = sx,
-                                        lineTopY = lineTop(sel.startLine),
+                                        hotspotXProvider = { sx },
+                                        lineTopProvider = { lineTopY(sel.startLine) },
                                         lineHeightPx = lineHeightPx,
                                         onDragStart = { beginDrag(sel.endLine, sel.endCol) },
                                         onDragEnd = { endDrag() },
@@ -949,8 +943,8 @@ private fun HandleLayer(
                         val ex = colX(sel.endLine, sel.endCol)
                         if (ex != null) {
                                 DraggableHandle(
-                                        hotspotX = ex,
-                                        lineTopY = lineTop(sel.endLine),
+                                        hotspotXProvider = { ex },
+                                        lineTopProvider = { lineTopY(sel.endLine) },
                                         lineHeightPx = lineHeightPx,
                                         onDragStart = { beginDrag(sel.startLine, sel.startCol) },
                                         onDragEnd = { endDrag() },
@@ -961,8 +955,8 @@ private fun HandleLayer(
                         val cx = colX(cursorLine, cursorColumn)
                         if (cx != null) {
                                 DraggableHandle(
-                                        hotspotX = cx,
-                                        lineTopY = lineTop(cursorLine),
+                                        hotspotXProvider = { cx },
+                                        lineTopProvider = { lineTopY(cursorLine) },
                                         lineHeightPx = lineHeightPx,
                                         onDragStart = { beginDrag(0, 0) },
                                         onDragEnd = { endDrag() },
@@ -988,8 +982,8 @@ private fun HandleLayer(
  */
 @Composable
 private fun DraggableHandle(
-        hotspotX: Float,
-        lineTopY: Float,
+        hotspotXProvider: () -> Float,
+        lineTopProvider: () -> Float,
         lineHeightPx: Float,
         color: Color = SELECTION_HANDLE_COLOR,
         onDragStart: () -> Unit = {},
@@ -1006,9 +1000,6 @@ private fun DraggableHandle(
         val grabBelowPx = with(density) { grabBelow.toPx() }
         val touchHeightPx = lineHeightPx + grabAbovePx + grabBelowPx
         val cx = touchWidthPx / 2f
-        val lineBottomY = lineTopY + lineHeightPx
-        val boxLeft = hotspotX - cx
-        val boxTop = lineTopY - grabAbovePx
 
         // 入场缩放动画：手柄出现时从 0.6 放大到 1，反馈清晰
         val appearScale = remember { Animatable(0.6f) }
@@ -1017,15 +1008,20 @@ private fun DraggableHandle(
         // 按下瞬间冻结的「命中框原点（图层坐标系）」，整段拖拽保持不变，避免随选区漂移
         var dragOrigin by remember { mutableStateOf(Offset.Zero) }
 
-        val curHotspotX by rememberUpdatedState(hotspotX)
-        val curBoxTop by rememberUpdatedState(boxTop)
+        // 位置由 provider 实时提供（在布局/绘制作用域读取滚动偏移），避免因滚动触发本组件重组
+        val curHotspotXProvider by rememberUpdatedState(hotspotXProvider)
+        val curBoxTopProvider by rememberUpdatedState(lineTopProvider)
         val curStart by rememberUpdatedState(onDragStart)
         val curEnd by rememberUpdatedState(onDragEnd)
         val curDragTo by rememberUpdatedState(onDragTo)
 
         Box(
                 modifier =
-                        Modifier.offset { IntOffset(boxLeft.roundToInt(), boxTop.roundToInt()) }
+                        Modifier.offset {
+                                val boxLeft = curHotspotXProvider() - cx
+                                val boxTop = curBoxTopProvider() - grabAbovePx
+                                IntOffset(boxLeft.roundToInt(), boxTop.roundToInt())
+                        }
                                 .size(touchWidth, (touchHeightPx / density.density).dp)
                                 .testTag("editor-drag-handle")
                                 .pointerInput(Unit) {
@@ -1039,7 +1035,11 @@ private fun DraggableHandle(
                                                         down.consume()
                                                         val pointerId = down.id
                                                         // 冻结原点（按下时刻的 hotspot/boxTop）
-                                                        dragOrigin = Offset(curHotspotX - cx, curBoxTop)
+                                                        dragOrigin =
+                                                                Offset(
+                                                                        curHotspotXProvider() - cx,
+                                                                        curBoxTopProvider() - grabAbovePx
+                                                                )
                                                         curStart()
                                                         try {
                                                                 while (true) {

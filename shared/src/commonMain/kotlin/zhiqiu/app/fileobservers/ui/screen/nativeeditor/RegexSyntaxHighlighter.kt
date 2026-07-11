@@ -53,6 +53,58 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                 break
             }
 
+            // 2.5 注解：@ 后接标识符路径（@Foo.Bar），可带 (...) 参数（单行内尽量匹配）
+            if (line[pos] == '@' && pos + 1 < line.length && isIdentStart(line[pos + 1])) {
+                val start = pos
+                pos++ // 跳过 @
+                while (pos < line.length) {
+                    if (isIdentStart(line[pos])) {
+                        while (pos < line.length && isIdentPart(line[pos])) pos++
+                    } else if (line[pos] == '.' &&
+                            pos + 1 < line.length &&
+                            isIdentStart(line[pos + 1])
+                    ) {
+                        pos++
+                    } else {
+                        break
+                    }
+                }
+                if (pos < line.length && line[pos] == '(') {
+                    var depth = 0
+                    while (pos < line.length) {
+                        val c = line[pos]
+                        when {
+                            c == '(' -> {
+                                depth++
+                                pos++
+                            }
+                            c == ')' -> {
+                                depth--
+                                pos++
+                                if (depth == 0) break
+                            }
+                            c == '"' || c == '\'' -> {
+                                val q = c
+                                pos++
+                                while (pos < line.length) {
+                                    if (line[pos] == '\\' && pos + 1 < line.length) {
+                                        pos += 2
+                                    } else if (line[pos] == q) {
+                                        pos++
+                                        break
+                                    } else {
+                                        pos++
+                                    }
+                                }
+                            }
+                            else -> pos++
+                        }
+                    }
+                }
+                tokens.add(Token(start, pos, TokenType.Annotation))
+                continue
+            }
+
             // 3. 字符串（按分隔符长度降序尝试，优先匹配更长的）
             var matchedString = false
             for (delim in sortedDelimiters) {
@@ -77,13 +129,15 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
             }
             if (matchedString) continue
 
-            // 4. 数字
+            // 4. 数字（numEnd > pos 才接受，防止正则空匹配导致 pos 不推进而死循环 / ANR）
             val numMatch = rules.numberPattern.find(line, pos)
             if (numMatch != null && numMatch.range.first == pos) {
                 val numEnd = numMatch.range.last + 1
-                tokens.add(Token(pos, numEnd, TokenType.Number))
-                pos = numEnd
-                continue
+                if (numEnd > pos) {
+                    tokens.add(Token(pos, numEnd, TokenType.Number))
+                    pos = numEnd
+                    continue
+                }
             }
 
             // 5. 标识符（关键字 / 类型名 / 函数名 / 普通标识符）
@@ -176,5 +230,10 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                         "!!"
                 )
         private val PUNCTUATION = setOf('(', ')', '{', '}', '[', ']', ';', ',', '.', '@')
+
+        private fun isIdentStart(c: Char): Boolean = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+
+        private fun isIdentPart(c: Char): Boolean =
+                c == '_' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
     }
 }

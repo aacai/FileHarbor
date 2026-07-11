@@ -220,9 +220,9 @@ class PerformanceTest {
         val timeSource = TimeSource.Monotonic
         val startTime = timeSource.markNow()
 
-        // 推入 1000 个状态
+        // 推入 1000 个状态（同行连续输入会被合并，这里用不同行确保不合并）
         for (i in 1..1000) {
-            manager.pushState("state$i")
+            manager.push(EditOp.Single(i, "old$i", "new$i"))
         }
 
         val pushElapsed = startTime.elapsedNow()
@@ -233,8 +233,8 @@ class PerformanceTest {
         // 执行 100 次 undo/redo
         val startTime2 = timeSource.markNow()
         for (i in 1..100) {
-            manager.undo("current")
-            manager.redo("current")
+            manager.undo()
+            manager.redo()
         }
 
         val undoRedoElapsed = startTime2.elapsedNow()

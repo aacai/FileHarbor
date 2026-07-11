@@ -15,7 +15,8 @@ data class EditorTheme(
     val type: Color,
     val function: Color,
     val operator: Color,
-    val punctuation: Color
+    val punctuation: Color,
+    val annotation: Color
 ) {
     companion object {
         fun light(): EditorTheme = EditorTheme(
@@ -31,7 +32,8 @@ data class EditorTheme(
             type = Color(0xFF7B1FA2),         // 紫色
             function = Color(0xFFC2185B),     // 粉红色
             operator = Color(0xFF424242),     // 深灰色
-            punctuation = Color(0xFF616161)   // 灰色
+            punctuation = Color(0xFF616161),  // 灰色
+            annotation = Color(0xFF5C6BC0)    // 靛蓝（注解）
         )
 
         fun dark(): EditorTheme = EditorTheme(
@@ -47,7 +49,8 @@ data class EditorTheme(
             type = Color(0xFF4EC9B0),         // 青绿色
             function = Color(0xFFDCDCAA),     // 浅黄色
             operator = Color(0xFFD4D4D4),     // 浅灰色
-            punctuation = Color(0xFFD4D4D4)   // 浅灰色
+            punctuation = Color(0xFFD4D4D4),  // 浅灰色
+            annotation = Color(0xFF9CDCFE)    // 浅蓝色（注解）
         )
     }
 }
@@ -62,6 +65,7 @@ fun tokenToColor(token: Token, theme: EditorTheme): Color {
         TokenType.Function -> theme.function
         TokenType.Operator -> theme.operator
         TokenType.Punctuation -> theme.punctuation
+        TokenType.Annotation -> theme.annotation
         TokenType.Plain -> theme.foreground
     }
 }

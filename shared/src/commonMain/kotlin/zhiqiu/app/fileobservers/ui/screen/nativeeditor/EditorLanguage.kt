@@ -17,6 +17,9 @@ enum class EditorLanguage(val extensions: List<String>) {
     Shell(listOf("sh", "bash", "zsh")),
     SQL(listOf("sql")),
     Markdown(listOf("md", "markdown")),
+    Log(listOf("log", "logcat")),
+    Ini(listOf("ini", "cfg", "conf", "prop")),
+    Smali(listOf("smali")),
     PlainText(listOf("txt"));
 
     companion object {

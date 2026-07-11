@@ -25,4 +25,5 @@ sealed interface NativeEditorEvent {
     ) : NativeEditorEvent
     data object SelectionCleared : NativeEditorEvent
     data object ToggleReadOnly : NativeEditorEvent
+    data object DismissError : NativeEditorEvent
 }

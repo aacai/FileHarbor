@@ -30,13 +30,20 @@ data class HighlightRules(
                 EditorLanguage.SQL -> sqlRules()
                 EditorLanguage.Markdown -> markdownRules()
                 EditorLanguage.PlainText -> plainTextRules()
+                EditorLanguage.Log -> plainTextRules()
+                EditorLanguage.Ini -> plainTextRules()
+                EditorLanguage.Smali -> plainTextRules()
             }
         }
 
-        // 通用数字正则：整数、浮点数、常见后缀
-        private val defaultNumber = Regex("\\b\\d+(\\.\\d+)?[fFlL]?\\b")
-        // 十六进制支持
-        private val cNumber = Regex("\\b(0[xX][0-9a-fA-F]+[uUlL]*|\\d+(\\.\\d+)?[fFlLuU]*)\\b")
+        // 通用数字正则：整数、浮点数、下划线分隔、常见后缀
+        private val defaultNumber =
+                Regex("\\b\\d+(?:_\\d+)*(?:\\.\\d+(?:_\\d+)*)?[fFlL]?\\b")
+        // 十六进制 / 十进制，支持下划线分隔与常见后缀
+        private val cNumber =
+                Regex(
+                        "\\b(?:0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|\\d+(?:_\\d+)*(?:\\.\\d+(?:_\\d+)*)?[fFlLuU]*)\\b"
+                )
         private val pythonNumber =
                 Regex(
                         "\\b(0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|\\d+(\\.\\d+)?([eE][+-]?\\d+)?[jJ]?[lL]?)\\b"

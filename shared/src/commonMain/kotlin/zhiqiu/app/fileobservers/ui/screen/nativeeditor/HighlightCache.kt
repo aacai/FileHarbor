@@ -23,6 +23,20 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
     val generation: Int
         get() = gen
 
+    /**
+     * 安全 tokenize：任何高亮器内部异常都降级为「整行纯文本 + 上一行状态」，
+     * 绝不把异常抛给调用方（否则会直接崩溃编辑器）。
+     */
+    private fun safeTokenize(
+            line: String,
+            prevState: HighlightState?
+    ): Pair<List<Token>, HighlightState> =
+            try {
+                highlighter.tokenize(line, prevState)
+            } catch (t: Throwable) {
+                emptyList<Token>() to (prevState ?: HighlightState())
+            }
+
     /** 全量构建所有行的高亮缓存。 */
     fun rebuild(lines: List<String>) {
         gen++
@@ -30,7 +44,7 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
         lineStates.clear()
         var prevState: HighlightState? = highlighter.initial()
         for (line in lines) {
-            val (tokens, newState) = highlighter.tokenize(line, prevState)
+            val (tokens, newState) = safeTokenize(line, prevState)
             sortedLineTokens.add(tokens.sortedBy { it.start })
             lineStates.add(newState)
             prevState = newState
@@ -49,14 +63,20 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
     }
 
     /** 单行更新后，从 [index] 开始重新 tokenize，直到 HighlightState 不再变化或到达末尾。 返回受影响的行数范围（用于 UI 刷新）。 */
-    fun updateLine(index: Int, lines: List<String>) {
+    /**
+     * 单行更新后，从 [index] 开始重新 tokenize，直到 HighlightState 不再变化或到达末尾。
+     * [maxPropagate] 限制向后传播的最大行数，避免极端情况（如块注释状态翻转）在大文件上
+     * 一路 tokenize 到文件末尾而长时间阻塞主线程（卡顿 / ANR）。
+     */
+    fun updateLine(index: Int, lines: List<String>, maxPropagate: Int = 4000) {
         if (index !in lines.indices) return
         var prevState: HighlightState? =
                 if (index > 0) lineStates.getOrNull(index - 1) else highlighter.initial()
         var i = index
-        while (i < lines.size) {
+        while (i < lines.size && i - index <= maxPropagate) {
+            if (i >= sortedLineTokens.size) break
             val oldState = lineStates.getOrNull(i)
-            val (tokens, newState) = highlighter.tokenize(lines[i], prevState)
+            val (tokens, newState) = safeTokenize(lines[i], prevState)
             sortedLineTokens[i] = tokens.sortedBy { it.start }
             lineStates[i] = newState
             // 如果新状态和旧状态相同，且不是被直接编辑的行，后续行不受影响，可以停止
@@ -99,8 +119,8 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
         var i = fromIndex
         while (i < end) {
             if (gen != expectedGen) return null
-            if (i >= sortedLineTokens.size) break
-            val (tokens, newState) = highlighter.tokenize(lines[i], prevState)
+            if (i >= sortedLineTokens.size || i >= lines.size) break
+            val (tokens, newState) = safeTokenize(lines[i], prevState)
             sortedLineTokens[i] = tokens.sortedBy { it.start }
             lineStates[i] = newState
             prevState = newState
@@ -112,25 +132,45 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
     fun getTokens(index: Int): List<Token> =
             if (index in sortedLineTokens.indices) sortedLineTokens[index] else emptyList()
 
-    /** 构建指定行的带高亮 AnnotatedString。token 已预排序，直接复用。 */
+    /**
+     * 构建指定行的带高亮 AnnotatedString。token 已预排序，直接复用。
+     *
+     * 全程防御：token 可能与当前行文本不一致（例如后台高亮用旧文本算出的 token，
+     * 而此刻渲染的是刚被编辑过的新文本），此时直接用会 substring 越界崩溃。
+     * 这里对每个 token 的 start/end 钳制到 [pos, line.length]，并用 try-catch 兜底降级为纯文本，
+     * 确保任何情况下渲染都不崩溃（最多是这一帧颜色略有偏差，下一帧即修正）。
+     */
     fun getAnnotatedLine(index: Int, line: String, theme: EditorTheme): AnnotatedString {
         val tokens = getTokens(index)
-        return buildAnnotatedString {
-            var pos = 0
-            for (token in tokens) {
-                if (token.start > pos) {
-                    withStyle(SpanStyle(color = theme.foreground)) {
-                        append(line.substring(pos, token.start))
+        val len = line.length
+        return try {
+            buildAnnotatedString {
+                var pos = 0
+                for (token in tokens) {
+                    var s = token.start
+                    var e = token.end
+                    // 钳制到当前行范围，纠正越界 / 重叠 / 逆序
+                    if (s < pos) s = pos
+                    if (e > len) e = len
+                    if (s >= len) break // token 已超出当前行文本，后续无需处理
+                    if (e <= s) continue
+                    if (s > pos) {
+                        withStyle(SpanStyle(color = theme.foreground)) {
+                            append(line.substring(pos, s))
+                        }
                     }
+                    withStyle(SpanStyle(color = tokenToColor(token, theme))) {
+                        append(line.substring(s, e))
+                    }
+                    pos = e
                 }
-                withStyle(SpanStyle(color = tokenToColor(token, theme))) {
-                    append(line.substring(token.start, token.end))
+                if (pos < len) {
+                    withStyle(SpanStyle(color = theme.foreground)) { append(line.substring(pos)) }
                 }
-                pos = token.end
             }
-            if (pos < line.length) {
-                withStyle(SpanStyle(color = theme.foreground)) { append(line.substring(pos)) }
-            }
+        } catch (t: Throwable) {
+            // 任何异常都降级为纯文本，绝不让渲染崩溃
+            AnnotatedString(line)
         }
     }
 

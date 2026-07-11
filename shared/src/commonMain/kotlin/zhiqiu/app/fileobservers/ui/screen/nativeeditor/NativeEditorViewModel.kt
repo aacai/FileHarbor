@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,14 +25,24 @@ class NativeEditorViewModel : ViewModel() {
     private val undoManager = UndoManager()
     private val fileSystem = FileSystem.SYSTEM
 
-    private var highlighter: RegexSyntaxHighlighter =
-            RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.PlainText))
+    private var highlighter: SyntaxHighlighter =
+            createSyntaxHighlighter(EditorLanguage.PlainText)
     val highlightCache: HighlightCache = HighlightCache(highlighter)
 
     // 后台渐进高亮任务（可见行优先），任何新的全量重建都会先取消它
     private var highlightJob: Job? = null
 
     fun onEvent(event: NativeEditorEvent) {
+        // 统一异常捕获：任何同步 handler 抛出的异常都不再直接崩溃进程，
+        // 而是降级并把「异常类型 + 消息 + 精简堆栈」暴露到 UI，方便定位与上报。
+        try {
+            dispatchEvent(event)
+        } catch (t: Throwable) {
+            reportError(event::class.simpleName ?: "Unknown", t)
+        }
+    }
+
+    private fun dispatchEvent(event: NativeEditorEvent) {
         when (event) {
             is NativeEditorEvent.ContentChanged -> handleContentChanged(event.newText)
             is NativeEditorEvent.LineContentChanged ->
@@ -59,16 +70,27 @@ class NativeEditorViewModel : ViewModel() {
                     )
             is NativeEditorEvent.SelectionCleared -> handleSelectionCleared()
             is NativeEditorEvent.ToggleReadOnly -> handleToggleReadOnly()
+            is NativeEditorEvent.DismissError -> _state.value = _state.value.copy(error = null)
         }
+    }
+
+    /** 统一错误上报：把异常信息（类型 + 消息 + 前几行堆栈）写入 state.error，供 UI 展示。 */
+    private fun reportError(where: String, t: Throwable) {
+        val trace = t.stackTraceToString().lineSequence().take(6).joinToString("\n")
+        _state.value =
+                _state.value.copy(
+                        error = "编辑器异常[$where] ${t::class.simpleName}: ${t.message}\n$trace"
+                )
     }
 
     private fun handleContentChanged(newText: String) {
         highlightJob?.cancel()
         val currentState = _state.value
-        undoManager.pushState(currentState.content.getText())
-
+        val oldText = currentState.content.getText()
+        if (oldText == newText) return
         val newContent = LineBuffer(newText)
         highlightCache.rebuild(newContent.getLines())
+        undoManager.push(EditOp.ReplaceAll(oldText, newText))
         _state.value =
                 currentState.copy(
                         content = newContent,
@@ -79,9 +101,13 @@ class NativeEditorViewModel : ViewModel() {
 
     private fun handleLineContentChanged(lineIndex: Int, newLineText: String) {
         val currentState = _state.value
-        undoManager.pushState(currentState.content.getText())
+        val oldText = currentState.content.getLine(lineIndex)
+        if (oldText == newLineText) return
         currentState.content.setLine(lineIndex, newLineText)
-        highlightCache.updateLine(lineIndex, currentState.content.getLines())
+        val lines = currentState.content.getLines()
+        highlightCache.updateLine(lineIndex, lines)
+        // 行级增量：仅记录被替换的那一行，避免每次按键存储整份文件（大文件 OOM 闪退根因）
+        undoManager.push(EditOp.Single(lineIndex, oldText, newLineText))
         _state.value =
                 currentState.copy(
                         isModified = true,
@@ -101,7 +127,6 @@ class NativeEditorViewModel : ViewModel() {
         val currentState = _state.value
         val lines = currentState.content.getLines()
         if (line < 0 || line >= lines.size) return
-        undoManager.pushState(currentState.content.getText())
         val current = lines[line]
         val col = column.coerceIn(0, current.length)
         val left = current.substring(0, col)
@@ -110,6 +135,7 @@ class NativeEditorViewModel : ViewModel() {
         currentState.content.insertLine(line + 1, right)
         val newLines = currentState.content.getLines()
         highlightCache.rebuild(newLines)
+        undoManager.push(EditOp.Enter(line, current, left, right))
         _state.value =
                 currentState.copy(
                         cursorLine = line + 1,
@@ -121,13 +147,18 @@ class NativeEditorViewModel : ViewModel() {
 
     private fun handleLanguageChanged(language: EditorLanguage) {
         highlightJob?.cancel()
-        highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
-        highlightCache.resetHighlighter(highlighter, _state.value.content.getLines())
+        highlighter = createSyntaxHighlighter(language)
+        // 切换语言不再在主线程同步全量 tokenize（大文件会 ANR）。
+        // 改为占位 + 后台分块渐进上色，主线程立即返回，避免界面卡死。
+        highlightCache.setHighlighter(highlighter)
+        val lines = _state.value.content.getLines()
+        highlightCache.prefill(lines)
         _state.value =
                 _state.value.copy(
                         language = language,
                         highlightVersion = _state.value.highlightVersion + 1
                 )
+        startIncrementalHighlight(lines)
     }
 
     private fun handleSearchQueryChanged(query: String) {
@@ -160,29 +191,87 @@ class NativeEditorViewModel : ViewModel() {
     private fun handleUndo() {
         highlightJob?.cancel()
         val currentState = _state.value
-        val previousText = undoManager.undo(currentState.content.getText()) ?: return
-        val newContent = LineBuffer(previousText)
-        highlightCache.rebuild(newContent.getLines())
-        _state.value =
-                currentState.copy(
-                        content = newContent,
-                        isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1
-                )
+        val op = undoManager.undo() ?: return
+        when (op) {
+            is EditOp.Single -> {
+                currentState.content.setLine(op.lineIndex, op.oldText)
+                val lines = currentState.content.getLines()
+                highlightCache.updateLine(op.lineIndex, lines)
+                _state.value =
+                        currentState.copy(
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = op.lineIndex,
+                                cursorColumn = op.oldText.length
+                        )
+            }
+            is EditOp.Enter -> {
+                currentState.content.setLine(op.lineIndex, op.oldText)
+                currentState.content.deleteLine(op.lineIndex + 1)
+                val lines = currentState.content.getLines()
+                highlightCache.rebuild(lines)
+                _state.value =
+                        currentState.copy(
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = op.lineIndex,
+                                cursorColumn = op.oldText.length
+                        )
+            }
+            is EditOp.ReplaceAll -> {
+                val newContent = LineBuffer(op.oldText)
+                highlightCache.rebuild(newContent.getLines())
+                _state.value =
+                        currentState.copy(
+                                content = newContent,
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1
+                        )
+            }
+        }
     }
 
     private fun handleRedo() {
         highlightJob?.cancel()
         val currentState = _state.value
-        val nextText = undoManager.redo(currentState.content.getText()) ?: return
-        val newContent = LineBuffer(nextText)
-        highlightCache.rebuild(newContent.getLines())
-        _state.value =
-                currentState.copy(
-                        content = newContent,
-                        isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1
-                )
+        val op = undoManager.redo() ?: return
+        when (op) {
+            is EditOp.Single -> {
+                currentState.content.setLine(op.lineIndex, op.newText)
+                val lines = currentState.content.getLines()
+                highlightCache.updateLine(op.lineIndex, lines)
+                _state.value =
+                        currentState.copy(
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = op.lineIndex,
+                                cursorColumn = op.newText.length
+                        )
+            }
+            is EditOp.Enter -> {
+                currentState.content.setLine(op.lineIndex, op.left)
+                currentState.content.insertLine(op.lineIndex + 1, op.right)
+                val lines = currentState.content.getLines()
+                highlightCache.rebuild(lines)
+                _state.value =
+                        currentState.copy(
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = op.lineIndex + 1,
+                                cursorColumn = op.right.length
+                        )
+            }
+            is EditOp.ReplaceAll -> {
+                val newContent = LineBuffer(op.newText)
+                highlightCache.rebuild(newContent.getLines())
+                _state.value =
+                        currentState.copy(
+                                content = newContent,
+                                isModified = true,
+                                highlightVersion = currentState.highlightVersion + 1
+                        )
+            }
+        }
     }
 
     private fun handleLoadFile(path: String) {
@@ -199,7 +288,7 @@ class NativeEditorViewModel : ViewModel() {
                         }
                 // 高亮器就位后先占位，立即显示文本（无高亮），再后台渐进上色，
                 // 避免大文件一次性 tokenize 阻塞首屏
-                highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
+                highlighter = createSyntaxHighlighter(language)
                 highlightCache.setHighlighter(highlighter)
                 val lines = newContent.getLines()
                 highlightCache.prefill(lines)
@@ -210,7 +299,7 @@ class NativeEditorViewModel : ViewModel() {
                                 isLoading = false,
                                 fileName = path.substringAfterLast('/').substringAfterLast('\\')
                         )
-                undoManager.pushState(text)
+                undoManager.clear()
                 startIncrementalHighlight(lines)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
@@ -321,7 +410,7 @@ class NativeEditorViewModel : ViewModel() {
                 }
                 val language = EditorLanguage.fromExtension(fileName.substringAfterLast('.', ""))
                 val newContent = LineBuffer(content)
-                highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
+                highlighter = createSyntaxHighlighter(language)
                 highlightCache.setHighlighter(highlighter)
                 val lines = newContent.getLines()
                 highlightCache.prefill(lines)
@@ -333,7 +422,7 @@ class NativeEditorViewModel : ViewModel() {
                                 fileName = fileName,
                                 performanceMetrics = metrics
                         )
-                undoManager.pushState(content)
+                undoManager.clear()
                 startIncrementalHighlight(lines)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
@@ -342,29 +431,45 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     /**
-     * 后台分块渐进高亮：先覆盖前部窗口，再补齐全文，每块完成即刷新可见区，
-     * 避免大文件首屏长时间转圈。进行中的任务会被新的加载/重建通过代际(generation)及时停止。
+     * 分块渐进高亮：把整份文件的 tokenize 拆成小块，每块之间 yield() 让出主线程，
+     * 避免大文件一次性 tokenize 阻塞首屏（切换语言 / 加载大文件的 ANR 根因）。
+     *
+     * 关键：本任务运行在 viewModelScope 默认的主线程调度器上（而非后台线程）。
+     * HighlightCache 的 token 列表会被主线程的渲染（getAnnotatedLine）、输入（updateLine）
+     * 以及本任务同时访问；若放在后台线程，就会与主线程并发读写同一个 ArrayList，
+     * 造成结构性并发修改 → 索引越界 / substring 越界 → 崩溃（这正是「切换语言崩溃」
+     * 和「Java 预览时输入崩溃」的真正根因）。改为单线程 + 分块 yield 后，
+     * 三者严格串行执行，从根上消除数据竞争，同时靠 yield 保持界面流畅、不 ANR。
+     * 进行中的任务会被新的加载/重建通过代际(generation)及时停止。
      */
     private fun startIncrementalHighlight(lines: List<String>) {
         val previous = highlightJob
-        highlightJob = viewModelScope.launch(Dispatchers.Default) {
-            previous?.cancelAndJoin()
-            if (!isActive) return@launch
-            val expectedGen = highlightCache.generation
-            val total = lines.size
-            var from = 0
-            val chunk = 2000
-            while (from < total) {
-                if (!isActive) break
-                val to = (from + chunk).coerceAtMost(total)
-                val result = highlightCache.tokenizeRange(from, to, lines, expectedGen)
-                if (result == null) break
-                from = to
-                _state.value =
-                        _state.value.copy(
-                                highlightVersion = _state.value.highlightVersion + 1
-                        )
-                yield()
+        highlightJob = viewModelScope.launch {
+            try {
+                previous?.cancelAndJoin()
+                if (!isActive) return@launch
+                val expectedGen = highlightCache.generation
+                val total = lines.size
+                var from = 0
+                // 单线程分块：块偏小以缩短每次占用主线程的时长，靠帧间 yield 累进上色
+                val chunk = 600
+                while (from < total) {
+                    if (!isActive) break
+                    val to = (from + chunk).coerceAtMost(total)
+                    val result = highlightCache.tokenizeRange(from, to, lines, expectedGen)
+                    if (result == null) break
+                    from = to
+                    _state.value =
+                            _state.value.copy(
+                                    highlightVersion = _state.value.highlightVersion + 1
+                            )
+                    yield()
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                // 后台高亮异常不影响文本可用性：降级为无高亮，并上报错误供定位
+                reportError("IncrementalHighlight", t)
             }
         }
     }

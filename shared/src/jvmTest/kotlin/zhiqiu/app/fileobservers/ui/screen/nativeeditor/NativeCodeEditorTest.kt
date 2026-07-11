@@ -51,7 +51,7 @@ class NativeCodeEditorTest {
     }
 
     @Test
-    fun editMode_enteringShowsKeyboard() =
+    fun editMode_clickingShowsKeyboard() =
         runComposeUiTest {
             val state = mutableStateOf(buildState(isReadOnly = false))
             val cache = buildHighlightCache(state.value)
@@ -70,7 +70,12 @@ class NativeCodeEditorTest {
                     theme = EditorTheme.dark()
                 )
             }
-            // AC-K1：编辑模式进入即请求焦点，安卓端软键盘应弹出
+            // 焦点优化后的有意设计：进入页面不会自动弹起软键盘（避免遮挡内容），
+            // 编辑模式下点击内容才唤起软键盘。AC-K1 的「编辑模式支持软键盘输入」仍满足。
+            awaitIdle()
+            onNodeWithTag("editor-basictextfield").assertIsNotFocused()
+            onNodeWithText("gamma line two").performClick()
+            mainClock.advanceTimeBy(300)
             awaitIdle()
             onNodeWithTag("editor-basictextfield").assertIsFocused()
         }
@@ -121,7 +126,6 @@ class NativeCodeEditorTest {
                 )
             }
             awaitIdle()
-            onNodeWithTag("editor-basictextfield").assertIsFocused()
 
             // AC-K3：点击第 3 行（"gamma line two"），光标应落到该行且键盘保持
             onNodeWithText("gamma line two").performClick()
