@@ -100,7 +100,9 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleLineContentChanged(lineIndex: Int, newLineText: String) {
+        highlightJob?.cancel()
         val currentState = _state.value
+        if (lineIndex !in 0 until currentState.content.lineCount) return
         val oldText = currentState.content.getLine(lineIndex)
         if (oldText == newLineText) return
         currentState.content.setLine(lineIndex, newLineText)
@@ -116,7 +118,11 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleCursorMoved(line: Int, column: Int) {
-        _state.value = _state.value.copy(cursorLine = line, cursorColumn = column)
+        val maxCol = _state.value.content.getLines().getOrNull(line)?.length ?: 0
+        _state.value = _state.value.copy(
+            cursorLine = line.coerceIn(0, (_state.value.content.lineCount - 1).coerceAtLeast(0)),
+            cursorColumn = column.coerceIn(0, maxCol)
+        )
     }
 
     /**
@@ -275,7 +281,7 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleLoadFile(path: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlobalCrashState.handler) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val (text, language, newContent) =
@@ -400,7 +406,7 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleLoadFromUrl(url: String, fileName: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlobalCrashState.handler) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val (content, metrics) = measureLoadPerformance(url)
@@ -444,7 +450,7 @@ class NativeEditorViewModel : ViewModel() {
      */
     private fun startIncrementalHighlight(lines: List<String>) {
         val previous = highlightJob
-        highlightJob = viewModelScope.launch {
+        highlightJob = viewModelScope.launch(GlobalCrashState.handler) {
             try {
                 previous?.cancelAndJoin()
                 if (!isActive) return@launch

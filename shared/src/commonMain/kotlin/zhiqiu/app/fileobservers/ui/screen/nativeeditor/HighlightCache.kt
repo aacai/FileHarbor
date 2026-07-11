@@ -70,6 +70,10 @@ class HighlightCache(private var highlighter: SyntaxHighlighter) {
      */
     fun updateLine(index: Int, lines: List<String>, maxPropagate: Int = 4000) {
         if (index !in lines.indices) return
+        if (sortedLineTokens.size != lines.size) {
+            rebuild(lines)
+            return
+        }
         var prevState: HighlightState? =
                 if (index > 0) lineStates.getOrNull(index - 1) else highlighter.initial()
         var i = index

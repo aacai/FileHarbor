@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,11 +61,8 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -78,6 +79,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private val SELECTION_HANDLE_COLOR = Color(0xFF2196F3)
@@ -717,9 +719,11 @@ private fun ReadOnlyLine(
  * 关键设计：本组件实例在编辑会话期间「永不卸载」，只是随当前行/滚动移动位置，
  * 因此换行、移动光标、滚动、重组都不会让它失去软键盘焦点（彻底消除逐行挂载导致的键盘丢失/抖动）。
  *
+ * 崩溃修复（V3）：使用 [rememberTextFieldState] / `BasicTextField(state=)`，
+ * 不再走 Android 上已知会在 IME 输入时崩的 `BasicTextField(TextFieldValue)` + PartialGapBuffer 路径。
+ *
  * - 文本以透明色渲染，实际高亮文本由背后的 ReadOnlyLine 显示，本层只负责光标与输入。
- * - 回车：在 onValueChange 中检测换行符后转交 onEnterKey（由 ViewModel 负责拆行与光标下移），
- *   不把换行符写回当前行内容，因此键盘/光标稳定无闪烁。
+ * - 回车：snapshotFlow 检测到 `\n` 后转交 onEnterKey（由 ViewModel 负责拆行与光标下移）。
  * - IME：配置文本键盘 + 回车不收键盘（回车=换行），代码输入体验更自然。
  */
 @Composable
@@ -737,27 +741,69 @@ private fun InputLayer(
         onEnterKey: (line: Int, column: Int) -> Unit,
         modifier: Modifier = Modifier
 ) {
-        val textFieldValue =
-                remember(line, cursorColumn) {
-                        TextFieldValue(
-                                text = line,
-                                selection = TextRange(cursorColumn.coerceIn(0, line.length))
-                        )
+        val initialCol = cursorColumn.coerceIn(0, line.length)
+        val textFieldState =
+                rememberTextFieldState(
+                        initialText = line,
+                        initialSelection = TextRange(initialCol)
+                )
+
+        val currentLine by rememberUpdatedState(line)
+        val currentCol by rememberUpdatedState(cursorColumn)
+        val currentLineIndex by rememberUpdatedState(lineIndex)
+        val latestOnLineContentChange by rememberUpdatedState(onLineContentChange)
+        val latestOnCursorChange by rememberUpdatedState(onCursorChange)
+        val latestOnEnterKey by rememberUpdatedState(onEnterKey)
+
+        // 外部状态（行切换 / 撤销 / Enter 后换行）同步进 TextFieldState；仅文本不一致时覆盖，
+        // 避免与 IME 组合态抢 selection。
+        LaunchedEffect(line, cursorColumn) {
+                if (textFieldState.text.toString() != line) {
+                        val col = cursorColumn.coerceIn(0, line.length)
+                        textFieldState.edit {
+                                replace(0, length, line)
+                                placeCursorBeforeCharAt(col)
+                        }
                 }
+        }
+
+        // 观察用户输入；与外部 line/cursor 一致时跳过，避免 sync→notify 回环。
+        LaunchedEffect(textFieldState) {
+                snapshotFlow { textFieldState.text.toString() to textFieldState.selection }
+                        .distinctUntilChanged()
+                        .collect { (newText, selection) ->
+                                val nlIndex = newText.indexOf('\n')
+                                if (nlIndex >= 0) {
+                                        latestOnEnterKey(currentLineIndex, nlIndex)
+                                        // 清掉换行符；随后 VM 换行后由上方 LaunchedEffect 同步新行
+                                        val left = newText.substring(0, nlIndex)
+                                        if (textFieldState.text.toString() != left) {
+                                                textFieldState.edit {
+                                                        replace(0, length, left)
+                                                        placeCursorBeforeCharAt(
+                                                                nlIndex.coerceIn(0, left.length)
+                                                        )
+                                                }
+                                        }
+                                        return@collect
+                                }
+                                if (newText == currentLine &&
+                                                selection.start == currentCol &&
+                                                selection.collapsed
+                                ) {
+                                        return@collect
+                                }
+                                if (newText != currentLine) {
+                                        latestOnLineContentChange(currentLineIndex, newText)
+                                }
+                                if (selection.start != currentCol || !selection.collapsed) {
+                                        latestOnCursorChange(currentLineIndex, selection.start)
+                                }
+                        }
+        }
 
         BasicTextField(
-                value = textFieldValue,
-                onValueChange = { newValue ->
-                        val newText = newValue.text
-                        val nlIndex = newText.indexOf('\n')
-                        if (nlIndex >= 0) {
-                                // 回车：拆行交给 ViewModel，不把换行符写入当前行（避免真实换行/光标闪烁）
-                                onEnterKey(lineIndex, nlIndex)
-                                return@BasicTextField
-                        }
-                        onLineContentChange(lineIndex, newText)
-                        onCursorChange(lineIndex, newValue.selection.start)
-                },
+                state = textFieldState,
                 textStyle =
                         TextStyle(
                                 color = Color.Transparent,
@@ -765,34 +811,35 @@ private fun InputLayer(
                                 fontFamily = editorFont,
                                 lineHeight = lineHeightSp
                         ),
-                // 原生光标隐藏：插入符改由 HandleLayer 以单一来源绘制（与水滴同列同坐标，避免偏移/第一行错位）
                 cursorBrush = SolidColor(Color.Transparent),
-                singleLine = false,
-                maxLines = 1,
+                // MultiLine(1,1)：允许 IME 短暂写入 `\n` 以便检测回车；视觉仍限制单行高度
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 1),
                 keyboardOptions =
                         KeyboardOptions(
                                 keyboardType = KeyboardType.Text,
                                 imeAction = ImeAction.None
                         ),
-                decorationBox = { innerTextField -> innerTextField() },
                 modifier =
                         modifier
                                 .testTag("editor-basictextfield")
                                 .focusRequester(focusRequester)
                                 .onPreviewKeyEvent { keyEvent ->
-                                        if (keyEvent.type ==
+                                        if (keyEvent.type !=
                                                         androidx.compose.ui.input.key.KeyEventType
-                                                                .KeyDown &&
-                                                keyEvent.key == androidx.compose.ui.input.key.Key.Tab
+                                                                .KeyDown
                                         ) {
+                                                return@onPreviewKeyEvent false
+                                        }
+                                        if (keyEvent.key == Key.Tab) {
                                                 val spaces = " ".repeat(tabSize)
-                                                val cursorPos = cursorColumn.coerceIn(0, line.length)
-                                                val newLine =
-                                                        line.substring(0, cursorPos) + spaces +
-                                                                line.substring(cursorPos)
-                                                val newColumn = cursorPos + spaces.length
-                                                onLineContentChange(lineIndex, newLine)
-                                                onCursorChange(lineIndex, newColumn)
+                                                textFieldState.edit {
+                                                        val start = selection.min
+                                                        val end = selection.max
+                                                        replace(start, end, spaces)
+                                                        placeCursorBeforeCharAt(
+                                                                start + spaces.length
+                                                        )
+                                                }
                                                 true
                                         } else {
                                                 false
@@ -849,8 +896,15 @@ private fun HandleLayer(
                 if (dragging && dragStartLayouts.isNotEmpty()) dragStartLayouts else lineLayouts
         fun colX(line: Int, col: Int): Float? {
                 val lr = effectiveLayouts()[line] ?: return null
-                val len = lines.getOrNull(line)?.length ?: 0
-                return lr.getCursorRect(col.coerceIn(0, len)).left - horizontalScrollOffset
+                // 输入后内容/光标已更新，但该行 TextLayoutResult 可能仍是上一帧的旧布局。
+                // 必须同时按「当前文本长度」和「layout 文本长度」钳制；否则 getCursorRect
+                // 抛 IllegalArgumentException: offset(N) is out of bounds [0, N-1] → 进程直接被系统杀掉，
+                // RootCrashBoundary 来不及展示（TextView.java 预览输入闪退的真因）。
+                val textLen = lines.getOrNull(line)?.length ?: 0
+                val layoutLen = lr.layoutInput.text.length
+                val safeCol = col.coerceIn(0, minOf(textLen, layoutLen))
+                return runCatching { lr.getCursorRect(safeCol).left - horizontalScrollOffset }
+                        .getOrNull()
         }
         fun mapDrag(pos: Offset): Pair<Int, Int> =
                 mapToLineCol(

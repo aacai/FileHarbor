@@ -6,7 +6,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import cafe.adriel.voyager.navigator.CurrentScreen
 import cafe.adriel.voyager.navigator.Navigator
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -14,6 +17,7 @@ import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalThemeAnimationState
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileListScreen
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.RootCrashBoundary
 import zhiqiu.app.fileobservers.ui.theme.FileObserversTheme
 import zhiqiu.app.fileobservers.ui.theme.ThemeAnimationState
 
@@ -38,13 +42,14 @@ fun App(
         LocalThemeAnimationState provides animationState
     ) {
         FileObserversTheme(settingsRepository = settingsRepository) {
-            Navigator(
-                if (useDesktopUi == SettingsRepository.VALUE_TRUE) {
-                    FileListScreen()
-                } else {
-                    FileListScreen()
+            Navigator(FileListScreen()) { navigator ->
+                RootCrashBoundary(
+                    modifier = Modifier.fillMaxSize(),
+                    onBack = { if (navigator.canPop) navigator.pop() }
+                ) {
+                    CurrentScreen()
                 }
-            )
+            }
         }
     }
 }

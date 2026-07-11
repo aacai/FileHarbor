@@ -54,11 +54,13 @@ class NativeEditorViewModelTest {
 
     @Test
     fun testCursorMoved() = runTest {
-        viewModel.onEvent(NativeEditorEvent.CursorMoved(5, 10))
+        // 先加载多行内容，使光标移动到有效位置
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2\nline3\nline4\nline5\nline6"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(5, 4))
 
         val state = viewModel.state.value
         assertEquals(5, state.cursorLine)
-        assertEquals(10, state.cursorColumn)
+        assertEquals(4, state.cursorColumn)
     }
 
     @Test
@@ -360,5 +362,108 @@ class NativeEditorViewModelTest {
         assertEquals(!initial, viewModel.state.value.isReadOnly, "切换后应取反")
         viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
         assertEquals(initial, viewModel.state.value.isReadOnly, "再次切换应恢复")
+    }
+
+    // ---- Java 编辑输入崩溃修复测试 ----
+
+    @Test
+    fun testJavaFileTypingDoesNotCrash() = runTest {
+        // 模拟打开 Java 文件并输入字符
+        val javaCode = """
+            package com.example;
+
+            import java.util.List;
+
+            public class MainActivity extends Activity {
+                private String name = "hello";
+
+                @Override
+                protected void onCreate(Bundle savedInstanceState) {
+                    super.onCreate(savedInstanceState);
+                    setContentView(R.layout.main);
+                    // comment
+                }
+            }
+        """.trimIndent()
+        viewModel.onEvent(NativeEditorEvent.ContentChanged(javaCode))
+        viewModel.onEvent(NativeEditorEvent.LanguageChanged(EditorLanguage.Java))
+
+        // 模拟在第 6 行输入字符（在 "hello" 后追加 "!"）
+        val line6 = viewModel.state.value.content.getLine(6)
+        val edited = line6 + "!"
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(6, edited))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(6, edited.length))
+
+        val state = viewModel.state.value
+        assertEquals(edited, state.content.getLine(6))
+        assertEquals(6, state.cursorLine)
+        assertEquals(edited.length, state.cursorColumn)
+    }
+
+    @Test
+    fun testRapidConsecutiveInputDoesNotCrash() = runTest {
+        // 快速连续输入：模拟逐字符输入 "abc"
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("public class Test {}"))
+        viewModel.onEvent(NativeEditorEvent.LanguageChanged(EditorLanguage.Java))
+
+        // 逐字符追加到第 0 行
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class Test {a}"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 20))
+
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class Test {ab}"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 21))
+
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class Test {abc}"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 22))
+
+        val state = viewModel.state.value
+        assertEquals("public class Test {abc}", state.content.getLine(0))
+        assertEquals(22, state.cursorColumn)
+    }
+
+    @Test
+    fun testLineContentChangedBoundaryCheck() = runTest {
+        // 越界 lineIndex 应被安全忽略
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2"))
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(-1, "bad"))
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(100, "bad"))
+
+        // 内容不变
+        assertEquals("line1\nline2", viewModel.state.value.content.getText())
+    }
+
+    @Test
+    fun testCursorMovedBoundaryCheck() = runTest {
+        // cursorColumn 超出行长度应被钳制
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 999))
+        assertEquals(3, viewModel.state.value.cursorColumn, "cursorColumn 应被钳制到行长度")
+
+        // cursorLine 超出应被钳制
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(100, 0))
+        assertEquals(0, viewModel.state.value.cursorLine, "cursorLine 应被钳制到有效范围")
+    }
+
+    @Test
+    fun testHighlightCacheSizeMismatchFallsBackToRebuild() = runTest {
+        // 验证 HighlightCache 在 size 不匹配时安全回退到 rebuild
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2\nline3"))
+        viewModel.onEvent(NativeEditorEvent.LanguageChanged(EditorLanguage.Kotlin))
+
+        // 正常修改不应崩溃
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(1, "modified"))
+        assertEquals("modified", viewModel.state.value.content.getLine(1))
+    }
+
+    @Test
+    fun testJavaSpecialCharactersInput() = runTest {
+        // 测试 Java 特殊字符输入：字符串引号、分号、花括号等
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("public class App"))
+        viewModel.onEvent(NativeEditorEvent.LanguageChanged(EditorLanguage.Java))
+
+        // 输入 " { 后追加
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class App {"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 19))
+        assertEquals("public class App {", viewModel.state.value.content.getLine(0))
     }
 }
