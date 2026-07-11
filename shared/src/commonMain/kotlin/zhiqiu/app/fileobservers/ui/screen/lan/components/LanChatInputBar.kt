@@ -56,10 +56,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import fileobserverskm.shared.generated.resources.Res
@@ -75,8 +76,8 @@ import fileobserverskm.shared.generated.resources.lan_transfer_send_files
  */
 @Composable
 fun LanChatInputBar(
-    text: String,
-    onTextChange: (String) -> Unit,
+    text: TextFieldValue,
+    onTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     attachPanelOpen: Boolean,
     onToggleAttachPanel: () -> Unit,
@@ -94,7 +95,7 @@ fun LanChatInputBar(
     val density = LocalDensity.current
     val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
     val showPanel = attachPanelOpen && !keyboardVisible
-    val hasText = text.trim().isNotEmpty()
+    val hasText = text.text.trim().isNotEmpty()
 
     Column(
         modifier = modifier
@@ -155,16 +156,18 @@ fun LanChatInputBar(
                         value = text,
                         onValueChange = {
                             onTextChange(it)
-                            if (it.isNotEmpty() && attachPanelOpen) onToggleAttachPanel()
+                            if (it.text.isNotEmpty() && attachPanelOpen) onToggleAttachPanel()
                         },
                         enabled = enabled,
                         modifier = Modifier
                             .weight(1f)
                             .height(IntrinsicSize.Min)
-                            .onKeyEvent { event ->
+                            .onPreviewKeyEvent { event ->
+                                // 仅在文本框「内部处理之前」拦截 Enter，返回 true 才能阻止其插入换行。
+                                // 若为 IME 组词态（composition != null），Enter 用于确认候选词，必须放行。
                                 if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                                    if (!event.isShiftPressed) {
-                                        if (text.trim().isNotEmpty()) onSend()
+                                    if (!event.isShiftPressed && text.composition == null) {
+                                        if (text.text.trim().isNotEmpty()) onSend()
                                         true
                                     } else {
                                         false
@@ -201,7 +204,7 @@ fun LanChatInputBar(
                         minLines = 1,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(
-                            onSend = { if (text.trim().isNotEmpty()) onSend() }
+                            onSend = { if (text.text.trim().isNotEmpty()) onSend() }
                         )
                     )
 

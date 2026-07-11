@@ -16,5 +16,7 @@ data class NativeEditorState(
         val fileName: String = "",
         val performanceMetrics: PerformanceMetrics = PerformanceMetrics(),
         val highlightVersion: Int = 0,
-        val selection: SelectionRange? = null
+        val selection: SelectionRange? = null,
+        val isReadOnly: Boolean = false,
+        val rightGutterDp: Float = 160f
 )

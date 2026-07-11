@@ -130,6 +130,29 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.turbine)
+            implementation(libs.compose.ui.test)
+        }
+        // Compose 桌面 UI 测试（jvmTest）需要 Skiko 原生运行时来加载 .dylib/.so，
+        // 该原生库不会随 ui-test 自动进入 jvmTest 运行时类路径，需按当前 OS/架构显式补上。
+        // 仅当存在对应原生 artifact 时才添加，避免其它平台解析失败。
+        val skikoRuntime: String? =
+            when {
+                System.getProperty("os.name").contains("Mac", ignoreCase = true) &&
+                    System.getProperty("os.arch").contains("aarch64") ->
+                    "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64:0.144.6"
+                System.getProperty("os.name").contains("Mac", ignoreCase = true) &&
+                    !System.getProperty("os.arch").contains("aarch64") ->
+                    "org.jetbrains.skiko:skiko-awt-runtime-macos-x64:0.144.6"
+                System.getProperty("os.name").contains("Linux", ignoreCase = true) ->
+                    "org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.144.6"
+                System.getProperty("os.name").contains("Windows", ignoreCase = true) ->
+                    "org.jetbrains.skiko:skiko-awt-runtime-windows-x64:0.144.6"
+                else -> null
+            }
+        if (skikoRuntime != null) {
+            jvmTest.dependencies {
+                implementation(skikoRuntime)
+            }
         }
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
@@ -81,6 +82,7 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.LanDevice
+import zhiqiu.app.fileobservers.domain.model.MessageType
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import zhiqiu.app.fileobservers.domain.model.TransferProgress
 import zhiqiu.app.fileobservers.domain.model.TransferStatus
@@ -137,7 +139,10 @@ class DeviceTransferScreen(
         val navigator = LocalNavigator.currentOrThrow
         DeviceChatContent(
             peer = device,
-            onBack = { navigator.pop() },
+            onBack = {
+                LanViewModelHolder.getViewModel().onEvent(LanEvent.LeaveChat(device.deviceId))
+                navigator.pop()
+            },
             onOpenImage = { path -> navigator.push(ImagePreviewScreen(imagePaths = listOf(path), initialIndex = 0)) },
             onOpenFile = { path -> openFileWithSystem(path) }
         )
@@ -160,7 +165,7 @@ private fun DeviceChatContent(
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val mediaController = rememberChatMediaController()
 
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(TextFieldValue("")) }
     var showAttachPanel by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -475,6 +480,7 @@ private fun DeviceChatContent(
                                     onOpenFile = onOpenFile,
                                     onDelete = { deleteText(item.id) }
                                 )
+                                is SessionItem.System -> SystemNote(item.content)
                             }
                         }
                     }
@@ -487,10 +493,10 @@ private fun DeviceChatContent(
                 text = input,
                 onTextChange = { input = it },
                 onSend = {
-                    val t = input.trim()
+                    val t = input.text.trim()
                     if (t.isNotEmpty()) {
                         viewModel.onEvent(LanEvent.SendMessage(t, peer))
-                        input = ""
+                        input = TextFieldValue("")
                     }
                 },
                 attachPanelOpen = showAttachPanel,
@@ -540,6 +546,15 @@ private sealed interface SessionItem {
     ) : SessionItem {
         override val key get() = "a_$id"
     }
+
+    /** 居中系统提示（如「对方已离开聊天」），不作为气泡显示 */
+    data class System(
+        override val time: Long,
+        val id: String,
+        val content: String
+    ) : SessionItem {
+        override val key get() = "s_$id"
+    }
 }
 
 /**
@@ -567,7 +582,15 @@ private fun buildSessionItems(
             if (!hit) return@forEach
             val outgoing = msg.senderDevice.deviceId != peerId
             val att = msg.attachment
-            if (att != null) {
+            if (msg.messageType == MessageType.SYSTEM) {
+                add(
+                    SessionItem.System(
+                        time = msg.timestamp,
+                        id = msg.messageId,
+                        content = msg.content
+                    )
+                )
+            } else if (att != null) {
                 val live = progressBySession[att.sessionId]
                 val percent = resolveAttachmentPercent(live, att.localPath != null)
                 add(
@@ -738,6 +761,23 @@ private fun TimeChip(time: Long) {
                 .clip(RoundedCornerShape(4.dp))
                 .background(colors.surfaceVariant.copy(alpha = 0.8f))
                 .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+/** 居中系统提示（如「对方已离开聊天」），采用低调的说明样式，非气泡、不可长按菜单 */
+@Composable
+private fun SystemNote(content: String) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text = content,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.surfaceVariant.copy(alpha = 0.55f))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
 }

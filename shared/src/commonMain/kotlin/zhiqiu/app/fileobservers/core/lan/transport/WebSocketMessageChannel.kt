@@ -26,6 +26,7 @@ import zhiqiu.app.fileobservers.core.lan.discovery.DiscoveryConfig
 import zhiqiu.app.fileobservers.core.lan.im.MessageChannel
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.domain.model.LanDevice
+import zhiqiu.app.fileobservers.domain.model.MessageType
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -92,8 +93,8 @@ class WebSocketMessageChannel(
      */
     private val wsModule: Application.() -> Unit = {
         install(WebSockets) {
-            pingPeriodMillis = 15_000
-            timeoutMillis = 30_000
+            pingPeriodMillis = 10_000
+            timeoutMillis = 20_000
             maxFrameSize = Long.MAX_VALUE
             masking = false
         }
@@ -182,7 +183,8 @@ class WebSocketMessageChannel(
                             content = wsMessage.content,
                             senderDevice = wsMessage.senderDevice.toLanDevice(),
                             receiverDevice = currentDeviceInfo!!.toLanDevice(),
-                            timestamp = wsMessage.timestamp
+                            timestamp = wsMessage.timestamp,
+                            messageType = wsMessage.messageType
                         )
 
                         // 发送到接收流
@@ -245,6 +247,11 @@ class WebSocketMessageChannel(
                 }
             }
 
+            // 客户端心跳：定时发送 ping 帧，对端自动回 pong。
+            // 使本端能探测「对端进程被直接关闭（未发关闭帧）」导致的僵尸连接，
+            // 在对端 timeoutMillis 窗口内自动判定离线。
+            (session as? DefaultWebSocketSession)?.pingInterval = 10.seconds
+
             // 保存会话
             synchronized(sessionLock) {
                 activeSessions[targetDevice.deviceId] = session
@@ -268,7 +275,8 @@ class WebSocketMessageChannel(
                                     content = wsMessage.content,
                                     senderDevice = wsMessage.senderDevice.toLanDevice(),
                                     receiverDevice = currentDeviceInfo!!.toLanDevice(),
-                                    timestamp = wsMessage.timestamp
+                                    timestamp = wsMessage.timestamp,
+                                    messageType = wsMessage.messageType
                                 )
 
                                 _receivedMessages.emit(textMessage)
@@ -324,10 +332,12 @@ class WebSocketMessageChannel(
 
     /**
      * 发送文本消息到目标设备
+     * @param messageType 消息类型，默认 NORMAL；离开聊天时传 SYSTEM 让对端显示系统提示而非气泡
      */
     suspend fun sendMessage(
         text: String,
         targetDevice: LanDevice,
+        messageType: MessageType = MessageType.NORMAL,
         maxRetries: Int = 3,
         retryDelayMs: Long = 1000
     ): Result<TextMessage> = withContext(Dispatchers.IO) {
@@ -336,7 +346,8 @@ class WebSocketMessageChannel(
             content = text,
             senderDevice = currentDeviceInfo!!.toLanDevice(),
             receiverDevice = targetDevice,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            messageType = messageType
         )
 
         // 准备 WebSocket 消息
@@ -350,7 +361,8 @@ class WebSocketMessageChannel(
                 ipAddress = message.senderDevice.ipAddress,
                 port = message.senderDevice.port
             ),
-            timestamp = message.timestamp
+            timestamp = message.timestamp,
+            messageType = message.messageType
         )
 
         val messageJson = json.encodeToString(WebSocketMessage.serializer(), wsMessage)
@@ -447,7 +459,8 @@ class WebSocketMessageChannel(
         return try {
             val result = this.sendMessage(
                 text = message.content,
-                targetDevice = message.receiverDevice
+                targetDevice = message.receiverDevice,
+                messageType = message.messageType
             )
             result.isSuccess
         } catch (e: Exception) {
@@ -486,7 +499,8 @@ data class WebSocketMessage(
     val messageId: String,
     val content: String,
     val senderDevice: DeviceInfo,
-    val timestamp: Long
+    val timestamp: Long,
+    val messageType: MessageType = MessageType.NORMAL
 )
 
 /**

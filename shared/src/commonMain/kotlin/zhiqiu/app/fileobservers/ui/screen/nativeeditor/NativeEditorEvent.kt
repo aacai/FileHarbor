@@ -4,6 +4,7 @@ sealed interface NativeEditorEvent {
     data class ContentChanged(val newText: String) : NativeEditorEvent
     data class LineContentChanged(val lineIndex: Int, val newLineText: String) : NativeEditorEvent
     data class CursorMoved(val line: Int, val column: Int) : NativeEditorEvent
+    data class EnterPressed(val line: Int, val column: Int) : NativeEditorEvent
     data class LanguageChanged(val language: EditorLanguage) : NativeEditorEvent
     data class SearchQueryChanged(val query: String) : NativeEditorEvent
     data object ToggleWordWrap : NativeEditorEvent
@@ -15,5 +16,13 @@ sealed interface NativeEditorEvent {
     data class TabSizeChanged(val size: Int) : NativeEditorEvent
     data class SelectionStarted(val line: Int, val col: Int) : NativeEditorEvent
     data class SelectionUpdated(val line: Int, val col: Int) : NativeEditorEvent
+    data class SelectWord(val line: Int, val col: Int) : NativeEditorEvent
+    data class SelectionHandleDragged(
+        val anchorLine: Int,
+        val anchorCol: Int,
+        val dragLine: Int,
+        val dragCol: Int
+    ) : NativeEditorEvent
     data object SelectionCleared : NativeEditorEvent
+    data object ToggleReadOnly : NativeEditorEvent
 }

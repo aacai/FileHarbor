@@ -39,6 +39,8 @@ data class LanState(
     val scanRound: Int = 0,
     /** 各对端在线状态（deviceId -> 是否在线），由 WS 连接态与心跳共同维护 */
     val peerOnlineStatus: Map<String, Boolean> = emptyMap(),
+    /** 已主动「离开聊天」的对端集合：收到其系统提示消息后置位，连接断开时不再提示「已离线」 */
+    val peerLeftChat: Set<String> = emptySet(),
 ) {
     /** 仅当子网扫描协程在跑时为 true（与日志 activeScan 一致） */
     val isDiscovering: Boolean get() = discoveryPhase == LanDiscoveryPhase.Scanning || discoveryPhase == LanDiscoveryPhase.Preparing

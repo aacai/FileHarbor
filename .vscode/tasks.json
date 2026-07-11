@@ -78,8 +78,7 @@
     {
       "label": "Android: Install Debug to Device",
       "type": "shell",
-      "command": "./gradlew",
-      "args": [":androidApp:installDebug"],
+      "command": "./gradlew :androidApp:assembleDebug && APK=$(find androidApp/build/outputs/apk/debug -maxdepth 1 -name '*.apk' 2>/dev/null | head -n1) && if [ -z \"$APK\" ]; then echo \"!! 未找到 APK，构建可能失败\"; exit 1; fi && SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st，连接未授权/离线/已失效)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) echo \".. 跳过 $d (同一台手机的重复连接)\"; continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 安装到 $d\"; adb -s \"$d\" install -r \"$APK\" < /dev/null || echo \"!! 安装失败 $d（签名冲突请改用 Reinstall 任务）\"; done",
       "problemMatcher": ["$gradle"],
       "presentation": {
         "echo": true,
@@ -92,7 +91,7 @@
     {
       "label": "Android: Uninstall from all devices",
       "type": "shell",
-      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> uninstall on $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers; done",
+      "command": "SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 卸载 $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers < /dev/null || echo \"!! 卸载失败 $d\"; done",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -105,7 +104,7 @@
     {
       "label": "Android: Reinstall & Launch (all devices)",
       "type": "shell",
-      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> uninstall on $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers; done && ./gradlew :androidApp:installDebug && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "command": "SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 卸载 $d\"; adb -s \"$d\" uninstall zhiqiu.app.fileobservers < /dev/null || true; done && ./gradlew :androidApp:assembleDebug && APK=$(find androidApp/build/outputs/apk/debug -maxdepth 1 -name '*.apk' 2>/dev/null | head -n1) && if [ -z \"$APK\" ]; then echo \"!! 未找到 APK\"; exit 1; fi && SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) echo \".. 跳过 $d (重复连接)\"; continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 安装并启动 $d\"; adb -s \"$d\" install -r \"$APK\" < /dev/null && adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity < /dev/null || echo \"!! 安装失败 $d\"; done",
       "problemMatcher": ["$gradle"],
       "presentation": {
         "echo": true,
@@ -118,7 +117,7 @@
     {
       "label": "Android: Install & Launch Debug (all devices)",
       "type": "shell",
-      "command": "./gradlew :androidApp:installDebug && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "command": "./gradlew :androidApp:assembleDebug && APK=$(find androidApp/build/outputs/apk/debug -maxdepth 1 -name '*.apk' 2>/dev/null | head -n1) && if [ -z \"$APK\" ]; then echo \"!! 未找到 APK\"; exit 1; fi && SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) echo \".. 跳过 $d (重复连接)\"; continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 安装并启动 $d\"; adb -s \"$d\" install -r \"$APK\" < /dev/null && adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity < /dev/null || echo \"!! 失败 $d（签名冲突请改用 Reinstall 任务）\"; done",
       "problemMatcher": ["$gradle"],
       "presentation": {
         "echo": true,
@@ -131,7 +130,7 @@
     {
       "label": "Android: Launch App on all devices (adb)",
       "type": "shell",
-      "command": "adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do echo \"-> launch on $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity; done",
+      "command": "SEEN=\"\" && adb devices | awk -F'\\t' '$2==\"device\"{print $1}' | while IFS= read -r d; do st=$(adb -s \"$d\" get-state < /dev/null 2>/dev/null); if [ \"$st\" != \"device\" ]; then echo \"!! 跳过 $d (状态=$st)\"; continue; fi; aid=$(adb -s \"$d\" shell settings get secure android_id < /dev/null 2>/dev/null | tr -d '\\r'); key=${aid:-$d}; case \";$SEEN;\" in *\";$key;\"*) echo \".. 跳过 $d (重复连接)\"; continue;; esac; SEEN=\"$SEEN;$key\"; echo \"==> 启动 $d\"; adb -s \"$d\" shell am start -n zhiqiu.app.fileobservers/.MainActivity < /dev/null; done",
       "problemMatcher": [],
       "presentation": {
         "echo": true,

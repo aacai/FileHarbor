@@ -34,7 +34,7 @@ fun LazyColumnScrollbar(
 
     LaunchedEffect(targetIndex) {
         targetIndex?.let {
-            listState.scrollToItem(it)
+            listState.animateScrollToItem(it)
             targetIndex = null
         }
     }
@@ -49,25 +49,34 @@ fun LazyColumnScrollbar(
             val firstVisibleItem = listState.firstVisibleItemIndex
             val firstVisibleScroll = listState.firstVisibleItemScrollOffset
             val maxScroll = (totalItems - visibleItems).coerceAtLeast(1)
-            val scrollFraction = (firstVisibleItem + firstVisibleScroll.toFloat() / 1000f) / maxScroll.toFloat()
+
+            // 基于真实 item 高度和滚动偏移计算滑块位置
+            val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull()
+            val itemHeight = visibleItem?.size?.toFloat() ?: 100f
+            val totalScrollableHeight = (totalItems - visibleItems) * itemHeight
+            val scrollOffset = firstVisibleItem * itemHeight + firstVisibleScroll.toFloat()
+            val scrollFraction = (scrollOffset / totalScrollableHeight.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
             val thumbHeightFraction = (visibleItems.toFloat() / totalItems.toFloat()).coerceIn(0.03f, 1f)
             val maxThumbOffsetFraction = 1f - thumbHeightFraction
-            val thumbOffsetFraction = scrollFraction.coerceIn(0f, 1f) * maxThumbOffsetFraction
+            val thumbOffsetFraction = scrollFraction * maxThumbOffsetFraction
 
+            // 外层 Box 作为热区，宽度 24dp 便于点击和拖拽
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxHeight()
-                    .width(12.dp)
+                    .width(24.dp)
                     .padding(vertical = 2.dp)
                     .scrollbarDrag({ thumbHeightFraction }, { thumbOffsetFraction }, maxScroll) { index ->
                         targetIndex = index
                     }
             ) {
+                // 内层滑块为视觉元素，宽度 8dp 居中显示，保持纤细外观
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .width(8.dp)
+                        .align(Alignment.Center)
                         .fillMaxHeight(thumbHeightFraction)
                         .graphicsLayer { translationY = size.height * thumbOffsetFraction / thumbHeightFraction }
                         .background(

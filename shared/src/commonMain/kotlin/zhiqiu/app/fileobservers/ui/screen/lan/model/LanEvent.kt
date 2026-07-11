@@ -35,4 +35,6 @@ sealed interface LanEvent {
     data class SetProtocol(val peerId: String, val protocol: String) : LanEvent
     /** 从会话列表移除一条进行中的文件传输记录 */
     data class RemoveTransfer(val sessionId: String) : LanEvent
+    /** 离开与指定对端的聊天页：主动断开 WS 会话并通知对端 */
+    data class LeaveChat(val deviceId: String) : LanEvent
 }

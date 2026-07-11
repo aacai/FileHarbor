@@ -40,8 +40,11 @@ VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle �
 - **运行 Desktop**：`⌘⇧B`（即 Desktop: Run），或侧边栏 Gradle 双击 `:desktopApp:run`
 - **热重载 Desktop**：任务 `Desktop: Hot Run (auto reload)`（`./gradlew :desktopApp:hotRun --auto`）
 - **构建 Android APK**：任务 `Android: Assemble Debug APK`
-- **安装到设备（支持多设备）**：任务 `Android: Install Debug to Device`（Gradle 的 `installDebug` 会**自动装到所有已连接的设备**，连几台装几台，无需挨个来）；`Android: Install & Launch Debug (all devices)` 装完还会逐台自动打开 App。运行前用 `adb devices` 确认设备/模拟器已连接且已授权。
-- **⚠️ 签名冲突**：若报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`，说明设备上已装有**同包名但签名不同**的旧版（如之前用 Android Studio / release 包装的）。`installDebug` 不会自动卸载，需先卸载：任务 `Android: Uninstall from all devices`，或一步到位用 `Android: Reinstall & Launch (all devices)`（先卸载全部 → 装 debug → 逐台打开）。
+- **安装到设备（支持多设备，自动去重）**：任务 `Android: Install Debug to Device` 会先 `assembleDebug` 打包，再**逐台 `adb install` 到所有已连接设备**；`Android: Install & Launch Debug (all devices)` 装完还会逐台自动打开 App。运行前用 `adb devices` 确认设备/模拟器已连接且已授权。
+  - **按实体手机去重**：同一台手机若被 `adb` 列了多条（无线调试反复配对会留下重复/TCP 失效连接），任务用 `android_id` 去重，**每台物理手机只装一次**，其余重复连接打印 `.. 跳过 (重复连接)`。
+  - **跳过失效连接并报错**：设备若处于 `unauthorized` / `offline` / 连接已失效，会被跳过并打印 `!! 跳过 (状态=…)`，不会静默吞掉，方便你发现哪台没装上。
+  - 实现上不再依赖 Gradle 的 `installDebug`（它在多设备 + 无线调试下容易因某个失效连接卡住/失败），改用 `assembleDebug` 产物 + 逐台 `adb install`，更可控。
+- **⚠️ 签名冲突**：若报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`，说明设备上已装有**同包名但签名不同**的旧版（如之前用 Android Studio / release 包装的）。`install -r` 不会自动卸载，需先卸载：任务 `Android: Uninstall from all devices`，或一步到位用 `Android: Reinstall & Launch (all devices)`（先卸载全部 → 装 debug → 逐台打开）。
 - **仅重新打开 App（多设备）**：任务 `Android: Launch App on all devices (adb)`（不重新构建，对每台设备 `am start` 拉起 `zhiqiu.app.fileobservers/.MainActivity`）
 - **打包桌面安装包**：任务 `Desktop` 或命令 `./gradlew :desktopApp:packageDistributionForCurrentOS`
 
@@ -49,6 +52,8 @@ VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle �
 
 设备可用 AS 的「Pair devices using WiFi」连好，VSCode 完全兼容——因为 WiFi 配对本质就是 `adb`，
 只要 `adb devices` 能看到设备，上面的安装/启动任务照常工作（逐台循环处理）。
+
+> 提示：反复配对/重连会让**同一台手机在 `adb devices` 里出现多条**（如 `adb-xxxx (2)._adb-tls-connect._tcp`）。任务已按 `android_id` 自动去重，无需手动处理；若想画面干净，可在手机上关闭再打开「无线调试」刷新，或 `adb disconnect <序列号>` 断开失效的那条。
 
 仓库自带两个专门的配对脚本（脱离 AS 也能配对新设备）：
 

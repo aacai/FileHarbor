@@ -11,6 +11,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,6 +78,22 @@ class NativeEditorViewModelTest {
 
         viewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
         assertFalse(viewModel.state.value.isWordWrap)
+    }
+
+    @Test
+    fun testInitialReadOnlyIsFalse() = runTest {
+        assertFalse(viewModel.state.value.isReadOnly, "默认应为可编辑")
+    }
+
+    @Test
+    fun testToggleReadOnly() = runTest {
+        assertFalse(viewModel.state.value.isReadOnly)
+
+        viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
+        assertTrue(viewModel.state.value.isReadOnly, "切换后应进入只读")
+
+        viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
+        assertFalse(viewModel.state.value.isReadOnly, "再次切换应回到可编辑")
     }
 
     @Test
@@ -162,6 +179,57 @@ class NativeEditorViewModelTest {
     }
 
     @Test
+    fun testEnterKeySplitsLine() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello\nworld"))
+        assertEquals(2, viewModel.state.value.content.lineCount)
+
+        // 在第 0 行第 2 列回车 -> "he" + "llo"
+        viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 2))
+
+        val state = viewModel.state.value
+        assertEquals(3, state.content.lineCount)
+        assertEquals("he", state.content.getLine(0))
+        assertEquals("llo", state.content.getLine(1))
+        assertEquals("world", state.content.getLine(2))
+        assertEquals(1, state.cursorLine)
+        assertEquals(0, state.cursorColumn)
+        assertTrue(state.isModified)
+    }
+
+    @Test
+    fun testEnterKeyAtEndOfLine() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        assertEquals(1, viewModel.state.value.content.lineCount)
+
+        // 行末回车 -> 原行不变，新增一个空行，光标下移
+        viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 3))
+
+        val state = viewModel.state.value
+        assertEquals(2, state.content.lineCount)
+        assertEquals("abc", state.content.getLine(0))
+        assertEquals("", state.content.getLine(1))
+        assertEquals(1, state.cursorLine)
+        assertEquals(0, state.cursorColumn)
+    }
+
+    @Test
+    fun testEnterKeySplitsLineUndo() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2"))
+        viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 3))
+
+        assertEquals(3, viewModel.state.value.content.lineCount)
+        assertEquals("lin", viewModel.state.value.content.getLine(0))
+        assertEquals("e1", viewModel.state.value.content.getLine(1))
+        assertEquals("line2", viewModel.state.value.content.getLine(2))
+
+        // 撤销应恢复为两行
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals(2, viewModel.state.value.content.lineCount)
+        assertEquals("line1", viewModel.state.value.content.getLine(0))
+        assertEquals("line2", viewModel.state.value.content.getLine(1))
+    }
+
+    @Test
     fun testLineContentChangedPreservesOtherLines() = runTest {
         viewModel.onEvent(NativeEditorEvent.ContentChanged("a\nb\nc\nd\ne"))
 
@@ -173,6 +241,59 @@ class NativeEditorViewModelTest {
         assertEquals("C", content.getLine(2))
         assertEquals("d", content.getLine(3))
         assertEquals("e", content.getLine(4))
+    }
+
+    @Test
+    fun testSelectWordSelectsWholeWord() = runTest {
+        // AC-003：长按选词 -> 选中完整单词，光标置于词尾
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world"))
+        viewModel.onEvent(NativeEditorEvent.SelectWord(0, 2))
+
+        val state = viewModel.state.value
+        val sel = assertNotNull(state.selection, "应创建选区")
+        assertEquals(0, sel.startLine)
+        assertEquals(0, sel.startCol)
+        assertEquals(0, sel.endLine)
+        assertEquals(5, sel.endCol)
+        assertEquals("hello", sel.getSelectedText(state.content.getLines()))
+        assertEquals(5, state.cursorColumn)
+    }
+
+    @Test
+    fun testSelectWordOnWhitespaceClearsSelection() = runTest {
+        // AC-004：长按空白处 -> 不创建选区，仅定位光标（连续空格中间，左右都非词字符）
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("ab   cd"))
+        viewModel.onEvent(NativeEditorEvent.SelectWord(0, 3)) // 空格处
+
+        val state = viewModel.state.value
+        assertEquals(null, state.selection, "空白处不应创建选区")
+        assertEquals(0, state.cursorLine)
+        assertEquals(3, state.cursorColumn)
+    }
+
+    @Test
+    fun testSelectionHandleDraggedKeepsAnchor() = runTest {
+        // AC-005：拖拽保持锚点不动更新对端
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abcdefgh"))
+        // 锚点=起点(0,2)，拖拽端到(0,6)
+        viewModel.onEvent(NativeEditorEvent.SelectionHandleDragged(0, 2, 0, 6))
+
+        val sel = viewModel.state.value.selection!!
+        assertEquals(2, sel.startCol)
+        assertEquals(6, sel.endCol)
+        assertEquals(6, viewModel.state.value.cursorColumn)
+    }
+
+    @Test
+    fun testSelectionHandleDraggedCrossOverNormalizes() = runTest {
+        // AC-005：拖拽越过锚点后 normalize，起点仍在终点之前
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abcdefgh"))
+        // 锚点=(0,6)，拖拽端越过到(0,2)
+        viewModel.onEvent(NativeEditorEvent.SelectionHandleDragged(0, 6, 0, 2))
+
+        val sel = viewModel.state.value.selection!!
+        assertEquals(2, sel.startCol, "normalize 后起点应在前")
+        assertEquals(6, sel.endCol)
     }
 
     @Test
@@ -206,5 +327,38 @@ class NativeEditorViewModelTest {
         val tokensAfter = viewModel.highlightCache.getTokens(1)
         // 修改后应该有字符串 token
         assertTrue(tokensAfter.any { it.type == TokenType.String }, "Should have string token after edit")
+    }
+
+    @Test
+    fun testSelectionUpdatedCursorFollowsActiveEnd() = runTest {
+        // #1/#6：拖拽扩展选区时，光标应跟随活动端（终点），保证插入符与水滴末端一致、不偏移
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("alpha\nbeta\ngamma"))
+        viewModel.onEvent(NativeEditorEvent.SelectionStarted(0, 0))
+        viewModel.onEvent(NativeEditorEvent.SelectionUpdated(2, 3))
+        val state = viewModel.state.value
+        assertEquals(SelectionRange(0, 0, 2, 3), state.selection)
+        assertEquals(2, state.cursorLine, "光标行应跟随选区终点")
+        assertEquals(3, state.cursorColumn, "光标列应跟随选区终点")
+    }
+
+    @Test
+    fun testSelectionHandleDraggedSkipsWhenUnchanged() = runTest {
+        // #3：拖动期间坐标无变化时不拷贝状态（避免每帧冗余重组卡顿）。
+        // 相同坐标连续调用应保持状态对象引用不变。
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abcdefgh"))
+        viewModel.onEvent(NativeEditorEvent.SelectionHandleDragged(0, 2, 0, 6))
+        val before = viewModel.state.value
+        viewModel.onEvent(NativeEditorEvent.SelectionHandleDragged(0, 2, 0, 6))
+        assertTrue(before === viewModel.state.value, "坐标未变时应跳过状态拷贝")
+    }
+
+    @Test
+    fun testToggleReadOnlyReverses() = runTest {
+        // #2：编辑/只读切换（顺带验证与现有 testToggleReadOnly 一致）
+        val initial = viewModel.state.value.isReadOnly
+        viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
+        assertEquals(!initial, viewModel.state.value.isReadOnly, "切换后应取反")
+        viewModel.onEvent(NativeEditorEvent.ToggleReadOnly)
+        assertEquals(initial, viewModel.state.value.isReadOnly, "再次切换应恢复")
     }
 }

@@ -1,0 +1,10 @@
+---
+description:
+alwaysApply: true
+enabled: true
+updatedAt: 2026-07-11T01:55:08.730Z
+provider:
+---
+
+自测的命令不要有 kill ，不要有 rm 指令，因为这需要我自己手动允许影响效率。
+不要反编译获取 api，可以直接去网上搜。遇到不会的直接去网上搜，两遍都解决不了的，也去网上搜

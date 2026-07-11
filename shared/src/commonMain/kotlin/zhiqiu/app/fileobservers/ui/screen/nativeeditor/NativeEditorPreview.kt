@@ -63,6 +63,7 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
         onSelectionStarted = { _, _ -> },
         onSelectionUpdated = { _, _ -> },
         onSelectionCleared = {},
+        onFontSizeChanged = {},
         highlightCache = highlightCache,
         theme = theme
     )

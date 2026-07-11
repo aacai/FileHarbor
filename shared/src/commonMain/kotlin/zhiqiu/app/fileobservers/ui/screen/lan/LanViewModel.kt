@@ -46,6 +46,7 @@ import zhiqiu.app.fileobservers.getDefaultReceiveDir
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
+import zhiqiu.app.fileobservers.domain.model.MessageType
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import zhiqiu.app.fileobservers.domain.model.MessageAttachment
 import zhiqiu.app.fileobservers.domain.model.AttachmentKind
@@ -481,12 +482,31 @@ class LanViewModel(
             webSocketMessageChannel.connectionStates.collect { states ->
                 val onlineMap = states.mapValues { (_, s) -> s == ConnectionState.CONNECTED }
                 val previous = _state.value.peerOnlineStatus
-                _state.update { it.copy(peerOnlineStatus = it.peerOnlineStatus + onlineMap) }
-                onlineMap.forEach { (peerId, isOnline) ->
-                    if (!isOnline && previous[peerId] == true) {
-                        val name = discovery.getDiscoveredDevices()
-                            .firstOrNull { it.deviceId == peerId }?.deviceName ?: "对方"
-                        _effect.send(LanEffect.ShowError("$name 已离线"))
+                // 合并现有 states，并对「之前在线、现在从连接态中移除（主动断开）」的对端显式置离线，
+                // 否则 disconnect 移除 key 后旧在线态会残留，导致本端聊天页误显示在线。
+                val updated = _state.value.peerOnlineStatus.toMutableMap().apply {
+                    putAll(onlineMap)
+                    previous.forEach { (id, wasOnline) ->
+                        if (wasOnline && id !in states) put(id, false)
+                    }
+                }
+                _state.update { it.copy(peerOnlineStatus = updated) }
+                updated.forEach { (peerId, isOnline) ->
+                    if (isOnline) {
+                        // 重连成功：清除「已离开」标记，后续若真实掉线应再次提示「已离线」
+                        if (_state.value.peerLeftChat.contains(peerId)) {
+                            _state.update { it.copy(peerLeftChat = it.peerLeftChat - peerId) }
+                        }
+                        return@forEach
+                    }
+                    if (previous[peerId] == true) {
+                        if (_state.value.peerLeftChat.contains(peerId)) {
+                            // 已通过聊天内的系统提示「对方已离开聊天」说明，避免重复提示掉线
+                        } else {
+                            val name = discovery.getDiscoveredDevices()
+                                .firstOrNull { it.deviceId == peerId }?.deviceName ?: "对方"
+                            _effect.send(LanEffect.ShowError("$name 已离线"))
+                        }
                     }
                 }
             }
@@ -731,9 +751,19 @@ class LanViewModel(
     private fun subscribeWebSocketMessages() {
         viewModelScope.launch {
             webSocketMessageChannel.receivedMessages.collect { message ->
-                _state.update { it.copy(messages = it.messages + message) }
-                persistMessage(message)
-                _effect.send(LanEffect.ShowMessage(message))
+                if (message.messageType == MessageType.SYSTEM) {
+                    // 系统提示（如「对方已离开聊天」）：置位离开标记、入聊天流、但不弹 toast
+                    val pid = peerIdOf(message)
+                    if (pid != null) {
+                        _state.update { it.copy(peerLeftChat = it.peerLeftChat + pid) }
+                    }
+                    _state.update { it.copy(messages = it.messages + message) }
+                    persistMessage(message)
+                } else {
+                    _state.update { it.copy(messages = it.messages + message) }
+                    persistMessage(message)
+                    _effect.send(LanEffect.ShowMessage(message))
+                }
             }
         }
     }
@@ -860,6 +890,9 @@ class LanViewModel(
                 }
                 is LanEvent.RemoveTransfer -> {
                     handleRemoveTransfer(event.sessionId)
+                }
+                is LanEvent.LeaveChat -> {
+                    handleLeaveChat(event.deviceId)
                 }
                 is LanEvent.AcceptReceive -> {
                     handleAcceptReceive(event.sessionId)
@@ -1218,6 +1251,29 @@ class LanViewModel(
     private fun handleDisconnectFromDevice() {
         val deviceId = _state.value.selectedDevice?.deviceId ?: return
         viewModelScope.launch {
+            webSocketMessageChannel.disconnect(deviceId)
+            _state.update { it.copy(connectionStatus = ConnectionStatus.Disconnected) }
+        }
+    }
+
+    /**
+     * 离开与指定对端的聊天页：先向对端发送一条 SYSTEM 系统提示「对方已离开聊天」，
+     * 再主动关闭 WS 会话（发送关闭帧）。对端收到系统提示后会在聊天流中显示居中说明，
+     * 并在本端连接断开时不再重复弹出「已离线」；若为进程被强杀等真实掉线，则仍提示「已离线」。
+     */
+    private fun handleLeaveChat(deviceId: String) {
+        viewModelScope.launch {
+            val peer = discovery.getDiscoveredDevices().firstOrNull { it.deviceId == deviceId }
+                ?: _state.value.selectedDevice?.takeIf { it.deviceId == deviceId }
+            if (peer != null) {
+                runCatching {
+                    webSocketMessageChannel.sendMessage(
+                        text = "对方已离开聊天",
+                        targetDevice = peer,
+                        messageType = MessageType.SYSTEM
+                    )
+                }
+            }
             webSocketMessageChannel.disconnect(deviceId)
             _state.update { it.copy(connectionStatus = ConnectionStatus.Disconnected) }
         }
