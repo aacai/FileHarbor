@@ -5,87 +5,46 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
-import kotlin.time.TimeSource
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.CancellationException
 
 /**
- * 帧率监控器，用于统计滚动时的 FPS。
+ * 真实帧率监控：基于 Compose 的帧时钟（[withFrameNanos]）测量实际渲染帧间隔，
+ * 而非用 delay 估算协程节拍。仅在 [enabled] 时启动，返回每秒实际渲染的帧数。
  *
- * @param enabled 是否启用监控
- * @return 当前 FPS 值
+ * 注意：空闲（无重组/无帧产生）时帧时钟不会推进，循环会挂起，FPS 保持上一拍的值；
+ * 滚动/输入等产生连续帧时即可读到真实帧率。
  */
 @Composable
 fun rememberFpsMonitor(enabled: Boolean = false): State<Double> {
     val fps = remember { mutableStateOf(0.0) }
-
     LaunchedEffect(enabled) {
         if (!enabled) {
             fps.value = 0.0
             return@LaunchedEffect
         }
-
-        val timeSource = TimeSource.Monotonic
         var frameCount = 0
-        var lastUpdate = timeSource.markNow()
-
-        while (true) {
-            frameCount++
-            val elapsed = lastUpdate.elapsedNow()
-            if (elapsed.inWholeMilliseconds >= 1000) {
-                fps.value = frameCount * 1000.0 / elapsed.inWholeMilliseconds
-                frameCount = 0
-                lastUpdate = timeSource.markNow()
+        var windowStart = 0L
+        var started = false
+        try {
+            while (true) {
+                val frameTime = withFrameNanos { it }
+                if (!started) {
+                    windowStart = frameTime
+                    started = true
+                    continue
+                }
+                frameCount++
+                val elapsedMs = (frameTime - windowStart) / 1_000_000.0
+                if (elapsedMs >= 1000.0) {
+                    fps.value = frameCount * 1000.0 / elapsedMs
+                    frameCount = 0
+                    windowStart = frameTime
+                }
             }
-            delay(16) // 约 60fps 采样
+        } catch (_: CancellationException) {
+            // 组合消失时正常取消，无需处理
         }
     }
-
     return fps
-}
-
-/**
- * 性能指标收集器，用于记录关键性能数据。
- */
-class PerformanceCollector {
-    private val frameTimes = mutableListOf<Long>()
-    private var lastFrameTime = TimeSource.Monotonic.markNow()
-
-    /**
-     * 记录一帧的渲染时间。
-     */
-    fun recordFrame() {
-        val now = TimeSource.Monotonic.markNow()
-        val frameTime = lastFrameTime.elapsedNow().inWholeMilliseconds
-        frameTimes.add(frameTime)
-        lastFrameTime = now
-
-        // 只保留最近 60 帧的数据
-        if (frameTimes.size > 60) {
-            frameTimes.removeAt(0)
-        }
-    }
-
-    /**
-     * 计算平均帧时间（毫秒）。
-     */
-    fun getAverageFrameTime(): Double {
-        if (frameTimes.isEmpty()) return 0.0
-        return frameTimes.average()
-    }
-
-    /**
-     * 计算当前 FPS。
-     */
-    fun getCurrentFps(): Double {
-        val avgFrameTime = getAverageFrameTime()
-        return if (avgFrameTime > 0) 1000.0 / avgFrameTime else 0.0
-    }
-
-    /**
-     * 重置收集器。
-     */
-    fun reset() {
-        frameTimes.clear()
-        lastFrameTime = TimeSource.Monotonic.markNow()
-    }
 }

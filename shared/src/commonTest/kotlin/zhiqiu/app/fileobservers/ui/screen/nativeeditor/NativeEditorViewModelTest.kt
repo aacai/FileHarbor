@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -23,7 +24,8 @@ class NativeEditorViewModelTest {
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = NativeEditorViewModel()
+        // 注入测试调度器，使后台搜索可被 advanceUntilIdle 确定性驱动
+        viewModel = NativeEditorViewModel(defaultDispatcher = testDispatcher)
     }
 
     @AfterTest
@@ -137,9 +139,10 @@ class NativeEditorViewModelTest {
         viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world hello"))
         viewModel.onEvent(NativeEditorEvent.SearchQueryChanged("hello"))
 
-        val state = viewModel.state.value
-        assertEquals("hello", state.searchQuery)
-        assertEquals(2, state.searchMatches.size)
+        // 查询词同步回显；匹配为后台防抖异步计算，需推进虚拟时间至空闲
+        assertEquals("hello", viewModel.state.value.searchQuery)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.state.value.searchMatches.size)
     }
 
     @Test
@@ -465,5 +468,117 @@ class NativeEditorViewModelTest {
         viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class App {"))
         viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 19))
         assertEquals("public class App {", viewModel.state.value.content.getLine(0))
+    }
+
+    // ---- 剪切 / 粘贴 / canUndo / canRedo（选中菜单与热键相关）----
+
+    @Test
+    fun testCutSelectionRemovesSelectedText() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world"))
+        viewModel.onEvent(NativeEditorEvent.SelectionStarted(0, 0))
+        viewModel.onEvent(NativeEditorEvent.SelectionUpdated(0, 5)) // 选中 "hello"
+
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+
+        val state = viewModel.state.value
+        assertEquals(" world", state.content.getText(), "剪切后应删除选中文本")
+        assertEquals(null, state.selection, "剪切后应清空选区")
+        assertEquals(0, state.cursorColumn, "光标应停在删除起点")
+        assertTrue(state.isModified)
+    }
+
+    @Test
+    fun testCutMultiLineSelection() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2\nline3"))
+        // 从 (0,2) 到 (2,2)：删除 "ne1\nline2\nli"
+        viewModel.onEvent(NativeEditorEvent.SelectionStarted(0, 2))
+        viewModel.onEvent(NativeEditorEvent.SelectionUpdated(2, 2))
+
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+
+        val state = viewModel.state.value
+        assertEquals("line3", state.content.getText(), "跨行剪切后应合并首尾残留")
+        assertEquals(1, state.content.lineCount)
+    }
+
+    @Test
+    fun testCutSelectionUndoRestores() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world"))
+        viewModel.onEvent(NativeEditorEvent.SelectionStarted(0, 0))
+        viewModel.onEvent(NativeEditorEvent.SelectionUpdated(0, 5))
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+        assertEquals(" world", viewModel.state.value.content.getText())
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals("hello world", viewModel.state.value.content.getText(), "撤销应恢复剪切前内容")
+    }
+
+    @Test
+    fun testPasteAtCursorInsertsText() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 1))
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("XY"))
+
+        val state = viewModel.state.value
+        assertEquals("aXYbc", state.content.getText(), "无选区时应在光标处插入")
+        assertEquals(3, state.cursorColumn, "光标应移动到插入文本之后")
+        assertTrue(state.isModified)
+    }
+
+    @Test
+    fun testPasteReplacesSelection() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world"))
+        viewModel.onEvent(NativeEditorEvent.SelectionStarted(0, 0))
+        viewModel.onEvent(NativeEditorEvent.SelectionUpdated(0, 5)) // 选中 "hello"
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("hi"))
+
+        val state = viewModel.state.value
+        assertEquals("hi world", state.content.getText(), "有选区时粘贴应替换选中文本")
+        assertEquals(null, state.selection)
+        assertEquals(2, state.cursorColumn)
+    }
+
+    @Test
+    fun testPasteMultiLineText() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 1))
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("X\nY"))
+
+        val state = viewModel.state.value
+        assertEquals("aX\nYbc", state.content.getText(), "多行粘贴应正确拆分行")
+        assertEquals(2, state.content.lineCount)
+        assertEquals(1, state.cursorLine)
+        assertEquals(1, state.cursorColumn)
+    }
+
+    @Test
+    fun testEmptyPasteIsNoOp() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        val before = viewModel.state.value
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection(""))
+
+        assertTrue(before === viewModel.state.value, "空文本粘贴应无任何状态变化")
+    }
+
+    @Test
+    fun testCanUndoRedoFlags() = runTest {
+        // 初始无可撤销/重做
+        assertFalse(viewModel.state.value.canUndo)
+        assertFalse(viewModel.state.value.canRedo)
+
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("a"))
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("ab"))
+        assertTrue(viewModel.state.value.canUndo, "编辑后应可撤销")
+        assertFalse(viewModel.state.value.canRedo)
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertTrue(viewModel.state.value.canRedo, "撤销后应可重做")
+
+        viewModel.onEvent(NativeEditorEvent.Redo)
+        assertFalse(viewModel.state.value.canRedo, "重做后应无可重做项")
     }
 }

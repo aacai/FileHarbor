@@ -236,6 +236,11 @@
     <string name="editor_redo">重做</string>
     <string name="editor_save">保存</string>
     <string name="editor_more">更多</string>
+    <string name="editor_cut">剪切</string>
+    <string name="editor_paste">粘贴</string>
+    <string name="editor_translate">翻译</string>
+    <string name="editor_cut_done">已剪切</string>
+    <string name="editor_pasted">已粘贴</string>
     <string name="editor_search_hint">查找</string>
     <string name="editor_replace_hint">替换</string>
     <string name="editor_no_results">无结果</string>

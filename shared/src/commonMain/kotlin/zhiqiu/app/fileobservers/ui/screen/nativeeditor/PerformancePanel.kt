@@ -89,7 +89,8 @@ suspend fun downloadSourceFile(url: String): Result<String> {
  * 测量加载大文件的性能指标。
  */
 suspend fun measureLoadPerformance(
-    url: String
+    url: String,
+    language: EditorLanguage = EditorLanguage.PlainText
 ): Pair<String?, PerformanceMetrics> {
     val totalStart = TimeSource.Monotonic.markNow()
     
@@ -109,9 +110,9 @@ suspend fun measureLoadPerformance(
     val parseEnd = parseStart.elapsedNow()
     val parseTime = parseEnd.inWholeMilliseconds
     
-    // 语法高亮（Java）
+    // 语法高亮（按实际语言，而非硬编码 Java）
     val highlightStart = TimeSource.Monotonic.markNow()
-    val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Java))
+    val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
     var prevState: HighlightState? = highlighter.initial()
     for (line in lines) {
         val (_, newState) = highlighter.tokenize(line, prevState)

@@ -3,6 +3,8 @@
 本项目只用 Android 与 Desktop 两个目标，无需 Android Studio 也可完整开发、构建、调试与安装到设备。
 VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle 任务** 来构建/运行（构建仍走 `./gradlew`，与 AS 一致）。
 
+> **给 AI / 终端：实时看 Gradle 日志**用 `./gradlew <task> --console=plain`，不要 `sleep` 空等、不要再包一层 `.sh`。完整约定见 [`shared/docs/gradle-realtime-output-for-agents.md`](../shared/docs/gradle-realtime-output-for-agents.md)。
+
 ## 1. 安装扩展
 
 首次打开工程时，VSCode 会按 `.vscode/extensions.json` 提示安装推荐扩展：

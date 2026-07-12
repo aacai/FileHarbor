@@ -6,6 +6,8 @@
 
 本文记录可复用的排查套路：从「猜 TextField」到「模拟器复现 + adb 自动输入 + logcat 抓真栈 + UI 回归测试 + 装包复验」。
 
+> **跑 Gradle 不要 sleep、不要再写 sh：** 见 [gradle-realtime-output-for-agents.md](./gradle-realtime-output-for-agents.md)（`--console=plain` + 足够等待 / 匹配 `BUILD SUCCESSFUL`）。
+
 ---
 
 ## 1. 现象与误判
@@ -45,18 +47,31 @@ flowchart TD
 
 ## 3. 环境准备
 
-### 3.1 模拟器
+构建请直接：
 
 ```bash
-# 列出 AVD
-$ANDROID_HOME/emulator/emulator -list-avds
+./gradlew :androidApp:assembleDebug --console=plain
+```
 
-# 冷启动（示例）
-$ANDROID_HOME/emulator/emulator -avd Pixel_10_Pro_XL -no-snapshot-load &
+不要 `sleep` 等构建、不要为 Gradle 包一层 sh。细节见 [gradle-realtime-output-for-agents.md](./gradle-realtime-output-for-agents.md)。
 
-# 等 boot 完成
-adb wait-for-device
-adb shell getprop sys.boot_completed   # 输出 1
+### 3.1 模拟器（真机同时在线时必须指定 SERIAL）
+
+```bash
+adb devices -l
+# emulator-5554          ... emu64a...     ← 模拟器
+# adb-xxxx._adb-tls...   ... pipa          ← 真机（不要误用）
+
+# 所有命令加 -s emulator-5554，或：
+export SERIAL=emulator-5554
+```
+
+验收脚本已默认优先选 `emulator-*`：
+
+```bash
+./scripts/verify-native-editor-input.sh
+# 或强制
+SERIAL=emulator-5554 ./scripts/verify-native-editor-input.sh
 ```
 
 ### 3.2 构建、安装、权限、测试文件

@@ -242,6 +242,11 @@
     <string name="editor_redo">Redo</string>
     <string name="editor_save">Save</string>
     <string name="editor_more">More</string>
+    <string name="editor_cut">Cut</string>
+    <string name="editor_paste">Paste</string>
+    <string name="editor_translate">Translate</string>
+    <string name="editor_cut_done">Cut</string>
+    <string name="editor_pasted">Pasted</string>
     <string name="editor_search_hint">Find</string>
     <string name="editor_replace_hint">Replace</string>
     <string name="editor_no_results">No results</string>

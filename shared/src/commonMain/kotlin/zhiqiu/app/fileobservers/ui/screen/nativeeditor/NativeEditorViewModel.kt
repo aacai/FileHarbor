@@ -3,10 +3,14 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -14,16 +18,28 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.delay
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
+import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 
-class NativeEditorViewModel : ViewModel() {
+class NativeEditorViewModel(
+        // 后台计算调度器（全文本搜索等），默认 Dispatchers.Default；测试可注入以确定性等待
+        private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+) : ViewModel() {
     private val _state = MutableStateFlow(NativeEditorState(content = LineBuffer()))
     val state: StateFlow<NativeEditorState> = _state.asStateFlow()
 
+    // 轻量 UI 事件（保存结果等提示），由界面收集后展示 Toast
+    private val _uiEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val uiEvents: SharedFlow<String> = _uiEvents.asSharedFlow()
+
     private val undoManager = UndoManager()
     private val fileSystem = FileSystem.SYSTEM
+
+    // 手指拖选期间冻结的锚点（不被 normalize 换边），避免跨行拖时选区两端对调导致乱跳
+    private var selectionGestureAnchor: Pair<Int, Int>? = null
 
     private var highlighter: SyntaxHighlighter =
             createSyntaxHighlighter(EditorLanguage.PlainText)
@@ -31,6 +47,8 @@ class NativeEditorViewModel : ViewModel() {
 
     // 后台渐进高亮任务（可见行优先），任何新的全量重建都会先取消它
     private var highlightJob: Job? = null
+    // 搜索任务：输入防抖 + 后台扫描，任何新的搜索都会先取消上一次
+    private var searchJob: Job? = null
 
     fun onEvent(event: NativeEditorEvent) {
         // 统一异常捕获：任何同步 handler 抛出的异常都不再直接崩溃进程，
@@ -69,7 +87,11 @@ class NativeEditorViewModel : ViewModel() {
                             event.dragCol
                     )
             is NativeEditorEvent.SelectionCleared -> handleSelectionCleared()
+            is NativeEditorEvent.SelectAll -> handleSelectAll()
             is NativeEditorEvent.ToggleReadOnly -> handleToggleReadOnly()
+            is NativeEditorEvent.Save -> handleSave()
+            is NativeEditorEvent.CutSelection -> handleCutSelection()
+            is NativeEditorEvent.PasteSelection -> handlePasteSelection(event.text)
             is NativeEditorEvent.DismissError -> _state.value = _state.value.copy(error = null)
         }
     }
@@ -95,7 +117,9 @@ class NativeEditorViewModel : ViewModel() {
                 currentState.copy(
                         content = newContent,
                         isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1
+                        highlightVersion = currentState.highlightVersion + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo
                 )
     }
 
@@ -113,7 +137,9 @@ class NativeEditorViewModel : ViewModel() {
         _state.value =
                 currentState.copy(
                         isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1
+                        highlightVersion = currentState.highlightVersion + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo
                 )
     }
 
@@ -147,7 +173,9 @@ class NativeEditorViewModel : ViewModel() {
                         cursorLine = line + 1,
                         cursorColumn = 0,
                         isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1
+                        highlightVersion = currentState.highlightVersion + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo
                 )
     }
 
@@ -162,23 +190,38 @@ class NativeEditorViewModel : ViewModel() {
         _state.value =
                 _state.value.copy(
                         language = language,
-                        highlightVersion = _state.value.highlightVersion + 1
+                        highlightVersion = _state.value.highlightVersion + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo
                 )
         startIncrementalHighlight(lines)
     }
 
     private fun handleSearchQueryChanged(query: String) {
-        val matches =
-                if (query.isEmpty()) {
-                    emptyList()
-                } else {
-                    findMatches(query)
-                }
-        _state.value = _state.value.copy(searchQuery = query, searchMatches = matches)
+        // 先更新查询词以便 UI 即时回显，重文本的匹配放到后台并防抖，避免主线程卡顿
+        _state.value = _state.value.copy(searchQuery = query)
+        searchJob?.cancel()
+        if (query.isEmpty()) {
+            _state.value = _state.value.copy(searchMatches = emptyList())
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(200) // 输入防抖：停顿 200ms 后才执行扫描
+            // 主线程安全快照：先取文本（LineBuffer 被原地修改，须在调度器线程上取一致快照），
+            // 再切到后台线程做全文本扫描，既避免主线程掉帧，又避免与编辑并发读写竞争。
+            val text = withContext(Dispatchers.Main) { _state.value.content.getText() }
+            val matches =
+                    try {
+                        withContext(defaultDispatcher) { findMatches(text, query) }
+                    } catch (t: Throwable) {
+                        reportError("Search", t)
+                        emptyList()
+                    }
+            if (isActive) _state.value = _state.value.copy(searchMatches = matches)
+        }
     }
 
-    private fun findMatches(query: String): List<IntRange> {
-        val text = _state.value.content.getText()
+    private fun findMatches(text: String, query: String): List<IntRange> {
         val matches = mutableListOf<IntRange>()
         var startIndex = 0
         while (true) {
@@ -208,7 +251,9 @@ class NativeEditorViewModel : ViewModel() {
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length
+                                cursorColumn = op.oldText.length,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
             is EditOp.Enter -> {
@@ -221,7 +266,9 @@ class NativeEditorViewModel : ViewModel() {
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length
+                                cursorColumn = op.oldText.length,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
             is EditOp.ReplaceAll -> {
@@ -231,7 +278,9 @@ class NativeEditorViewModel : ViewModel() {
                         currentState.copy(
                                 content = newContent,
                                 isModified = true,
-                                highlightVersion = currentState.highlightVersion + 1
+                                highlightVersion = currentState.highlightVersion + 1,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
         }
@@ -251,7 +300,9 @@ class NativeEditorViewModel : ViewModel() {
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.newText.length
+                                cursorColumn = op.newText.length,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
             is EditOp.Enter -> {
@@ -264,7 +315,9 @@ class NativeEditorViewModel : ViewModel() {
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex + 1,
-                                cursorColumn = op.right.length
+                                cursorColumn = op.right.length,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
             is EditOp.ReplaceAll -> {
@@ -274,7 +327,9 @@ class NativeEditorViewModel : ViewModel() {
                         currentState.copy(
                                 content = newContent,
                                 isModified = true,
-                                highlightVersion = currentState.highlightVersion + 1
+                                highlightVersion = currentState.highlightVersion + 1,
+                                canUndo = undoManager.canUndo,
+                                canRedo = undoManager.canRedo
                         )
             }
         }
@@ -303,7 +358,10 @@ class NativeEditorViewModel : ViewModel() {
                                 content = newContent,
                                 language = language,
                                 isLoading = false,
-                                fileName = path.substringAfterLast('/').substringAfterLast('\\')
+                                fileName = path.substringAfterLast('/').substringAfterLast('\\'),
+                                filePath = path,
+                                canUndo = false,
+                                canRedo = false
                         )
                 undoManager.clear()
                 startIncrementalHighlight(lines)
@@ -322,14 +380,20 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleSelectionStarted(line: Int, col: Int) {
+        selectionGestureAnchor = line to col
         _state.value =
                 _state.value.copy(selection = SelectionRange(line, col, line, col))
     }
 
     private fun handleSelectionUpdated(line: Int, col: Int) {
         val current = _state.value.selection ?: return
-        val newSel =
-                SelectionRange(current.startLine, current.startCol, line, col).normalize()
+        // 锚点在手势开始时冻结；若尚未设置（菜单出现后再拖），用当前选区起点
+        val anchor =
+                selectionGestureAnchor
+                        ?: current.normalize().let { it.startLine to it.startCol }.also {
+                            selectionGestureAnchor = it
+                        }
+        val newSel = SelectionRange(anchor.first, anchor.second, line, col).normalize()
         // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
         if (newSel == current.normalize() &&
                         _state.value.cursorLine == line &&
@@ -356,12 +420,15 @@ class NativeEditorViewModel : ViewModel() {
         val range = WordBoundary.wordRangeAt(text, col)
         _state.value =
                 if (range == null) {
+                    selectionGestureAnchor = null
                     _state.value.copy(
                             selection = null,
                             cursorLine = line,
                             cursorColumn = col.coerceIn(0, text.length)
                     )
                 } else {
+                    // 锚点钉在词首，后续拖选只动另一端
+                    selectionGestureAnchor = line to range.first
                     _state.value.copy(
                             selection = SelectionRange(line, range.first, line, range.second),
                             cursorLine = line,
@@ -380,6 +447,7 @@ class NativeEditorViewModel : ViewModel() {
             dragLine: Int,
             dragCol: Int
     ) {
+        selectionGestureAnchor = anchorLine to anchorCol
         val sel = SelectionRange(anchorLine, anchorCol, dragLine, dragCol).normalize()
         val cur = _state.value.selection
         // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
@@ -398,23 +466,148 @@ class NativeEditorViewModel : ViewModel() {
     }
 
     private fun handleSelectionCleared() {
+        selectionGestureAnchor = null
         _state.value = _state.value.copy(selection = null)
+    }
+
+    private fun handleSelectAll() {
+        val lines = _state.value.content.getLines()
+        if (lines.isEmpty()) return
+        val last = lines.lastIndex
+        val endCol = lines[last].length
+        selectionGestureAnchor = 0 to 0
+        _state.value =
+                _state.value.copy(
+                        selection = SelectionRange(0, 0, last, endCol),
+                        cursorLine = last,
+                        cursorColumn = endCol
+                )
     }
 
     private fun handleToggleReadOnly() {
         _state.value = _state.value.copy(isReadOnly = !_state.value.isReadOnly)
     }
 
+    /**
+     * 保存：将当前内容写回 [NativeEditorState.filePath]。
+     * 本地写入成功即视为保存成功；FTP 回传失败不影响本地结果。
+     * @return true 表示本地已写入成功
+     */
+    suspend fun save(): Boolean {
+        val path = _state.value.filePath
+        if (path.isBlank()) {
+            _uiEvents.tryEmit("无法保存：没有本地路径")
+            return false
+        }
+        val content = _state.value.content.getText()
+        return try {
+            withContext(Dispatchers.IO) {
+                // 与 TextEditor 一致：直接覆写本地文件
+                java.io.File(path).writeText(content, Charsets.UTF_8)
+            }
+            _state.value = _state.value.copy(isModified = false)
+            _uiEvents.tryEmit("已保存")
+            // FTP 回传失败不回滚本地保存
+            runCatching { FtpFileResolver.uploadBack(path) }
+            true
+        } catch (e: Exception) {
+            _uiEvents.tryEmit("保存失败: ${e.message}")
+            false
+        }
+    }
+
+    private fun handleSave() {
+        viewModelScope.launch(GlobalCrashState.handler) { save() }
+    }
+
+    private fun handleCutSelection() {
+        // 实际写入剪贴板由界面层完成；此处仅删除选区内容。
+        applyReplacement("", _state.value.selection)
+    }
+
+    private fun handlePasteSelection(text: String) {
+        if (text.isEmpty()) return
+        applyReplacement(text, _state.value.selection)
+    }
+
+    /**
+     * 用 [replacement] 替换当前选区（无选区则在光标处插入），并维护光标位置、撤销栈与高亮缓存。
+     */
+    private fun applyReplacement(replacement: String, sel: SelectionRange?) {
+        val currentState = _state.value
+        val lines = currentState.content.getLines()
+        val n = sel?.normalize()
+
+        // 统一归一化替换区间为 (startLine,startCol)..(endLine,endCol)；无选区时区间退化为光标点。
+        val startLine: Int
+        val startCol: Int
+        val endLine: Int
+        val endCol: Int
+        if (n == null) {
+            val cl = currentState.cursorLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+            val cc = currentState.cursorColumn.coerceIn(0, lines.getOrNull(cl)?.length ?: 0)
+            startLine = cl
+            startCol = cc
+            endLine = cl
+            endCol = cc
+        } else {
+            startLine = n.startLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+            endLine = n.endLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+            startCol = minOf(n.startCol, lines.getOrNull(startLine)?.length ?: 0)
+            endCol = minOf(n.endCol, lines.getOrNull(endLine)?.length ?: 0)
+        }
+
+        val before = (lines.getOrNull(startLine) ?: "").substring(0, startCol)
+        val after = (lines.getOrNull(endLine) ?: "").substring(endCol)
+        val insertLines = replacement.split("\n")
+
+        val replaced = mutableListOf<String>()
+        replaced.addAll(lines.subList(0, startLine))
+        val cursorLine: Int
+        val cursorColumn: Int
+        if (insertLines.size == 1) {
+            // 单行替换/插入：首尾在同一行内合并，避免误拆成两行
+            replaced.add(before + insertLines[0] + after)
+            cursorLine = startLine
+            cursorColumn = before.length + insertLines[0].length
+        } else {
+            replaced.add(before + insertLines.first())
+            replaced.addAll(insertLines.subList(1, insertLines.size - 1))
+            replaced.add(insertLines.last() + after)
+            cursorLine = startLine + insertLines.size - 1
+            cursorColumn = insertLines.last().length
+        }
+        replaced.addAll(lines.subList(endLine + 1, lines.size))
+
+        val oldText = currentState.content.getText()
+        val newText = replaced.joinToString("\n")
+        val newContent = LineBuffer(newText)
+        highlightCache.rebuild(newContent.getLines())
+        undoManager.push(EditOp.ReplaceAll(oldText, newText))
+        selectionGestureAnchor = null
+        _state.value =
+                currentState.copy(
+                        content = newContent,
+                        cursorLine = cursorLine,
+                        cursorColumn = cursorColumn,
+                        isModified = true,
+                        selection = null,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo
+                )
+    }
+
     private fun handleLoadFromUrl(url: String, fileName: String) {
         viewModelScope.launch(GlobalCrashState.handler) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
-                val (content, metrics) = measureLoadPerformance(url)
+                val language = EditorLanguage.fromExtension(fileName.substringAfterLast('.', ""))
+                val (content, metrics) = measureLoadPerformance(url, language)
                 if (content == null) {
                     _state.value = _state.value.copy(isLoading = false, error = "下载文件失败")
                     return@launch
                 }
-                val language = EditorLanguage.fromExtension(fileName.substringAfterLast('.', ""))
                 val newContent = LineBuffer(content)
                 highlighter = createSyntaxHighlighter(language)
                 highlightCache.setHighlighter(highlighter)
@@ -426,6 +619,9 @@ class NativeEditorViewModel : ViewModel() {
                                 language = language,
                                 isLoading = false,
                                 fileName = fileName,
+                                filePath = "",
+                                canUndo = false,
+                                canRedo = false,
                                 performanceMetrics = metrics
                         )
                 undoManager.clear()

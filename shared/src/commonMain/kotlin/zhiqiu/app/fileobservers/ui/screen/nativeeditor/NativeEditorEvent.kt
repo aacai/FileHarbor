@@ -24,6 +24,10 @@ sealed interface NativeEditorEvent {
         val dragCol: Int
     ) : NativeEditorEvent
     data object SelectionCleared : NativeEditorEvent
+    data object SelectAll : NativeEditorEvent
     data object ToggleReadOnly : NativeEditorEvent
     data object DismissError : NativeEditorEvent
+    data object Save : NativeEditorEvent
+    data object CutSelection : NativeEditorEvent
+    data class PasteSelection(val text: String) : NativeEditorEvent
 }

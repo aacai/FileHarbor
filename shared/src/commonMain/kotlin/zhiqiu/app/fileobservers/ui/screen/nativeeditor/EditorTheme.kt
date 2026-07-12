@@ -1,6 +1,14 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+
+/** 依据 Material 背景色的红色通道粗略判断当前是否为深色主题（与编辑器明暗主题联动）。 */
+@Composable
+@ReadOnlyComposable
+fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.red < 0.5f
 
 data class EditorTheme(
     val background: Color,
