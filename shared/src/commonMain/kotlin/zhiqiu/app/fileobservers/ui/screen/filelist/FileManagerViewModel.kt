@@ -44,6 +44,19 @@ import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.uninstallApp
 import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
+import fileobserverskm.shared.generated.resources.error_file_not_found
+import fileobserverskm.shared.generated.resources.error_ftp_connection_failed
+import fileobserverskm.shared.generated.resources.error_ftp_invalid_path
+import fileobserverskm.shared.generated.resources.error_ftp_mount_not_found
+import fileobserverskm.shared.generated.resources.error_invalid_path
+import fileobserverskm.shared.generated.resources.error_no_permission
+import fileobserverskm.shared.generated.resources.error_read_failed
+import fileobserverskm.shared.generated.resources.error_unknown
+import fileobserverskm.shared.generated.resources.toast_apk_info_failed
+import fileobserverskm.shared.generated.resources.toast_install_failed
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
 
@@ -293,7 +306,7 @@ class FileManagerViewModel(
                     previewApkAsArchive()
                 }
             } else {
-                toastState.show("Cannot read APK info")
+                toastState.show(getString(Res.string.toast_apk_info_failed))
             }
         }
     }
@@ -331,7 +344,7 @@ class FileManagerViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) toastState.show("Cannot install this APK")
+                if (!success) toastState.show(getString(Res.string.toast_install_failed))
                 clearApkInfo()
             }
         }
@@ -347,7 +360,7 @@ class FileManagerViewModel(
             kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) toastState.show("Cannot install this APK")
+                if (!success) toastState.show(getString(Res.string.toast_install_failed))
                 clearApkInfo()
             }
         }
@@ -361,18 +374,17 @@ class FileManagerViewModel(
     ) {
         val info = _apkInfoState.value ?: return
         val inputApk = File(info.filePath)
-        if (!inputApk.exists()) {
-            toastState.show("APK file does not exist")
-            return
-        }
-
         _showApkSignDialog.value = false
-        _isSigningApk.value = true
 
         val keystoreInfo = keystoreRepository?.activeKeystore?.value
 
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            if (!inputApk.exists()) {
+                toastState.show(getString(Res.string.error_file_not_found))
+                return@launch
+            }
+            _isSigningApk.value = true
+            val signResult = runCatching {
                 val outputName = "${inputApk.nameWithoutExtension}_sign.${inputApk.extension}"
                 val outputApk = File(inputApk.parentFile, outputName)
                 ApkSigner.signApk(
@@ -384,11 +396,13 @@ class FileManagerViewModel(
                     v3SigningEnabled = v3Enabled
                 )
                 outputApk.absolutePath
-            }.onSuccess { path ->
+            }
+            val failure = signResult.exceptionOrNull()
+            if (failure != null) {
+                toastState.show(getString(Res.string.archive_apk_sign_failed, failure.message ?: ""))
+            } else {
                 _apkInfoState.value = null
                 fileOpManager.refreshActivePanel { _activePanel.value }
-            }.onFailure {
-                toastState.show("APK signing failed: ${it.message}")
             }
             _isSigningApk.value = false
         }
@@ -883,49 +897,55 @@ class FileManagerViewModel(
                 return@launch
             }
 
+            val invalidPathMsg = getString(Res.string.error_invalid_path)
             val result = runCatching {
                 val dir = File(path)
-                require(dir.exists() && dir.isDirectory) { "路径无效或不是目录" }
+                require(dir.exists() && dir.isDirectory) { invalidPathMsg }
                 FileUtils.scanDirectory(dir).also { fileOpManager.cache[path] = it }
             }
-            result.fold(
-                onSuccess = { files ->
-                    AppLogger.logger.i(tag = "loadFiles") { "success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
-                    val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
-                    val config = _sortConfig.value
-                    val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
-                    val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                    updatePanel(panelIndex) { it.copy(fileListState = state) }
-                },
-                onFailure = { e ->
-                    AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
-                    val msg = when (e) {
-                        is SecurityException -> "无权限访问该目录"
-                        is IOException -> "读取文件失败: ${e.message}"
-                        else -> e.message ?: "未知错误"
-                    }
-                    updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg)) }
+            val files = result.getOrNull()
+            if (files != null) {
+                AppLogger.logger.i(tag = "loadFiles") { "success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
+                val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                val config = _sortConfig.value
+                val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
+                val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+                updatePanel(panelIndex) { it.copy(fileListState = state) }
+            } else {
+                val e = result.exceptionOrNull()!!
+                AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
+                val readFailedMsg = getString(Res.string.error_read_failed, e.message ?: "")
+                val unknownMsg = getString(Res.string.error_unknown)
+                val msg = when (e) {
+                    is SecurityException -> getString(Res.string.error_no_permission)
+                    is IOException -> readFailedMsg
+                    else -> e.message ?: unknownMsg
                 }
-            )
+                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg)) }
+            }
         }
     }
 
     private suspend fun loadFtpFiles(panelIndex: Int, path: String) {
+        val ftpInvalidPath = getString(Res.string.error_ftp_invalid_path)
+        val ftpMountNotFound = getString(Res.string.error_ftp_mount_not_found)
+        val ftpConnectionFailed = getString(Res.string.error_ftp_connection_failed)
+
         val match = FTP_PATH_PATTERN.find(path)
         if (match == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("无效的 FTP 路径")) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpInvalidPath)) }
             return
         }
 
         val mountId = match.groupValues[2].toLongOrNull()
         if (mountId == null || ftpMountRepository == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("FTP 挂载不存在")) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound)) }
             return
         }
 
         val mount = ftpMountRepository.getById(mountId)
         if (mount == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error("FTP 挂载不存在")) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound)) }
             return
         }
 
@@ -944,7 +964,7 @@ class FileManagerViewModel(
             },
             onFailure = { e ->
                 AppLogger.logger.e(tag = "loadFiles") { "ftp failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
-                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(e.message ?: "FTP 连接失败")) }
+                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(e.message ?: ftpConnectionFailed)) }
             }
         )
     }

@@ -43,6 +43,17 @@ object FileUtils {
 
     fun getExternalStoragePath(): String = getDefaultStoragePath()
 
+    /**
+     * 判断给定路径是否还有父目录（可用于“返回上一级”）
+     * FTP/SFTP 路径使用 [FtpPathUtils] 解析，本地路径使用 [File.parent]
+     */
+    fun hasParentPath(path: String): Boolean {
+        if (FtpPathUtils.isFtpPath(path)) {
+            return FtpPathUtils.getParentPath(path) != null
+        }
+        return File(path).parent != null
+    }
+
     fun copyFile(source: File, destDir: File): File {
         val dest = File(destDir, source.name)
         if (source.isDirectory) {

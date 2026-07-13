@@ -110,6 +110,11 @@
     <string name="error_file_not_found">文件不存在</string>
     <string name="error_permission_denied">权限被拒绝</string>
     <string name="error_unknown">未知错误</string>
+    <string name="toast_apk_info_failed">无法读取 APK 信息</string>
+    <string name="toast_install_failed">无法安装此 APK</string>
+    <string name="error_ftp_invalid_path">无效的 FTP 路径</string>
+    <string name="error_ftp_mount_not_found">FTP 挂载不存在</string>
+    <string name="error_ftp_connection_failed">FTP 连接失败</string>
 
     <!-- Permission -->
     <string name="permission_required">需要存储权限</string>

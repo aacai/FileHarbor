@@ -110,6 +110,11 @@
     <string name="error_file_not_found">File does not exist</string>
     <string name="error_permission_denied">Permission denied</string>
     <string name="error_unknown">Unknown error</string>
+    <string name="toast_apk_info_failed">Cannot read APK info</string>
+    <string name="toast_install_failed">Cannot install this APK</string>
+    <string name="error_ftp_invalid_path">Invalid FTP path</string>
+    <string name="error_ftp_mount_not_found">FTP mount does not exist</string>
+    <string name="error_ftp_connection_failed">FTP connection failed</string>
 
     <!-- Permission -->
     <string name="permission_required">Storage Permission Required</string>

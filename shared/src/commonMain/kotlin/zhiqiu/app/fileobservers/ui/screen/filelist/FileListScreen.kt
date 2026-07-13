@@ -782,7 +782,7 @@ fun FileListScreenContent(
                                     viewModel.clearSelection(activePanel)
                                     true
                                 } else {
-                                    val canNavigateUp = activePanelState.archivePreview != null || hasParentPath(activePanelState.path)
+                                    val canNavigateUp = activePanelState.archivePreview != null || FileUtils.hasParentPath(activePanelState.path)
                                     if (canNavigateUp) {
                                         AppLogger.logger.d(tag = "FileListScreen") { "Back -> navigateUp" }
                                         viewModel.navigateUp(activePanel)
@@ -851,7 +851,7 @@ fun FileListScreenContent(
             ) {
                 val activePanelState = panels[activePanel]
                 val canNavigateUp = activePanelState.archivePreview != null
-                        || hasParentPath(activePanelState.path)
+                        || FileUtils.hasParentPath(activePanelState.path)
 
                 // 响应式布局：始终显示双面板，严格平分，无间距避免滑动冲突
                 Row(
@@ -911,11 +911,4 @@ fun FileListScreenContent(
             )
         }
     }
-}
-
-private fun hasParentPath(path: String): Boolean {
-    if (FtpPathUtils.isFtpPath(path)) {
-        return FtpPathUtils.getParentPath(path) != null
-    }
-    return File(path).parent != null
 }
