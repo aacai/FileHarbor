@@ -1,7 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
 class LineBuffer(text: String = "") {
-    private val lines = ArrayList<String>()
+    private val lines = GapBuffer()
     private var cachedList: List<String>? = null
 
     init {
@@ -11,30 +11,30 @@ class LineBuffer(text: String = "") {
     val lineCount: Int
         get() = lines.size
 
-    fun getLine(index: Int): String = lines[index]
+    fun getLine(index: Int): String = lines.getLine(index)
 
     fun getLines(): List<String> {
-        if (cachedList == null) cachedList = lines.toList()
+        if (cachedList == null) cachedList = lines.getLines()
         return cachedList!!
     }
 
     fun insertLine(index: Int, line: String) {
-        lines.add(index, line)
+        lines.insertLine(index, line)
         cachedList = null
     }
 
     fun deleteLine(index: Int) {
         if (lines.size > 1) {
-            lines.removeAt(index)
+            lines.deleteLine(index)
         } else {
-            lines[0] = ""
+            lines.setLine(0, "")
         }
         cachedList = null
     }
 
     fun setLine(index: Int, text: String) {
-        if (index in lines.indices) {
-            lines[index] = text
+        if (index in 0 until lines.size) {
+            lines.setLine(index, text)
             cachedList = null
         }
     }
@@ -42,12 +42,14 @@ class LineBuffer(text: String = "") {
     fun replaceAll(text: String) {
         lines.clear()
         if (text.isEmpty()) {
-            lines.add("")
+            lines.insertLine(0, "")
         } else {
-            lines.addAll(text.split("\n"))
+            text.split("\n").forEachIndexed { index, line ->
+                lines.insertLine(index, line)
+            }
         }
         cachedList = null
     }
 
-    fun getText(): String = lines.joinToString("\n")
+    fun getText(): String = lines.getText()
 }

@@ -13,7 +13,6 @@ sealed interface LanEffect {
     data class ShowTransferProgress(val progress: TransferProgress) : LanEffect
     data class ShowMessage(val message: TextMessage) : LanEffect
     data class ShowError(val message: String) : LanEffect
-    data class ShowSnackbar(val message: String) : LanEffect
     object NavigateToSettings : LanEffect
     data class NavigateToChat(val device: LanDevice) : LanEffect
     object NavigateBack : LanEffect

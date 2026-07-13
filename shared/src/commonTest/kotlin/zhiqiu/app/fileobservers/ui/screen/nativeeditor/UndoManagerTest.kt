@@ -109,6 +109,17 @@ class UndoManagerTest {
     }
 
     @Test
+    fun testCancelUndoRestoresStack() {
+        val manager = UndoManager()
+        manager.push(EditOp.Single(0, "a", "b"))
+        val op = manager.undo() as EditOp.Single
+        manager.cancelUndo(op)
+        assertTrue(manager.canUndo)
+        assertFalse(manager.canRedo)
+        assertEquals("a", (manager.undo() as EditOp.Single).oldText)
+    }
+
+    @Test
     fun testClear() {
         val manager = UndoManager()
         manager.push(EditOp.Single(0, "a", "b"))

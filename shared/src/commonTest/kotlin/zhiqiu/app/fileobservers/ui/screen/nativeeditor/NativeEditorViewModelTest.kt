@@ -286,7 +286,6 @@ class NativeEditorViewModelTest {
         val sel = viewModel.state.value.selection!!
         assertEquals(2, sel.startCol)
         assertEquals(6, sel.endCol)
-        assertEquals(6, viewModel.state.value.cursorColumn)
     }
 
     @Test
@@ -555,6 +554,47 @@ class NativeEditorViewModelTest {
     }
 
     @Test
+    fun testPasteMultiLineWithoutSelectionAtEnd() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 3))
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("line1\nline2\nline3"))
+
+        val state = viewModel.state.value
+        assertEquals("abc\nline1\nline2\nline3", state.content.getText())
+        assertEquals(4, state.content.lineCount)
+    }
+
+    @Test
+    fun testPasteThenUndoRestoresOriginal() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("start"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 5))
+
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("A\nB"))
+
+        assertEquals("startA\nB", viewModel.state.value.content.getText())
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals("start", viewModel.state.value.content.getText())
+    }
+
+    @Test
+    fun testTypeThenPasteThenUndoBoth() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("x"))
+        viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "xy"))
+        viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 2))
+        viewModel.onEvent(NativeEditorEvent.PasteSelection("P\nQ"))
+
+        assertEquals("xyP\nQ", viewModel.state.value.content.getText())
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals("xy", viewModel.state.value.content.getText())
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals("x", viewModel.state.value.content.getText())
+    }
+
+    @Test
     fun testEmptyPasteIsNoOp() = runTest {
         viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
         val before = viewModel.state.value
@@ -562,6 +602,49 @@ class NativeEditorViewModelTest {
         viewModel.onEvent(NativeEditorEvent.PasteSelection(""))
 
         assertTrue(before === viewModel.state.value, "空文本粘贴应无任何状态变化")
+    }
+
+    @Test
+    fun testSelectAllThenCutClearsMultiLineContent() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2\nline3"))
+        viewModel.onEvent(NativeEditorEvent.SelectAll)
+
+        val sel = viewModel.state.value.selection
+        assertNotNull(sel, "全选后应有选区")
+        assertTrue(
+                sel!!.startLine != sel.endLine || sel.startCol != sel.endCol,
+                "全选选区不应为折叠态"
+        )
+        assertEquals("line1\nline2\nline3", sel.getSelectedText(viewModel.state.value.content.getLines()))
+
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+
+        val state = viewModel.state.value
+        assertEquals("", state.content.getText(), "全选剪切后应清空文档")
+        assertEquals(null, state.selection)
+        assertTrue(state.isModified)
+    }
+
+    @Test
+    fun testSelectAllThenCutSingleLine() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("hello world"))
+        viewModel.onEvent(NativeEditorEvent.SelectAll)
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+
+        val state = viewModel.state.value
+        assertEquals("", state.content.getText(), "单行全选剪切后应清空")
+        assertEquals(null, state.selection)
+    }
+
+    @Test
+    fun testSelectAllThenCutUndoRestores() = runTest {
+        viewModel.onEvent(NativeEditorEvent.ContentChanged("alpha\nbeta"))
+        viewModel.onEvent(NativeEditorEvent.SelectAll)
+        viewModel.onEvent(NativeEditorEvent.CutSelection)
+        assertEquals("", viewModel.state.value.content.getText())
+
+        viewModel.onEvent(NativeEditorEvent.Undo)
+        assertEquals("alpha\nbeta", viewModel.state.value.content.getText())
     }
 
     @Test

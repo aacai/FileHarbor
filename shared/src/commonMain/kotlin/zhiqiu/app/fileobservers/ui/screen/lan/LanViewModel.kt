@@ -58,6 +58,7 @@ import zhiqiu.app.fileobservers.ui.screen.lan.model.DiscoveryLog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanDiscoveryPhase
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEffect
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
+import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanState
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LogCategory
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LogLevel
@@ -114,6 +115,8 @@ class LanViewModel(
 
     private val _effect = Channel<LanEffect>(Channel.BUFFERED)
     val effect: Flow<LanEffect> = _effect.receiveAsFlow()
+
+    val toastState = CustomToastState()
 
     private val tlsManager = TlsCertificateManager()
     private val httpFileServer = HttpFileServer()
@@ -1203,7 +1206,7 @@ class LanViewModel(
                     selectedDevice = device
                 )
             }
-            _effect.send(LanEffect.ShowSnackbar("正在连接 ${device.deviceName}…"))
+            toastState.show("正在连接 ${device.deviceName}…")
             val payload = buildLocalRegisterDto()
             val peerPort = if (device.port > 0) device.port else DiscoveryConfig.HTTP_PORT
             AppLogger.logger.i(tag = "LanDiscovery") {
@@ -1643,7 +1646,7 @@ class LanViewModel(
                 selectedDevice = null
             )
         }
-        _effect.send(LanEffect.ShowSnackbar("正在连接 $ip …"))
+        toastState.show("正在连接 $ip …")
 
         AppLogger.logger.i(tag = "LanDiscovery") {
             "handleManualConnect: 开始手动连接 ip=$ip"
@@ -1700,7 +1703,7 @@ class LanViewModel(
                         selectedDevice = device
                     )
                 }
-                _effect.send(LanEffect.ShowSnackbar("成功连接到 ${device.deviceName} ($ip)"))
+                toastState.show("成功连接到 ${device.deviceName} ($ip)")
                 logDiscovery(LogLevel.INFO, LogCategory.HTTP, "手动连接成功", mapOf("设备名" to device.deviceName, "IP" to ip))
                 AppLogger.logger.i(tag = "LanDiscovery") {
                     "handleManualConnect: 成功连接 ip=$ip name=${device.deviceName}"
@@ -1772,7 +1775,7 @@ class LanViewModel(
                     "自测成功",
                     mapOf("deviceId" to ping.deviceId.take(8), "端口" to "$port")
                 )
-                _effect.send(LanEffect.ShowSnackbar("自测成功：本机 HTTP 服务正常 ($localIp:$port)"))
+                toastState.show("自测成功：本机 HTTP 服务正常 ($localIp:$port)")
             } else {
                 logDiscovery(LogLevel.ERROR, LogCategory.HTTP, "自测失败：本机无响应")
                 _effect.send(LanEffect.ShowError("自测失败：本机 HTTP 服务无响应"))

@@ -82,7 +82,6 @@ import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ToastPosition
-import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.components.PinInputDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.components.ReceiveConfirmDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LocalDeviceBanner
@@ -134,7 +133,7 @@ fun LanScreenContent(
     viewModel: LanViewModel = remember { LanViewModelHolder.getViewModel() }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val toastState = rememberCustomToastState()
+    val toastState = viewModel.toastState
 
     var showReceiveConfirmDialog by remember { mutableStateOf<FileTransfer?>(null) }
     var showPinInputDialog by remember { mutableStateOf(false) }
@@ -188,7 +187,6 @@ fun LanScreenContent(
                 is LanEffect.NavigateToSettings -> onNavigateToSettings()
                 is LanEffect.NavigateToChat -> onOpenDevice(effect.device)
                 is LanEffect.NavigateBack -> exitLan()
-                is LanEffect.ShowSnackbar -> toastState.show(effect.message, position = ToastPosition.Bottom)
                 is LanEffect.ShowTransferProgress -> Unit
             }
         }

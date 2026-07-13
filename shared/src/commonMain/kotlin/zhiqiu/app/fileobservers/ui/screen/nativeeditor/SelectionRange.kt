@@ -35,6 +35,14 @@ data class SelectionRange(
     }
 
     /**
+     * 选区是否包含至少一个字符（非折叠光标）。
+     */
+    fun isNotEmpty(): Boolean {
+        val n = normalize()
+        return n.startLine != n.endLine || n.startCol != n.endCol
+    }
+
+    /**
      * 从行列表中提取选中的文本。
      * - 单行选中：取 startCol 到 endCol 之间的子串。
      * - 多行选中：第一行从 startCol 到行尾 + 中间完整行 + 最后一行行首到 endCol，用 \n 连接。

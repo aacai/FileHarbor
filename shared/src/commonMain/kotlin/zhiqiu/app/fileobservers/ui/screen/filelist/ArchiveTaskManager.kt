@@ -162,7 +162,7 @@ internal class ArchiveTaskManager(
                 },
                 onFailure = {
                     AppLogger.logger.e(tag = "ArchiveManager") { "Extract failed: ${it.message}" }
-                    provider.showSnackbar("无法从压缩包中提取文件：${it.message}")
+                    provider.toastState.show("无法从压缩包中提取文件：${it.message}")
                 }
             )
         }
@@ -317,7 +317,7 @@ internal class ArchiveTaskManager(
             }
 
             exitArchivePreview(panelIndex)
-            provider.showSnackbar(if (isApk) "APK saved and signed" else "Archive saved")
+            provider.toastState.show(if (isApk) "APK saved and signed" else "Archive saved")
         }
     }
 
@@ -343,7 +343,7 @@ internal class ArchiveTaskManager(
             )
         }
         loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
-        provider.showSnackbar("已从压缩包中删除")
+        provider.toastState.show("已从压缩包中删除")
     }
 
     fun deleteSelectedArchiveEntries(panelIndex: Int) {
@@ -359,7 +359,7 @@ internal class ArchiveTaskManager(
             )
         }
         loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
-        provider.showSnackbar("已从压缩包中删除")
+        provider.toastState.show("已从压缩包中删除")
     }
 
     fun refreshArchivePanel(panelIndex: Int): Boolean {
@@ -395,7 +395,7 @@ internal class ArchiveTaskManager(
                 shouldCancel = { archiveTaskCancelled }
             )
             provider.reloadFiles(panelIndex, provider.getPanel(panelIndex).path)
-            provider.showSnackbar("压缩完成")
+            provider.toastState.show("压缩完成")
         }
     }
 
@@ -416,7 +416,7 @@ internal class ArchiveTaskManager(
                 it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
             }
             provider.reloadFiles(panelIndex, panel.path)
-            provider.showSnackbar("压缩完成")
+            provider.toastState.show("压缩完成")
         }
     }
 
@@ -433,7 +433,7 @@ internal class ArchiveTaskManager(
                 shouldCancel = { archiveTaskCancelled }
             )
             provider.reloadFiles(panelIndex, provider.getPanel(panelIndex).path)
-            provider.showSnackbar("解压完成")
+            provider.toastState.show("解压完成")
         }
     }
 
@@ -448,7 +448,7 @@ internal class ArchiveTaskManager(
         archiveTaskCancelled = true
         archiveTask?.cancel()
         _archiveTaskState.value = null
-        provider.showSnackbar("任务已取消")
+        provider.toastState.show("任务已取消")
     }
 
     fun previewApkAsArchive(apkInfoState: () -> zhiqiu.app.fileobservers.core.util.ApkInfo?, apkInfoPanelIndex: () -> Int, clearApkInfo: () -> Unit) {
@@ -538,7 +538,7 @@ internal class ArchiveTaskManager(
                         }
                         return@fold
                     }
-                    provider.showSnackbar("预览失败：${e.message}")
+                    provider.toastState.show("预览失败：${e.message}")
                     val panel = provider.getPanel(panelIndex)
                     provider.updatePanel(panelIndex) {
                         val cachedFiles = provider.cache()[panel.path]
@@ -567,7 +567,7 @@ internal class ArchiveTaskManager(
 
     private fun startArchiveTask(title: String, block: suspend () -> Unit) {
         if (archiveTask?.isActive == true) {
-            provider.showSnackbar("已有归档任务正在运行")
+            provider.toastState.show("已有归档任务正在运行")
             return
         }
         archiveTaskCancelled = false
@@ -575,7 +575,7 @@ internal class ArchiveTaskManager(
         archiveTask = scope.launch(Dispatchers.IO) {
             runCatching { block() }.onFailure { e ->
                 if (!archiveTaskCancelled) {
-                    provider.showSnackbar("归档任务失败：${e.message}")
+                    provider.toastState.show("归档任务失败：${e.message}")
                 }
             }
             if (!archiveTaskCancelled) {

@@ -45,12 +45,26 @@ class UndoManager(maxStackSize: Int = 300) {
         return op
     }
 
+    /** 撤销操作无法应用时，将刚弹出的 op 放回 undo 栈并撤销 redo 栈记录。 */
+    fun cancelUndo(op: EditOp) {
+        if (redoStack.isEmpty() || redoStack.last() != op) return
+        redoStack.removeLast()
+        undoStack.addLast(op)
+    }
+
     fun redo(): EditOp? {
         if (redoStack.isEmpty()) return null
         val op = redoStack.removeLast()
         undoStack.addLast(op)
         if (undoStack.size > maxSize) undoStack.removeFirst()
         return op
+    }
+
+    /** 重做操作无法应用时，将刚弹出的 op 放回 redo 栈并撤销 undo 栈记录。 */
+    fun cancelRedo(op: EditOp) {
+        if (undoStack.isEmpty() || undoStack.last() != op) return
+        undoStack.removeLast()
+        redoStack.addLast(op)
     }
 
     /** 清空撤销/重做历史（用于载入新文件，避免残留指向旧文件的编辑记录）。 */

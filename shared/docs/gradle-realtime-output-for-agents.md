@@ -1,152 +1,90 @@
-# Agent / Cursor：Gradle 实时输出，不要 sleep、不要写 sh
+# Agent / Cursor：本仓库 Gradle 与测试规范
 
-> 给其它 AI / 自己用：在本仓库跑 `./gradlew` 时，**禁止**用 `sleep` 空等、**禁止**为跑 Gradle 再写一层 `.sh`。  
-> 要让日志一行行出来，用对命令参数 + Shell 工具的等待方式即可。
-
----
-
-## 1. 错误做法（其它 AI 常卡很久的原因）
-
-| 做法 | 为什么烂 |
-|------|----------|
-| `sleep 60` / `sleep 120` 等 Gradle | 构建 10 秒结束也要干等；构建 3 分钟又不够，还看不到进度 |
-| 先写 `build.sh` 再执行 | 多一层文件、难复用、输出再被脚本缓冲 |
-| `./gradlew … \| tail -20` | 管道可能缓冲；你只能看到结尾，中间失败原因被吃掉 |
-| `./gradlew … > /tmp/x.log` 然后轮询 `sleep` 读文件 | 典型「假后台 + sleep」；不如直接阻塞到结束或用工具的输出通知 |
-| `block_until_ms: 5000` 跑 `assembleDebug` | 5 秒必超时，任务被丢进后台，Agent 又去 sleep 轮询 |
-
-**原则：Gradle 自己会往 stdout 打日志；你要做的是「别挡输出、别用 sleep 代替等待」。**
+> 给在本仓库改代码的 AI / Agent 用。目标：**快速拿到可信结论**，不要假等、不要跑错测试、不要把「卡住」当成构建失败。
 
 ---
 
-## 2. 推荐命令（实时、一行一行）
+## 0. 三条硬性规则
 
-在项目根目录直接跑（**不要**包一层脚本）：
+1. **Gradle 直接跑**：`./gradlew <task> --console=plain`，禁止为此再包一层 `.sh`。
+2. **禁止用 `sleep` 等 Gradle**：构建结束看 `BUILD SUCCESSFUL` / `BUILD FAILED` 或 Shell 工具退出码；不要用 `sleep 60` 轮询日志。
+3. **默认跑快测，慢测要点名**：改 `nativeeditor` 后，**不要**默认跑全量 `:shared:jvmTest`，也**不要**把 Compose UI 测试和单元测试混在一趟命令里。
+
+---
+
+## 1. 测试分层（最重要）
+
+`:shared:jvmTest` 会同时跑 **commonTest（快）** 和 **jvmTest（慢）**。Agent 常误以为「jvmTest 挂了」，其实是 **Compose 桌面 UI 测试在跑 Skiko + `runComposeUiTest`**，单类就可能 3～10 分钟，看起来像死锁。
+
+| 层级 | 源码位置 | 典型类 | 耗时 | 何时跑 |
+|------|----------|--------|------|--------|
+| **A. 逻辑单测（默认）** | `shared/src/commonTest/` | `NativeEditorViewModelTest`、`GapBufferTest`、`SelectionRangeTest`、`CutSelectionLogicTest`、`SelectionDragTest` | 通常 **30s～2min** | 每次改 ViewModel / 选区 / GapBuffer / 粘贴撤销 等业务逻辑 |
+| **B. Compose UI 测（慢）** | `shared/src/jvmTest/` | `NativeCodeEditorTest`（`runComposeUiTest`） | 单类常 **3～10min** | 仅当改了 `NativeCodeEditor` 手势、手柄、焦点、InputLayer 等 **UI 交互** 且需要 UI 回归 |
+| **C. 压力测（很慢）** | `shared/src/jvmTest/` | `NativeEditorStressTest` | 数分钟 | 用户明确要求做健壮性/压力验证时再跑 |
+
+**改完 nativeeditor 的推荐默认命令（复制即用）：**
 
 ```bash
-# 关闭富文本进度条，改成纯文本行输出（CI / Agent 最友好）
-./gradlew :androidApp:assembleDebug --console=plain --no-daemon
+./gradlew :shared:jvmTest --console=plain \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModelTest" \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.GapBufferTest" \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionRangeTest" \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.CutSelectionLogicTest" \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionDragTest"
+```
 
-# 只要看失败原因时可以加
-./gradlew :shared:jvmTest --console=plain --stacktrace
+只改某一类时，用 `--tests` **精确到类或方法**，例如：
 
-# 指定测试类（示例）
+```bash
+./gradlew :shared:jvmTest --console=plain \
+  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModelTest.testSelectionHandle*"
+```
+
+**需要 UI 回归时（单独一趟，给足时间）：**
+
+```bash
 ./gradlew :shared:jvmTest --console=plain \
   --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeCodeEditorTest"
 ```
 
-常用参数说明：
+失败时再加 `--stacktrace`，不要默认 `--debug`。
+
+---
+
+## 2. Gradle 命令规范
+
+### 2.1 必带参数
 
 | 参数 | 作用 |
 |------|------|
-| `--console=plain` | **关键**：不用花活进度条，日志按行刷，Agent/终端都能实时看到 |
-| `--no-daemon` | 可选；Agent 短任务有时更干净，少「daemon 还在」的错觉（日常本机可去掉加快） |
-| `--stacktrace` / `--info` | 失败时加；不要默认 `--debug`（太吵） |
-| 不要乱加 `\| tee` / `\| tail` | 除非你明确要落盘；实时看构建过程时直接跑裸命令 |
+| `--console=plain` | 纯文本按行输出；Agent 能实时看进度，避免富文本进度条「假卡死」 |
+| `--stacktrace` | **仅失败时**加，查根因 |
+| `--no-daemon` | 可选；Agent 短任务更干净。本机日常可去掉以加速 |
 
-本机日常想快一点可以去掉 `--no-daemon`：
+### 2.2 禁止写法
 
-```bash
-./gradlew :androidApp:assembleDebug --console=plain
-```
+| 禁止 | 原因 |
+|------|------|
+| `sleep N` 等构建 | 浪费时间；构建 10s 也要干等，5min 又不够 |
+| `./gradlew … \| tail -20` | 吃掉中间失败信息 |
+| `./gradlew … > log` 再 sleep 轮询 | 假监控；应直接看 terminal 实时输出 |
+| `block_until_ms: 5000` 跑 `assembleDebug` | 必然进后台，Agent 又去 sleep 猜结果 |
+| 无 `--tests` 跑全量 `jvmTest` | 把 A+B+C 全拉上，极易「卡住」 |
 
----
-
-## 3. 在 Cursor Agent 里怎么等（不用 sleep）
-
-用 **Shell 工具直接跑 `./gradlew … --console=plain`**，按任务设够 `block_until_ms`：
-
-| 任务量级 | 建议 `block_until_ms` |
-|----------|----------------------|
-| `compileKotlinJvm` / 单测小模块 | `120000`（2 min） |
-| `:androidApp:assembleDebug` | `180000`～`300000`（3～5 min） |
-| 全量 / 清缓存后首次 | `600000`（10 min） |
-
-工具会把 stdout/stderr **边跑边写进 terminal 文件**，不必 `sleep`。
-
-### 3.1 仍想「后台跑、完成后通知」时
-
-不要：
-
-```bash
-./gradlew assembleDebug &
-sleep 90
-```
-
-应：
-
-1. Shell：`block_until_ms: 0` 启动命令（立即转后台）
-2. 同一命令加 `--console=plain`
-3. 用工具的 **输出匹配通知**（`notify_on_output`）或结束时的 completion 通知，匹配例如：
-   - `BUILD SUCCESSFUL`
-   - `BUILD FAILED`
-4. 真正被下一步卡住时，再用 `AwaitShell` **按正则等输出**，而不是 `sleep 60`
-
-示例（概念上，由 Agent 调工具，不是手写 sh）：
-
-```text
-command: ./gradlew :androidApp:assembleDebug --console=plain
-block_until_ms: 0
-notify_on_output.pattern: BUILD (SUCCESSFUL|FAILED)
-notify_on_output.reason: Gradle 结束
-```
-
-需要卡在结果上时：
-
-```text
-AwaitShell
-pattern: BUILD (SUCCESSFUL|FAILED)
-block_until_ms: 300000
-```
-
----
-
-## 4. 和「设备自动输入」怎么分开
-
-| 步骤 | 等什么 | 怎么等 |
-|------|--------|--------|
-| Gradle 构建 | `BUILD SUCCESSFUL` / 进程退出码 | `--console=plain` + 足够的 `block_until_ms` 或 Await 匹配 `BUILD` |
-| adb install | `Success` | 直接 `adb install -r …`，看命令退出 |
-| App 首屏 | 大文件可能慢 | 可用 `adb shell pidof …`；**仅设备侧**才可能需要有限等待，且应轮询 pid/窗口，而不是盲 `sleep 120` |
-| 自动输入验收 | 同 pid、无 FATAL | `scripts/verify-native-editor-input.sh`（这是 **adb 验收**，不是 Gradle 包装） |
-
-**Gradle 本身永远不需要 sleep。**  
-`sleep` 只可能出现在「等模拟器 boot / 等 Activity 首帧」这类非构建步骤，且应写成「短间隔轮询 + 上限」，例如：
-
-```bash
-# 等 boot（轮询，最多 ~60s）——这不是 Gradle
-for i in $(seq 1 30); do
-  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-  sleep 2
-done
-```
-
-构建请保持：
-
-```bash
-./gradlew :androidApp:assembleDebug --console=plain
-```
-
----
-
-## 5. 复制即用的常用命令（无 sh）
+### 2.3 常用构建（无测试）
 
 ```bash
 # Android debug APK
 ./gradlew :androidApp:assembleDebug --console=plain
 
-# shared 编译
+# shared 仅编译
 ./gradlew :shared:compileKotlinJvm :shared:compileAndroidMain --console=plain
-
-# 原生编辑器相关测试
-./gradlew :shared:jvmTest --console=plain \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeCodeEditorTest"
 
 # Desktop
 ./gradlew :desktopApp:run --console=plain
 ```
 
-安装（构建成功后另起一条命令，仍不要包 sh）：
+安装 APK（构建成功后另起一条，不要包进 sh）：
 
 ```bash
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
@@ -154,18 +92,67 @@ adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
 ---
 
-## 6. 给其它 AI 的硬性约束（可贴进 prompt）
+## 3. Cursor Shell 怎么等（不用 sleep）
 
-1. 跑本仓库 Gradle：**直接** `./gradlew <task> --console=plain`，禁止为此新建 `.sh`。
-2. **禁止**用 `sleep N` 等待 Gradle 结束。
-3. **禁止**把 Gradle 输出重定向后再 sleep 轮询日志，当作「实时监控」。
-4. Cursor Shell：`block_until_ms` 按任务给足；超时才后台 + 用 `BUILD SUCCESSFUL|FAILED` 匹配，不要傻 sleep。
-5. 需要进度时看 terminal 实时输出；失败读完整 `--stacktrace`，不要只 `tail` 最后几行就下结论。
+在项目根目录 **直接** 跑 Gradle，按任务设够 `block_until_ms`：
+
+| 任务 | 建议 `block_until_ms` |
+|------|----------------------|
+| 逻辑单测（§1 默认那一组） | `120000`（2 min） |
+| 单个 `NativeCodeEditorTest` 类 | `600000`（10 min） |
+| 全量 `:shared:jvmTest` | `900000`（15 min），**非必要不跑** |
+| `:androidApp:assembleDebug` | `300000`（5 min） |
+| 清缓存后首次全量编译 | `600000`（10 min） |
+
+工具会把 stdout/stderr **边跑边写入 terminal 文件**，直接读即可，不必 `sleep`。
+
+### 3.1 必须后台跑时
+
+1. `block_until_ms: 0` 启动，命令仍带 `--console=plain`
+2. 用 `Await` / 输出通知匹配 `BUILD (SUCCESSFUL|FAILED)`
+3. **禁止** `sleep 90` 再去看日志
+
+---
+
+## 4. 和「设备验收」分开
+
+| 步骤 | 等什么 | 命令 |
+|------|--------|------|
+| 编译 | `BUILD SUCCESSFUL` | `./gradlew :androidApp:assembleDebug --console=plain` |
+| 安装 | 退出码 0 | `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk` |
+| 输入/闪退验收 | logcat 无 FATAL | 见 [native-editor-input-crash-debug-playbook.md](./native-editor-input-crash-debug-playbook.md) |
+
+**Gradle 步骤永远不需要 sleep。** 只有 adb / 模拟器 boot 等才允许「短间隔轮询 + 上限」，且与 Gradle 无关。
+
+---
+
+## 5. nativeeditor 改动后的检查清单
+
+按改动类型选，不要全套默认跑：
+
+| 改了什么 | 最少要跑 | 真机还要 |
+|----------|----------|----------|
+| ViewModel / GapBuffer / 选区逻辑 | §1 默认快测 | 相关手势点一下 |
+| `NativeCodeEditor` 手柄/拖选/焦点 | 快测 + **单独** `NativeCodeEditorTest` | 拖手柄、边缘滚屏 |
+| 键盘输入 / `colX` / layout 钳制 | `NativeCodeEditorTest.lengtheningCurrentLine_*` + adb 验收 | 同 playbook |
+| 仅 UI 文案 / Screen 布局 | `compileKotlinJvm` 或 `assembleDebug` | 目视 |
+
+---
+
+## 6. 给其它 AI 的 prompt 片段（可整段粘贴）
+
+```text
+在本仓库跑 Gradle 时：
+1. 一律 ./gradlew <task> --console=plain，禁止包 sh，禁止 sleep 等构建。
+2. 改 nativeeditor 后默认只跑 commonTest 逻辑单测（NativeEditorViewModelTest 等），约 2 分钟内应结束。
+3. NativeCodeEditorTest 是 jvmTest 里的 Compose UI 慢测，单类可 10 分钟，禁止与快测混在同一趟无超时限制的命令里。
+4. block_until_ms：快测 120000，NativeCodeEditorTest 600000，assembleDebug 300000。
+5. 失败加 --stacktrace，禁止只 tail 最后几行。
+```
 
 ---
 
 ## 7. 相关文档
 
-- 输入闪退排查 + 设备自动输入：[native-editor-input-crash-debug-playbook.md](./native-editor-input-crash-debug-playbook.md)
-- 设备验收脚本（仅 adb，不包 Gradle）：[`scripts/verify-native-editor-input.sh`](../../scripts/verify-native-editor-input.sh)
-- VSCode 任务：`.vscode/README.md` / `.vscode/tasks.json`
+- 输入闪退 + adb 验收：[native-editor-input-crash-debug-playbook.md](./native-editor-input-crash-debug-playbook.md)
+- adb 脚本（不包 Gradle）：[`scripts/verify-native-editor-input.sh`](../../scripts/verify-native-editor-input.sh)

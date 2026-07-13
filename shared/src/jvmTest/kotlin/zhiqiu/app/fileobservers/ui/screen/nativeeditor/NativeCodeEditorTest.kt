@@ -554,4 +554,38 @@ class NativeCodeEditorTest {
             assertEquals(longer.length, state.value.cursorColumn)
             assertEquals(longer, state.value.content.getLine(0))
         }
+
+    @Test
+    fun inputLayer_staysMountedWhenSelectionExists() =
+        runComposeUiTest {
+            val content = LineBuffer("alpha line zero\nbeta line one")
+            val initialState =
+                NativeEditorState(
+                    content = content,
+                    cursorLine = 1,
+                    cursorColumn = 12,
+                    selection = SelectionRange(0, 0, 1, 12),
+                    isReadOnly = false,
+                    language = EditorLanguage.PlainText
+                )
+            val state = mutableStateOf(initialState)
+            val cache = buildHighlightCache(state.value)
+            setContent {
+                NativeCodeEditor(
+                    state = state.value,
+                    onLineContentChange = { _, _ -> },
+                    onCursorChange = { line, col ->
+                        state.value = state.value.copy(cursorLine = line, cursorColumn = col)
+                    },
+                    onSelectionStarted = { _, _ -> },
+                    onSelectionUpdated = { _, _ -> },
+                    onSelectionCleared = { },
+                    onFontSizeChanged = { },
+                    highlightCache = cache,
+                    theme = EditorTheme.dark()
+                )
+            }
+            awaitIdle()
+            onNodeWithTag("editor-basictextfield").assertExists()
+        }
 }

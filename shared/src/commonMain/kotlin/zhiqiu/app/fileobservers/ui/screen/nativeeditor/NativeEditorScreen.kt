@@ -41,7 +41,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -110,6 +113,7 @@ fun NativeEditorScreenContent(
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val editorFocusRequester = remember { FocusRequester() }
 
     var showLanguageMenu by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -160,10 +164,21 @@ fun NativeEditorScreenContent(
     }
 
     fun cutSelection() {
-        val text = selectedText()
-        if (text.isNotBlank()) {
+        val state = viewModel.state.value
+        val sel = state.selection
+
+        if (sel != null && sel.isNotEmpty()) {
+            // 有选区：剪切选区内容
+            val text = sel.getSelectedText(state.content.getLines())
             clipboardManager.setText(AnnotatedString(text))
             viewModel.onEvent(NativeEditorEvent.CutSelection)
+            if (text.isNotBlank()) toastState.show(cutDoneMsg)
+        } else {
+            // 无选区：剪切当前行
+            val currentLine = state.cursorLine.coerceIn(0, state.content.lineCount - 1)
+            val lineText = state.content.getLine(currentLine)
+            clipboardManager.setText(AnnotatedString(lineText))
+            viewModel.onEvent(NativeEditorEvent.CutCurrentLine)
             toastState.show(cutDoneMsg)
         }
     }
@@ -176,8 +191,15 @@ fun NativeEditorScreenContent(
         }
     }
 
+    fun pasteText(text: String) {
+        if (text.isNotBlank()) {
+            viewModel.onEvent(NativeEditorEvent.PasteSelection(text))
+            toastState.show(pastedMsg)
+        }
+    }
+
     // 热键：Ctrl/Cmd+S 保存，Ctrl/Cmd+Z 撤销（Shift 重做），Ctrl/Cmd+Y 重做，
-    // Esc 退出（有改动则弹确认），Ctrl/Cmd+C/X/V 在有选区时复制/剪切/粘贴。
+    // Esc 退出（有改动则弹确认），Ctrl/Cmd+C/X/V 复制/剪切/粘贴（V 无需选区）。
     val keyHandler: (KeyEvent) -> Boolean = { event ->
         if (event.type != KeyEventType.KeyDown) {
             false
@@ -200,24 +222,26 @@ fun NativeEditorScreenContent(
                     viewModel.onEvent(NativeEditorEvent.Redo)
                     true
                 }
+                ctrl && event.key == Key.A -> {
+                    viewModel.onEvent(NativeEditorEvent.SelectAll)
+                    true
+                }
                 event.key == Key.Escape -> {
                     if (viewModel.state.value.isModified) showExitDialog = true else onBack()
                     true
                 }
-                ctrl &&
-                        (event.key == Key.C ||
-                                event.key == Key.X ||
-                                event.key == Key.V) -> {
+                ctrl && event.key == Key.X -> {
+                    cutSelection()
+                    true
+                }
+                ctrl && event.key == Key.V -> {
+                    pasteSelection()
+                    true
+                }
+                ctrl && event.key == Key.C -> {
                     val sel = viewModel.state.value.selection
-                    val hasSel =
-                            sel != null &&
-                                    (sel.startLine != sel.endLine || sel.startCol != sel.endCol)
-                    if (hasSel) {
-                        when (event.key) {
-                            Key.C -> copySelection()
-                            Key.X -> cutSelection()
-                            Key.V -> pasteSelection()
-                        }
+                    if (sel != null && sel.isNotEmpty()) {
+                        copySelection()
                         true
                     } else {
                         false
@@ -232,6 +256,13 @@ fun NativeEditorScreenContent(
     LaunchedEffect(initialFilePath) {
         if (state.content.lineCount <= 1 && !state.isLoading) {
             viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath ?: "TextView.java"))
+        }
+    }
+
+    // 选区从无到有时请求一次焦点（供快捷键）；拖动手柄期间选区对象每帧变化，不可作为 key。
+    LaunchedEffect(state.selection != null) {
+        if (state.selection != null) {
+            runCatching { editorFocusRequester.requestFocus() }
         }
     }
 
@@ -466,6 +497,8 @@ fun NativeEditorScreenContent(
                         modifier =
                                 Modifier.weight(1f)
                                         .fillMaxWidth()
+                                        .focusRequester(editorFocusRequester)
+                                        .focusable()
                                         .onPreviewKeyEvent(keyHandler)
                 ) {
                     NativeCodeEditor(
@@ -509,6 +542,7 @@ fun NativeEditorScreenContent(
                             onCopy = { copySelection() },
                             onCut = { cutSelection() },
                             onPaste = { pasteSelection() },
+                            onPasteText = { pasteText(it) },
                             onSelectAll = {
                                 viewModel.onEvent(NativeEditorEvent.SelectAll)
                             },

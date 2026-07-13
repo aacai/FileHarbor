@@ -91,10 +91,18 @@ class NativeEditorViewModel(
             is NativeEditorEvent.ToggleReadOnly -> handleToggleReadOnly()
             is NativeEditorEvent.Save -> handleSave()
             is NativeEditorEvent.CutSelection -> handleCutSelection()
+            is NativeEditorEvent.CutCurrentLine -> handleCutCurrentLine()
             is NativeEditorEvent.PasteSelection -> handlePasteSelection(event.text)
             is NativeEditorEvent.DismissError -> _state.value = _state.value.copy(error = null)
         }
     }
+
+    /**
+     * 判断当前内容是否相对基线（已加载 / 已保存）发生改动。
+     * 用内容对比而非依赖 isModified 自身历史值，避免撤销回原始内容后仍残留「未保存」标记。
+     */
+    private fun isContentModified(state: NativeEditorState = _state.value): Boolean =
+            state.content.getText() != state.originalText
 
     /** 统一错误上报：把异常信息（类型 + 消息 + 前几行堆栈）写入 state.error，供 UI 展示。 */
     private fun reportError(where: String, t: Throwable) {
@@ -243,42 +251,69 @@ class NativeEditorViewModel(
         val op = undoManager.undo() ?: return
         when (op) {
             is EditOp.Single -> {
+                if (op.lineIndex !in 0 until currentState.content.lineCount) {
+                    undoManager.cancelUndo(op)
+                    return
+                }
                 currentState.content.setLine(op.lineIndex, op.oldText)
                 val lines = currentState.content.getLines()
-                highlightCache.updateLine(op.lineIndex, lines)
+                highlightCache.rebuild(lines)
                 _state.value =
                         currentState.copy(
-                                isModified = true,
+                                isModified = isContentModified(currentState),
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length,
+                                cursorColumn = op.oldText.length.coerceAtMost(
+                                        lines.getOrNull(op.lineIndex)?.length ?: 0
+                                ),
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
             }
             is EditOp.Enter -> {
+                if (op.lineIndex !in 0 until currentState.content.lineCount ||
+                                op.lineIndex + 1 >= currentState.content.lineCount
+                ) {
+                    undoManager.cancelUndo(op)
+                    return
+                }
                 currentState.content.setLine(op.lineIndex, op.oldText)
                 currentState.content.deleteLine(op.lineIndex + 1)
                 val lines = currentState.content.getLines()
                 highlightCache.rebuild(lines)
                 _state.value =
                         currentState.copy(
-                                isModified = true,
+                                isModified = isContentModified(currentState),
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length,
+                                cursorColumn = op.oldText.length.coerceAtMost(
+                                        lines.getOrNull(op.lineIndex)?.length ?: 0
+                                ),
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
             }
             is EditOp.ReplaceAll -> {
                 val newContent = LineBuffer(op.oldText)
-                highlightCache.rebuild(newContent.getLines())
+                val lines = newContent.getLines()
+                highlightCache.rebuild(lines)
+                val lastLine = lines.lastIndex.coerceAtLeast(0)
+                val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
+                val cursorColumn =
+                        currentState.cursorColumn.coerceIn(
+                                0,
+                                lines.getOrNull(cursorLine)?.length ?: 0
+                        )
                 _state.value =
                         currentState.copy(
                                 content = newContent,
-                                isModified = true,
+                                isModified = isContentModified(currentState),
                                 highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = cursorLine,
+                                cursorColumn = cursorColumn,
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
@@ -292,20 +327,31 @@ class NativeEditorViewModel(
         val op = undoManager.redo() ?: return
         when (op) {
             is EditOp.Single -> {
+                if (op.lineIndex !in 0 until currentState.content.lineCount) {
+                    undoManager.cancelRedo(op)
+                    return
+                }
                 currentState.content.setLine(op.lineIndex, op.newText)
                 val lines = currentState.content.getLines()
-                highlightCache.updateLine(op.lineIndex, lines)
+                highlightCache.rebuild(lines)
                 _state.value =
                         currentState.copy(
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex,
-                                cursorColumn = op.newText.length,
+                                cursorColumn = op.newText.length.coerceAtMost(
+                                        lines.getOrNull(op.lineIndex)?.length ?: 0
+                                ),
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
             }
             is EditOp.Enter -> {
+                if (op.lineIndex !in 0 until currentState.content.lineCount) {
+                    undoManager.cancelRedo(op)
+                    return
+                }
                 currentState.content.setLine(op.lineIndex, op.left)
                 currentState.content.insertLine(op.lineIndex + 1, op.right)
                 val lines = currentState.content.getLines()
@@ -315,19 +361,33 @@ class NativeEditorViewModel(
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
                                 cursorLine = op.lineIndex + 1,
-                                cursorColumn = op.right.length,
+                                cursorColumn = op.right.length.coerceAtMost(
+                                        lines.getOrNull(op.lineIndex + 1)?.length ?: 0
+                                ),
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
             }
             is EditOp.ReplaceAll -> {
                 val newContent = LineBuffer(op.newText)
-                highlightCache.rebuild(newContent.getLines())
+                val lines = newContent.getLines()
+                highlightCache.rebuild(lines)
+                val lastLine = lines.lastIndex.coerceAtLeast(0)
+                val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
+                val cursorColumn =
+                        currentState.cursorColumn.coerceIn(
+                                0,
+                                lines.getOrNull(cursorLine)?.length ?: 0
+                        )
                 _state.value =
                         currentState.copy(
                                 content = newContent,
                                 isModified = true,
                                 highlightVersion = currentState.highlightVersion + 1,
+                                cursorLine = cursorLine,
+                                cursorColumn = cursorColumn,
+                                selection = null,
                                 canUndo = undoManager.canUndo,
                                 canRedo = undoManager.canRedo
                         )
@@ -360,6 +420,7 @@ class NativeEditorViewModel(
                                 isLoading = false,
                                 fileName = path.substringAfterLast('/').substringAfterLast('\\'),
                                 filePath = path,
+                                originalText = text,
                                 canUndo = false,
                                 canRedo = false
                         )
@@ -395,19 +456,10 @@ class NativeEditorViewModel(
                         }
         val newSel = SelectionRange(anchor.first, anchor.second, line, col).normalize()
         // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
-        if (newSel == current.normalize() &&
-                        _state.value.cursorLine == line &&
-                        _state.value.cursorColumn == col
-        ) {
+        if (newSel == current.normalize()) {
             return
         }
-        _state.value =
-                _state.value.copy(
-                        selection = newSel,
-                        // 光标跟随活动端（拖拽扩展的终点），保证插入符与水滴末端一致
-                        cursorLine = line,
-                        cursorColumn = col
-                )
+        _state.value = _state.value.copy(selection = newSel)
     }
 
     /**
@@ -438,8 +490,8 @@ class NativeEditorViewModel(
     }
 
     /**
-     * 选区手柄拖拽：保持锚点（未被拖拽的一端）不动，用拖拽端更新选区并 [normalize] 规整，
-     * 光标跟随拖拽端。越过锚点时 normalize 保证起点仍在终点之前。
+     * 选区手柄拖拽：保持锚点（未被拖拽的一端）不动，用拖拽端更新选区并 [normalize] 规整。
+     * 拖动期间仅更新选区，光标在 UI 层 [HandleLayer.endDrag] 结束时同步到选区末端，避免 InputLayer 跳行闪烁。
      */
     private fun handleSelectionHandleDragged(
             anchorLine: Int,
@@ -450,19 +502,10 @@ class NativeEditorViewModel(
         selectionGestureAnchor = anchorLine to anchorCol
         val sel = SelectionRange(anchorLine, anchorCol, dragLine, dragCol).normalize()
         val cur = _state.value.selection
-        // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
-        if (cur == sel &&
-                        _state.value.cursorLine == dragLine &&
-                        _state.value.cursorColumn == dragCol
-        ) {
+        if (cur == sel) {
             return
         }
-        _state.value =
-                _state.value.copy(
-                        selection = sel,
-                        cursorLine = dragLine,
-                        cursorColumn = dragCol
-                )
+        _state.value = _state.value.copy(selection = sel)
     }
 
     private fun handleSelectionCleared() {
@@ -505,7 +548,8 @@ class NativeEditorViewModel(
                 // 与 TextEditor 一致：直接覆写本地文件
                 java.io.File(path).writeText(content, Charsets.UTF_8)
             }
-            _state.value = _state.value.copy(isModified = false)
+            _state.value =
+                    _state.value.copy(isModified = false, originalText = content)
             _uiEvents.tryEmit("已保存")
             // FTP 回传失败不回滚本地保存
             runCatching { FtpFileResolver.uploadBack(path) }
@@ -523,6 +567,28 @@ class NativeEditorViewModel(
     private fun handleCutSelection() {
         // 实际写入剪贴板由界面层完成；此处仅删除选区内容。
         applyReplacement("", _state.value.selection)
+    }
+
+    private fun handleCutCurrentLine() {
+        // 删除当前行（实际写入剪贴板由界面层完成）
+        val currentState = _state.value
+        val lines = currentState.content.getLines()
+        val currentLine = currentState.cursorLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+
+        // 如果只有一行，清空该行
+        if (lines.size == 1) {
+            applyReplacement("", SelectionRange(0, 0, 0, lines[0].length))
+            return
+        }
+
+        // 如果是最后一行，删除前一行的换行符和当前行
+        if (currentLine == lines.lastIndex) {
+            applyReplacement("", SelectionRange(currentLine - 1, lines[currentLine - 1].length, currentLine, lines[currentLine].length))
+            return
+        }
+
+        // 否则删除当前行和其后的换行符
+        applyReplacement("", SelectionRange(currentLine, 0, currentLine + 1, 0))
     }
 
     private fun handlePasteSelection(text: String) {
@@ -620,6 +686,7 @@ class NativeEditorViewModel(
                                 isLoading = false,
                                 fileName = fileName,
                                 filePath = "",
+                                originalText = content,
                                 canUndo = false,
                                 canRedo = false,
                                 performanceMetrics = metrics

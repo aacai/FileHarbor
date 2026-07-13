@@ -143,6 +143,14 @@ class SelectionRangeTest {
     }
 
     @Test
+    fun testIsNotEmpty() {
+        assertFalse(SelectionRange(0, 3, 0, 3).isNotEmpty())
+        assertFalse(SelectionRange(1, 0, 1, 0).isNotEmpty())
+        assertTrue(SelectionRange(0, 0, 0, 5).isNotEmpty())
+        assertTrue(SelectionRange(0, 0, 2, 3).isNotEmpty())
+    }
+
+    @Test
     fun testGetSelectedTextOutOfRange() {
         val lines = listOf("hello")
         val range = SelectionRange(5, 0, 10, 5)

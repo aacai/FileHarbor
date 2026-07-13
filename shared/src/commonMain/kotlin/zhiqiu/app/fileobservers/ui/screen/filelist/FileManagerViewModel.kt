@@ -42,6 +42,7 @@ import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.getTempDir
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.uninstallApp
+import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import java.io.File
 import java.io.IOException
 
@@ -111,9 +112,6 @@ class FileManagerViewModel(
     val activePanelState by derivedStateOf {
         _panels.value.getOrElse(_activePanel.value) { _panels.value.first() }
     }
-
-    private val _snackbarMessage = MutableStateFlow<String?>(null)
-    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
     private val _isDecodingResource = MutableStateFlow(false)
     val isDecodingResource: StateFlow<Boolean> = _isDecodingResource.asStateFlow()
@@ -229,7 +227,7 @@ class FileManagerViewModel(
         fileOpManager.cache.remove(path)
         doLoadFiles(index, path)
     }
-    override fun showSnackbar(message: String) { _snackbarMessage.value = message }
+    override val toastState = CustomToastState()
     override fun showHiddenFiles(): Boolean = _showHiddenFiles.value
     override fun sortConfig(): SortConfig = _sortConfig.value
     override fun cache(): MutableMap<String, List<FileInfo>> = fileOpManager.cache
@@ -294,7 +292,7 @@ class FileManagerViewModel(
                     previewApkAsArchive()
                 }
             } else {
-                showSnackbar("Cannot read APK info")
+                toastState.show("Cannot read APK info")
             }
         }
     }
@@ -332,7 +330,7 @@ class FileManagerViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) showSnackbar("Cannot install this APK")
+                if (!success) toastState.show("Cannot install this APK")
                 clearApkInfo()
             }
         }
@@ -348,7 +346,7 @@ class FileManagerViewModel(
             kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
-                if (!success) showSnackbar("Cannot install this APK")
+                if (!success) toastState.show("Cannot install this APK")
                 clearApkInfo()
             }
         }
@@ -363,7 +361,7 @@ class FileManagerViewModel(
         val info = _apkInfoState.value ?: return
         val inputApk = File(info.filePath)
         if (!inputApk.exists()) {
-            showSnackbar("APK file does not exist")
+            toastState.show("APK file does not exist")
             return
         }
 
@@ -389,7 +387,7 @@ class FileManagerViewModel(
                 _apkInfoState.value = null
                 fileOpManager.refreshActivePanel { _activePanel.value }
             }.onFailure {
-                showSnackbar("APK signing failed: ${it.message}")
+                toastState.show("APK signing failed: ${it.message}")
             }
             _isSigningApk.value = false
         }
@@ -420,8 +418,6 @@ class FileManagerViewModel(
             }
         }
     }
-
-    fun clearSnackbar() { _snackbarMessage.value = null }
 
     // --- DEX merge ---
     fun showDexMergeDialog(directory: String) {

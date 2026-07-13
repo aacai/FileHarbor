@@ -6,6 +6,8 @@ data class NativeEditorState(
         val cursorColumn: Int = 0,
         val language: EditorLanguage = EditorLanguage.PlainText,
         val isModified: Boolean = false,
+        // 加载/保存时的基线内容：用于精确判断当前内容是否相对已保存文件发生改动
+        val originalText: String = "",
         val fontSize: Int = 14,
         val tabSize: Int = 4,
         val isWordWrap: Boolean = false,

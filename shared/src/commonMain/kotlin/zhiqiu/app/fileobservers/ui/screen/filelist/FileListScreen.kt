@@ -80,8 +80,6 @@ import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
-import zhiqiu.app.fileobservers.ui.component.CustomToastState
-import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
 import zhiqiu.app.fileobservers.ui.component.ApkSignDialog
@@ -141,10 +139,10 @@ class FileListScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
         val ftpMountRepository = remember { FtpMountRepository() }
-        val toastState = rememberCustomToastState()
+        val viewModel = remember(ftpMountRepository) { FileManagerViewModel(ftpMountRepository) }
 
         LaunchedEffect(Unit) {
-            toastState.show("欢迎使用 FileObservers")
+            viewModel.toastState.show("欢迎使用 FileObservers")
         }
 
         val commonNav = remember(navigator) {
@@ -185,11 +183,11 @@ class FileListScreen : Screen {
                     settingsRepository = settingsRepository,
                     navCallbacks = commonNav,
                     ftpMountRepository = ftpMountRepository,
-                    toastState = toastState
+                    viewModel = viewModel
                 )
             }
 
-            CustomToastHost(toastState = toastState)
+            CustomToastHost(toastState = viewModel.toastState)
         }
     }
 }
@@ -200,8 +198,7 @@ fun FileListScreenContent(
     settingsRepository: SettingsRepository,
     navCallbacks: FileListNavCallbacks,
     ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
-    viewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) },
-    toastState: CustomToastState = rememberCustomToastState()
+    viewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) }
 ) {
     // Save and restore panel paths across navigation
     // Use file-based state manager because rememberSaveable doesn't work on Desktop
@@ -215,7 +212,6 @@ fun FileListScreenContent(
     val focusRequester = remember { FocusRequester() }
     var lastBackPressedAt by remember { mutableStateOf(0L) }
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
-    val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val batchDeleteRequest by viewModel.batchDeleteRequest.collectAsState()
     val archiveTaskState by viewModel.archiveTaskState.collectAsState()
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
@@ -265,7 +261,7 @@ fun FileListScreenContent(
     }
     val dispatchers = remember(panels.size, navigator) {
         panels.indices.map { panelIndex ->
-            FileActionDispatcher(panelIndex, viewModel, navigator, settingsRepository, toastState)
+            FileActionDispatcher(panelIndex, viewModel, navigator, settingsRepository, viewModel.toastState)
         }
     }
 
@@ -287,13 +283,6 @@ fun FileListScreenContent(
 
     LaunchedEffect(showHiddenFiles) {
         viewModel.setShowHiddenFiles(showHiddenFiles == SettingsRepository.VALUE_TRUE)
-    }
-
-    LaunchedEffect(snackbarMessage) {
-        snackbarMessage?.let {
-            toastState.show(it)
-            viewModel.clearSnackbar()
-        }
     }
 
     batchDeleteRequest?.let { (panelIndex, info) ->
@@ -481,7 +470,7 @@ fun FileListScreenContent(
                                 } else {
                                     val success = installApk(info.filePath)
                                     if (!success) {
-                                        viewModel.showSnackbar("Cannot install this APK")
+                                        viewModel.toastState.show("Cannot install this APK")
                                     }
                                     viewModel.clearApkInfo()
                                 }
@@ -602,7 +591,7 @@ fun FileListScreenContent(
                                 val success = installApk(info.filePath)
                                 withContext(Dispatchers.Main) {
                                     if (!success) {
-                                        viewModel.showSnackbar("Cannot install this APK")
+                                        viewModel.toastState.show("Cannot install this APK")
                                     }
                                     viewModel.clearApkInfo()
                                 }
@@ -727,7 +716,7 @@ fun FileListScreenContent(
                                 val ftpPath = "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
                                 viewModel.navigateTo(activePanel, ftpPath)
                             } else {
-                                toastState.show("FTP 不可达：${result.exceptionOrNull()?.message ?: "连接失败"}")
+                                viewModel.toastState.show("FTP 不可达：${result.exceptionOrNull()?.message ?: "连接失败"}")
                             }
                         }
                     },
@@ -807,7 +796,7 @@ fun FileListScreenContent(
                                             false
                                         } else {
                                             lastBackPressedAt = now
-                                            toastState.show("再按一次返回键退出应用")
+                                            viewModel.toastState.show("再按一次返回键退出应用")
                                             true
                                         }
                                     }

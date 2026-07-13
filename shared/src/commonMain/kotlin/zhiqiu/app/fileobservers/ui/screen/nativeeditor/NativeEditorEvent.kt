@@ -29,5 +29,6 @@ sealed interface NativeEditorEvent {
     data object DismissError : NativeEditorEvent
     data object Save : NativeEditorEvent
     data object CutSelection : NativeEditorEvent
+    data object CutCurrentLine : NativeEditorEvent
     data class PasteSelection(val text: String) : NativeEditorEvent
 }

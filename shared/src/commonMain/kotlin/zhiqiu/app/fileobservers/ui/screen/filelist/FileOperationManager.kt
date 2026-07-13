@@ -218,7 +218,7 @@ internal class FileOperationManager(
             }
             provider.loadFiles(panelIndex, panel.path)
             failures.takeIf { it.isNotEmpty() }?.let {
-                provider.showSnackbar("${it.size} 个文件删除失败：${it.joinToString("、")}")
+                provider.toastState.show("${it.size} 个文件删除失败：${it.joinToString("、")}")
             }
         }
     }
@@ -234,7 +234,7 @@ internal class FileOperationManager(
                 if (file.isDirectory) file.deleteRecursively() else file.delete()
             }
             result.onFailure { e ->
-                provider.showSnackbar("删除失败：$name (${e.message})")
+                provider.toastState.show("删除失败：$name (${e.message})")
                 return@launch
             }
             cache.remove(panel.path)
@@ -298,7 +298,7 @@ internal class FileOperationManager(
             provider.loadFiles(panelIndex, panel.path)
 
             failures.takeIf { it.isNotEmpty() }?.let {
-                provider.showSnackbar("${it.size} 个文件重命名失败：${it.joinToString("、")}")
+                provider.toastState.show("${it.size} 个文件重命名失败：${it.joinToString("、")}")
             }
         }
     }
@@ -387,7 +387,7 @@ internal class FileOperationManager(
             provider.reloadFiles(panelIndex, panel.path)
             extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
             val failedPrefix = if (isCopy) "复制失败" else "移动失败"
-            provider.showSnackbar(
+            provider.toastState.show(
                 if (failures.isEmpty()) {
                     if (isCopy) "复制完成" else "移动完成"
                 } else if (paths.size == 1 && singleError != null) {
@@ -504,7 +504,7 @@ internal class FileOperationManager(
             }
 
             val actionLabel = if (isCopy) "复制" else "移动"
-            provider.showSnackbar(
+            provider.toastState.show(
                 if (failures.isEmpty()) {
                     "$actionLabel 完成"
                 } else {
@@ -535,7 +535,7 @@ internal class FileOperationManager(
 
         val archiveFile = File(archivePath)
         if (!FileTypeUtils.isZipWritableArchive(archiveFile)) {
-            provider.showSnackbar("暂不支持写入该压缩包格式")
+            provider.toastState.show("暂不支持写入该压缩包格式")
             return
         }
 
@@ -544,7 +544,7 @@ internal class FileOperationManager(
                 File(path).takeIf { it.exists() }
             }
             if (sources.isEmpty()) {
-                provider.showSnackbar("没有可添加的文件")
+                provider.toastState.show("没有可添加的文件")
                 return@launch
             }
 
@@ -556,7 +556,7 @@ internal class FileOperationManager(
             cache.remove(panel.path)
             provider.reloadFiles(targetPanelIndex, panel.path)
 
-            provider.showSnackbar(
+            provider.toastState.show(
                 result.fold(
                     { "已添加 ${sources.size} 项到 ${archiveFile.name}" },
                     { "添加到压缩包失败：${it.message}" },

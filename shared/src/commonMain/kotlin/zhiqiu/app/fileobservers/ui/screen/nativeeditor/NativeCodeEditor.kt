@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -84,6 +86,9 @@ import org.jetbrains.compose.resources.stringResource
 
 private val SELECTION_HANDLE_COLOR = Color(0xFF2196F3)
 
+/** 正在拖拽的选区手柄：起点或终点。 */
+private enum class DraggingHandle { None, Start, End }
+
 /**
  * 虚拟化原生代码编辑器组件。 使用 LazyColumn 只渲染可见行，支持大文件流畅滚动。
  *
@@ -123,6 +128,7 @@ fun NativeCodeEditor(
                         onCopy: () -> Unit = {},
                         onCut: () -> Unit = {},
                         onPaste: () -> Unit = {},
+                        onPasteText: (String) -> Unit = {},
                         onSelectAll: () -> Unit = {},
                         onTranslate: () -> Unit = {},
                         highlightCache: HighlightCache,
@@ -142,15 +148,27 @@ fun NativeCodeEditor(
         // 这样进入页面不会自动弹起软键盘，而点击时焦点节点（InputLayer）已挂载，能可靠唤起输入法。
         var focusRequestTick by remember { mutableStateOf(0) }
 
+        // 有选区时冻结 InputLayer 所在行/列：拖动手柄或扩选会频繁改 cursorLine，
+        // 若 InputLayer 跟随跳行会导致整页布局抖动（选区高亮闪烁）。
+        var inputLayerLine by remember { mutableStateOf(state.cursorLine) }
+        var inputLayerColumn by remember { mutableStateOf(state.cursorColumn) }
+        if (state.selection == null) {
+                inputLayerLine = state.cursorLine
+                inputLayerColumn = state.cursorColumn
+        }
+
         // 单一持久输入层：始终渲染同一个 BasicTextField 实例（不随当前行切换卸载），
         // 因此换行/滚动/重组都不会丢失软键盘焦点。其垂直位置跟随当前行、水平位置跟随横向滚动。
         val currentLineTopY =
                 remember {
                         derivedStateOf {
+                                val anchorLine =
+                                        if (state.selection == null) state.cursorLine
+                                        else inputLayerLine
                                 val firstIndex = contentListState.firstVisibleItemIndex
                                 val firstOffset = contentListState.firstVisibleItemScrollOffset
                                 val top0 = -firstOffset.toFloat()
-                                top0 + (state.cursorLine - firstIndex) * lineHeightPx
+                                top0 + (anchorLine - firstIndex) * lineHeightPx
                         }
                 }
         val inputLayerOffsetX =
@@ -167,8 +185,14 @@ fun NativeCodeEditor(
         var isSelecting by remember { mutableStateOf(false) }
         // 拖拽手柄进行中：期间挂起「光标跟随滚屏」，避免滚屏↔坐标映射的正反馈导致手柄上下闪动
         var isHandleDragging by remember { mutableStateOf(false) }
+        // 拖动手柄/手指扩选时的本地选区预览，避免等 ViewModel 回写后再画高亮导致双帧对跳
+        var dragPreviewSelection by remember { mutableStateOf<SelectionRange?>(null) }
+        val displaySelection = dragPreviewSelection ?: state.selection
         // pointerInput 块生命周期内读取最新选区，避免闭包陈旧导致「有菜单却拖不动」
         val latestHasSelection by rememberUpdatedState(state.selection != null)
+        val latestSelection by rememberUpdatedState(state.selection)
+        val latestOnCursorChange by rememberUpdatedState(onCursorChange)
+        val latestOnSelectionUpdated by rememberUpdatedState(onSelectionUpdated)
         val currentFontSize by rememberUpdatedState(state.fontSize)
         val latestHScroll by
                 rememberUpdatedState(
@@ -372,6 +396,23 @@ fun NativeCodeEditor(
                                                                                                                 it.pressed
                                                                                                         }
                                                                                                 if (pressedChanges.isEmpty()) {
+                                                                                                        if (isSelecting) {
+                                                                                                                dragPreviewSelection
+                                                                                                                        ?.normalize()
+                                                                                                                        ?.let { n ->
+                                                                                                                                if (n.isNotEmpty()) {
+                                                                                                                                        latestOnSelectionUpdated(
+                                                                                                                                                n.endLine,
+                                                                                                                                                n.endCol
+                                                                                                                                        )
+                                                                                                                                        latestOnCursorChange(
+                                                                                                                                                n.endLine,
+                                                                                                                                                n.endCol
+                                                                                                                                        )
+                                                                                                                                }
+                                                                                                                        }
+                                                                                                                dragPreviewSelection = null
+                                                                                                        }
                                                                                                         isSelecting =
                                                                                                                 false
                                                                                                         selectionStarted =
@@ -516,7 +557,16 @@ fun NativeCodeEditor(
                                                                         lineLayouts,
                                                                         lineHeightPx
                                                                 )
-                                                        onSelectionUpdated(line, col)
+                                                        latestSelection?.normalize()?.let { anchor ->
+                                                                dragPreviewSelection =
+                                                                        SelectionRange(
+                                                                                        anchor.startLine,
+                                                                                        anchor.startCol,
+                                                                                        line,
+                                                                                        col
+                                                                                )
+                                                                                .normalize()
+                                                        }
                                                 }
                                                 event.changes.forEach {
                                                         it.consume()
@@ -567,13 +617,14 @@ fun NativeCodeEditor(
                         // 保证 InputLayer 已挂载，既能可靠唤起软键盘，又不会在首次进入页面时自动弹起。
                         focusRequestTick++
                 },
-                                                                                selection = state.selection,
+                                                                                selection = displaySelection,
                                                                                 onSelectionStarted =
                                                                                         onSelectionStarted,
                                                                                 onSelectionUpdated =
                                                                                         onSelectionUpdated,
                                                                                 onSelectionCleared =
                                                                                         onSelectionCleared,
+                                                                                onSelectWord = onSelectWord,
                                                                                 onLayout = { lr ->
                                                                                         lineLayouts[index] = lr
                                                                                 },
@@ -585,20 +636,30 @@ fun NativeCodeEditor(
 
                                 // 单一持久输入层：常驻叠加在当前行之上。实例不随当前行切换而卸载，
                                 // 换行/滚动/重组只移动其位置，因此软键盘焦点零丢失。
-                                // 有选区时隐藏输入层，避免拖选时 InputLayer 跟着光标跳行造成闪烁
-                                if (!state.isReadOnly && state.selection == null) {
+                                // 有选区时仅隐藏输入层（保持挂载以保留键盘焦点），避免拖选时 InputLayer 跟着光标跳行造成闪烁。
+                                if (!state.isReadOnly) {
                                         InputLayer(
-                                                line = lines.getOrNull(state.cursorLine) ?: "",
-                                                cursorColumn = state.cursorColumn,
-                                                lineIndex = state.cursorLine,
+                                                line =
+                                                        lines.getOrNull(
+                                                                if (state.selection == null) state.cursorLine
+                                                                else inputLayerLine
+                                                        ) ?: "",
+                                                cursorColumn =
+                                                        if (state.selection == null) state.cursorColumn
+                                                        else inputLayerColumn,
+                                                lineIndex =
+                                                        if (state.selection == null) state.cursorLine
+                                                        else inputLayerLine,
                                                 tabSize = state.tabSize,
                                                 fontSize = state.fontSize,
                                                 lineHeightSp = lineHeightDp.value.sp,
                                                 theme = theme,
                                                 focusRequester = focusRequester,
+                                                acceptInput = state.selection == null,
                                                 onLineContentChange = onLineContentChange,
                                                 onCursorChange = onCursorChange,
                                                 onEnterKey = onEnterKey,
+                                                onPasteText = onPasteText,
                                                 modifier =
                                                         Modifier                                                                .offset {
                                                                         IntOffset(
@@ -610,13 +671,17 @@ fun NativeCodeEditor(
                                                                 }
                                                                 .width(contentWidth)
                                                                 .height(lineHeightDp)
+                                                                .alpha(
+                                                                        if (state.selection == null) 1f
+                                                                        else 0f
+                                                                )
                                         )
                                 }
 
                                 // 可拖拽水滴手柄图层（最上层）：Android 风格插入游标 + 选区双手柄
                                 // 手指拖选过程中隐藏手柄，避免错误坐标下手柄乱跳；松手后再显示
                                 HandleLayer(
-                                        selection = state.selection,
+                                        selection = displaySelection,
                                         cursorLine = state.cursorLine,
                                         cursorColumn = state.cursorColumn,
                                         isReadOnly = state.isReadOnly,
@@ -632,7 +697,10 @@ fun NativeCodeEditor(
                                                 else horizontalScrollState.value.toFloat(),
                                         onCursorChange = onCursorChange,
                                         onSelectionHandleDragged = onSelectionHandleDragged,
-                                        onHandleDragActiveChange = { isHandleDragging = it },
+                                        onHandleDragActiveChange = { active ->
+                                                isHandleDragging = active
+                                        },
+                                        onDragSelectionPreview = { dragPreviewSelection = it },
                                         modifier = Modifier.fillMaxSize()
                                 )
 
@@ -730,6 +798,7 @@ private fun ReadOnlyLine(
         onSelectionStarted: (line: Int, col: Int) -> Unit,
         onSelectionUpdated: (line: Int, col: Int) -> Unit,
         onSelectionCleared: () -> Unit,
+        onSelectWord: (line: Int, col: Int) -> Unit,
         lineLayouts: Map<Int, TextLayoutResult>,
         onLayout: (TextLayoutResult) -> Unit
 ) {
@@ -739,33 +808,29 @@ private fun ReadOnlyLine(
                         highlightCache.getAnnotatedLine(lineIndex, line, theme)
                 }
         // 仅当选区覆盖本行时叠加轻量背景，否则直接复用 base（引用相等，不重建）
+        val lineSelectionRange = selection?.getSelectedRangeInLine(lineIndex)
         val annotatedLine =
-                remember(baseAnnotated, selection) {
-                        if (selection != null) {
-                                val range = selection.getSelectedRangeInLine(lineIndex)
-                                if (range != null) {
-                                        // getSelectedRangeInLine 返回闭区间，addStyle 的 end 为开区间，需 +1
-                                        val start = range.first.coerceIn(0, line.length)
-                                        val end =
-                                                if (range.last >= line.length) {
-                                                        line.length
-                                                } else {
-                                                        range.last + 1
-                                                }
-                                        if (end > start) {
-                                                buildAnnotatedString {
-                                                        append(baseAnnotated)
-                                                        addStyle(
-                                                                androidx.compose.ui.text.SpanStyle(
-                                                                        background =
-                                                                                theme.selectionBackground
-                                                                ),
-                                                                start,
-                                                                end
-                                                        )
-                                                }
+                remember(baseAnnotated, lineSelectionRange, theme.selectionBackground) {
+                        val range = lineSelectionRange
+                        if (range != null) {
+                                // getSelectedRangeInLine 返回闭区间，addStyle 的 end 为开区间，需 +1
+                                val start = range.first.coerceIn(0, line.length)
+                                val end =
+                                        if (range.last >= line.length) {
+                                                line.length
                                         } else {
-                                                baseAnnotated
+                                                range.last + 1
+                                        }
+                                if (end > start) {
+                                        buildAnnotatedString {
+                                                append(baseAnnotated)
+                                                addStyle(
+                                                        androidx.compose.ui.text.SpanStyle(
+                                                                background = theme.selectionBackground
+                                                        ),
+                                                        start,
+                                                        end
+                                                )
                                         }
                                 } else {
                                         baseAnnotated
@@ -787,6 +852,19 @@ private fun ReadOnlyLine(
                 modifier =
                         Modifier.fillMaxWidth().pointerInput(lineIndex, selection != null) {
                                 detectTapGestures(
+                                        onDoubleTap = { offset ->
+                                                // VS Code 风格双击选词：以点击位置为锚点选中同类连续字符段
+                                                val lr = lineLayouts[lineIndex]
+                                                val lineRight = lr?.getLineRight(0) ?: 0f
+                                                val column =
+                                                        if (offset.x > lineRight + 4f) {
+                                                                line.length
+                                                        } else {
+                                                                lr?.getOffsetForPosition(offset) ?: 0
+                                                        }
+                                                onSelectWord(lineIndex, column)
+                                                if (!isReadOnly) onRequestEditFocus()
+                                        },
                                         onTap = { offset ->
                                                 val lr = lineLayouts[lineIndex]
                                                 val lineRight = lr?.getLineRight(0) ?: 0f
@@ -835,9 +913,11 @@ private fun InputLayer(
         lineHeightSp: TextUnit,
         theme: EditorTheme,
         focusRequester: FocusRequester,
+        acceptInput: Boolean = true,
         onLineContentChange: (lineIndex: Int, newLineText: String) -> Unit,
         onCursorChange: (line: Int, column: Int) -> Unit,
         onEnterKey: (line: Int, column: Int) -> Unit,
+        onPasteText: (String) -> Unit = {},
         modifier: Modifier = Modifier
 ) {
         val initialCol = cursorColumn.coerceIn(0, line.length)
@@ -850,9 +930,11 @@ private fun InputLayer(
         val currentLine by rememberUpdatedState(line)
         val currentCol by rememberUpdatedState(cursorColumn)
         val currentLineIndex by rememberUpdatedState(lineIndex)
+        val acceptInputState by rememberUpdatedState(acceptInput)
         val latestOnLineContentChange by rememberUpdatedState(onLineContentChange)
         val latestOnCursorChange by rememberUpdatedState(onCursorChange)
         val latestOnEnterKey by rememberUpdatedState(onEnterKey)
+        val latestOnPasteText by rememberUpdatedState(onPasteText)
 
         // 外部状态（行切换 / 撤销 / Enter 后换行）同步进 TextFieldState；仅文本不一致时覆盖，
         // 避免与 IME 组合态抢 selection。
@@ -871,10 +953,44 @@ private fun InputLayer(
                 snapshotFlow { textFieldState.text.toString() to textFieldState.selection }
                         .distinctUntilChanged()
                         .collect { (newText, selection) ->
+                                if (!acceptInputState) return@collect
                                 val nlIndex = newText.indexOf('\n')
                                 if (nlIndex >= 0) {
+                                        val col = currentCol.coerceIn(0, currentLine.length)
+                                        val before = currentLine.substring(0, col)
+                                        val after = currentLine.substring(col)
+                                        val isSingleEnter =
+                                                newText.count { it == '\n' } == 1 &&
+                                                        newText == before + "\n" + after
+                                        if (isSingleEnter) {
+                                                latestOnEnterKey(currentLineIndex, nlIndex)
+                                                val left = newText.substring(0, nlIndex)
+                                                if (textFieldState.text.toString() != left) {
+                                                        textFieldState.edit {
+                                                                replace(0, length, left)
+                                                                placeCursorBeforeCharAt(
+                                                                        nlIndex.coerceIn(0, left.length)
+                                                                )
+                                                        }
+                                                }
+                                                return@collect
+                                        }
+                                        if (newText.startsWith(before) &&
+                                                        newText.endsWith(after) &&
+                                                        newText.length > before.length + after.length
+                                        ) {
+                                                val pasted =
+                                                        newText.removePrefix(before).removeSuffix(after)
+                                                if (pasted.contains('\n')) {
+                                                        latestOnPasteText(pasted)
+                                                        textFieldState.edit {
+                                                                replace(0, length, currentLine)
+                                                                placeCursorBeforeCharAt(col)
+                                                        }
+                                                        return@collect
+                                                }
+                                        }
                                         latestOnEnterKey(currentLineIndex, nlIndex)
-                                        // 清掉换行符；随后 VM 换行后由上方 LaunchedEffect 同步新行
                                         val left = newText.substring(0, nlIndex)
                                         if (textFieldState.text.toString() != left) {
                                                 textFieldState.edit {
@@ -979,10 +1095,14 @@ private fun HandleLayer(
         onSelectionHandleDragged:
                 (anchorLine: Int, anchorCol: Int, dragLine: Int, dragCol: Int) -> Unit,
         onHandleDragActiveChange: (Boolean) -> Unit = {},
+        onDragSelectionPreview: (SelectionRange?) -> Unit = {},
         modifier: Modifier = Modifier
 ) {
         // 拖拽开始时一次性捕获的锚点（未被拖拽的一端）
         var anchor by remember { mutableStateOf(0 to 0) }
+        // 正在拖拽的一端当前映射到的行列（原始坐标，不经 normalize 交换）
+        var dragActiveEnd by remember { mutableStateOf(0 to 0) }
+        var draggingWhich by remember { mutableStateOf(DraggingHandle.None) }
         // 拖拽进行中 + 指针在图层坐标系的 y，供边缘自动滚屏使用
         var dragging by remember { mutableStateOf(false) }
         var dragPointerY by remember { mutableStateOf<Float?>(null) }
@@ -1035,29 +1155,57 @@ private fun HandleLayer(
                         lineHeightPx
                 )
 
-        fun beginDrag(anchorLine: Int, anchorCol: Int) {
+        fun beginDrag(anchorLine: Int, anchorCol: Int, which: DraggingHandle) {
                 anchor = anchorLine to anchorCol
+                draggingWhich = which
+                dragActiveEnd =
+                        selection?.normalize()?.let { s ->
+                                when (which) {
+                                        DraggingHandle.Start -> s.startLine to s.startCol
+                                        DraggingHandle.End -> s.endLine to s.endCol
+                                        DraggingHandle.None -> anchor
+                                }
+                        } ?: anchor
                 dragging = true
                 dragPointerY = null
-                // 冻结当前布局快照，拖拽期间使用此快照计算手柄位置
                 dragStartLayouts = lineLayouts.toMap()
                 onHandleDragActiveChange(true)
         }
         fun endDrag() {
+                val (aL, aC) = anchor
+                val (dL, dC) = dragActiveEnd
+                val wasSelectionDrag = draggingWhich != DraggingHandle.None
+                if (wasSelectionDrag) {
+                        onSelectionHandleDragged(aL, aC, dL, dC)
+                }
                 dragging = false
+                draggingWhich = DraggingHandle.None
                 dragPointerY = null
                 dragStartLayouts = emptyMap()
+                onDragSelectionPreview(null)
                 onHandleDragActiveChange(false)
+                if (wasSelectionDrag) {
+                        SelectionRange(aL, aC, dL, dC).normalize().let { n ->
+                                if (n.isNotEmpty()) {
+                                        onCursorChange(n.endLine, n.endCol)
+                                }
+                        }
+                } else {
+                        onCursorChange(dL, dC)
+                }
         }
         fun dispatchSelection(pos: Offset) {
                 dragPointerY = pos.y
                 val lc = mapDrag(pos)
-                onSelectionHandleDragged(anchor.first, anchor.second, lc.first, lc.second)
+                if (lc == dragActiveEnd) return
+                dragActiveEnd = lc
+                val preview =
+                        SelectionRange(anchor.first, anchor.second, lc.first, lc.second).normalize()
+                onDragSelectionPreview(preview)
         }
         fun dispatchCursor(pos: Offset) {
                 dragPointerY = pos.y
-                val lc = mapDrag(pos)
-                onCursorChange(lc.first, lc.second)
+                dragActiveEnd = mapDrag(pos)
         }
 
         // 边缘自动滚屏：拖拽到编辑区上下边缘外时连续滚屏，把选区延伸到屏外。
@@ -1098,19 +1246,46 @@ private fun HandleLayer(
                 // 单一光标/手柄：以 colX 实时坐标为准，水珠与竖线画在同一套 Handle 里，
                 // 不再另画 Canvas 插入符（避免「准光标 + 偏水珠」叠两层）。
                 if (sel != null && !collapsed) {
+                        fun handlePos(isStartHandle: Boolean): Pair<Int, Int> {
+                                if (!dragging || draggingWhich == DraggingHandle.None) {
+                                        return if (isStartHandle) {
+                                                sel.startLine to sel.startCol
+                                        } else {
+                                                sel.endLine to sel.endCol
+                                        }
+                                }
+                                return when (draggingWhich) {
+                                        DraggingHandle.Start ->
+                                                if (isStartHandle) dragActiveEnd else anchor
+                                        DraggingHandle.End ->
+                                                if (isStartHandle) anchor else dragActiveEnd
+                                        DraggingHandle.None ->
+                                                if (isStartHandle) {
+                                                        sel.startLine to sel.startCol
+                                                } else {
+                                                        sel.endLine to sel.endCol
+                                                }
+                                }
+                        }
+                        val (startLine, startCol) = handlePos(isStartHandle = true)
+                        val (endLine, endCol) = handlePos(isStartHandle = false)
                         DraggableHandle(
-                                hotspotXProvider = { colX(sel.startLine, sel.startCol) },
-                                lineTopProvider = { lineTopY(sel.startLine) },
+                                hotspotXProvider = { colX(startLine, startCol) },
+                                lineTopProvider = { lineTopY(startLine) },
                                 lineHeightPx = lineHeightPx,
-                                onDragStart = { beginDrag(sel.endLine, sel.endCol) },
+                                onDragStart = {
+                                        beginDrag(sel.endLine, sel.endCol, DraggingHandle.Start)
+                                },
                                 onDragEnd = { endDrag() },
                                 onDragTo = { dispatchSelection(it) }
                         )
                         DraggableHandle(
-                                hotspotXProvider = { colX(sel.endLine, sel.endCol) },
-                                lineTopProvider = { lineTopY(sel.endLine) },
+                                hotspotXProvider = { colX(endLine, endCol) },
+                                lineTopProvider = { lineTopY(endLine) },
                                 lineHeightPx = lineHeightPx,
-                                onDragStart = { beginDrag(sel.startLine, sel.startCol) },
+                                onDragStart = {
+                                        beginDrag(sel.startLine, sel.startCol, DraggingHandle.End)
+                                },
                                 onDragEnd = { endDrag() },
                                 onDragTo = { dispatchSelection(it) }
                         )
@@ -1121,7 +1296,9 @@ private fun HandleLayer(
                                 lineTopProvider = { lineTopY(cursorLine) },
                                 lineHeightPx = lineHeightPx,
                                 draggable = !isReadOnly,
-                                onDragStart = { beginDrag(0, 0) },
+                                onDragStart = {
+                                        beginDrag(cursorLine, cursorColumn, DraggingHandle.None)
+                                },
                                 onDragEnd = { endDrag() },
                                 onDragTo = { dispatchCursor(it) }
                         )
@@ -1131,6 +1308,9 @@ private fun HandleLayer(
 
 /**
  * 单个可拖拽选取手柄：竖线（行内插入符）+ 底部水珠，共用同一 [hotspotXProvider] 坐标，避免双光标错位。
+ *
+ * 拖动时冻结起点并用 [detectDragGestures] 的增量跟手，避免 pointerInput 绑在会随 offset 移动的
+ * Box 上导致重组后坐标系跳变（对齐 Android BTF2 的 rawHandleDragPosition 思路）。
  */
 @Composable
 private fun DraggableHandle(
@@ -1153,7 +1333,9 @@ private fun DraggableHandle(
         val touchHeightPx = lineHeightPx + grabAbovePx + grabBelowPx
         val cx = touchWidthPx / 2f
 
-        var dragOrigin by remember { mutableStateOf(Offset.Zero) }
+        var isDragging by remember { mutableStateOf(false) }
+        var frozenTopLeft by remember { mutableStateOf<IntOffset?>(null) }
+        var dragDelta by remember { mutableStateOf(Offset.Zero) }
 
         val curHotspotXProvider by rememberUpdatedState(hotspotXProvider)
         val curBoxTopProvider by rememberUpdatedState(lineTopProvider)
@@ -1161,57 +1343,60 @@ private fun DraggableHandle(
         val curEnd by rememberUpdatedState(onDragEnd)
         val curDragTo by rememberUpdatedState(onDragTo)
 
+        fun liveTopLeft(): IntOffset =
+                IntOffset(
+                        (curHotspotXProvider() - cx).roundToInt(),
+                        (curBoxTopProvider() - grabAbovePx).roundToInt()
+                )
+
         Box(
                 modifier =
                         Modifier.offset {
-                                val boxLeft = curHotspotXProvider() - cx
-                                val boxTop = curBoxTopProvider() - grabAbovePx
-                                IntOffset(boxLeft.roundToInt(), boxTop.roundToInt())
+                                val base = if (isDragging) frozenTopLeft ?: liveTopLeft() else liveTopLeft()
+                                val delta =
+                                        if (isDragging) {
+                                                IntOffset(dragDelta.x.roundToInt(), dragDelta.y.roundToInt())
+                                        } else {
+                                                IntOffset.Zero
+                                        }
+                                base + delta
                         }
                                 .size(touchWidth, (touchHeightPx / density.density).dp)
                                 .testTag("editor-drag-handle")
                                 .then(
                                         if (draggable) {
                                                 Modifier.pointerInput(Unit) {
-                                                        awaitPointerEventScope {
-                                                                while (true) {
-                                                                        val down = awaitFirstDown()
-                                                                        down.consume()
-                                                                        val pointerId = down.id
-                                                                        dragOrigin =
-                                                                                Offset(
-                                                                                        curHotspotXProvider() - cx,
-                                                                                        curBoxTopProvider() -
-                                                                                                grabAbovePx
-                                                                                )
+                                                        detectDragGestures(
+                                                                onDragStart = {
+                                                                        isDragging = true
+                                                                        dragDelta = Offset.Zero
+                                                                        frozenTopLeft = liveTopLeft()
                                                                         curStart()
-                                                                        try {
-                                                                                while (true) {
-                                                                                        val event =
-                                                                                                awaitPointerEvent()
-                                                                                        val change =
-                                                                                                event.changes
-                                                                                                        .firstOrNull {
-                                                                                                                it.id ==
-                                                                                                                        pointerId
-                                                                                                        }
-                                                                                                        ?: break
-                                                                                        if (!change.pressed) break
-                                                                                        change.consume()
-                                                                                        curDragTo(
-                                                                                                Offset(
-                                                                                                        dragOrigin.x +
-                                                                                                                change.position.x,
-                                                                                                        dragOrigin.y +
-                                                                                                                change.position.y
-                                                                                                )
-                                                                                        )
-                                                                                }
-                                                                        } finally {
-                                                                                curEnd()
-                                                                        }
+                                                                },
+                                                                onDrag = { change, amount ->
+                                                                        change.consume()
+                                                                        dragDelta += amount
+                                                                        val base = frozenTopLeft ?: return@detectDragGestures
+                                                                        curDragTo(
+                                                                                Offset(
+                                                                                        base.x + dragDelta.x + cx,
+                                                                                        base.y + dragDelta.y + grabAbovePx
+                                                                                )
+                                                                        )
+                                                                },
+                                                                onDragEnd = {
+                                                                        curEnd()
+                                                                        isDragging = false
+                                                                        dragDelta = Offset.Zero
+                                                                        frozenTopLeft = null
+                                                                },
+                                                                onDragCancel = {
+                                                                        curEnd()
+                                                                        isDragging = false
+                                                                        dragDelta = Offset.Zero
+                                                                        frozenTopLeft = null
                                                                 }
-                                                        }
+                                                        )
                                                 }
                                         } else Modifier
                                 )
