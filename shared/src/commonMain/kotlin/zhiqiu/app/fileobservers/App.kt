@@ -14,10 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.CurrentScreen
 import cafe.adriel.voyager.navigator.Navigator
-import kotlinx.coroutines.delay
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
-import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -64,14 +62,11 @@ fun App(
                             CurrentScreen()
                         }
                     }
-                    LaunchedEffect(Unit) {
-                        delay(400)
-                        AppToast.state.show("欢迎使用 FileObservers")
-                    }
                 } else {
                     // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
                     Box(modifier = Modifier.fillMaxSize())
                 }
+                // 全局 Toast：必须叠在 Navigator 之后，才能盖住各页面
                 CustomToastHost()
             }
         }

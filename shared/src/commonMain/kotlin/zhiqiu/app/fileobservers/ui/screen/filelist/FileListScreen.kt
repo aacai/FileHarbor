@@ -140,6 +140,11 @@ class FileListScreen : Screen {
         val ftpMountRepository = remember { FtpMountRepository() }
         val viewModel = remember(ftpMountRepository) { FileManagerViewModel(ftpMountRepository) }
 
+        // 与旧链路一致：进入文件列表时弹欢迎土司（Host 在 App 根，状态用全局 AppToast）
+        LaunchedEffect(Unit) {
+            viewModel.toastState.show("欢迎使用 FileObservers")
+        }
+
         val commonNav = remember(navigator) {
             FileListNavCallbacks(
                 onNavigateToSettings = { navigator.push(SettingsScreen()) },
