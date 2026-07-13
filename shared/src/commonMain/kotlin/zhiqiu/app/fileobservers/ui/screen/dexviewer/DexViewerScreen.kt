@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -312,7 +311,6 @@ fun DexViewerScreenContent(
             }
         }
     }
-        CustomToastHost(toastState = toastState)
     }
 }
 

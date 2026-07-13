@@ -1,21 +1,15 @@
 package zhiqiu.app.fileobservers.ui.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,167 +21,104 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.isDesktopPlatform
 
 enum class ToastPosition {
     Top, Center, Bottom
 }
 
-@Composable
-fun CustomToast(
-    message: String,
-    visible: Boolean,
-    position: ToastPosition = ToastPosition.Bottom,
-    durationMillis: Long = 2000L,
-    onDismiss: () -> Unit = {}
-) {
-    LaunchedEffect(visible, durationMillis) {
-        if (visible && durationMillis > 0) {
-            delay(durationMillis)
-            onDismiss()
-        }
-    }
+data class ToastUi(
+    val message: String = "",
+    val visible: Boolean = false,
+    val position: ToastPosition = ToastPosition.Bottom,
+    val durationMillis: Long = 2000L,
+    val generation: Int = 0,
+)
 
-    val alignment = when (position) {
-        ToastPosition.Top -> Alignment.TopCenter
-        ToastPosition.Center -> Alignment.Center
-        ToastPosition.Bottom -> Alignment.BottomCenter
-    }
-
-    val enterTransition = when (position) {
-        ToastPosition.Top -> slideInVertically(initialOffsetY = { -it }) + fadeIn()
-        ToastPosition.Center -> fadeIn()
-        ToastPosition.Bottom -> slideInVertically(initialOffsetY = { it }) + fadeIn()
-    }
-
-    val exitTransition = when (position) {
-        ToastPosition.Top -> slideOutVertically(targetOffsetY = { -it }) + fadeOut()
-        ToastPosition.Center -> fadeOut()
-        ToastPosition.Bottom -> slideOutVertically(targetOffsetY = { it }) + fadeOut()
-    }
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = alignment
-    ) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = enterTransition,
-            exit = exitTransition,
-            modifier = Modifier.padding(horizontal = 48.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xDD000000))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = message,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun rememberCustomToastState(): CustomToastState {
-    val state = remember { CustomToastState() }
-    return state
+/** 全应用唯一 Toast 状态，避免各页面各自 remember 导致 Host 对不上 */
+object AppToast {
+    val state = CustomToastState()
 }
 
 class CustomToastState {
-    var message by mutableStateOf("")
-        private set
-
-    var visible by mutableStateOf(false)
-        private set
-
-    var position by mutableStateOf(ToastPosition.Bottom)
+    var ui by mutableStateOf(ToastUi())
         private set
 
     fun show(
         message: String,
-        position: ToastPosition = this.position,
+        position: ToastPosition = ui.position,
         durationMillis: Long = 2000L
     ) {
-        this.message = message
-        this.position = position
-        this.visible = true
+        ui =
+            ui.copy(
+                message = message,
+                position = position,
+                durationMillis = durationMillis,
+                generation = ui.generation + 1,
+                visible = true,
+            )
     }
 
     fun dismiss() {
-        this.visible = false
+        ui = ui.copy(visible = false)
     }
 }
 
+/** 兼容旧调用：统一返回全局 [AppToast.state] */
+@Composable
+fun rememberCustomToastState(): CustomToastState = AppToast.state
+
+/**
+ * 全局 Toast 宿主：挂在 [App] 根布局，用 [Popup] 浮层（不挡点击、各平台稳定）。
+ */
 @Composable
 fun CustomToastHost(
-    toastState: CustomToastState,
-    durationMillis: Long = 2000L
+    toastState: CustomToastState = AppToast.state,
+    defaultDurationMillis: Long = 2000L,
 ) {
-    if (isDesktopPlatform()) {
-        DesktopPopupToast(
-            message = toastState.message,
-            visible = toastState.visible,
-            position = toastState.position,
-            durationMillis = durationMillis,
-            onDismiss = { toastState.dismiss() }
-        )
-    } else {
-        CustomToast(
-            message = toastState.message,
-            visible = toastState.visible,
-            position = toastState.position,
-            durationMillis = durationMillis,
-            onDismiss = { toastState.dismiss() }
-        )
-    }
-}
+    val ui = toastState.ui
+    val durationMillis =
+        if (ui.durationMillis > 0) ui.durationMillis else defaultDurationMillis
 
-@Composable
-private fun DesktopPopupToast(
-    message: String,
-    visible: Boolean,
-    position: ToastPosition,
-    durationMillis: Long,
-    onDismiss: () -> Unit
-) {
-    LaunchedEffect(visible, durationMillis) {
-        if (visible && durationMillis > 0) {
+    LaunchedEffect(ui.visible, ui.generation, durationMillis) {
+        if (ui.visible && durationMillis > 0) {
             delay(durationMillis)
-            onDismiss()
+            toastState.dismiss()
         }
     }
 
-    if (!visible || message.isBlank()) return
+    if (!ui.visible || ui.message.isBlank()) return
 
-    val alignment = when (position) {
-        ToastPosition.Top -> Alignment.TopCenter
-        ToastPosition.Center -> Alignment.Center
-        ToastPosition.Bottom -> Alignment.BottomCenter
-    }
+    val alignment =
+        when (ui.position) {
+            ToastPosition.Top -> Alignment.TopCenter
+            ToastPosition.Center -> Alignment.Center
+            ToastPosition.Bottom -> Alignment.BottomCenter
+        }
 
     Popup(
         alignment = alignment,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = false)
+        onDismissRequest = { toastState.dismiss() },
+        properties = PopupProperties(focusable = false, dismissOnBackPress = false)
     ) {
         Box(
-            modifier = Modifier
-                .padding(horizontal = 48.dp, vertical = 32.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xDD000000))
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+            modifier =
+                Modifier.padding(horizontal = 48.dp).then(
+                    if (ui.position == ToastPosition.Bottom) {
+                        Modifier.padding(bottom = 80.dp)
+                    } else if (ui.position == ToastPosition.Top) {
+                        Modifier.padding(top = 48.dp)
+                    } else {
+                        Modifier
+                    }
+                )
+                    .widthIn(max = 400.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xE6000000))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = message,
+                text = ui.message,
                 color = Color.White,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,

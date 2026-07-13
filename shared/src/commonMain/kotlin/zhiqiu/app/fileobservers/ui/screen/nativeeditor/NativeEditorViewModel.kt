@@ -23,6 +23,8 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.measureLoadPerformance
 
 class NativeEditorViewModel(
         // 后台计算调度器（全文本搜索等），默认 Dispatchers.Default；测试可注入以确定性等待

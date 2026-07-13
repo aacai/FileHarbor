@@ -203,6 +203,7 @@ internal class FileOperationManager(
     fun deleteSelectedFiles(panelIndex: Int) {
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
+            val selectedCount = panel.selectedFiles.size
             val failures = panel.selectedFiles.mapNotNull { path ->
                 val name = File(path).name
                 runCatching {
@@ -217,8 +218,10 @@ internal class FileOperationManager(
                 it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
             }
             provider.loadFiles(panelIndex, panel.path)
-            failures.takeIf { it.isNotEmpty() }?.let {
-                provider.toastState.show("${it.size} 个文件删除失败：${it.joinToString("、")}")
+            if (failures.isEmpty() && selectedCount > 0) {
+                provider.toastState.show("已成功删除 $selectedCount 项")
+            } else if (failures.isNotEmpty()) {
+                provider.toastState.show("${failures.size} 个文件删除失败：${failures.joinToString("、")}")
             }
         }
     }
@@ -237,6 +240,7 @@ internal class FileOperationManager(
                 provider.toastState.show("删除失败：$name (${e.message})")
                 return@launch
             }
+            provider.toastState.show("删除成功")
             cache.remove(panel.path)
             provider.updatePanel(panelIndex) {
                 val selectedFiles = it.selectedFiles - path

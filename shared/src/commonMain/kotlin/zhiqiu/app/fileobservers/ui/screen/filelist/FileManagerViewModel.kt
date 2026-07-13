@@ -42,6 +42,7 @@ import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.getTempDir
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.uninstallApp
+import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import java.io.File
 import java.io.IOException
@@ -227,7 +228,7 @@ class FileManagerViewModel(
         fileOpManager.cache.remove(path)
         doLoadFiles(index, path)
     }
-    override val toastState = CustomToastState()
+    override val toastState: CustomToastState = AppToast.state
     override fun showHiddenFiles(): Boolean = _showHiddenFiles.value
     override fun sortConfig(): SortConfig = _sortConfig.value
     override fun cache(): MutableMap<String, List<FileInfo>> = fileOpManager.cache

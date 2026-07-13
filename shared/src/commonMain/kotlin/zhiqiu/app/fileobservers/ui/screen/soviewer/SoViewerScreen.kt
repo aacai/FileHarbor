@@ -61,7 +61,6 @@ import fileobserverskm.shared.generated.resources.so_unsaved_title
 import fileobserverskm.shared.generated.resources.so_modifications
 import fileobserverskm.shared.generated.resources.so_nothing
 import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -289,7 +288,6 @@ fun SoViewerScreenContent(
             }
         }
     }
-        CustomToastHost(toastState = toastState)
     }
 }
 

@@ -14,13 +14,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.CurrentScreen
 import cafe.adriel.voyager.navigator.Navigator
+import kotlinx.coroutines.delay
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.component.AppToast
+import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalThemeAnimationState
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileListScreen
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.RootCrashBoundary
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.RootCrashBoundary
 import zhiqiu.app.fileobservers.ui.theme.FileObserversTheme
 import zhiqiu.app.fileobservers.ui.theme.ThemeAnimationState
 
@@ -51,18 +54,25 @@ fun App(
         LocalThemeAnimationState provides animationState
     ) {
         FileObserversTheme(settingsRepository = settingsRepository) {
-            if (settingsLoaded) {
-                Navigator(FileListScreen()) { navigator ->
-                    RootCrashBoundary(
-                        modifier = Modifier.fillMaxSize(),
-                        onBack = { if (navigator.canPop) navigator.pop() }
-                    ) {
-                        CurrentScreen()
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (settingsLoaded) {
+                    Navigator(FileListScreen()) { navigator ->
+                        RootCrashBoundary(
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { if (navigator.canPop) navigator.pop() }
+                        ) {
+                            CurrentScreen()
+                        }
                     }
+                    LaunchedEffect(Unit) {
+                        delay(400)
+                        AppToast.state.show("欢迎使用 FileObservers")
+                    }
+                } else {
+                    // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
+                    Box(modifier = Modifier.fillMaxSize())
                 }
-            } else {
-                // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
-                Box(modifier = Modifier.fillMaxSize())
+                CustomToastHost()
             }
         }
     }

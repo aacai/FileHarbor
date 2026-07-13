@@ -1,5 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.PerformanceMetrics
+
 data class NativeEditorState(
         val content: LineBuffer,
         val cursorLine: Int = 0,

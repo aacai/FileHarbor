@@ -47,7 +47,6 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
@@ -428,7 +427,6 @@ internal fun FinderScreenContent(
                 }
             }
         }
-        CustomToastHost(toastState = toastState)
     }
     } // end focus Box
 

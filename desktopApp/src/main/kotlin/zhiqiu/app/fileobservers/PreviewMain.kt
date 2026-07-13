@@ -9,7 +9,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorPreviewContent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorPreviewContent
 
 /**
  * 独立预览入口：使用内嵌示例代码渲染原生编辑器预览内容（不打开文件、不初始化 KCEF/WebView）。

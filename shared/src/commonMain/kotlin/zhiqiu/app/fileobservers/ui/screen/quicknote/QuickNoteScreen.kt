@@ -57,7 +57,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 import zhiqiu.app.fileobservers.ui.component.AppDialog
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.DialogOutlinedInputField
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
@@ -149,7 +148,6 @@ fun QuickNoteScreenContent(
             )
         )
 
-        CustomToastHost(toastState = toastState)
     }
 
     if (showSaveDialog) {

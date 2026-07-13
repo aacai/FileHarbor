@@ -44,7 +44,6 @@ import zhiqiu.app.fileobservers.core.util.BinaryXmlPatcher
 import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.diffAndBuildPatches
 import zhiqiu.app.fileobservers.data.SettingsRepository
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
@@ -324,6 +323,5 @@ fun BinaryXmlEditorScreenContent(
             }
         }
 
-        CustomToastHost(toastState = toastState)
     }
 }

@@ -80,11 +80,13 @@ import fileobserverskm.shared.generated.resources.editor_unsaved_message
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TranslateResultDialog
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.autoTargetLang
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.detectSourceLang
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.PerformancePanel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.rememberFpsMonitor
 
 /** 原生编辑器屏幕 整合编辑器组件、下载功能、性能面板与选中操作 */
 class NativeEditorScreen(private val filePath: String? = null) : Screen {
@@ -567,6 +569,5 @@ fun NativeEditorScreenContent(
             }
         }
 
-        CustomToastHost(toastState = toastState)
     }
 }

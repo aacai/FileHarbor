@@ -79,7 +79,6 @@ import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
 import zhiqiu.app.fileobservers.ui.component.ApkSignDialog
@@ -141,10 +140,6 @@ class FileListScreen : Screen {
         val ftpMountRepository = remember { FtpMountRepository() }
         val viewModel = remember(ftpMountRepository) { FileManagerViewModel(ftpMountRepository) }
 
-        LaunchedEffect(Unit) {
-            viewModel.toastState.show("欢迎使用 FileObservers")
-        }
-
         val commonNav = remember(navigator) {
             FileListNavCallbacks(
                 onNavigateToSettings = { navigator.push(SettingsScreen()) },
@@ -186,8 +181,6 @@ class FileListScreen : Screen {
                     viewModel = viewModel
                 )
             }
-
-            CustomToastHost(toastState = viewModel.toastState)
         }
     }
 }

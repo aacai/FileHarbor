@@ -1,4 +1,6 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
+
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -81,6 +83,7 @@ import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.lazy.LazyListState
 import fileobserverskm.shared.generated.resources.Res
+import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
 import fileobserverskm.shared.generated.resources.editor_translate
 import org.jetbrains.compose.resources.stringResource
 
@@ -358,7 +361,11 @@ fun NativeCodeEditor(
                                                         viewportWidth + rightGutter
                                                 }
 
-                                        LazyColumn(
+                                        LazyColumnScrollbar(
+                                                listState = contentListState,
+                                                autoHide = true,
+                                        ) {
+                                                LazyColumn(
                                                         state = contentListState,
                                                         userScrollEnabled = !isSelecting,
                                                         modifier =
@@ -633,8 +640,9 @@ fun NativeCodeEditor(
                                                                 }
                                                         }
                                                 }
+                                        }
 
-                                // 单一持久输入层：常驻叠加在当前行之上。实例不随当前行切换而卸载，
+                                                // 单一持久输入层：常驻叠加在当前行之上。实例不随当前行切换而卸载，
                                 // 换行/滚动/重组只移动其位置，因此软键盘焦点零丢失。
                                 // 有选区时仅隐藏输入层（保持挂载以保留键盘焦点），避免拖选时 InputLayer 跟着光标跳行造成闪烁。
                                 if (!state.isReadOnly) {

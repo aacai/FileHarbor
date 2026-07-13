@@ -1,4 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
 import android.os.Build
 import android.view.ActionMode

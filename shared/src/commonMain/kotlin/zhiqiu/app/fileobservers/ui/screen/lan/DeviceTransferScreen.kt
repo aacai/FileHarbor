@@ -86,7 +86,6 @@ import zhiqiu.app.fileobservers.domain.model.MessageType
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import zhiqiu.app.fileobservers.domain.model.TransferProgress
 import zhiqiu.app.fileobservers.domain.model.TransferStatus
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanChatInputBar
@@ -485,7 +484,6 @@ private fun DeviceChatContent(
                         }
                     }
                 }
-                CustomToastHost(toastState = toastState)
             }
 
             // 输入栏区域 - 应用 imePadding 以正确处理键盘弹出

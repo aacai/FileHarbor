@@ -1,4 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.TextToolbar

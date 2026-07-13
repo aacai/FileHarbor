@@ -47,7 +47,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -443,7 +442,6 @@ fun AiChatScreenContent(
                 )
             }
         }
-        CustomToastHost(toastState = toastState)
         }
     }
 }

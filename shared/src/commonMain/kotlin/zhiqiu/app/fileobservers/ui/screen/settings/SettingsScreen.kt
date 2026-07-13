@@ -98,7 +98,6 @@ import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.AppDataCleaner
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -566,7 +565,6 @@ fun SettingsScreenContent(
         )
     }
 
-        CustomToastHost(toastState = toastState)
     }
 }
 

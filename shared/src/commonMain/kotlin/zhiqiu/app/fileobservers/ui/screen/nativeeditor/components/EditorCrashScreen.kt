@@ -1,4 +1,6 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
+
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

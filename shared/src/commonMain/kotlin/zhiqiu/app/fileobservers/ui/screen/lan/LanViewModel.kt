@@ -58,6 +58,7 @@ import zhiqiu.app.fileobservers.ui.screen.lan.model.DiscoveryLog
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanDiscoveryPhase
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEffect
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanEvent
+import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LanState
 import zhiqiu.app.fileobservers.ui.screen.lan.model.LogCategory
@@ -116,7 +117,7 @@ class LanViewModel(
     private val _effect = Channel<LanEffect>(Channel.BUFFERED)
     val effect: Flow<LanEffect> = _effect.receiveAsFlow()
 
-    val toastState = CustomToastState()
+    val toastState: CustomToastState = AppToast.state
 
     private val tlsManager = TlsCertificateManager()
     private val httpFileServer = HttpFileServer()

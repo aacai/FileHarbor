@@ -21,6 +21,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 
 /**
  * 编辑器交互回归测试：

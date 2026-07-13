@@ -13,7 +13,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.arsc_discard
@@ -235,7 +234,6 @@ fun ArscViewerScreenContent(
             }
         }
     }
-        CustomToastHost(toastState = toastState)
     }
 }
 

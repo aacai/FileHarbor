@@ -80,7 +80,6 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.screen.lan.components.PinInputDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.components.ReceiveConfirmDialog
@@ -450,7 +449,6 @@ fun LanScreenContent(
                 }
             }
 
-            CustomToastHost(toastState = toastState)
         }
     }
 }

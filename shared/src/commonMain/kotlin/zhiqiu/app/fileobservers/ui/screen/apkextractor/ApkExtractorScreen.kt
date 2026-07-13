@@ -63,7 +63,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.InstalledAppInfo
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.AppRow
@@ -319,7 +318,6 @@ fun ApkExtractorScreenContent(
                 )
             }
 
-            CustomToastHost(toastState = toastState)
         }
     }
 
