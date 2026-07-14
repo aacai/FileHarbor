@@ -6,10 +6,12 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 @Composable
-actual fun ApplySystemBarStyle(isDark: Boolean) {
+actual fun ApplySystemBarStyle(isDark: Boolean, followSystem: Boolean) {
     val context = LocalContext.current
     val activity = context as? Activity ?: return
     SideEffect {
@@ -29,3 +31,6 @@ actual fun ApplySystemBarStyle(isDark: Boolean) {
         }
     }
 }
+
+@Composable
+actual fun rememberTitleBarContentInset(): Dp = 0.dp

@@ -45,6 +45,7 @@ import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.ui.theme.installMacCustomTitleBar
 
 private val globalError = mutableStateOf<String?>(null)
 
@@ -52,6 +53,13 @@ fun main() {
     // Dialog/Popup 走独立窗口，不被 KCEF WebView 原生层挡住
     // https://kotlinlang.org/docs/multiplatform/compose-desktop-swing-interoperability.html
     System.setProperty("compose.layers.type", "WINDOW")
+
+    // macOS：在创建窗口前设置原生窗口外观为“跟随系统”，
+    // 使主窗口标题栏（顶栏）随 macOS 深浅色模式实时切换。
+    // 应用内显式选择 DARK/LIGHT 时，会由 ApplySystemBarStyle 反射覆盖到具体外观。
+    if (System.getProperty("os.name").lowercase().contains("mac")) {
+        System.setProperty("apple.awt.application.appearance", "system")
+    }
 
     // macOS 上独立窗口弹窗可能被 KCEF 挡住，短暂置顶拉到前台
     fixDialogWindowsOnMac()
@@ -143,6 +151,10 @@ private fun applicationMain() = application {
         title = "FileObersersKm",
         state = WindowState(width = 1280.dp, height = 800.dp),
     ) {
+        // macOS：内容延伸进标题栏 + 标题栏透明，颜色等于 App 背景色，并保留原生红绿灯。
+        LaunchedEffect(window) {
+            installMacCustomTitleBar(window)
+        }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

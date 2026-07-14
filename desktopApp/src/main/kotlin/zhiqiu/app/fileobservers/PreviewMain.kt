@@ -17,6 +17,11 @@ import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorPr
  * 运行：./gradlew :desktopApp:run -Ppreview=true
  */
 fun main() = application {
+    // macOS：让预览窗口标题栏跟随系统深浅色
+    if (System.getProperty("os.name").lowercase().contains("mac")) {
+        System.setProperty("apple.awt.application.appearance", "system")
+    }
+
     Window(
         onCloseRequest = { exitApplication() },
         title = "Native Editor Preview",

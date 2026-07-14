@@ -7,8 +7,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +27,7 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.FileListScreen
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.RootCrashBoundary
 import zhiqiu.app.fileobservers.ui.theme.FileObserversTheme
 import zhiqiu.app.fileobservers.ui.theme.ThemeAnimationState
+import zhiqiu.app.fileobservers.ui.theme.rememberTitleBarContentInset
 
 @Composable
 fun App(
@@ -52,22 +56,36 @@ fun App(
         LocalThemeAnimationState provides animationState
     ) {
         FileObserversTheme(settingsRepository = settingsRepository) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (settingsLoaded) {
-                    Navigator(FileListScreen()) { navigator ->
-                        RootCrashBoundary(
-                            modifier = Modifier.fillMaxSize(),
-                            onBack = { if (navigator.canPop) navigator.pop() }
-                        ) {
-                            CurrentScreen()
+            // macOS 桌面端启用透明标题栏后返回顶部内边距（其它平台为 0）。
+            // 外层 Box 用 App 背景色铺满整窗（含标题栏区域），使标题栏颜色=App 背景色；
+            // 内层内容再向下偏移该内边距，避开原生红绿灯按钮。
+            val topInset = rememberTitleBarContentInset()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = topInset)
+                ) {
+                    if (settingsLoaded) {
+                        Navigator(FileListScreen()) { navigator ->
+                            RootCrashBoundary(
+                                modifier = Modifier.fillMaxSize(),
+                                onBack = { if (navigator.canPop) navigator.pop() }
+                            ) {
+                                CurrentScreen()
+                            }
                         }
+                    } else {
+                        // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
+                        Box(modifier = Modifier.fillMaxSize())
                     }
-                } else {
-                    // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
-                    Box(modifier = Modifier.fillMaxSize())
+                    // 全局 Toast：必须叠在 Navigator 之后，才能盖住各页面
+                    CustomToastHost()
                 }
-                // 全局 Toast：必须叠在 Navigator 之后，才能盖住各页面
-                CustomToastHost()
             }
         }
     }
