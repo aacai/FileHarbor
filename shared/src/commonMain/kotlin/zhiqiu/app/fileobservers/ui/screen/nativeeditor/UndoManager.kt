@@ -6,20 +6,29 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
  * - [Enter]：回车拆行（原行内容拆成 [left]，并在其下插入 [right] 行）。
  * - [ReplaceAll]：整份文本替换（粘贴 / 全量载入），低频，仍需保存整份文本。
  */
-sealed class EditOp {
-    data class Single(val lineIndex: Int, val oldText: String, val newText: String) : EditOp()
-
-    data class Enter(
-            val lineIndex: Int,
-            val oldText: String,
-            val left: String,
-            val right: String
+internal sealed class EditOp {
+    data class Single(
+        val lineIndex: Int,
+        val oldText: String,
+        val newText: String,
     ) : EditOp()
 
-    data class ReplaceAll(val oldText: String, val newText: String) : EditOp()
+    data class Enter(
+        val lineIndex: Int,
+        val oldText: String,
+        val left: String,
+        val right: String,
+    ) : EditOp()
+
+    data class ReplaceAll(
+        val oldText: String,
+        val newText: String,
+    ) : EditOp()
 }
 
-class UndoManager(maxStackSize: Int = 300) {
+internal class UndoManager(
+    maxStackSize: Int = 300,
+) {
     private val undoStack = ArrayDeque<EditOp>()
     private val redoStack = ArrayDeque<EditOp>()
     private val maxSize = maxStackSize

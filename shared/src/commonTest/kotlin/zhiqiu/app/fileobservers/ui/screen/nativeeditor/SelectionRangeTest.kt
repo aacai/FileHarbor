@@ -7,7 +7,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SelectionRangeTest {
-
     @Test
     fun testNormalizeAlreadyNormalized() {
         val range = SelectionRange(0, 5, 2, 10)

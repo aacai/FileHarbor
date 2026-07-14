@@ -16,11 +16,11 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
  * @param charWidth 用于外推的字符宽度（等宽字体下为字宽）
  */
 internal fun caretXBeforeScroll(
-        column: Int,
-        textLength: Int,
-        layoutLength: Int,
-        cursorRectLeft: (safeCol: Int) -> Float,
-        charWidth: Float
+    column: Int,
+    textLength: Int,
+    layoutLength: Int,
+    cursorRectLeft: (safeCol: Int) -> Float,
+    charWidth: Float,
 ): Float {
     val col = column.coerceIn(0, textLength.coerceAtLeast(0))
     val layoutLen = layoutLength.coerceAtLeast(0)

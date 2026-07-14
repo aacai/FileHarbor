@@ -6,7 +6,6 @@ import kotlin.time.TimeSource
 
 /** 性能测试。 验证大文件加载、语法高亮渲染的性能指标。 */
 class PerformanceTest {
-
     /** 生成指定行数的测试代码 */
     private fun generateLargeFile(lineCount: Int): String {
         val sb = StringBuilder()
@@ -153,13 +152,13 @@ class PerformanceTest {
     @Test
     fun testMultiLanguageHighlightPerformance() {
         val languages =
-                listOf(
-                        EditorLanguage.Kotlin,
-                        EditorLanguage.Java,
-                        EditorLanguage.Python,
-                        EditorLanguage.JavaScript,
-                        EditorLanguage.Go
-                )
+            listOf(
+                EditorLanguage.Kotlin,
+                EditorLanguage.Java,
+                EditorLanguage.Python,
+                EditorLanguage.JavaScript,
+                EditorLanguage.Go,
+            )
 
         val content = generateLargeFile(1000)
         val lines = content.split("\n")
@@ -178,12 +177,12 @@ class PerformanceTest {
 
         val elapsed = startTime.elapsedNow()
         println(
-                "Multi-language highlight (5 languages, 1000 lines) time: ${elapsed.inWholeMilliseconds}ms"
+            "Multi-language highlight (5 languages, 1000 lines) time: ${elapsed.inWholeMilliseconds}ms",
         )
 
         assertTrue(
-                elapsed.inWholeMilliseconds < 3000,
-                "Multi-language highlight should be < 3000ms"
+            elapsed.inWholeMilliseconds < 3000,
+            "Multi-language highlight should be < 3000ms",
         )
     }
 
@@ -243,7 +242,10 @@ class PerformanceTest {
         assertTrue(undoRedoElapsed.inWholeMilliseconds < 100, "Undo/redo time should be < 100ms")
     }
 
-    private fun assertEquals(expected: Int, actual: Int) {
+    private fun assertEquals(
+        expected: Int,
+        actual: Int,
+    ) {
         assertTrue(expected == actual, "Expected $expected but got $actual")
     }
 }

@@ -7,7 +7,6 @@ import kotlin.test.assertEquals
  * EditorLanguage 测试。 验证文件扩展名到语言的映射。
  */
 class EditorLanguageTest {
-
     @Test
     fun testKotlinExtension() {
         assertEquals(EditorLanguage.Kotlin, EditorLanguage.fromExtension("kt"))

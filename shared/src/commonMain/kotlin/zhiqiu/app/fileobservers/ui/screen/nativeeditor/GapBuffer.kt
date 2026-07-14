@@ -1,41 +1,44 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
 /**
- * GapBuffer 数据结构，用于高效存储文本行
- * 核心原理：维护一个 gap（空白区域），插入删除在 gap 附近时性能最优
+ * GapBuffer 数据结构，用于高效存储文本行。
  */
-class GapBuffer(initialCapacity: Int = 16) {
-
-    private var buffer: Array<String?> = arrayOfNulls(initialCapacity)
+internal class GapBuffer(
+    initialCapacity: Int = 16,
+) {
+    private var buffer: Array<String?> = arrayOfNulls(initialCapacity.coerceAtLeast(DEFAULT_CAPACITY))
     private var gapStart = 0
-    private var gapEnd = initialCapacity
+    private var gapEnd = buffer.size
     private var _size = 0
 
-    /** 当前行数 */
+    companion object {
+        private const val DEFAULT_CAPACITY = 32
+        private const val GROWTH_FACTOR = 1.5
+        private const val MIN_GROWTH = 16
+    }
+
     val size: Int
         get() = _size
 
-    /** 当前行数（别名） */
     val lineCount: Int
         get() = _size
 
-    /** gap 的大小 */
     private val gapSize: Int
         get() = gapEnd - gapStart
 
-    /** 确保 gap 有足够空间 */
     private fun ensureCapacity(required: Int) {
         if (gapSize >= required) return
 
-        val newCapacity = maxOf(buffer.size * 2, _size + required)
+        val currentSize = buffer.size
+        val growth = (currentSize * GROWTH_FACTOR).toInt().coerceAtLeast(currentSize + MIN_GROWTH)
+        val newCapacity = maxOf(growth, _size + required)
+
         val newBuffer = arrayOfNulls<String>(newCapacity)
         val newGapSize = newCapacity - _size
 
-        // 复制 gap 之前的数据
         for (i in 0 until gapStart) {
             newBuffer[i] = buffer[i]
         }
-        // 复制 gap 之后的数据到新位置
         for (i in gapEnd until buffer.size) {
             newBuffer[i - buffer.size + newCapacity] = buffer[i]
         }
@@ -44,12 +47,10 @@ class GapBuffer(initialCapacity: Int = 16) {
         gapEnd = gapStart + newGapSize
     }
 
-    /** 将 gap 移动到指定逻辑索引位置 */
     private fun moveGapTo(index: Int) {
         if (index == gapStart) return
 
         if (index < gapStart) {
-            // 向左移动 gap：将 [index, gapStart) 移到 gap 右边
             val moveCount = gapStart - index
             for (i in 0 until moveCount) {
                 buffer[gapEnd - moveCount + i] = buffer[index + i]
@@ -58,7 +59,6 @@ class GapBuffer(initialCapacity: Int = 16) {
             gapEnd -= moveCount
             gapStart = index
         } else {
-            // 向右移动 gap：将 [gapEnd, gapEnd + (index - gapStart)) 移到 gap 左边
             val moveCount = index - gapStart
             for (i in 0 until moveCount) {
                 buffer[gapStart + i] = buffer[gapEnd + i]
@@ -69,12 +69,8 @@ class GapBuffer(initialCapacity: Int = 16) {
         }
     }
 
-    /** 将逻辑索引转换为实际索引 */
-    private fun logicalToPhysical(index: Int): Int {
-        return if (index < gapStart) index else gapEnd + (index - gapStart)
-    }
+    private fun logicalToPhysical(index: Int): Int = if (index < gapStart) index else gapEnd + (index - gapStart)
 
-    /** 获取指定索引的行 */
     fun getLine(index: Int): String {
         if (index < 0 || index >= _size) {
             throw IndexOutOfBoundsException("Index: $index, Size: $_size")
@@ -83,16 +79,20 @@ class GapBuffer(initialCapacity: Int = 16) {
         return buffer[physical]!!
     }
 
-    /** 设置指定索引的行内容 */
-    fun setLine(index: Int, text: String) {
+    fun setLine(
+        index: Int,
+        text: String,
+    ) {
         if (index < 0 || index >= _size) {
             throw IndexOutOfBoundsException("Index: $index, Size: $_size")
         }
         buffer[logicalToPhysical(index)] = text
     }
 
-    /** 在指定索引插入一行 */
-    fun insertLine(index: Int, line: String) {
+    fun insertLine(
+        index: Int,
+        line: String,
+    ) {
         if (index < 0 || index > _size) {
             throw IndexOutOfBoundsException("Index: $index, Size: $_size")
         }
@@ -105,14 +105,12 @@ class GapBuffer(initialCapacity: Int = 16) {
         _size++
     }
 
-    /** 删除指定索引的行 */
     fun deleteLine(index: Int) {
         if (index < 0 || index >= _size) {
             throw IndexOutOfBoundsException("Index: $index, Size: $_size")
         }
 
         moveGapTo(index)
-        // moveGapTo 会把被删行挤到 gapEnd；清掉并右扩 gap，使后续行仍从 gapEnd 起连续可读
         if (gapEnd < buffer.size) {
             buffer[gapEnd] = null
         }
@@ -120,7 +118,6 @@ class GapBuffer(initialCapacity: Int = 16) {
         _size--
     }
 
-    /** 获取所有行的列表 */
     fun getLines(): List<String> {
         val result = ArrayList<String>(_size)
         for (i in 0 until gapStart) {
@@ -134,7 +131,6 @@ class GapBuffer(initialCapacity: Int = 16) {
         return result
     }
 
-    /** 获取完整文本（用换行符连接） */
     fun getText(): String {
         val sb = StringBuilder()
         var first = true
@@ -153,7 +149,6 @@ class GapBuffer(initialCapacity: Int = 16) {
         return sb.toString()
     }
 
-    /** 清空所有内容 */
     fun clear() {
         gapStart = 0
         gapEnd = buffer.size
@@ -161,5 +156,17 @@ class GapBuffer(initialCapacity: Int = 16) {
         for (i in buffer.indices) {
             buffer[i] = null
         }
+    }
+
+    fun estimateMemoryUsage(): Long {
+        var total = buffer.size * 8L
+        for (i in buffer.indices) {
+            buffer[i]?.let { line ->
+                total += line.length * 2L
+                total += 48L
+            }
+        }
+        total += 32L
+        return total
     }
 }

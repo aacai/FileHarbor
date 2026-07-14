@@ -9,7 +9,6 @@ import kotlin.test.assertNull
  * 覆盖词内定位、词边界、下划线标识符、空白/标点返回 null、行首行尾等边界。
  */
 class WordBoundaryTest {
-
     @Test
     fun wordInsideReturnsWholeWord() {
         // "hello world"，col=2 落在 hello 内 -> (0,5)

@@ -1,7 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +40,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.launch
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 
 /**
  * 全局崩溃状态：跨界面共享的「当前未捕获异常」。
@@ -53,7 +52,7 @@ import kotlinx.coroutines.launch
  * 因此组合 / 重组期间的硬崩溃本机制**无法**捕获；真正的兜底发生在「协程 / ViewModel」层——
  * 把异常通过 [report] 上报，再由 [RootCrashBoundary] 展示错误页。
  */
-object GlobalCrashState {
+internal object GlobalCrashState {
     private val _crash = mutableStateOf<Throwable?>(null)
     val crash: State<Throwable?> = _crash
 
@@ -85,10 +84,10 @@ object GlobalCrashState {
  * @param onBack 返回回调（通常传 `navigator.pop`）；为 null 时错误页不显示返回按钮。
  */
 @Composable
-fun RootCrashBoundary(
+internal fun RootCrashBoundary(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val crash by GlobalCrashState.crash
 
@@ -97,7 +96,7 @@ fun RootCrashBoundary(
             error = crash!!,
             modifier = modifier.fillMaxSize(),
             onBack = onBack,
-            onRetry = { GlobalCrashState.clear() }
+            onRetry = { GlobalCrashState.clear() },
         )
     } else {
         content()
@@ -114,11 +113,11 @@ fun RootCrashBoundary(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorErrorPage(
+internal fun EditorErrorPage(
     error: Throwable,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -147,7 +146,7 @@ fun EditorErrorPage(
                 title = {
                     Text(
                         text = "编辑器崩溃",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 },
                 navigationIcon = {
@@ -155,7 +154,7 @@ fun EditorErrorPage(
                         IconButton(onClick = onBack) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回"
+                                contentDescription = "返回",
                             )
                         }
                     }
@@ -164,7 +163,7 @@ fun EditorErrorPage(
                     IconButton(onClick = { copyError() }) {
                         Icon(
                             Icons.Filled.ContentCopy,
-                            contentDescription = "复制错误信息"
+                            contentDescription = "复制错误信息",
                         )
                     }
                 },
@@ -177,42 +176,42 @@ fun EditorErrorPage(
                         navigationIconContentColor =
                             MaterialTheme.colorScheme.onErrorContainer,
                         actionIconContentColor =
-                            MaterialTheme.colorScheme.onErrorContainer
-                    )
+                            MaterialTheme.colorScheme.onErrorContainer,
+                    ),
             )
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier =
                 modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(16.dp)
+                    .padding(16.dp),
         ) {
             Text(
                 text =
                     "以下是崩溃信息，可点击右上角或下方按钮复制后反馈给开发者。若问题可复现，可点击「重试」重新加载。",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
             Surface(
                 tonalElevation = 2.dp,
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
                 Text(
                     text = errorText,
                     style =
                         MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.Monospace,
                         ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(12.dp)
+                            .padding(12.dp),
                 )
             }
             Spacer(Modifier.height(12.dp))

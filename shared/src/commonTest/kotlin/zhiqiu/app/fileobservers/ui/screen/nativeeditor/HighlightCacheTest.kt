@@ -9,7 +9,6 @@ import kotlin.time.TimeSource
  * HighlightCache 测试。 验证行级高亮缓存的构建、增量更新和跨行块注释状态追踪。
  */
 class HighlightCacheTest {
-
     private fun createCache(language: EditorLanguage): HighlightCache {
         val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
         return HighlightCache(highlighter)
@@ -242,11 +241,11 @@ class HighlightCacheTest {
         // 后 prefill 占位。必须确保缓存内部的 highlighter 已更新，否则 tokenize 只会产出 Plain
         // token（即完全没有语法高亮）。
         val cache =
-                HighlightCache(
-                        RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.PlainText))
-                )
+            HighlightCache(
+                RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.PlainText)),
+            )
         val newHighlighter =
-                RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Kotlin))
+            RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Kotlin))
         cache.setHighlighter(newHighlighter)
         val lines = listOf("fun main() {", "    val x = 42", "}")
         cache.prefill(lines)
@@ -260,12 +259,12 @@ class HighlightCacheTest {
         }
         // 关键断言：必须出现语言相关 token 类型，而不是全部 Plain
         assertTrue(
-                cache.getTokens(0).any { it.type == TokenType.Keyword },
-                "加载后关键字应被高亮，而非退化为纯文本"
+            cache.getTokens(0).any { it.type == TokenType.Keyword },
+            "加载后关键字应被高亮，而非退化为纯文本",
         )
         assertTrue(
-                cache.getTokens(1).any { it.type == TokenType.Number },
-                "加载后数字应被高亮"
+            cache.getTokens(1).any { it.type == TokenType.Number },
+            "加载后数字应被高亮",
         )
     }
 
@@ -288,7 +287,7 @@ class HighlightCacheTest {
         val elapsedMs = start.elapsedNow().inWholeMilliseconds
         assertTrue(
             elapsedMs < 3000,
-            "getAnnotatedLine 性能回归：2000 行 × 3 遍耗时 ${elapsedMs}ms 超过 3000ms 阈值"
+            "getAnnotatedLine 性能回归：2000 行 × 3 遍耗时 ${elapsedMs}ms 超过 3000ms 阈值",
         )
     }
 }

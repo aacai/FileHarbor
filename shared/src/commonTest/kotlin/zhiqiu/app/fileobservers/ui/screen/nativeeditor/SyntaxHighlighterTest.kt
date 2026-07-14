@@ -6,7 +6,6 @@ import kotlin.test.assertTrue
 
 /** 语法高亮引擎测试。 验证各种语言的语法元素能否被正确识别和标记。 */
 class SyntaxHighlighterTest {
-
     @Test
     fun testKotlinKeywords() {
         val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Kotlin))
@@ -122,7 +121,7 @@ class SyntaxHighlighterTest {
     @Test
     fun testJavaScriptKeywords() {
         val highlighter =
-                RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.JavaScript))
+            RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.JavaScript))
         val line = "function test() { return true; }"
         val (tokens, _) = highlighter.tokenize(line, null)
 
@@ -309,7 +308,7 @@ class SyntaxHighlighterTest {
 
         // 第四行不应该在块注释内
         assertTrue(
-                allTokens[3].none { it.type == TokenType.Comment } || state?.inBlockComment == false
+            allTokens[3].none { it.type == TokenType.Comment } || state?.inBlockComment == false,
         )
     }
 }

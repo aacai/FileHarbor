@@ -616,7 +616,7 @@
     <string name="lan_last_seen_just_now">Just now</string>
     <string name="lan_last_seen_minutes_ago">%1$d min ago</string>
     <string name="lan_device_selected">Selected</string>
-    
+
     <!-- LAN Transfer -->
     <string name="lan_transfer_send_files">Send files</string>
     <string name="lan_transfer_select_file">Select file</string>
@@ -632,7 +632,7 @@
     <string name="lan_transfer_minutes_seconds">%1$d min %2$d sec</string>
     <string name="lan_transfer_seconds">%1$d sec</string>
     <string name="lan_transfer_file">File transfer</string>
-    
+
     <!-- LAN Receive -->
     <string name="lan_receive_title">Receive file</string>
     <string name="lan_receive_source_device">Source device</string>
@@ -641,20 +641,20 @@
     <string name="lan_receive_file_size">File size</string>
     <string name="lan_receive_accept">Accept</string>
     <string name="lan_receive_reject">Reject</string>
-    
+
     <!-- LAN PIN -->
     <string name="lan_pin_verify_title">PIN Verification</string>
     <string name="lan_pin_verify_desc">Enter PIN to receive file</string>
     <string name="lan_pin_code">PIN code</string>
     <string name="lan_pin_placeholder">Enter 4-6 digits</string>
     <string name="lan_pin_error_length">PIN must be 4-6 digits</string>
-    
+
     <!-- LAN Common -->
     <string name="lan_back">Back</string>
     <string name="lan_settings">Settings</string>
     <string name="lan_refresh">Refresh</string>
     <string name="lan_file_picker_placeholder">File selection will be implemented soon.\nPlease configure file picker in settings later.</string>
-    
+
     <!-- Manual Connection -->
     <string name="lan_manual_connect_title">Manual Connection</string>
     <string name="lan_manual_connect_desc">Enter target device IP address</string>
@@ -714,4 +714,10 @@
     <string name="arsc_discard">Discard</string>
     <string name="arsc_save">Save</string>
     <string name="arsc_search_placeholder">Search resource name, value, or ID...</string>
+
+    <!-- Large File Warning -->
+    <string name="large_file_warning_title">Large File Warning</string>
+    <string name="large_file_warning_message">File size: %1$s\n\nLarge files may cause performance issues or memory problems. Continue opening?</string>
+    <string name="large_file_continue">Continue</string>
+    <string name="large_file_cancel">Cancel</string>
 </resources>

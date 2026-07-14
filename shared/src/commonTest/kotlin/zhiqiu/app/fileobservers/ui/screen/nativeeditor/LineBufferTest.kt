@@ -2,10 +2,8 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class LineBufferTest {
-
     @Test
     fun testEmptyInitialization() {
         val buffer = LineBuffer("")

@@ -610,7 +610,7 @@
     <string name="lan_last_seen_just_now">刚刚</string>
     <string name="lan_last_seen_minutes_ago">%1$d 分钟前</string>
     <string name="lan_device_selected">已选中</string>
-    
+
     <!-- 局域网传输 -->
     <string name="lan_transfer_send_files">发送文件</string>
     <string name="lan_transfer_select_file">选择文件</string>
@@ -626,7 +626,7 @@
     <string name="lan_transfer_minutes_seconds">%1$d 分 %2$d 秒</string>
     <string name="lan_transfer_seconds">%1$d 秒</string>
     <string name="lan_transfer_file">文件传输</string>
-    
+
     <!-- 局域网接收 -->
     <string name="lan_receive_title">接收文件</string>
     <string name="lan_receive_source_device">来源设备</string>
@@ -635,20 +635,20 @@
     <string name="lan_receive_file_size">文件大小</string>
     <string name="lan_receive_accept">接收</string>
     <string name="lan_receive_reject">拒绝</string>
-    
+
     <!-- 局域网 PIN -->
     <string name="lan_pin_verify_title">PIN 验证</string>
     <string name="lan_pin_verify_desc">请输入 PIN 码以接收文件</string>
     <string name="lan_pin_code">PIN 码</string>
     <string name="lan_pin_placeholder">输入 4-6 位数字</string>
     <string name="lan_pin_error_length">PIN 码长度必须为 4-6 位</string>
-    
+
     <!-- 局域网通用 -->
     <string name="lan_back">返回</string>
     <string name="lan_settings">设置</string>
     <string name="lan_refresh">刷新</string>
     <string name="lan_file_picker_placeholder">文件选择功能即将实现。\n请稍后在设置中配置文件选择器。</string>
-    
+
     <!-- 手动连接 -->
     <string name="lan_manual_connect_title">手动连接</string>
     <string name="lan_manual_connect_desc">输入目标设备 IP 地址</string>
@@ -708,4 +708,10 @@
     <string name="arsc_discard">丢弃</string>
     <string name="arsc_save">保存</string>
     <string name="arsc_search_placeholder">搜索资源名、值或 ID…</string>
+
+    <!-- 大文件警告 -->
+    <string name="large_file_warning_title">大文件警告</string>
+    <string name="large_file_warning_message">文件大小：%1$s\n\n大文件可能导致性能问题或内存占用过高，是否继续打开？</string>
+    <string name="large_file_continue">继续打开</string>
+    <string name="large_file_cancel">取消</string>
 </resources>

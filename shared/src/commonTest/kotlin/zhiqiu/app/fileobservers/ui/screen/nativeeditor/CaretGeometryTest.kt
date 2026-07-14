@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CaretGeometryTest {
-
     @Test
     fun withinLayout_usesCursorRect() {
         val x =
@@ -13,7 +12,7 @@ class CaretGeometryTest {
                 textLength = 10,
                 layoutLength = 10,
                 cursorRectLeft = { it * 10f },
-                charWidth = 10f
+                charWidth = 10f,
             )
         assertEquals(30f, x)
     }
@@ -30,7 +29,7 @@ class CaretGeometryTest {
                     require(safe in 0..23)
                     safe * 8f
                 },
-                charWidth = 8f
+                charWidth = 8f,
             )
         assertEquals(23 * 8f + 5 * 8f, x)
     }
@@ -43,7 +42,7 @@ class CaretGeometryTest {
                 textLength = 5,
                 layoutLength = 5,
                 cursorRectLeft = { it * 7f },
-                charWidth = 7f
+                charWidth = 7f,
             )
         assertEquals(35f, x)
     }
@@ -59,7 +58,7 @@ class CaretGeometryTest {
                     require(safe == 0)
                     0f
                 },
-                charWidth = 10f
+                charWidth = 10f,
             )
         assertEquals(30f, x)
     }

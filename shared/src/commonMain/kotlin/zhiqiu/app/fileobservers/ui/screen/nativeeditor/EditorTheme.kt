@@ -8,12 +8,13 @@ import androidx.compose.ui.graphics.Color
 /** 依据 Material 背景色的红色通道粗略判断当前是否为深色主题（与编辑器明暗主题联动）。 */
 @Composable
 @ReadOnlyComposable
-fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.red < 0.5f
+internal fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.red < 0.5f
 
 data class EditorTheme(
     val background: Color,
     val foreground: Color,
     val lineNumber: Color,
+    val lineNumberActive: Color,
     val currentLineBackground: Color,
     val selectionBackground: Color,
     val keyword: Color,
@@ -24,47 +25,54 @@ data class EditorTheme(
     val function: Color,
     val operator: Color,
     val punctuation: Color,
-    val annotation: Color
+    val annotation: Color,
 ) {
     companion object {
-        fun light(): EditorTheme = EditorTheme(
-            background = Color(0xFFFAFAFA),
-            foreground = Color(0xFF333333),
-            lineNumber = Color(0xFF999999),
-            currentLineBackground = Color(0xFFFFF9C4),
-            selectionBackground = Color(0xFFE3F2FD),
-            keyword = Color(0xFF1976D2),      // 蓝色
-            string = Color(0xFF388E3C),       // 绿色
-            comment = Color(0xFF757575),      // 灰色
-            number = Color(0xFFF57C00),       // 橙色
-            type = Color(0xFF7B1FA2),         // 紫色
-            function = Color(0xFFC2185B),     // 粉红色
-            operator = Color(0xFF424242),     // 深灰色
-            punctuation = Color(0xFF616161),  // 灰色
-            annotation = Color(0xFF5C6BC0)    // 靛蓝（注解）
-        )
+        fun light(): EditorTheme =
+            EditorTheme(
+                background = Color(0xFFFAFAFA),
+                foreground = Color(0xFF333333),
+                lineNumber = Color(0xFF999999),
+                lineNumberActive = Color(0xFF1565C0),
+                currentLineBackground = Color(0xFFFFF9C4),
+                selectionBackground = Color(0xFFE3F2FD),
+                keyword = Color(0xFF1976D2), // 蓝色
+                string = Color(0xFF388E3C), // 绿色
+                comment = Color(0xFF757575), // 灰色
+                number = Color(0xFFF57C00), // 橙色
+                type = Color(0xFF7B1FA2), // 紫色
+                function = Color(0xFFC2185B), // 粉红色
+                operator = Color(0xFF424242), // 深灰色
+                punctuation = Color(0xFF616161), // 灰色
+                annotation = Color(0xFF5C6BC0), // 靛蓝（注解）
+            )
 
-        fun dark(): EditorTheme = EditorTheme(
-            background = Color(0xFF1E1E1E),
-            foreground = Color(0xFFD4D4D4),
-            lineNumber = Color(0xFF858585),
-            currentLineBackground = Color(0xFF2A2D2E),
-            selectionBackground = Color(0xFF264F78),
-            keyword = Color(0xFF569CD6),      // 浅蓝色
-            string = Color(0xFFCE9178),       // 浅橙色
-            comment = Color(0xFF6A9955),      // 浅绿色
-            number = Color(0xFFB5CEA8),       // 浅绿色
-            type = Color(0xFF4EC9B0),         // 青绿色
-            function = Color(0xFFDCDCAA),     // 浅黄色
-            operator = Color(0xFFD4D4D4),     // 浅灰色
-            punctuation = Color(0xFFD4D4D4),  // 浅灰色
-            annotation = Color(0xFF9CDCFE)    // 浅蓝色（注解）
-        )
+        fun dark(): EditorTheme =
+            EditorTheme(
+                background = Color(0xFF1E1E1E),
+                foreground = Color(0xFFD4D4D4),
+                lineNumber = Color(0xFF858585),
+                lineNumberActive = Color(0xFF4FC3F7),
+                currentLineBackground = Color(0xFF2A2D2E),
+                selectionBackground = Color(0xFF264F78),
+                keyword = Color(0xFF569CD6), // 浅蓝色
+                string = Color(0xFFCE9178), // 浅橙色
+                comment = Color(0xFF6A9955), // 浅绿色
+                number = Color(0xFFB5CEA8), // 浅绿色
+                type = Color(0xFF4EC9B0), // 青绿色
+                function = Color(0xFFDCDCAA), // 浅黄色
+                operator = Color(0xFFD4D4D4), // 浅灰色
+                punctuation = Color(0xFFD4D4D4), // 浅灰色
+                annotation = Color(0xFF9CDCFE), // 浅蓝色（注解）
+            )
     }
 }
 
-fun tokenToColor(token: Token, theme: EditorTheme): Color {
-    return when (token.type) {
+internal fun tokenToColor(
+    token: Token,
+    theme: EditorTheme,
+): Color =
+    when (token.type) {
         TokenType.Keyword -> theme.keyword
         TokenType.String -> theme.string
         TokenType.Comment -> theme.comment
@@ -76,4 +84,3 @@ fun tokenToColor(token: Token, theme: EditorTheme): Color {
         TokenType.Annotation -> theme.annotation
         TokenType.Plain -> theme.foreground
     }
-}

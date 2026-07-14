@@ -15,8 +15,7 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
  * - 双击 `a./b` 中的 `.` → 选中 `./`（相邻 Separator 视为同一段，与 VS Code 一致）。
  * - 双击 `foo  bar` 中的空格 → 选中该空格连续段。
  */
-object WordBoundary {
-
+internal object WordBoundary {
     /** 对齐 VS Code 默认 `editor.wordSeparators`。 */
     private const val WORD_SEPARATORS = "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?"
 
@@ -39,7 +38,10 @@ object WordBoundary {
      *
      * 返回的 end 为开区间下标，可直接用于 `substring(start, end)` 与 `SelectionRange` 的列号。
      */
-    fun wordRangeAt(line: String, col: Int): Pair<Int, Int>? {
+    fun wordRangeAt(
+        line: String,
+        col: Int,
+    ): Pair<Int, Int>? {
         if (line.isEmpty()) return null
         val c = col.coerceIn(0, line.length)
         val pivot =

@@ -8,7 +8,6 @@ import kotlin.test.assertTrue
 
 /** UndoManager 测试。验证行级增量撤销/重做栈的正确性。 */
 class UndoManagerTest {
-
     @Test
     fun testInitialState() {
         val manager = UndoManager()

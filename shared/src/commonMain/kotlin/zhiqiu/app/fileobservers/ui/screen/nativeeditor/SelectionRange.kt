@@ -10,12 +10,15 @@ data class SelectionRange(
     val startLine: Int,
     val startCol: Int,
     val endLine: Int,
-    val endCol: Int
+    val endCol: Int,
 ) {
     /**
      * 判断指定位置是否在选择范围内（包含起止边界）。
      */
-    fun contains(line: Int, col: Int): Boolean {
+    fun contains(
+        line: Int,
+        col: Int,
+    ): Boolean {
         val n = normalize()
         val afterOrAtStart = line > n.startLine || (line == n.startLine && col >= n.startCol)
         val beforeOrAtEnd = line < n.endLine || (line == n.endLine && col <= n.endCol)
@@ -92,15 +95,25 @@ data class SelectionRange(
     fun getSelectedRangeInLine(line: Int): IntRange? {
         val n = normalize()
         return when {
-            line < n.startLine || line > n.endLine -> null
+            line < n.startLine || line > n.endLine -> {
+                null
+            }
+
             line == n.startLine && line == n.endLine -> {
                 if (n.startCol < n.endCol) n.startCol..(n.endCol - 1) else null
             }
-            line == n.startLine -> n.startCol..Int.MAX_VALUE
+
+            line == n.startLine -> {
+                n.startCol..Int.MAX_VALUE
+            }
+
             line == n.endLine -> {
                 if (n.endCol > 0) 0..(n.endCol - 1) else null
             }
-            else -> 0..Int.MAX_VALUE
+
+            else -> {
+                0..Int.MAX_VALUE
+            }
         }
     }
 }

@@ -589,4 +589,31 @@ class NativeCodeEditorTest {
             awaitIdle()
             onNodeWithTag("editor-basictextfield").assertExists()
         }
+
+    @Test
+    fun clickingLineNumberTriggersSelectLine() =
+        runComposeUiTest {
+            val state = mutableStateOf(buildState(isReadOnly = false))
+            val cache = buildHighlightCache(state.value)
+            var selectedLine = -1
+            setContent {
+                NativeCodeEditor(
+                    state = state.value,
+                    onLineContentChange = { _, _ -> },
+                    onCursorChange = { _, _ -> },
+                    onSelectionStarted = { _, _ -> },
+                    onSelectionUpdated = { _, _ -> },
+                    onSelectionCleared = { },
+                    onFontSizeChanged = { },
+                    onSelectLine = { selectedLine = it },
+                    highlightCache = cache,
+                    theme = EditorTheme.dark()
+                )
+            }
+            awaitIdle()
+            onNodeWithTag("editor-linenum-1").assertExists()
+            onNodeWithTag("editor-linenum-1").performClick()
+            awaitIdle()
+            assertEquals(1, selectedLine, "点击第二行行号应触发 onSelectLine(1)")
+        }
 }

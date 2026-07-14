@@ -1,7 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -21,6 +19,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 import kotlin.time.TimeSource
 
 data class PerformanceMetrics(
@@ -30,42 +29,41 @@ data class PerformanceMetrics(
     val highlightTimeMs: Long = 0,
     val totalLoadTimeMs: Long = 0,
     val avgFrameTimeMs: Double = 0.0,
-    val fps: Double = 0.0
 )
 
 @Composable
-fun PerformancePanel(
+internal fun PerformancePanel(
     metrics: PerformanceMetrics,
     theme: EditorTheme,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(theme.background)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(theme.background)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val labelStyle = TextStyle(
-            color = theme.lineNumber,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace
-        )
-        val valueStyle = TextStyle(
-            color = theme.foreground,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace
-        )
-        
+        val labelStyle =
+            TextStyle(
+                color = theme.lineNumber,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        val valueStyle =
+            TextStyle(
+                color = theme.foreground,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+
         Text("Lines: ${metrics.lineCount}", style = labelStyle)
         Text("IO: ${metrics.ioTimeMs}ms", style = labelStyle)
         Text("Parse: ${metrics.parseTimeMs}ms", style = labelStyle)
         Text("Highlight: ${metrics.highlightTimeMs}ms", style = labelStyle)
         Text("Total: ${metrics.totalLoadTimeMs}ms", style = labelStyle)
-        if (metrics.fps > 0) {
-            Text("FPS: ${"%.1f".format(metrics.fps)}", style = valueStyle)
-        }
     }
 }
 
@@ -73,8 +71,8 @@ fun PerformancePanel(
  * 从 URL 下载源码文件并返回文件内容。
  * 使用 Ktor HttpClient（项目已有依赖）。
  */
-suspend fun downloadSourceFile(url: String): Result<String> {
-    return withContext(Dispatchers.IO) {
+suspend fun downloadSourceFile(url: String): Result<String> =
+    withContext(Dispatchers.IO) {
         try {
             val client = HttpClient(CIO)
             val response = client.get(url)
@@ -85,33 +83,32 @@ suspend fun downloadSourceFile(url: String): Result<String> {
             Result.failure(e)
         }
     }
-}
 
 /**
  * 测量加载大文件的性能指标。
  */
 suspend fun measureLoadPerformance(
     url: String,
-    language: EditorLanguage = EditorLanguage.PlainText
+    language: EditorLanguage = EditorLanguage.PlainText,
 ): Pair<String?, PerformanceMetrics> {
     val totalStart = TimeSource.Monotonic.markNow()
-    
+
     // IO 下载
     val ioStart = TimeSource.Monotonic.markNow()
     val result = downloadSourceFile(url)
     val ioEnd = ioStart.elapsedNow()
-    
+
     if (result.isFailure) return null to PerformanceMetrics()
-    
+
     val content = result.getOrThrow()
     val ioTime = ioEnd.inWholeMilliseconds
-    
+
     // 行分割
     val parseStart = TimeSource.Monotonic.markNow()
     val lines = content.split("\n")
     val parseEnd = parseStart.elapsedNow()
     val parseTime = parseEnd.inWholeMilliseconds
-    
+
     // 语法高亮（按实际语言，而非硬编码 Java）
     val highlightStart = TimeSource.Monotonic.markNow()
     val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
@@ -122,14 +119,15 @@ suspend fun measureLoadPerformance(
     }
     val highlightEnd = highlightStart.elapsedNow()
     val highlightTime = highlightEnd.inWholeMilliseconds
-    
+
     val totalTime = totalStart.elapsedNow().inWholeMilliseconds
-    
-    return content to PerformanceMetrics(
-        lineCount = lines.size,
-        ioTimeMs = ioTime,
-        parseTimeMs = parseTime,
-        highlightTimeMs = highlightTime,
-        totalLoadTimeMs = totalTime
-    )
+
+    return content to
+        PerformanceMetrics(
+            lineCount = lines.size,
+            ioTimeMs = ioTime,
+            parseTimeMs = parseTime,
+            highlightTimeMs = highlightTime,
+            totalLoadTimeMs = totalTime,
+        )
 }

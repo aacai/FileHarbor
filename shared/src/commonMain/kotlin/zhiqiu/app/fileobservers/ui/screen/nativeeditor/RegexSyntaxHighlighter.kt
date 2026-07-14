@@ -4,15 +4,17 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
  * 基于正则和规则的通用语法高亮器。 逐行扫描，按优先级匹配：块注释 > 行注释 > 字符串 > 数字 > 关键字/类型 > 函数名 > 操作符 > 标点 > 纯文本。 通过
  * HighlightState 在行间传递块注释状态。
  */
-class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighlighter {
-
+internal class RegexSyntaxHighlighter(
+    private val rules: HighlightRules,
+) : SyntaxHighlighter {
     private val identifierRegex = Regex("[a-zA-Z_][a-zA-Z0-9_]*")
+
     // 按长度降序排列分隔符，优先匹配更长的（如 """ 优先于 "）
     private val sortedDelimiters = rules.stringDelimiters.sortedByDescending { it.length }
 
     override fun tokenize(
-            line: String,
-            prevState: HighlightState?
+        line: String,
+        prevState: HighlightState?,
     ): Pair<List<Token>, HighlightState> {
         val tokens = mutableListOf<Token>()
         var pos = 0
@@ -61,8 +63,8 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                     if (isIdentStart(line[pos])) {
                         while (pos < line.length && isIdentPart(line[pos])) pos++
                     } else if (line[pos] == '.' &&
-                            pos + 1 < line.length &&
-                            isIdentStart(line[pos + 1])
+                        pos + 1 < line.length &&
+                        isIdentStart(line[pos + 1])
                     ) {
                         pos++
                     } else {
@@ -78,11 +80,13 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                                 depth++
                                 pos++
                             }
+
                             c == ')' -> {
                                 depth--
                                 pos++
                                 if (depth == 0) break
                             }
+
                             c == '"' || c == '\'' -> {
                                 val q = c
                                 pos++
@@ -97,7 +101,10 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                                     }
                                 }
                             }
-                            else -> pos++
+
+                            else -> {
+                                pos++
+                            }
                         }
                     }
                 }
@@ -148,12 +155,12 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
                 val afterChar = if (wordEnd < line.length) line[wordEnd] else ' '
 
                 val type =
-                        when {
-                            word in rules.keywords -> TokenType.Keyword
-                            word in rules.types -> TokenType.Type
-                            afterChar == '(' -> TokenType.Function
-                            else -> TokenType.Plain
-                        }
+                    when {
+                        word in rules.keywords -> TokenType.Keyword
+                        word in rules.types -> TokenType.Type
+                        afterChar == '(' -> TokenType.Function
+                        else -> TokenType.Plain
+                    }
                 tokens.add(Token(pos, wordEnd, type))
                 pos = wordEnd
                 continue
@@ -195,7 +202,10 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
     }
 
     /** 从 from 位置开始查找块注释结束标记，返回结束标记之后的位置。 如果未找到，返回 -1。 */
-    private fun findBlockCommentEnd(line: String, from: Int): Int {
+    private fun findBlockCommentEnd(
+        line: String,
+        from: Int,
+    ): Int {
         val end = rules.blockCommentEnd ?: return -1
         val idx = line.indexOf(end, from)
         return if (idx == -1) -1 else idx + end.length
@@ -203,37 +213,36 @@ class RegexSyntaxHighlighter(private val rules: HighlightRules) : SyntaxHighligh
 
     companion object {
         private val OPERATOR_CHARS =
-                setOf('+', '-', '*', '/', '%', '=', '<', '>', '!', '&', '|', '^', '~', '?', ':')
+            setOf('+', '-', '*', '/', '%', '=', '<', '>', '!', '&', '|', '^', '~', '?', ':')
         private val TWO_CHAR_OPERATORS =
-                setOf(
-                        "==",
-                        "!=",
-                        "<=",
-                        ">=",
-                        "&&",
-                        "||",
-                        "++",
-                        "--",
-                        "+=",
-                        "-=",
-                        "*=",
-                        "/=",
-                        "%=",
-                        "->",
-                        "=>",
-                        "::",
-                        "..",
-                        "?.",
-                        "<<",
-                        ">>",
-                        "?:",
-                        "!!"
-                )
+            setOf(
+                "==",
+                "!=",
+                "<=",
+                ">=",
+                "&&",
+                "||",
+                "++",
+                "--",
+                "+=",
+                "-=",
+                "*=",
+                "/=",
+                "%=",
+                "->",
+                "=>",
+                "::",
+                "..",
+                "?.",
+                "<<",
+                ">>",
+                "?:",
+                "!!",
+            )
         private val PUNCTUATION = setOf('(', ')', '{', '}', '[', ']', ';', ',', '.', '@')
 
         private fun isIdentStart(c: Char): Boolean = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
 
-        private fun isIdentPart(c: Char): Boolean =
-                c == '_' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
+        private fun isIdentPart(c: Char): Boolean = c == '_' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
     }
 }

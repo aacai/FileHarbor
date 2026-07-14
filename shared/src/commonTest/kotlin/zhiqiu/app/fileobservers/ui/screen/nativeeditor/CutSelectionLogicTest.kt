@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
  * 剪切分支判定：全选后选区须被识别为非空，才能走 CutSelection 而非 CutCurrentLine。
  */
 class CutSelectionLogicTest {
-
     @Test
     fun selectAllRangeIsNonEmpty_forMultiLineDocument() {
         val lines = listOf("line1", "line2", "line3")

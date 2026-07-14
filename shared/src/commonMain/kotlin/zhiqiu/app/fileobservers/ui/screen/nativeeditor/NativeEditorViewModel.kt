@@ -6,19 +6,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import kotlinx.coroutines.delay
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -26,9 +26,16 @@ import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.measureLoadPerformance
 
+/**
+ * 编辑器核心视图模型，承载文本编辑、光标、选区、语法高亮、搜索、撤销/重做与文件读写等全部逻辑。
+ *
+ * 通过 [state]（StateFlow<NativeEditorState>）向 UI 暴露不可变状态快照，
+ * 通过 [uiEvents] 发送轻量提示（如保存结果）。UI 统一通过 [onEvent] 派发 [NativeEditorEvent]，
+ * 所有处理逻辑在 [onEvent] 内做统一异常捕获，异常降级后暴露到 UI 而非导致进程崩溃。
+ */
 class NativeEditorViewModel(
-        // 后台计算调度器（全文本搜索等），默认 Dispatchers.Default；测试可注入以确定性等待
-        private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+    // 后台计算调度器（全文本搜索等），默认 Dispatchers.Default；测试可注入以确定性等待
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val _state = MutableStateFlow(NativeEditorState(content = LineBuffer()))
     val state: StateFlow<NativeEditorState> = _state.asStateFlow()
@@ -44,13 +51,17 @@ class NativeEditorViewModel(
     private var selectionGestureAnchor: Pair<Int, Int>? = null
 
     private var highlighter: SyntaxHighlighter =
-            createSyntaxHighlighter(EditorLanguage.PlainText)
-    val highlightCache: HighlightCache = HighlightCache(highlighter)
+        createSyntaxHighlighter(EditorLanguage.PlainText)
+    var highlightCache: HighlightCache = HighlightCache(highlighter)
 
     // 后台渐进高亮任务（可见行优先），任何新的全量重建都会先取消它
     private var highlightJob: Job? = null
+
     // 搜索任务：输入防抖 + 后台扫描，任何新的搜索都会先取消上一次
     private var searchJob: Job? = null
+
+    // 待加载的文件路径（用于大文件警告确认后继续加载）
+    private var pendingFilePath: String? = null
 
     fun onEvent(event: NativeEditorEvent) {
         // 统一异常捕获：任何同步 handler 抛出的异常都不再直接崩溃进程，
@@ -64,38 +75,122 @@ class NativeEditorViewModel(
 
     private fun dispatchEvent(event: NativeEditorEvent) {
         when (event) {
-            is NativeEditorEvent.ContentChanged -> handleContentChanged(event.newText)
-            is NativeEditorEvent.LineContentChanged ->
-                    handleLineContentChanged(event.lineIndex, event.newLineText)
-            is NativeEditorEvent.CursorMoved -> handleCursorMoved(event.line, event.column)
-            is NativeEditorEvent.EnterPressed -> handleEnterKey(event.line, event.column)
-            is NativeEditorEvent.LanguageChanged -> handleLanguageChanged(event.language)
-            is NativeEditorEvent.SearchQueryChanged -> handleSearchQueryChanged(event.query)
-            is NativeEditorEvent.ToggleWordWrap -> handleToggleWordWrap()
-            is NativeEditorEvent.Undo -> handleUndo()
-            is NativeEditorEvent.Redo -> handleRedo()
-            is NativeEditorEvent.LoadFile -> handleLoadFile(event.path)
-            is NativeEditorEvent.LoadFromUrl -> handleLoadFromUrl(event.url, event.fileName)
-            is NativeEditorEvent.FontSizeChanged -> handleFontSizeChanged(event.size)
-            is NativeEditorEvent.TabSizeChanged -> handleTabSizeChanged(event.size)
-            is NativeEditorEvent.SelectionStarted -> handleSelectionStarted(event.line, event.col)
-            is NativeEditorEvent.SelectionUpdated -> handleSelectionUpdated(event.line, event.col)
-            is NativeEditorEvent.SelectWord -> handleSelectWord(event.line, event.col)
-            is NativeEditorEvent.SelectionHandleDragged ->
-                    handleSelectionHandleDragged(
-                            event.anchorLine,
-                            event.anchorCol,
-                            event.dragLine,
-                            event.dragCol
-                    )
-            is NativeEditorEvent.SelectionCleared -> handleSelectionCleared()
-            is NativeEditorEvent.SelectAll -> handleSelectAll()
-            is NativeEditorEvent.ToggleReadOnly -> handleToggleReadOnly()
-            is NativeEditorEvent.Save -> handleSave()
-            is NativeEditorEvent.CutSelection -> handleCutSelection()
-            is NativeEditorEvent.CutCurrentLine -> handleCutCurrentLine()
-            is NativeEditorEvent.PasteSelection -> handlePasteSelection(event.text)
-            is NativeEditorEvent.DismissError -> _state.value = _state.value.copy(error = null)
+            is NativeEditorEvent.ContentChanged -> {
+                handleContentChanged(event.newText)
+            }
+
+            is NativeEditorEvent.LineContentChanged -> {
+                handleLineContentChanged(event.lineIndex, event.newLineText)
+            }
+
+            is NativeEditorEvent.CursorMoved -> {
+                handleCursorMoved(event.line, event.column)
+            }
+
+            is NativeEditorEvent.EnterPressed -> {
+                handleEnterKey(event.line, event.column)
+            }
+
+            is NativeEditorEvent.LanguageChanged -> {
+                handleLanguageChanged(event.language)
+            }
+
+            is NativeEditorEvent.SearchQueryChanged -> {
+                handleSearchQueryChanged(event.query)
+            }
+
+            is NativeEditorEvent.ToggleWordWrap -> {
+                handleToggleWordWrap()
+            }
+
+            is NativeEditorEvent.Undo -> {
+                handleUndo()
+            }
+
+            is NativeEditorEvent.Redo -> {
+                handleRedo()
+            }
+
+            is NativeEditorEvent.LoadFile -> {
+                handleLoadFile(event.path)
+            }
+
+            is NativeEditorEvent.LoadFromUrl -> {
+                handleLoadFromUrl(event.url, event.fileName)
+            }
+
+            is NativeEditorEvent.FontSizeChanged -> {
+                handleFontSizeChanged(event.size)
+            }
+
+            is NativeEditorEvent.TabSizeChanged -> {
+                handleTabSizeChanged(event.size)
+            }
+
+            is NativeEditorEvent.SelectionStarted -> {
+                handleSelectionStarted(event.line, event.col)
+            }
+
+            is NativeEditorEvent.SelectionUpdated -> {
+                handleSelectionUpdated(event.line, event.col)
+            }
+
+            is NativeEditorEvent.SelectWord -> {
+                handleSelectWord(event.line, event.col)
+            }
+
+            is NativeEditorEvent.SelectionHandleDragged -> {
+                handleSelectionHandleDragged(
+                    event.anchorLine,
+                    event.anchorCol,
+                    event.dragLine,
+                    event.dragCol,
+                )
+            }
+
+            is NativeEditorEvent.SelectionCleared -> {
+                handleSelectionCleared()
+            }
+
+            is NativeEditorEvent.SelectAll -> {
+                handleSelectAll()
+            }
+
+            is NativeEditorEvent.SelectLine -> {
+                handleSelectLine(event.line)
+            }
+
+            is NativeEditorEvent.ToggleReadOnly -> {
+                handleToggleReadOnly()
+            }
+
+            is NativeEditorEvent.Save -> {
+                handleSave()
+            }
+
+            is NativeEditorEvent.CutSelection -> {
+                handleCutSelection()
+            }
+
+            is NativeEditorEvent.CutCurrentLine -> {
+                handleCutCurrentLine()
+            }
+
+            is NativeEditorEvent.PasteSelection -> {
+                handlePasteSelection(event.text)
+            }
+
+            is NativeEditorEvent.DismissError -> {
+                _state.value = _state.value.copy(error = null)
+            }
+
+            is NativeEditorEvent.ConfirmLoadLargeFile -> {
+                handleConfirmLoadLargeFile()
+            }
+
+            is NativeEditorEvent.CancelLoadLargeFile -> {
+                handleCancelLoadLargeFile()
+            }
         }
     }
 
@@ -103,16 +198,23 @@ class NativeEditorViewModel(
      * 判断当前内容是否相对基线（已加载 / 已保存）发生改动。
      * 用内容对比而非依赖 isModified 自身历史值，避免撤销回原始内容后仍残留「未保存」标记。
      */
-    private fun isContentModified(state: NativeEditorState = _state.value): Boolean =
-            state.content.getText() != state.originalText
+    private fun isContentModified(state: NativeEditorState = _state.value): Boolean = state.content.getText() != state.originalText
 
     /** 统一错误上报：把异常信息（类型 + 消息 + 前几行堆栈）写入 state.error，供 UI 展示。 */
-    private fun reportError(where: String, t: Throwable) {
-        val trace = t.stackTraceToString().lineSequence().take(6).joinToString("\n")
+    private fun reportError(
+        where: String,
+        t: Throwable,
+    ) {
+        val trace =
+            t
+                .stackTraceToString()
+                .lineSequence()
+                .take(6)
+                .joinToString("\n")
         _state.value =
-                _state.value.copy(
-                        error = "编辑器异常[$where] ${t::class.simpleName}: ${t.message}\n$trace"
-                )
+            _state.value.copy(
+                error = "编辑器异常[$where] ${t::class.simpleName}: ${t.message}\n$trace",
+            )
     }
 
     private fun handleContentChanged(newText: String) {
@@ -124,16 +226,19 @@ class NativeEditorViewModel(
         highlightCache.rebuild(newContent.getLines())
         undoManager.push(EditOp.ReplaceAll(oldText, newText))
         _state.value =
-                currentState.copy(
-                        content = newContent,
-                        isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1,
-                        canUndo = undoManager.canUndo,
-                        canRedo = undoManager.canRedo
-                )
+            currentState.copy(
+                content = newContent,
+                isModified = true,
+                highlightVersion = currentState.highlightVersion + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
     }
 
-    private fun handleLineContentChanged(lineIndex: Int, newLineText: String) {
+    private fun handleLineContentChanged(
+        lineIndex: Int,
+        newLineText: String,
+    ) {
         highlightJob?.cancel()
         val currentState = _state.value
         if (lineIndex !in 0 until currentState.content.lineCount) return
@@ -145,31 +250,41 @@ class NativeEditorViewModel(
         // 行级增量：仅记录被替换的那一行，避免每次按键存储整份文件（大文件 OOM 闪退根因）
         undoManager.push(EditOp.Single(lineIndex, oldText, newLineText))
         _state.value =
-                currentState.copy(
-                        isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1,
-                        canUndo = undoManager.canUndo,
-                        canRedo = undoManager.canRedo
-                )
+            currentState.copy(
+                isModified = true,
+                highlightVersion = currentState.highlightVersion + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
     }
 
-    private fun handleCursorMoved(line: Int, column: Int) {
-        val maxCol = _state.value.content.getLines().getOrNull(line)?.length ?: 0
-        _state.value = _state.value.copy(
-            cursorLine = line.coerceIn(0, (_state.value.content.lineCount - 1).coerceAtLeast(0)),
-            cursorColumn = column.coerceIn(0, maxCol)
-        )
+    private fun handleCursorMoved(
+        line: Int,
+        column: Int,
+    ) {
+        val maxCol = if (line in 0 until _state.value.content.lineCount) {
+            _state.value.content.getLine(line).length
+        } else {
+            0
+        }
+        _state.value =
+            _state.value.copy(
+                cursorLine = line.coerceIn(0, (_state.value.content.lineCount - 1).coerceAtLeast(0)),
+                cursorColumn = column.coerceIn(0, maxCol),
+            )
     }
 
     /**
      * 回车拆行：在 [column] 处把当前行一分为二，左半留在原行、右半成为新的一行，
      * 光标下移新行行首。同时重算高亮（结构性变更后全量重建缓存）。
      */
-    private fun handleEnterKey(line: Int, column: Int) {
+    private fun handleEnterKey(
+        line: Int,
+        column: Int,
+    ) {
         val currentState = _state.value
-        val lines = currentState.content.getLines()
-        if (line < 0 || line >= lines.size) return
-        val current = lines[line]
+        if (line < 0 || line >= currentState.content.lineCount) return
+        val current = currentState.content.getLine(line)
         val col = column.coerceIn(0, current.length)
         val left = current.substring(0, col)
         val right = current.substring(col)
@@ -179,14 +294,14 @@ class NativeEditorViewModel(
         highlightCache.rebuild(newLines)
         undoManager.push(EditOp.Enter(line, current, left, right))
         _state.value =
-                currentState.copy(
-                        cursorLine = line + 1,
-                        cursorColumn = 0,
-                        isModified = true,
-                        highlightVersion = currentState.highlightVersion + 1,
-                        canUndo = undoManager.canUndo,
-                        canRedo = undoManager.canRedo
-                )
+            currentState.copy(
+                cursorLine = line + 1,
+                cursorColumn = 0,
+                isModified = true,
+                highlightVersion = currentState.highlightVersion + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
     }
 
     private fun handleLanguageChanged(language: EditorLanguage) {
@@ -198,12 +313,12 @@ class NativeEditorViewModel(
         val lines = _state.value.content.getLines()
         highlightCache.prefill(lines)
         _state.value =
-                _state.value.copy(
-                        language = language,
-                        highlightVersion = _state.value.highlightVersion + 1,
-                        canUndo = undoManager.canUndo,
-                        canRedo = undoManager.canRedo
-                )
+            _state.value.copy(
+                language = language,
+                highlightVersion = _state.value.highlightVersion + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
         startIncrementalHighlight(lines)
     }
 
@@ -215,23 +330,27 @@ class NativeEditorViewModel(
             _state.value = _state.value.copy(searchMatches = emptyList())
             return
         }
-        searchJob = viewModelScope.launch {
-            delay(200) // 输入防抖：停顿 200ms 后才执行扫描
-            // 主线程安全快照：先取文本（LineBuffer 被原地修改，须在调度器线程上取一致快照），
-            // 再切到后台线程做全文本扫描，既避免主线程掉帧，又避免与编辑并发读写竞争。
-            val text = withContext(Dispatchers.Main) { _state.value.content.getText() }
-            val matches =
+        searchJob =
+            viewModelScope.launch {
+                delay(200) // 输入防抖：停顿 200ms 后才执行扫描
+                // 主线程安全快照：先取文本（LineBuffer 被原地修改，须在调度器线程上取一致快照），
+                // 再切到后台线程做全文本扫描，既避免主线程掉帧，又避免与编辑并发读写竞争。
+                val text = withContext(Dispatchers.Main) { _state.value.content.getText() }
+                val matches =
                     try {
                         withContext(defaultDispatcher) { findMatches(text, query) }
                     } catch (t: Throwable) {
                         reportError("Search", t)
                         emptyList()
                     }
-            if (isActive) _state.value = _state.value.copy(searchMatches = matches)
-        }
+                if (isActive) _state.value = _state.value.copy(searchMatches = matches)
+            }
     }
 
-    private fun findMatches(text: String, query: String): List<IntRange> {
+    private fun findMatches(
+        text: String,
+        query: String,
+    ): List<IntRange> {
         val matches = mutableListOf<IntRange>()
         var startIndex = 0
         while (true) {
@@ -261,21 +380,23 @@ class NativeEditorViewModel(
                 val lines = currentState.content.getLines()
                 highlightCache.rebuild(lines)
                 _state.value =
-                        currentState.copy(
-                                isModified = isContentModified(currentState),
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length.coerceAtMost(
-                                        lines.getOrNull(op.lineIndex)?.length ?: 0
-                                ),
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        isModified = isContentModified(currentState),
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = op.lineIndex,
+                        cursorColumn =
+                            op.oldText.length.coerceAtMost(
+                                lines.getOrNull(op.lineIndex)?.length ?: 0,
+                            ),
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
+
             is EditOp.Enter -> {
                 if (op.lineIndex !in 0 until currentState.content.lineCount ||
-                                op.lineIndex + 1 >= currentState.content.lineCount
+                    op.lineIndex + 1 >= currentState.content.lineCount
                 ) {
                     undoManager.cancelUndo(op)
                     return
@@ -285,18 +406,20 @@ class NativeEditorViewModel(
                 val lines = currentState.content.getLines()
                 highlightCache.rebuild(lines)
                 _state.value =
-                        currentState.copy(
-                                isModified = isContentModified(currentState),
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = op.lineIndex,
-                                cursorColumn = op.oldText.length.coerceAtMost(
-                                        lines.getOrNull(op.lineIndex)?.length ?: 0
-                                ),
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        isModified = isContentModified(currentState),
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = op.lineIndex,
+                        cursorColumn =
+                            op.oldText.length.coerceAtMost(
+                                lines.getOrNull(op.lineIndex)?.length ?: 0,
+                            ),
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
+
             is EditOp.ReplaceAll -> {
                 val newContent = LineBuffer(op.oldText)
                 val lines = newContent.getLines()
@@ -304,21 +427,22 @@ class NativeEditorViewModel(
                 val lastLine = lines.lastIndex.coerceAtLeast(0)
                 val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
                 val cursorColumn =
-                        currentState.cursorColumn.coerceIn(
-                                0,
-                                lines.getOrNull(cursorLine)?.length ?: 0
-                        )
+                    currentState.cursorColumn.coerceIn(
+                        0,
+                        lines.getOrNull(cursorLine)?.length ?: 0,
+                    )
                 _state.value =
-                        currentState.copy(
-                                content = newContent,
-                                isModified = isContentModified(currentState),
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = cursorLine,
-                                cursorColumn = cursorColumn,
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        content = newContent,
+                        // 用恢复后的 newContent 而非撤销前旧内容对比基线，避免撤销回原始内容仍残留「未保存」
+                        isModified = newContent.getText() != currentState.originalText,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = cursorLine,
+                        cursorColumn = cursorColumn,
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
         }
     }
@@ -337,18 +461,20 @@ class NativeEditorViewModel(
                 val lines = currentState.content.getLines()
                 highlightCache.rebuild(lines)
                 _state.value =
-                        currentState.copy(
-                                isModified = true,
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = op.lineIndex,
-                                cursorColumn = op.newText.length.coerceAtMost(
-                                        lines.getOrNull(op.lineIndex)?.length ?: 0
-                                ),
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        isModified = true,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = op.lineIndex,
+                        cursorColumn =
+                            op.newText.length.coerceAtMost(
+                                lines.getOrNull(op.lineIndex)?.length ?: 0,
+                            ),
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
+
             is EditOp.Enter -> {
                 if (op.lineIndex !in 0 until currentState.content.lineCount) {
                     undoManager.cancelRedo(op)
@@ -359,18 +485,20 @@ class NativeEditorViewModel(
                 val lines = currentState.content.getLines()
                 highlightCache.rebuild(lines)
                 _state.value =
-                        currentState.copy(
-                                isModified = true,
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = op.lineIndex + 1,
-                                cursorColumn = op.right.length.coerceAtMost(
-                                        lines.getOrNull(op.lineIndex + 1)?.length ?: 0
-                                ),
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        isModified = true,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = op.lineIndex + 1,
+                        cursorColumn =
+                            op.right.length.coerceAtMost(
+                                lines.getOrNull(op.lineIndex + 1)?.length ?: 0,
+                            ),
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
+
             is EditOp.ReplaceAll -> {
                 val newContent = LineBuffer(op.newText)
                 val lines = newContent.getLines()
@@ -378,60 +506,144 @@ class NativeEditorViewModel(
                 val lastLine = lines.lastIndex.coerceAtLeast(0)
                 val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
                 val cursorColumn =
-                        currentState.cursorColumn.coerceIn(
-                                0,
-                                lines.getOrNull(cursorLine)?.length ?: 0
-                        )
+                    currentState.cursorColumn.coerceIn(
+                        0,
+                        lines.getOrNull(cursorLine)?.length ?: 0,
+                    )
                 _state.value =
-                        currentState.copy(
-                                content = newContent,
-                                isModified = true,
-                                highlightVersion = currentState.highlightVersion + 1,
-                                cursorLine = cursorLine,
-                                cursorColumn = cursorColumn,
-                                selection = null,
-                                canUndo = undoManager.canUndo,
-                                canRedo = undoManager.canRedo
-                        )
+                    currentState.copy(
+                        content = newContent,
+                        isModified = newContent.getText() != currentState.originalText,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        cursorLine = cursorLine,
+                        cursorColumn = cursorColumn,
+                        selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
             }
         }
     }
 
     private fun handleLoadFile(path: String) {
         viewModelScope.launch(GlobalCrashState.handler) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
+            // 先检查文件大小，判断是否需要显示警告
             try {
-                val (text, language, newContent) =
-                        withContext(Dispatchers.IO) {
-                            val t =
-                                    fileSystem.source(path.toPath()).buffer().use { it.readUtf8() }
-                            val lang = EditorLanguage.fromExtension(path.substringAfterLast('.', ""))
-                            val nc = LineBuffer(t)
-                            Triple(t, lang, nc)
-                        }
-                // 高亮器就位后先占位，立即显示文本（无高亮），再后台渐进上色，
-                // 避免大文件一次性 tokenize 阻塞首屏
-                highlighter = createSyntaxHighlighter(language)
-                highlightCache.setHighlighter(highlighter)
-                val lines = newContent.getLines()
-                highlightCache.prefill(lines)
-                _state.value =
-                        NativeEditorState(
-                                content = newContent,
-                                language = language,
-                                isLoading = false,
-                                fileName = path.substringAfterLast('/').substringAfterLast('\\'),
-                                filePath = path,
-                                originalText = text,
-                                canUndo = false,
-                                canRedo = false
-                        )
-                undoManager.clear()
-                startIncrementalHighlight(lines)
+                val fileSize = withContext(Dispatchers.IO) {
+                    fileSystem.metadata(path.toPath()).size ?: 0L
+                }
+
+                // 如果文件大小超过警告阈值，显示警告对话框
+                if (LargeFileStrategy.shouldShowWarning(fileSize, 0)) {
+                    pendingFilePath = path
+                    _state.value = _state.value.copy(
+                        showLargeFileWarning = LargeFileWarning(
+                            filePath = path,
+                            fileSize = fileSize,
+                        ),
+                    )
+                    return@launch
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
+                // 文件大小检测失败，继续尝试加载
+            }
+
+            // 执行实际加载
+            loadFileInternal(path)
+        }
+    }
+
+    /**
+     * 实际执行文件加载（内部函数）
+     */
+    private suspend fun loadFileInternal(path: String) {
+        _state.value = _state.value.copy(isLoading = true, error = null, showLargeFileWarning = null)
+        try {
+            val text: String
+            val language: EditorLanguage
+            val newContent: ILineBuffer
+            val fileSize: Long
+            val lineCount: Int
+
+            withContext(Dispatchers.IO) {
+                val size = fileSystem.metadata(path.toPath()).size ?: 0L
+                language = EditorLanguage.fromExtension(path.substringAfterLast('.', ""))
+
+                // 预判性能模式
+                val estimatedMode = LargeFileStrategy.getPerformanceMode(size)
+
+                // 根据性能模式选择 LineBuffer 或 ChunkedLineBuffer
+                if (estimatedMode == PerformanceMode.MINIMAL && size >= LargeFileStrategy.LARGE_FILE_THRESHOLD) {
+                    // 大文件：使用 ChunkedLineBuffer 分块加载
+                    newContent =
+                        ChunkedLineBuffer(
+                            filePath = path,
+                            chunkSize = estimatedMode.chunkSize,
+                            maxCachedChunks = 10,
+                            fileSystem = fileSystem,
+                        )
+                    text = "" // 大文件不预读全文
+                    fileSize = size
+                    lineCount = newContent.lineCount
+                } else {
+                    // 小/中文件：使用传统 LineBuffer 完整加载
+                    val file = fileSystem.source(path.toPath()).buffer().use { it.readUtf8() }
+                    text = file
+                    newContent = LineBuffer(file)
+                    fileSize = size
+                    lineCount = newContent.lineCount
+                }
+            }
+
+            // 根据文件大小和行数判断性能模式
+            val performanceMode = LargeFileStrategy.getPerformanceMode(fileSize, lineCount)
+
+            // 高亮器就位后先占位，立即显示文本（无高亮），再后台渐进上色，
+            // 避免大文件一次性 tokenize 阻塞首屏
+            highlighter = createSyntaxHighlighter(language)
+            highlightCache = HighlightCache(highlighter, lineCount)
+            val lines = newContent.getLines()
+            highlightCache.prefill(lines)
+            _state.value =
+                NativeEditorState(
+                    content = newContent,
+                    language = language,
+                    isLoading = false,
+                    fileName = path.substringAfterLast('/').substringAfterLast('\\'),
+                    filePath = path,
+                    originalText = text,
+                    canUndo = false,
+                    canRedo = false,
+                    performanceMode = performanceMode,
+                )
+            undoManager.clear()
+            startIncrementalHighlight(lines)
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 确认加载大文件
+     */
+    private fun handleConfirmLoadLargeFile() {
+        val path = pendingFilePath
+        pendingFilePath = null
+        _state.value = _state.value.copy(showLargeFileWarning = null)
+
+        if (path != null) {
+            viewModelScope.launch(GlobalCrashState.handler) {
+                loadFileInternal(path)
             }
         }
+    }
+
+    /**
+     * 取消加载大文件
+     */
+    private fun handleCancelLoadLargeFile() {
+        pendingFilePath = null
+        _state.value = _state.value.copy(showLargeFileWarning = null)
     }
 
     private fun handleFontSizeChanged(size: Int) {
@@ -442,53 +654,70 @@ class NativeEditorViewModel(
         _state.value = _state.value.copy(tabSize = size)
     }
 
-    private fun handleSelectionStarted(line: Int, col: Int) {
+    private fun handleSelectionStarted(
+        line: Int,
+        col: Int,
+    ) {
         selectionGestureAnchor = line to col
         _state.value =
-                _state.value.copy(selection = SelectionRange(line, col, line, col))
+            _state.value.copy(selection = SelectionRange(line, col, line, col))
     }
 
-    private fun handleSelectionUpdated(line: Int, col: Int) {
+    private fun handleSelectionUpdated(
+        line: Int,
+        col: Int,
+    ) {
         val current = _state.value.selection ?: return
         // 锚点在手势开始时冻结；若尚未设置（菜单出现后再拖），用当前选区起点
         val anchor =
-                selectionGestureAnchor
-                        ?: current.normalize().let { it.startLine to it.startCol }.also {
-                            selectionGestureAnchor = it
-                        }
+            selectionGestureAnchor
+                ?: current.normalize().let { it.startLine to it.startCol }.also {
+                    selectionGestureAnchor = it
+                }
         val newSel = SelectionRange(anchor.first, anchor.second, line, col).normalize()
         // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
         if (newSel == current.normalize()) {
             return
         }
-        _state.value = _state.value.copy(selection = newSel)
+        _state.value =
+            _state.value.copy(
+                selection = newSel,
+                cursorLine = line,
+                cursorColumn = col,
+            )
     }
 
     /**
      * 长按选词：选中 [col] 处的完整单词并把光标置于词尾；
      * 若该处不在任何单词内（空白/标点），则不创建选区，仅将光标定位到该处。
      */
-    private fun handleSelectWord(line: Int, col: Int) {
+    private fun handleSelectWord(
+        line: Int,
+        col: Int,
+    ) {
         val lines = _state.value.content.getLines()
         val text = lines.getOrNull(line) ?: return
         val range = WordBoundary.wordRangeAt(text, col)
+        // 空白/纯空白段不算「单词」：仅定位光标，不创建选区（与既定设计一致）
+        val isWhitespaceOnly =
+            range != null && text.substring(range.first, range.second).isBlank()
         _state.value =
-                if (range == null) {
-                    selectionGestureAnchor = null
-                    _state.value.copy(
-                            selection = null,
-                            cursorLine = line,
-                            cursorColumn = col.coerceIn(0, text.length)
-                    )
-                } else {
-                    // 锚点钉在词首，后续拖选只动另一端
-                    selectionGestureAnchor = line to range.first
-                    _state.value.copy(
-                            selection = SelectionRange(line, range.first, line, range.second),
-                            cursorLine = line,
-                            cursorColumn = range.second
-                    )
-                }
+            if (range == null || isWhitespaceOnly) {
+                selectionGestureAnchor = null
+                _state.value.copy(
+                    selection = null,
+                    cursorLine = line,
+                    cursorColumn = col.coerceIn(0, text.length),
+                )
+            } else {
+                // 锚点钉在词首，后续拖选只动另一端
+                selectionGestureAnchor = line to range.first
+                _state.value.copy(
+                    selection = SelectionRange(line, range.first, line, range.second),
+                    cursorLine = line,
+                    cursorColumn = range.second,
+                )
+            }
     }
 
     /**
@@ -496,10 +725,10 @@ class NativeEditorViewModel(
      * 拖动期间仅更新选区，光标在 UI 层 [HandleLayer.endDrag] 结束时同步到选区末端，避免 InputLayer 跳行闪烁。
      */
     private fun handleSelectionHandleDragged(
-            anchorLine: Int,
-            anchorCol: Int,
-            dragLine: Int,
-            dragCol: Int
+        anchorLine: Int,
+        anchorCol: Int,
+        dragLine: Int,
+        dragCol: Int,
     ) {
         selectionGestureAnchor = anchorLine to anchorCol
         val sel = SelectionRange(anchorLine, anchorCol, dragLine, dragCol).normalize()
@@ -522,11 +751,38 @@ class NativeEditorViewModel(
         val endCol = lines[last].length
         selectionGestureAnchor = 0 to 0
         _state.value =
+            _state.value.copy(
+                selection = SelectionRange(0, 0, last, endCol),
+                cursorLine = last,
+                cursorColumn = endCol,
+            )
+    }
+
+    /**
+     * 点击行号栏第 [line] 行：选中该整行（含行尾换行），光标活动端落到下一行行首；
+     * 若已是末行则选中整行并置于该行行尾（无下一行）。点击直接覆盖既有选区。
+     */
+    private fun handleSelectLine(line: Int) {
+        val lines = _state.value.content.getLines()
+        if (lines.isEmpty()) return
+        val target = line.coerceIn(0, lines.lastIndex)
+        val lineLen = lines[target].length
+        selectionGestureAnchor = target to 0
+        if (target == lines.lastIndex) {
+            _state.value =
                 _state.value.copy(
-                        selection = SelectionRange(0, 0, last, endCol),
-                        cursorLine = last,
-                        cursorColumn = endCol
+                    selection = SelectionRange(target, 0, target, lineLen),
+                    cursorLine = target,
+                    cursorColumn = lineLen,
                 )
+        } else {
+            _state.value =
+                _state.value.copy(
+                    selection = SelectionRange(target, 0, target + 1, 0),
+                    cursorLine = target + 1,
+                    cursorColumn = 0,
+                )
+        }
     }
 
     private fun handleToggleReadOnly() {
@@ -551,7 +807,7 @@ class NativeEditorViewModel(
                 java.io.File(path).writeText(content, Charsets.UTF_8)
             }
             _state.value =
-                    _state.value.copy(isModified = false, originalText = content)
+                _state.value.copy(isModified = false, originalText = content)
             _uiEvents.tryEmit("已保存")
             // FTP 回传失败不回滚本地保存
             runCatching { FtpFileResolver.uploadBack(path) }
@@ -601,7 +857,10 @@ class NativeEditorViewModel(
     /**
      * 用 [replacement] 替换当前选区（无选区则在光标处插入），并维护光标位置、撤销栈与高亮缓存。
      */
-    private fun applyReplacement(replacement: String, sel: SelectionRange?) {
+    private fun applyReplacement(
+        replacement: String,
+        sel: SelectionRange?,
+    ) {
         val currentState = _state.value
         val lines = currentState.content.getLines()
         val n = sel?.normalize()
@@ -654,19 +913,22 @@ class NativeEditorViewModel(
         undoManager.push(EditOp.ReplaceAll(oldText, newText))
         selectionGestureAnchor = null
         _state.value =
-                currentState.copy(
-                        content = newContent,
-                        cursorLine = cursorLine,
-                        cursorColumn = cursorColumn,
-                        isModified = true,
-                        selection = null,
-                        highlightVersion = currentState.highlightVersion + 1,
-                        canUndo = undoManager.canUndo,
-                        canRedo = undoManager.canRedo
-                )
+            currentState.copy(
+                content = newContent,
+                cursorLine = cursorLine,
+                cursorColumn = cursorColumn,
+                isModified = true,
+                selection = null,
+                highlightVersion = currentState.highlightVersion + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
     }
 
-    private fun handleLoadFromUrl(url: String, fileName: String) {
+    private fun handleLoadFromUrl(
+        url: String,
+        fileName: String,
+    ) {
         viewModelScope.launch(GlobalCrashState.handler) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
@@ -677,22 +939,27 @@ class NativeEditorViewModel(
                     return@launch
                 }
                 val newContent = LineBuffer(content)
+                // 根据内容大小和行数判断性能模式
+                val fileSize = content.length.toLong()
+                val lineCount = newContent.lineCount
+                val performanceMode = LargeFileStrategy.getPerformanceMode(fileSize, lineCount)
                 highlighter = createSyntaxHighlighter(language)
-                highlightCache.setHighlighter(highlighter)
+                highlightCache = HighlightCache(highlighter, lineCount)
                 val lines = newContent.getLines()
                 highlightCache.prefill(lines)
                 _state.value =
-                        NativeEditorState(
-                                content = newContent,
-                                language = language,
-                                isLoading = false,
-                                fileName = fileName,
-                                filePath = "",
-                                originalText = content,
-                                canUndo = false,
-                                canRedo = false,
-                                performanceMetrics = metrics
-                        )
+                    NativeEditorState(
+                        content = newContent,
+                        language = language,
+                        isLoading = false,
+                        fileName = fileName,
+                        filePath = "",
+                        originalText = content,
+                        canUndo = false,
+                        canRedo = false,
+                        performanceMetrics = metrics,
+                        performanceMode = performanceMode,
+                    )
                 undoManager.clear()
                 startIncrementalHighlight(lines)
             } catch (e: Exception) {
@@ -715,33 +982,34 @@ class NativeEditorViewModel(
      */
     private fun startIncrementalHighlight(lines: List<String>) {
         val previous = highlightJob
-        highlightJob = viewModelScope.launch(GlobalCrashState.handler) {
-            try {
-                previous?.cancelAndJoin()
-                if (!isActive) return@launch
-                val expectedGen = highlightCache.generation
-                val total = lines.size
-                var from = 0
-                // 单线程分块：块偏小以缩短每次占用主线程的时长，靠帧间 yield 累进上色
-                val chunk = 600
-                while (from < total) {
-                    if (!isActive) break
-                    val to = (from + chunk).coerceAtMost(total)
-                    val result = highlightCache.tokenizeRange(from, to, lines, expectedGen)
-                    if (result == null) break
-                    from = to
-                    _state.value =
+        highlightJob =
+            viewModelScope.launch(GlobalCrashState.handler) {
+                try {
+                    previous?.cancelAndJoin()
+                    if (!isActive) return@launch
+                    val expectedGen = highlightCache.generation
+                    val total = lines.size
+                    var from = 0
+                    // 单线程分块：块偏小以缩短每次占用主线程的时长，靠帧间 yield 累进上色
+                    val chunk = 600
+                    while (from < total) {
+                        if (!isActive) break
+                        val to = (from + chunk).coerceAtMost(total)
+                        val result = highlightCache.tokenizeRange(from, to, lines, expectedGen)
+                        if (result == null) break
+                        from = to
+                        _state.value =
                             _state.value.copy(
-                                    highlightVersion = _state.value.highlightVersion + 1
+                                highlightVersion = _state.value.highlightVersion + 1,
                             )
-                    yield()
+                        yield()
+                    }
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    // 后台高亮异常不影响文本可用性：降级为无高亮，并上报错误供定位
+                    reportError("IncrementalHighlight", t)
                 }
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                // 后台高亮异常不影响文本可用性：降级为无高亮，并上报错误供定位
-                reportError("IncrementalHighlight", t)
             }
-        }
     }
 }

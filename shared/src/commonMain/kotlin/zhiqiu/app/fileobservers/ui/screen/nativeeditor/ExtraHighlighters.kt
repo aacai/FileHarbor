@@ -6,10 +6,10 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
  */
 
 /** Ini 文件高亮：分节 [section]、key = value、行内/整行注释 ; 与 #。 */
-class IniSyntaxHighlighter : SyntaxHighlighter {
+internal class IniSyntaxHighlighter : SyntaxHighlighter {
     override fun tokenize(
-            line: String,
-            prevState: HighlightState?
+        line: String,
+        prevState: HighlightState?,
     ): Pair<List<Token>, HighlightState> {
         val tokens = mutableListOf<Token>()
         var pos = 0
@@ -43,11 +43,14 @@ class IniSyntaxHighlighter : SyntaxHighlighter {
             if (rest.startsWith("\"") || rest.startsWith("'")) {
                 var q = pos + 1
                 while (q < line.length) {
-                    if (line[q] == '\\' && q + 1 < line.length) q += 2
-                    else if (line[q] == line[pos]) {
+                    if (line[q] == '\\' && q + 1 < line.length) {
+                        q += 2
+                    } else if (line[q] == line[pos]) {
                         q++
                         break
-                    } else q++
+                    } else {
+                        q++
+                    }
                 }
                 tokens.add(Token(pos, q, TokenType.String))
                 pos = q
@@ -84,12 +87,12 @@ class IniSyntaxHighlighter : SyntaxHighlighter {
  * - 寄存器 v0/p0 → Number
  * - 字符串 "..." → String，# 注释 → Comment
  */
-class SmaliSyntaxHighlighter : SyntaxHighlighter {
+internal class SmaliSyntaxHighlighter : SyntaxHighlighter {
     private val primitiveTypes = setOf('Z', 'B', 'S', 'C', 'I', 'J', 'F', 'D', 'V')
 
     override fun tokenize(
-            line: String,
-            prevState: HighlightState?
+        line: String,
+        prevState: HighlightState?,
     ): Pair<List<Token>, HighlightState> {
         val tokens = mutableListOf<Token>()
         var pos = 0
@@ -110,54 +113,67 @@ class SmaliSyntaxHighlighter : SyntaxHighlighter {
                     tokens.add(Token(pos, end, TokenType.Plain))
                     pos = end
                 }
+
                 c == '#' -> {
                     tokens.add(Token(pos, line.length, TokenType.Comment))
                     pos = line.length
                 }
+
                 c == '"' -> {
                     var end = pos + 1
                     while (end < line.length) {
-                        if (line[end] == '\\' && end + 1 < line.length) end += 2
-                        else if (line[end] == '"') {
+                        if (line[end] == '\\' && end + 1 < line.length) {
+                            end += 2
+                        } else if (line[end] == '"') {
                             end++
                             break
-                        } else end++
+                        } else {
+                            end++
+                        }
                     }
                     tokens.add(Token(pos, end, TokenType.String))
                     pos = end
                 }
+
                 c == '.' -> {
                     // .directive（取 . 到空白/注释前）
                     var end = pos + 1
                     while (end < line.length &&
-                            line[end] != ' ' &&
-                            line[end] != '#' &&
-                            line[end] != '\t'
+                        line[end] != ' ' &&
+                        line[end] != '#' &&
+                        line[end] != '\t'
                     ) {
                         end++
                     }
                     tokens.add(Token(pos, end, TokenType.Keyword))
                     pos = end
                 }
+
                 c.isLetter() -> {
                     var end = pos
-                    while (end < line.length && (line[end].isLetterOrDigit() || line[end] == '-' ||
-                            line[end] == '_' || line[end] == '/')
+                    while (end < line.length &&
+                        (
+                            line[end].isLetterOrDigit() ||
+                                line[end] == '-' ||
+                                line[end] == '_' ||
+                                line[end] == '/'
+                        )
                     ) {
                         end++
                     }
                     val word = line.substring(pos, end)
                     val type =
-                            if ('-' in word) {
-                                TokenType.Function // invoke-virtual / const-string 等指令
-                            } else if (word == "true" || word == "false" || word == "null") {
-                                TokenType.Keyword
-                            } else {
-                                TokenType.Plain
-                            }
+                        if ('-' in word) {
+                            TokenType.Function // invoke-virtual / const-string 等指令
+                        } else if (word == "true" || word == "false" || word == "null") {
+                            TokenType.Keyword
+                        } else {
+                            TokenType.Plain
+                        }
                     tokens.add(Token(pos, end, type))
                     pos = end
                 }
+
                 c == 'L' -> {
                     // Lpackage/Name; 类型引用
                     val close = line.indexOf(';', pos)
@@ -169,35 +185,46 @@ class SmaliSyntaxHighlighter : SyntaxHighlighter {
                         pos++
                     }
                 }
+
                 c in primitiveTypes &&
-                        (pos + 1 >= line.length ||
-                                line[pos + 1] == ' ' ||
-                                line[pos + 1] == ';' ||
-                                line[pos + 1] == ',' ||
-                                line[pos + 1] == '\t') -> {
+                    (
+                        pos + 1 >= line.length ||
+                            line[pos + 1] == ' ' ||
+                            line[pos + 1] == ';' ||
+                            line[pos + 1] == ',' ||
+                            line[pos + 1] == '\t'
+                    ) -> {
                     tokens.add(Token(pos, pos + 1, TokenType.Type))
                     pos++
                 }
+
                 (c == 'v' || c == 'p') &&
-                        pos + 1 < line.length &&
-                        line[pos + 1].isDigit() -> {
+                    pos + 1 < line.length &&
+                    line[pos + 1].isDigit() -> {
                     var end = pos + 1
                     while (end < line.length && line[end].isDigit()) end++
                     tokens.add(Token(pos, end, TokenType.Number)) // 寄存器
                     pos = end
                 }
+
                 c.isDigit() || (c == '-' && pos + 1 < line.length && line[pos + 1].isDigit()) -> {
                     var end = pos
                     if (c == '-') end++
                     while (end < line.length &&
-                            (line[end].isDigit() || line[end] == 'x' || line[end] == 'X' ||
-                                    line[end] == '.' || line[end] == '-')
+                        (
+                            line[end].isDigit() ||
+                                line[end] == 'x' ||
+                                line[end] == 'X' ||
+                                line[end] == '.' ||
+                                line[end] == '-'
+                        )
                     ) {
                         end++
                     }
                     tokens.add(Token(pos, end, TokenType.Number))
                     pos = end
                 }
+
                 else -> {
                     tokens.add(Token(pos, pos + 1, TokenType.Plain))
                     pos++
@@ -215,13 +242,13 @@ class SmaliSyntaxHighlighter : SyntaxHighlighter {
  * - 级别后的 Tag（LEVEL/Tag）→ Type
  * - 消息分隔符 : → Operator，消息正文 → Plain
  */
-class LogSyntaxHighlighter : SyntaxHighlighter {
+internal class LogSyntaxHighlighter : SyntaxHighlighter {
     private val levelRegex = Regex("[VDIWEFA](?:/[\\w./-]+)?")
     private val tsRegex = Regex("\\d{2,4}[-/]\\d{2}[-/]\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?")
 
     override fun tokenize(
-            line: String,
-            prevState: HighlightState?
+        line: String,
+        prevState: HighlightState?,
     ): Pair<List<Token>, HighlightState> {
         val tokens = mutableListOf<Token>()
         var pos = 0
@@ -239,11 +266,11 @@ class LogSyntaxHighlighter : SyntaxHighlighter {
             val slash = lv.value.indexOf('/')
             if (slash > 0) {
                 tokens.add(
-                        Token(
-                                lv.range.first + slash + 1,
-                                lv.range.last + 1,
-                                TokenType.Type
-                        )
+                    Token(
+                        lv.range.first + slash + 1,
+                        lv.range.last + 1,
+                        TokenType.Type,
+                    ),
                 )
             }
             pos = lv.range.last + 1
@@ -267,10 +294,10 @@ class LogSyntaxHighlighter : SyntaxHighlighter {
 }
 
 /** 根据语言创建对应的语法高亮器：Ini/Smali/Log 使用专用实现，其余走通用正则高亮器。 */
-fun createSyntaxHighlighter(language: EditorLanguage): SyntaxHighlighter =
-        when (language) {
-            EditorLanguage.Ini -> IniSyntaxHighlighter()
-            EditorLanguage.Smali -> SmaliSyntaxHighlighter()
-            EditorLanguage.Log -> LogSyntaxHighlighter()
-            else -> RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
-        }
+internal fun createSyntaxHighlighter(language: EditorLanguage): SyntaxHighlighter =
+    when (language) {
+        EditorLanguage.Ini -> IniSyntaxHighlighter()
+        EditorLanguage.Smali -> SmaliSyntaxHighlighter()
+        EditorLanguage.Log -> LogSyntaxHighlighter()
+        else -> RegexSyntaxHighlighter(HighlightRules.forLanguage(language))
+    }

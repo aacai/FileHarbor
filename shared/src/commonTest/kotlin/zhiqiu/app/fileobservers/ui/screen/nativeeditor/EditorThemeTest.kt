@@ -3,10 +3,10 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** EditorTheme 测试。 验证主题配置的正确性。 */
 class EditorThemeTest {
-
     @Test
     fun testLightThemeCreation() {
         val theme = EditorTheme.light()
@@ -78,5 +78,15 @@ class EditorThemeTest {
         // 背景和前景应该不同
         assert(lightTheme.background != darkTheme.background)
         assert(lightTheme.foreground != darkTheme.foreground)
+    }
+
+    @Test
+    fun testLineNumberActiveDistinct() {
+        val light = EditorTheme.light()
+        val dark = EditorTheme.dark()
+        assertNotNull(light.lineNumberActive)
+        assertNotNull(dark.lineNumberActive)
+        assertTrue(light.lineNumberActive != light.lineNumber, "light: 活动行号色应区别于普通行号色")
+        assertTrue(dark.lineNumberActive != dark.lineNumber, "dark: 活动行号色应区别于普通行号色")
     }
 }

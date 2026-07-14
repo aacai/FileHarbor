@@ -9,6 +9,6 @@ import androidx.compose.ui.platform.TextToolbar
  */
 @Composable
 internal expect fun rememberSelectionTextToolbar(
-        translateLabel: String,
-        onTranslate: () -> Unit
+    translateLabel: String,
+    onTranslate: () -> Unit,
 ): TextToolbar

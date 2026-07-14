@@ -1,13 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 
 @Preview(name = "Light Theme", showBackground = true)
 @Composable
@@ -23,13 +22,15 @@ fun NativeEditorPreviewDark() {
 
 @Composable
 fun NativeEditorPreviewContent(theme: EditorTheme) {
+    val stableTheme = remember(theme) { theme }
     var docLines by remember { mutableStateOf(buildSampleLines(500)) }
     var cursorLine by remember { mutableStateOf(0) }
     var cursorColumn by remember { mutableStateOf(0) }
 
-    val highlighter = remember {
-        RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Kotlin))
-    }
+    val highlighter =
+        remember {
+            RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Kotlin))
+        }
     val highlightCache = remember { HighlightCache(highlighter) }
 
     // 初次全量构建高亮缓存；之后单行编辑走增量 updateLine，
@@ -38,15 +39,16 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
         highlightCache.rebuild(docLines)
     }
 
-    val state = remember(docLines, cursorLine, cursorColumn) {
-        NativeEditorState(
-            content = LineBuffer(docLines.joinToString("\n")),
-            cursorLine = cursorLine,
-            cursorColumn = cursorColumn,
-            language = EditorLanguage.Kotlin,
-            fontSize = 13
-        )
-    }
+    val state =
+        remember(docLines, cursorLine, cursorColumn) {
+            NativeEditorState(
+                content = LineBuffer(docLines.joinToString("\n")),
+                cursorLine = cursorLine,
+                cursorColumn = cursorColumn,
+                language = EditorLanguage.Kotlin,
+                fontSize = 13,
+            )
+        }
 
     NativeCodeEditor(
         state = state,
@@ -67,7 +69,7 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
         onSelectionCleared = {},
         onFontSizeChanged = {},
         highlightCache = highlightCache,
-        theme = theme
+        theme = stableTheme,
     )
 }
 
@@ -76,7 +78,8 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
  * 后续追加大量生成行，用于验证大文件（几千行）下的滚动与编辑性能。
  */
 private fun buildSampleLines(total: Int): List<String> {
-    val head = """
+    val head =
+        """
         package com.example.demo
 
         import kotlinx.coroutines.*
@@ -106,7 +109,7 @@ private fun buildSampleLines(total: Int): List<String> {
                 else -> println("large")
             }
         }
-    """.trimIndent().lineSequence().toList()
+        """.trimIndent().lineSequence().toList()
 
     val result = head.toMutableList()
     var i = 0
