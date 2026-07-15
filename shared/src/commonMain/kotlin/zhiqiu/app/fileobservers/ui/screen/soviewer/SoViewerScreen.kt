@@ -33,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -234,7 +235,7 @@ fun SoViewerScreenContent(
                 .padding(innerPadding)
         ) {
             if (state.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
             }
 
             state.error?.let { error ->
@@ -392,7 +393,8 @@ private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                                     .padding(vertical = 8.dp),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                LinearProgressIndicator(
+                                MacProgressIndicator(
+                                    progress = null,
                                     modifier = Modifier.width(120.dp)
                                 )
                             }

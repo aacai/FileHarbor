@@ -10,7 +10,6 @@ import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import java.io.File
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 
 @Composable
 fun DexUnsavedChangesDialog(
@@ -61,8 +61,8 @@ fun DexSaveProgressDialog(
         title = { DialogTitle(title) }
     ) {
         if (progress >= 0) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
+            MacProgressIndicator(
+                progress = progress / 100f,
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
@@ -72,7 +72,7 @@ fun DexSaveProgressDialog(
                 modifier = Modifier.padding(top = 8.dp)
             )
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,7 +146,7 @@ fun JavaDecompileScreenContent(
                     .padding(innerPadding)
             ) {
                 if (editorState.isLoading || decompileState.isDecompiling) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
                 }
 
                 Box(modifier = Modifier.weight(1f)) {

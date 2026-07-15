@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -301,7 +302,7 @@ fun SmaliEditorScreenContent(
                 .padding(innerPadding)
         ) {
             if (editorState.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
             }
 
             editorState.error?.let { error ->

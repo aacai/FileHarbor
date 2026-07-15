@@ -179,7 +179,7 @@ data class ControlFlowObfuscateScreen(
                         dexFiles.map { File(it) }
                     }
                     withContext(Dispatchers.Main) { loadingMessage = "Parsing classes..." }
-                    val classes = DexParser.parse(filesToParse)
+                    val classes = DexParser.parse(filesToParse) {}
                     DexParser.buildPackageTree(classes)
                 }
             }

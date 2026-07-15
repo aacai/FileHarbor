@@ -1007,9 +1007,57 @@ class NativeEditorViewModel(
                 } catch (c: CancellationException) {
                     throw c
                 } catch (t: Throwable) {
-                    // 后台高亮异常不影响文本可用性：降级为无高亮，并上报错误供定位
-                    reportError("IncrementalHighlight", t)
-                }
+                // 后台高亮异常不影响文本可用性：降级为无高亮，并上报错误供定位
+                reportError("IncrementalHighlight", t)
             }
+    }
+}
+
+    /**
+     * 以纯文本载入编辑器（不走文件 IO），用于内存内容编辑场景（如 smali 编辑）。
+     * 设定语言、基线文本与只读态，重建高亮缓存并在主线程分块渐进上色。
+     */
+    fun loadContent(
+        text: String,
+        fileName: String,
+        language: EditorLanguage,
+        readOnly: Boolean = false,
+    ) {
+        viewModelScope.launch(GlobalCrashState.handler) {
+            val newContent = LineBuffer(text)
+            val fileSize = text.length.toLong()
+            val lineCount = newContent.lineCount
+            val performanceMode =
+                runCatching { LargeFileStrategy.getPerformanceMode(fileSize, lineCount) }
+                    .getOrDefault(PerformanceMode.FULL)
+            highlighter = createSyntaxHighlighter(language)
+            highlightCache = HighlightCache(highlighter, lineCount)
+            val lines = newContent.getLines()
+            highlightCache.prefill(lines)
+            _state.value =
+                NativeEditorState(
+                    content = newContent,
+                    language = language,
+                    isLoading = false,
+                    fileName = fileName,
+                    filePath = "",
+                    originalText = text,
+                    canUndo = false,
+                    canRedo = false,
+                    isReadOnly = readOnly,
+                    performanceMode = performanceMode,
+                )
+            undoManager.clear()
+            startIncrementalHighlight(lines)
+        }
+    }
+
+    /** 当前编辑器全文。 */
+    fun getText(): String = _state.value.content.getText()
+
+    /** 标记内容已保存：清除修改标记并以当前全文作为新基线。 */
+    fun markAsSaved() {
+        val text = _state.value.content.getText()
+        _state.value = _state.value.copy(isModified = false, originalText = text)
     }
 }

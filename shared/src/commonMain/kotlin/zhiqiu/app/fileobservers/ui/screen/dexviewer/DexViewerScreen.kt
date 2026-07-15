@@ -3,6 +3,9 @@ package zhiqiu.app.fileobservers.ui.screen.dexviewer
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_parse_error
 import fileobserverskm.shared.generated.resources.dex_parsing
+import fileobserverskm.shared.generated.resources.dex_parse_stage_building
+import fileobserverskm.shared.generated.resources.dex_parse_stage_loading
+import fileobserverskm.shared.generated.resources.dex_parse_stage_parsing
 import fileobserverskm.shared.generated.resources.dex_save_failed
 import fileobserverskm.shared.generated.resources.dex_save_signing_apk
 import fileobserverskm.shared.generated.resources.dex_save_success
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
@@ -53,6 +55,8 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexRecentContent
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexParseProgress
+import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSearchContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
@@ -60,7 +64,7 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSaveProgressDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexUnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorScreen
+import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.SmaliNativeEditorScreen
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
@@ -82,7 +86,7 @@ data class DexViewerScreen(
             archiveContext = archiveContext,
             onBack = { navigator.pop() },
             onOpenSmaliCode = { dexPath, className ->
-                navigator.push(SmaliEditorScreen(dexPath = dexPath, className = className))
+                navigator.push(SmaliNativeEditorScreen(dexPath = dexPath, className = className))
             }
         )
     }
@@ -237,8 +241,9 @@ fun DexViewerScreenContent(
                 )
 
                 when (currentTab) {
-                    DexTab.BROWSE -> DexBrowseContent(
+                    DexTab.BROWSE ->                 DexBrowseContent(
                         isLoading = state.isLoading,
+                        parseProgress = state.parseProgress,
                         error = state.error,
                         packageTree = state.packageTree,
                         isSelectionMode = state.isSelectionMode,
@@ -317,6 +322,7 @@ fun DexViewerScreenContent(
 @Composable
 private fun DexBrowseContent(
     isLoading: Boolean,
+    parseProgress: DexParseProgress? = null,
     error: String?,
     packageTree: DexPackageNode?,
     isSelectionMode: Boolean,
@@ -328,17 +334,17 @@ private fun DexBrowseContent(
     onClassSelectionToggled: (DexClassInfo) -> Unit
 ) {
     when {
-        isLoading -> {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(stringResource(Res.string.dex_parsing), style = MaterialTheme.typography.bodyMedium)
-                }
+        isLoading && parseProgress != null -> {
+            val title = when (parseProgress.phase) {
+                DexParsePhase.LOADING -> stringResource(Res.string.dex_parse_stage_loading, parseProgress.fileName)
+                DexParsePhase.PARSING -> stringResource(Res.string.dex_parse_stage_parsing)
+                DexParsePhase.BUILDING -> stringResource(Res.string.dex_parse_stage_building)
+                else -> stringResource(Res.string.dex_parsing)
             }
+            ProgressOverlay(title = title, progress = parseProgress.percent / 100f)
+        }
+        isLoading -> {
+            ProgressOverlay(title = stringResource(Res.string.dex_parsing), progress = null)
         }
         error != null -> {
             Box(

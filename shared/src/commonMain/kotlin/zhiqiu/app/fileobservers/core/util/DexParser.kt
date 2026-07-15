@@ -49,13 +49,51 @@ data class DexPackageNode(
     val classes: MutableList<DexClassInfo> = mutableListOf()
 )
 
+/**
+ * DEX 解析进度信息。phase 取值：loading / parsing / building。
+ * 与 UI 字符串解耦，由调用方（ViewModel）负责本地化与百分比换算。
+ */
+data class DexParseProgressInfo(
+    val phase: String,
+    val fileName: String = "",
+    val fileIndex: Int = 0,
+    val totalFiles: Int = 0,
+    val parsed: Int = 0,
+    val total: Int = 0
+)
+
 object DexParser {
 
-    fun parse(dexFiles: List<File>): List<DexClassInfo> {
+    fun parse(
+        dexFiles: List<File>,
+        onProgress: (DexParseProgressInfo) -> Unit
+    ): List<DexClassInfo> {
         val allClasses = mutableListOf<DexClassInfo>()
-        for (file in dexFiles) {
-            allClasses.addAll(parseSingleDex(file))
+        dexFiles.forEachIndexed { index, file ->
+            onProgress(
+                DexParseProgressInfo(
+                    phase = "loading",
+                    fileName = file.name,
+                    fileIndex = index + 1,
+                    totalFiles = dexFiles.size
+                )
+            )
+            allClasses.addAll(
+                parseSingleDex(file) { parsed, total ->
+                    onProgress(
+                        DexParseProgressInfo(
+                            phase = "parsing",
+                            fileName = file.name,
+                            fileIndex = index + 1,
+                            totalFiles = dexFiles.size,
+                            parsed = parsed,
+                            total = total
+                        )
+                    )
+                }
+            )
         }
+        onProgress(DexParseProgressInfo(phase = "building"))
         return allClasses.sortedBy { it.name }
     }
 
@@ -84,9 +122,17 @@ object DexParser {
         return DexValidationResult(valid, failed)
     }
 
-    private fun parseSingleDex(file: File): List<DexClassInfo> = runCatching {
+    private fun parseSingleDex(
+        file: File,
+        onClassProgress: (parsed: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<DexClassInfo> = runCatching {
         val dex = DexFileFactory.loadDexFile(file, null)
-        dex.classes.map { classDef ->
+        val classDefs = dex.classes.toList()
+        val total = classDefs.size
+        classDefs.mapIndexed { index, classDef ->
+            if (index == 0 || index == total - 1 || (index and 0x3FF) == 0) {
+                onClassProgress(index + 1, total)
+            }
             DexClassInfo(
                 name = classDef.type,
                 dexPath = file.absolutePath,

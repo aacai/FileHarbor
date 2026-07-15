@@ -5,11 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -128,26 +127,28 @@ fun ArscViewerScreenContent(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
-            ArscTopBar(
-                onBack = { handleBack() },
-                onSave = { showSaveDialog = true }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (state.isLoading) {
-                item {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
+                ArscTopBar(
+                    onBack = { handleBack() },
+                    onSave = { showSaveDialog = true }
+                )
             }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (state.isLoading) {
+                    MacProgressIndicator(
+                        progress = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp)
+                    )
+                }
 
-            val error = state.error
-            if (error != null) {
-                item {
+                val error = state.error
+                if (error != null) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -158,18 +159,18 @@ fun ArscViewerScreenContent(
                             Text(error, color = MaterialTheme.colorScheme.error)
                         }
                     }
-                }
-            } else {
-                item {
+                } else {
                     ArscTabBar(
                         currentTab = state.activeTab,
                         onTabSelected = { viewModel.setActiveTab(it) }
                     )
                     HorizontalDivider()
-                }
 
-                item {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
                         when (state.activeTab) {
                             ArscTab.BROWSE -> {
                                 ArscResourceTreeView(
@@ -233,7 +234,6 @@ fun ArscViewerScreenContent(
                 }
             }
         }
-    }
     }
 }
 

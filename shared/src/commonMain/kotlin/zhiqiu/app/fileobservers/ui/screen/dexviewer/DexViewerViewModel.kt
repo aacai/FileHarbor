@@ -13,6 +13,7 @@ import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.DexBackupManager
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.core.util.DexParseProgressInfo
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
@@ -23,6 +24,18 @@ data class DexSaveTaskState(
     val title: String,
     /** 0–100 为确定进度，-1 为不确定进度 */
     val progress: Int = 0
+)
+
+enum class DexParsePhase { IDLE, LOADING, PARSING, BUILDING, DONE }
+
+data class DexParseProgress(
+    val phase: DexParsePhase,
+    val fileName: String,
+    val fileIndex: Int,
+    val totalFiles: Int,
+    val parsed: Int,
+    val total: Int,
+    val percent: Int
 )
 
 enum class DexSearchType {
@@ -69,6 +82,7 @@ data class DexViewerState(
     val dexFiles: List<String> = emptyList(),
     val selectedDexFiles: Set<String> = emptySet(),
     val isLoading: Boolean = false,
+    val parseProgress: DexParseProgress? = null,
     val packageTree: DexPackageNode? = null,
     val classes: List<DexClassInfo> = emptyList(),
     val archiveContext: DexArchiveContext? = null,
@@ -99,6 +113,47 @@ class DexViewerViewModel : ViewModel() {
     private val _state = MutableStateFlow(DexViewerState())
     val state: StateFlow<DexViewerState> = _state.asStateFlow()
 
+    private var lastParsePercent = -1
+    private var lastParsePhase = ""
+
+    private fun emitParseProgress(info: DexParseProgressInfo) {
+        val percent = computeParsePercent(info)
+        if (percent == lastParsePercent && info.phase == lastParsePhase) return
+        lastParsePercent = percent
+        lastParsePhase = info.phase
+        _state.value = _state.value.copy(
+            parseProgress = DexParseProgress(
+                phase = when (info.phase) {
+                    "loading" -> DexParsePhase.LOADING
+                    "parsing" -> DexParsePhase.PARSING
+                    "building" -> DexParsePhase.BUILDING
+                    else -> DexParsePhase.IDLE
+                },
+                fileName = info.fileName,
+                fileIndex = info.fileIndex,
+                totalFiles = info.totalFiles,
+                parsed = info.parsed,
+                total = info.total,
+                percent = percent
+            )
+        )
+    }
+
+    private fun computeParsePercent(info: DexParseProgressInfo): Int {
+        val filesWeight = 95
+        val fileSlot = if (info.totalFiles > 0) filesWeight / info.totalFiles else filesWeight
+        return when (info.phase) {
+            "loading" -> (info.fileIndex - 1) * fileSlot
+            "parsing" -> {
+                val base = (info.fileIndex - 1) * fileSlot
+                val frac = if (info.total > 0) info.parsed.toFloat() / info.total else 1f
+                (base + frac * fileSlot).toInt()
+            }
+            "building" -> filesWeight + 3
+            else -> filesWeight
+        }.coerceIn(0, 100)
+    }
+
     fun setDexFiles(files: List<String>) {
         _state.value = _state.value.copy(
             dexFiles = files,
@@ -128,16 +183,21 @@ class DexViewerViewModel : ViewModel() {
         val selectedFiles = _state.value.selectedDexFiles
         if (selectedFiles.isEmpty()) return
 
+        lastParsePercent = -1
+        lastParsePhase = ""
         viewModelScope.launch(Dispatchers.IO) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
+            _state.value = _state.value.copy(isLoading = true, error = null, parseProgress = null)
             runCatching {
                 val files = selectedFiles.map { File(it) }
-                val classes = DexParser.parse(files)
+                val classes = DexParser.parse(files) { info ->
+                    emitParseProgress(info)
+                }
                 val tree = DexParser.buildPackageTree(classes)
                 val allPackages = mutableListOf<String>()
                 collectAllSearchPackagePaths(tree, "", allPackages)
                 _state.value = _state.value.copy(
                     isLoading = false,
+                    parseProgress = null,
                     classes = classes,
                     packageTree = tree,
                     selectedSearchPackages = allPackages.toSet()
@@ -145,6 +205,7 @@ class DexViewerViewModel : ViewModel() {
             }.onFailure {
                 _state.value = _state.value.copy(
                     isLoading = false,
+                    parseProgress = null,
                     error = it.message
                 )
             }
