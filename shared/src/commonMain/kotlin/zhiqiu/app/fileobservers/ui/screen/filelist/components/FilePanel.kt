@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
+import zhiqiu.app.fileobservers.ui.screen.filelist.ApkIconRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
@@ -60,6 +62,7 @@ internal fun FilePanel(
     var isRefreshing by remember { mutableStateOf(false) }
     var isDragOver by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val apkIcons by ApkIconRepository.icons.collectAsState()
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
     val isDesktop = remember { !getPlatform().name.startsWith("Android") }
@@ -235,6 +238,7 @@ internal fun FilePanel(
                                         onExternalMoveCompleted = onExternalMoveCompleted,
                                         archiveDropEnabled = isArchiveDropTarget,
                                         onDropOntoArchive = onDropOntoArchive,
+                                        thumbnail = apkIcons[file.path],
                                     )
                                 }
                             }

@@ -30,6 +30,7 @@ import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileSearchEngine
 import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.isImageFile
@@ -107,6 +108,7 @@ class FileManagerViewModel(
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
         private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
+        private const val EAGER_APK_ICON_PRELOAD = 40
 
         // 标记是否刚从压缩包内打开文件并返回，用于恢复压缩包浏览状态
         var isReturningFromArchiveFile: Boolean = false
@@ -909,6 +911,19 @@ class FileManagerViewModel(
                 val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
                 val config = _sortConfig.value
                 val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
+                // 先串行预取 APK 图标再展示，避免首帧只有兜底、后续并发写丢刷新
+                val apkPaths = sorted
+                    .asSequence()
+                    .filter { !it.isDirectory && FileTypeUtils.isApkFile(it.name) }
+                    .map { it.path }
+                    .toList()
+                if (apkPaths.isNotEmpty()) {
+                    val eager = apkPaths.take(EAGER_APK_ICON_PRELOAD)
+                    ApkIconRepository.preload(eager)
+                    if (apkPaths.size > eager.size) {
+                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), viewModelScope)
+                    }
+                }
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
                 updatePanel(panelIndex) { it.copy(fileListState = state) }
             } else {
@@ -923,6 +938,17 @@ class FileManagerViewModel(
                 }
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg)) }
             }
+        }
+    }
+
+    private fun requestApkIcons(files: List<FileInfo>) {
+        val apkPaths = files
+            .asSequence()
+            .filter { !it.isDirectory && FileTypeUtils.isApkFile(it.name) }
+            .map { it.path }
+            .toList()
+        if (apkPaths.isNotEmpty()) {
+            ApkIconRepository.requestLoad(apkPaths, viewModelScope)
         }
     }
 

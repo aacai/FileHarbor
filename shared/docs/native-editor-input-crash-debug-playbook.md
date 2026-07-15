@@ -1,7 +1,7 @@
 # 原生编辑器输入闪退：排查与自动测试全流程
 
-> 场景：预览 `TextView.java`（约 1.6 万行）→ 点击编辑区 → 一输入就闪退，且全局错误页不出现。  
-> 结论：真因是 `HandleLayer.colX` 在「新光标列 > 旧 TextLayoutResult 长度」时调用 `getCursorRect` 抛 `IllegalArgumentException`，进程被系统直接杀掉。  
+> 场景：预览 `TextView.java`（约 1.6 万行）→ 点击编辑区 → 一输入就闪退，且全局错误页不出现。
+> 结论：真因是 `HandleLayer.colX` 在「新光标列 > 旧 TextLayoutResult 长度」时调用 `getCursorRect` 抛 `IllegalArgumentException`，进程被系统直接杀掉。
 > 日期：2026-07-11
 
 本文记录可复用的排查套路：从「猜 TextField」到「模拟器复现 + adb 自动输入 + logcat 抓真栈 + UI 回归测试 + 装包复验」。

@@ -1,6 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,7 +59,6 @@ import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundLight
 import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundDark
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import zhiqiu.app.fileobservers.core.util.formatDateTime
@@ -70,7 +68,6 @@ import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.core.util.isVideoFile
 import zhiqiu.app.fileobservers.core.util.needsPlatformImageDecoder
 import zhiqiu.app.fileobservers.domain.model.FileInfo
-import zhiqiu.app.fileobservers.extractApkIcon
 import zhiqiu.app.fileobservers.extractImageThumbnail
 import zhiqiu.app.fileobservers.extractVideoThumbnail
 import zhiqiu.app.fileobservers.getPlatform
@@ -114,6 +111,7 @@ internal fun FileItem(
     onExternalMoveCompleted: (List<String>) -> Unit = {},
     archiveDropEnabled: Boolean = false,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit = { _, _ -> },
+    thumbnail: ImageBitmap? = null,
 ) {
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val itemDragEnabled = dragEnabled
@@ -148,6 +146,7 @@ internal fun FileItem(
 
     FileItemContent(
         fileInfo = fileInfo,
+        thumbnail = thumbnail,
         modifier = modifier,
         rowBackground = rowBackground,
         animatedSwipeOffset = animatedSwipeOffset,
@@ -171,6 +170,7 @@ internal fun FileItem(
 @Composable
 private fun FileItemContent(
     fileInfo: FileInfo,
+    thumbnail: ImageBitmap?,
     modifier: Modifier,
     rowBackground: Color,
     animatedSwipeOffset: Float,
@@ -283,6 +283,7 @@ private fun FileItemContent(
         ) {
             FileThumbnail(
                 fileInfo = fileInfo,
+                thumbnail = thumbnail,
                 modifier = Modifier.size(24.dp),
             )
 
@@ -326,7 +327,8 @@ private fun FileItemContent(
     }
 }
 
-private val thumbnailCache = mutableStateMapOf<String, ImageBitmap?>()
+// 图片/视频缩略图内存缓存（APK 走 ApkIconRepository）
+private val mediaThumbnailCache = mutableMapOf<String, ImageBitmap>()
 
 @Composable
 private fun CachedBitmapThumbnail(
@@ -336,26 +338,32 @@ private fun CachedBitmapThumbnail(
     loader: suspend () -> ImageBitmap?,
     fallback: @Composable () -> Unit,
 ) {
+    var bitmap by remember(path) { mutableStateOf(mediaThumbnailCache[path]) }
+
     LaunchedEffect(path) {
-        if (path in thumbnailCache) return@LaunchedEffect
-        val bitmap = withContext(Dispatchers.IO + NonCancellable) {
-            loader()
+        mediaThumbnailCache[path]?.let {
+            bitmap = it
+            return@LaunchedEffect
         }
-        thumbnailCache[path] = bitmap
-    }
-    val bitmap = thumbnailCache[path]
-    Crossfade(
-        targetState = bitmap,
-        animationSpec = tween(180),
-        label = "cachedThumbnail",
-        modifier = modifier
-    ) { loaded ->
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching { loader() }.getOrNull()
+        }
         if (loaded != null) {
+            mediaThumbnailCache[path] = loaded
+            bitmap = loaded
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        val current = bitmap
+        if (current != null) {
             Image(
-                bitmap = loaded,
+                bitmap = current,
                 contentDescription = null,
                 contentScale = contentScale,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(4.dp))
             )
         } else {
             fallback()
@@ -367,6 +375,7 @@ private fun CachedBitmapThumbnail(
 internal fun FileThumbnail(
     fileInfo: FileInfo,
     modifier: Modifier = Modifier,
+    thumbnail: ImageBitmap? = null,
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
@@ -383,19 +392,21 @@ internal fun FileThumbnail(
             fallbackIcon()
         }
         isApkFile(fileInfo) -> {
-            CachedBitmapThumbnail(
-                path = fileInfo.path,
-                modifier = modifier,
-                contentScale = ContentScale.Fit,
-                loader = { extractApkIcon(fileInfo.path) },
-                fallback = {
-                    Icon(
-                        imageVector = Icons.Default.Android,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
+            if (thumbnail != null) {
+                Image(
+                    bitmap = thumbnail,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = modifier.clip(RoundedCornerShape(4.dp))
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Android,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = modifier,
+                )
+            }
         }
         isImageFile(fileInfo.mimeType, fileInfo.name) -> {
             if (needsPlatformImageDecoder(fileInfo.name)) {
