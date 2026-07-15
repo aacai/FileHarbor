@@ -33,6 +33,8 @@ class SettingsRepository {
         const val VALUE_JADX_MODE_RESTRUCTURE = "restructure"
         const val VALUE_JADX_MODE_SIMPLE = "simple"
         const val VALUE_JADX_MODE_FALLBACK = "fallback"
+        const val VALUE_SMALI_ENGINE_WEBVIEW = "webview"
+        const val VALUE_SMALI_ENGINE_NATIVE = "native"
         const val KEY_TRANSLATE_SOURCE_LANG = "translate_source_lang"
         const val KEY_TRANSLATE_TARGET_LANG = "translate_target_lang"
         const val VALUE_TRANSLATE_SOURCE_LANG_DEFAULT = "en"
@@ -51,6 +53,7 @@ class SettingsRepository {
         const val KEY_LAN_PIN = "lan_pin"
         const val KEY_LAN_LAST_MANUAL_IP = "lan_last_manual_ip"
         const val KEY_LAN_RECEIVE_DIR = "lan_receive_dir"
+        const val KEY_SMALI_EDITOR_ENGINE = "smali_editor_engine"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -137,6 +140,10 @@ class SettingsRepository {
     val lanReceiveDir: Flow<String> = _lanReceiveDir.asStateFlow()
     val lanReceiveDirFirst: String get() = _lanReceiveDir.value
 
+    private val _smaliEditorEngine = MutableStateFlow(VALUE_SMALI_ENGINE_WEBVIEW)
+    val smaliEditorEngine: Flow<String> = _smaliEditorEngine.asStateFlow()
+    val smaliEditorEngineFirst: String get() = _smaliEditorEngine.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -153,6 +160,7 @@ class SettingsRepository {
         _showHiddenFiles.value = store[KEY_SHOW_HIDDEN_FILES] ?: VALUE_TRUE
         _decompileType.value = store[KEY_DECOMPILE_TYPE] ?: VALUE_DECOMPILE_JADX
         _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
+        _smaliEditorEngine.value = store[KEY_SMALI_EDITOR_ENGINE] ?: VALUE_SMALI_ENGINE_WEBVIEW
         _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
         _translateProvider.value = store[KEY_TRANSLATE_PROVIDER] ?: VALUE_TRANSLATE_PROVIDER_DEFAULT
@@ -292,5 +300,10 @@ class SettingsRepository {
     suspend fun setLanReceiveDir(dir: String) {
         _lanReceiveDir.value = dir
         LanSettingsPersistence.save(KEY_LAN_RECEIVE_DIR, dir)
+    }
+
+    suspend fun setSmaliEditorEngine(engine: String) {
+        _smaliEditorEngine.value = engine
+        SettingsPersistence.save(KEY_SMALI_EDITOR_ENGINE, engine)
     }
 }

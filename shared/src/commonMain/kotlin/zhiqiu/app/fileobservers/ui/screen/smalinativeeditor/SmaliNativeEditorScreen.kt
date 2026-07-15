@@ -1,0 +1,555 @@
+package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.copied_to_clipboard
+import fileobserverskm.shared.generated.resources.editor_cut_done
+import fileobserverskm.shared.generated.resources.editor_pasted
+import fileobserverskm.shared.generated.resources.editor_saved
+import fileobserverskm.shared.generated.resources.editor_save_failed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.core.util.DecompilerUtils
+import zhiqiu.app.fileobservers.core.util.SmaliCodeHelper
+import zhiqiu.app.fileobservers.core.util.SmaliMember
+import zhiqiu.app.fileobservers.core.util.SmaliMemberType
+import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
+import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionRange
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.JavaDecompileScreen
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileModeDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliAiSidePanel
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliCodeMenuDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SavingDialog
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
+import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.GotoLineDialog
+import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TranslateResultDialog
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.autoTargetLang
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.detectSourceLang
+import java.io.File
+
+data class SmaliNativeEditorScreen(
+    val dexPath: String,
+    val className: String,
+) : Screen {
+
+    override val key = uniqueScreenKey
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val settingsRepository = LocalSettingsRepository.current
+        val decompileType by settingsRepository.decompileType.collectAsState(
+            initial = SettingsRepository.VALUE_DECOMPILE_JADX
+        )
+        val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(
+            initial = SettingsRepository.VALUE_JADX_MODE_AUTO
+        )
+        SmaliNativeEditorScreenContent(
+            dexPath = dexPath,
+            className = className,
+            onBack = { navigator.pop() },
+            onNavigateToDecompile = { type, mode ->
+                navigator.push(JavaDecompileScreen(dexPath, className, type, mode))
+            },
+            onNavigateToIrAnalysis = {
+                navigator.push(IrAnalysisScreen(dexPath, className))
+            },
+            decompileType = decompileType,
+            decompileJadxMode = decompileJadxMode
+        )
+    }
+}
+
+@Composable
+fun SmaliNativeEditorScreenContent(
+    dexPath: String,
+    className: String,
+    onBack: () -> Unit,
+    onNavigateToDecompile: (DecompilerUtils.DecompilerType, DecompilerUtils.JadxMode) -> Unit = { _, _ -> },
+    onNavigateToIrAnalysis: () -> Unit = {},
+    decompileType: String = SettingsRepository.VALUE_DECOMPILE_JADX,
+    decompileJadxMode: String = SettingsRepository.VALUE_JADX_MODE_AUTO,
+    nativeEditorViewModel: NativeEditorViewModel = remember { NativeEditorViewModel() },
+    viewModel: SmaliNativeEditorViewModel = remember(nativeEditorViewModel) {
+        SmaliNativeEditorViewModel(nativeEditorViewModel)
+    },
+) {
+    val state by nativeEditorViewModel.state.collectAsState()
+    val smaliState by viewModel.state.collectAsState()
+    val toastState = rememberCustomToastState()
+    val scope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
+    val isDesktop = !getPlatform().name.startsWith("Android")
+    val settingsRepository = LocalSettingsRepository.current
+    val aiViewModel = remember { AiViewModelHolder.getViewModel() }
+
+    var showCodeMenuDialog by remember { mutableStateOf(false) }
+    var showDecompileDialog by remember { mutableStateOf(false) }
+    var showMembersDialog by remember { mutableStateOf(false) }
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+    var showAiSidePanel by remember { mutableStateOf(false) }
+    var showGotoLineDialog by remember { mutableStateOf(false) }
+    var isSavingAndExit by remember { mutableStateOf(false) }
+
+    // 翻译弹窗状态
+    var translateText by remember { mutableStateOf<String?>(null) }
+    var translateSourceLang by remember { mutableStateOf("en") }
+    var translateTargetLang by remember { mutableStateOf("zh-CN") }
+    var translateResult by remember { mutableStateOf<String?>(null) }
+    var translateIsLoading by remember { mutableStateOf(false) }
+    var translateError by remember { mutableStateOf<String?>(null) }
+
+    val savedMsg = stringResource(Res.string.editor_saved)
+    val saveFailedMsg = stringResource(Res.string.editor_save_failed)
+    val copiedMsg = stringResource(Res.string.copied_to_clipboard)
+    val cutDoneMsg = stringResource(Res.string.editor_cut_done)
+    val pastedMsg = stringResource(Res.string.editor_pasted)
+
+    fun runTranslate(text: String) {
+        translateIsLoading = true
+        translateError = null
+        translateResult = null
+        scope.launch {
+            TranslateUtils
+                .translate(text, translateSourceLang, translateTargetLang)
+                .onSuccess { translateResult = it }
+                .onFailure { translateError = it.message ?: "translate failed" }
+            translateIsLoading = false
+        }
+    }
+
+    fun startTranslate(text: String) {
+        translateText = text
+        translateSourceLang = detectSourceLang(text)
+        translateTargetLang = autoTargetLang(translateSourceLang)
+        runTranslate(text)
+    }
+
+    fun selectedText(): String {
+        val sel = nativeEditorViewModel.state.value.selection ?: return ""
+        return sel.getSelectedText(nativeEditorViewModel.state.value.content.getLines())
+    }
+
+    fun copySelection() {
+        val text = selectedText()
+        if (text.isNotBlank()) {
+            clipboardManager.setText(AnnotatedString(text))
+            toastState.show(copiedMsg)
+        }
+    }
+
+    fun cutSelection() {
+        val s = nativeEditorViewModel.state.value
+        val sel = s.selection
+        if (sel != null && sel.isNotEmpty()) {
+            val text = sel.getSelectedText(s.content.getLines())
+            clipboardManager.setText(AnnotatedString(text))
+            nativeEditorViewModel.onEvent(NativeEditorEvent.CutSelection)
+            if (text.isNotBlank()) toastState.show(cutDoneMsg)
+        } else {
+            val currentLine = s.cursorLine.coerceIn(0, s.content.lineCount - 1)
+            val lineText = s.content.getLine(currentLine)
+            clipboardManager.setText(AnnotatedString(lineText))
+            nativeEditorViewModel.onEvent(NativeEditorEvent.CutCurrentLine)
+            toastState.show(cutDoneMsg)
+        }
+    }
+
+    fun pasteSelection() {
+        val clip = clipboardManager.getText()?.text ?: return
+        if (clip.isNotBlank()) {
+            nativeEditorViewModel.onEvent(NativeEditorEvent.PasteSelection(clip))
+            toastState.show(pastedMsg)
+        }
+    }
+
+    val currentJadxMode = when (decompileJadxMode) {
+        SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE -> DecompilerUtils.JadxMode.RESTRUCTURE
+        SettingsRepository.VALUE_JADX_MODE_SIMPLE -> DecompilerUtils.JadxMode.SIMPLE
+        SettingsRepository.VALUE_JADX_MODE_FALLBACK -> DecompilerUtils.JadxMode.FALLBACK
+        else -> DecompilerUtils.JadxMode.AUTO
+    }
+    val navigateWithCurrentDecompileSettings = {
+        onNavigateToDecompile(DecompilerUtils.DecompilerType.JADX, currentJadxMode)
+    }
+
+    LaunchedEffect(dexPath, className) {
+        viewModel.loadSmaliFromDex(dexPath, className)
+    }
+
+    LaunchedEffect(Unit) {
+        nativeEditorViewModel.uiEvents.collect { toastState.show(it) }
+    }
+
+    val handleBack = {
+        if (state.isModified) showUnsavedDialog = true else onBack()
+    }
+
+    val appendSmaliContext = { title: String, content: String ->
+        aiViewModel.appendToInput("### $title\n```smali\n$content\n```")
+        showAiSidePanel = true
+    }
+    val appendSelectionToAi = {
+        val selection = selectedText()
+        if (selection.isBlank()) {
+            toastState.show("No selection")
+        } else {
+            appendSmaliContext("选区里的 smali 代码", selection)
+        }
+    }
+    val appendCurrentMemberToAi = {
+        val cursorLine = state.cursorLine
+        val member = smaliState.members.lastOrNull {
+            it.type == SmaliMemberType.METHOD && it.line <= cursorLine
+        }
+        if (member == null) {
+            toastState.show("当前光标不在方法里")
+        } else {
+            val content = nativeEditorViewModel.getText()
+            val memberText = extractSmaliMemberText(content, member, smaliState.members)
+            if (memberText.isBlank()) {
+                toastState.show("没有拿到当前方法代码")
+            } else {
+                scope.launch {
+                    toastState.show("正在反编译 Java...")
+                    val targetClassName = smaliState.className.ifBlank { className }
+                    val javaMethod = runCatching {
+                        withContext(Dispatchers.IO) {
+                            val javaCode = DecompilerUtils.decompileWithJadx(
+                                dexFile = File(dexPath),
+                                className = targetClassName,
+                                mode = currentJadxMode
+                            )
+                            SmaliCodeHelper.extractJavaMethod(javaCode, member, targetClassName)
+                        }
+                    }.getOrNull()
+
+                    val methodTitle = "${member.name}${member.descriptor}".trim()
+                    aiViewModel.appendToInput(
+                        buildString {
+                            appendLine("### $methodTitle 方法的 smali 代码")
+                            appendLine("```smali")
+                            appendLine(memberText)
+                            appendLine("```")
+                            if (!javaMethod.isNullOrBlank()) {
+                                appendLine()
+                                appendLine("### $methodTitle 对应的 Java 代码")
+                                appendLine("```java")
+                                appendLine(javaMethod)
+                                appendLine("```")
+                            }
+                        }
+                    )
+                    showAiSidePanel = true
+                    if (javaMethod.isNullOrBlank()) {
+                        toastState.show("没匹配到对应的 Java 方法")
+                    }
+                }
+                Unit
+            }
+        }
+    }
+    val appendCurrentFileToAi = {
+        val content = nativeEditorViewModel.getText()
+        if (content.isBlank()) {
+            toastState.show("No file content")
+        } else {
+            appendSmaliContext(
+                "${state.fileName.ifBlank { smaliState.className }} 的 smali 代码",
+                content
+            )
+        }
+    }
+
+    if (showUnsavedDialog) {
+        UnsavedChangesDialog(
+            onDismiss = { showUnsavedDialog = false },
+            onSaveAndExit = {
+                showUnsavedDialog = false
+                isSavingAndExit = true
+                viewModel.saveSmaliToDex { success ->
+                    isSavingAndExit = false
+                    if (success) onBack()
+                }
+            },
+            onDiscardAndExit = {
+                showUnsavedDialog = false
+                onBack()
+            }
+        )
+    }
+
+    if (isSavingAndExit) {
+        SavingDialog()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                SmaliNativeEditorTopBar(
+                    editorState = state,
+                    editorViewModel = nativeEditorViewModel,
+                    onBackClick = handleBack,
+                    onSaveClick = {
+                        viewModel.saveSmaliToDex { success ->
+                            toastState.show(if (success) savedMsg else saveFailedMsg)
+                        }
+                    },
+                    onDecompileClick = navigateWithCurrentDecompileSettings,
+                    onDecompileLongClick = { showDecompileDialog = true },
+                    onIrAnalysisClick = onNavigateToIrAnalysis,
+                    onTitleClick = { showMembersDialog = true },
+                    onCodeMenuClick = { showCodeMenuDialog = true },
+                    onAiClick = { showAiSidePanel = !showAiSidePanel },
+                    onCopySelection = { copySelection() },
+                    onJumpToLine = { showGotoLineDialog = true }
+                )
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (state.isLoading) {
+                    MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
+                }
+
+                state.error?.let { error ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                    }
+                } ?: run {
+                    Row(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            val isDark = MaterialTheme.colorScheme.background.red < 0.5f
+                            val editorTheme = remember(isDark) {
+                                if (isDark) EditorTheme.dark() else EditorTheme.light()
+                            }
+                            NativeCodeEditor(
+                                state = state,
+                                onLineContentChange = { lineIndex, newLineText ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.LineContentChanged(lineIndex, newLineText)
+                                    )
+                                },
+                                onCursorChange = remember(nativeEditorViewModel) { { line, column ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.CursorMoved(line, column)
+                                    )
+                                } },
+                                onEnterKey = { line, column ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.EnterPressed(line, column)
+                                    )
+                                },
+                                onSelectionStarted = remember(nativeEditorViewModel) { { line, col ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.SelectionStarted(line, col)
+                                    )
+                                } },
+                                onSelectionUpdated = remember(nativeEditorViewModel) { { line, col ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.SelectionUpdated(line, col)
+                                    )
+                                } },
+                                onSelectWord = { line, col ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.SelectWord(line, col)
+                                    )
+                                },
+                                onSelectionHandleDragged = { anchorLine, anchorCol, dragLine, dragCol ->
+                                    nativeEditorViewModel.onEvent(
+                                        NativeEditorEvent.SelectionHandleDragged(
+                                            anchorLine,
+                                            anchorCol,
+                                            dragLine,
+                                            dragCol
+                                        )
+                                    )
+                                },
+                                onSelectionCleared = remember(nativeEditorViewModel) {
+                                    { nativeEditorViewModel.onEvent(NativeEditorEvent.SelectionCleared) }
+                                },
+                                onFontSizeChanged = {
+                                    nativeEditorViewModel.onEvent(NativeEditorEvent.FontSizeChanged(it))
+                                },
+                                onCopy = { copySelection() },
+                                onCut = { cutSelection() },
+                                onPaste = { pasteSelection() },
+                                onPasteText = { nativeEditorViewModel.onEvent(NativeEditorEvent.PasteSelection(it)) },
+                                onSelectAll = {
+                                    nativeEditorViewModel.onEvent(NativeEditorEvent.SelectAll)
+                                },
+                                onSelectLine = {
+                                    nativeEditorViewModel.onEvent(NativeEditorEvent.SelectLine(it))
+                                },
+                                onTranslate = {
+                                    val text = selectedText()
+                                    if (text.isNotBlank()) startTranslate(text)
+                                },
+                                highlightCache = nativeEditorViewModel.highlightCache,
+                                theme = editorTheme,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        if (isDesktop && showAiSidePanel) {
+                            SmaliAiSidePanel(
+                                onClose = { showAiSidePanel = false },
+                                onAddSelection = appendSelectionToAi,
+                                onAddCurrentMember = appendCurrentMemberToAi,
+                                onAddCurrentFile = appendCurrentFileToAi,
+                                viewModel = aiViewModel
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isDesktop && showCodeMenuDialog) {
+            SmaliCodeMenuDialog(
+                onDismiss = { showCodeMenuDialog = false },
+                onDecompileClick = {
+                    showCodeMenuDialog = false
+                    navigateWithCurrentDecompileSettings()
+                },
+                onDecompileLongClick = {
+                    showCodeMenuDialog = false
+                    showDecompileDialog = true
+                },
+                onIrAnalysisClick = {
+                    showCodeMenuDialog = false
+                    onNavigateToIrAnalysis()
+                },
+                onCopySelection = {
+                    showCodeMenuDialog = false
+                    copySelection()
+                },
+                onJumpToLine = {
+                    showCodeMenuDialog = false
+                    showGotoLineDialog = true
+                }
+            )
+        }
+        if (showDecompileDialog) {
+            DecompileModeDialog(
+                className = smaliState.className.removePrefix("L").removeSuffix(";").replace('/', '.'),
+                currentType = decompileType,
+                currentJadxMode = decompileJadxMode,
+                settingsRepository = settingsRepository,
+                onDismiss = { showDecompileDialog = false },
+                onSelect = { type, mode ->
+                    showDecompileDialog = false
+                    onNavigateToDecompile(type, mode)
+                }
+            )
+        }
+        if (showMembersDialog) {
+            SmaliMembersDialog(
+                members = smaliState.members,
+                onDismiss = { showMembersDialog = false },
+                onMemberClick = { line -> viewModel.goToLine(line - 1) }
+            )
+        }
+        if (showGotoLineDialog) {
+            GotoLineDialog(
+                currentLine = state.cursorLine,
+                totalLines = state.content.lineCount,
+                onDismiss = { showGotoLineDialog = false },
+                onConfirm = { line ->
+                    showGotoLineDialog = false
+                    viewModel.goToLine(line)
+                }
+            )
+        }
+
+        translateText?.let { src ->
+            TranslateResultDialog(
+                sourceText = src,
+                translatedResult = translateResult,
+                isTranslating = translateIsLoading,
+                error = translateError,
+                sourceLang = translateSourceLang,
+                targetLang = translateTargetLang,
+                onSourceLangChange = {
+                    translateSourceLang = it
+                    runTranslate(src)
+                },
+                onTargetLangChange = {
+                    translateTargetLang = it
+                    runTranslate(src)
+                },
+                onSwapLangs = {
+                    val t = translateSourceLang
+                    translateSourceLang = translateTargetLang
+                    translateTargetLang = t
+                    runTranslate(src)
+                },
+                onSplitText = { startTranslate(it) },
+                onDismiss = { translateText = null },
+            )
+        }
+    }
+}
+
+private fun extractSmaliMemberText(
+    content: String,
+    member: SmaliMember,
+    members: List<SmaliMember>
+): String {
+    val lines = content.lines()
+    if (lines.isEmpty()) return ""
+    val startIndex = (member.line - 1).coerceIn(0, lines.lastIndex)
+    val nextMemberLine = members
+        .filter { it.line > member.line }
+        .minOfOrNull { it.line }
+    val endExclusive = nextMemberLine?.let { (it - 1).coerceAtLeast(startIndex + 1) } ?: lines.size
+    return lines.subList(startIndex, endExclusive.coerceAtMost(lines.size)).joinToString("\n").trimEnd()
+}

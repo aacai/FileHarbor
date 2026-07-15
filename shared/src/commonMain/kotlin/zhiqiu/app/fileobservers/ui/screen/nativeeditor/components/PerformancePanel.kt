@@ -1,8 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import zhiqiu.app.fileobservers.getPlatform
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -37,33 +41,56 @@ internal fun PerformancePanel(
     theme: EditorTheme,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    // 直接按平台判定：移动端（Android）一律只显示「P」标记，避免完整单词挤占窄屏；
+    // desktop 宽屏显示完整指标。BoxWithConstraints/LocalConfiguration 在编辑器无限约束下取不到真实宽度，故用平台。
+    val isCompact = getPlatform().name.startsWith("Android")
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(theme.background)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+                .background(theme.background),
     ) {
-        val labelStyle =
-            TextStyle(
-                color = theme.lineNumber,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
+        if (isCompact) {
+            // 窄屏（移动端）空间有限：仅以单个「P」标记性能面板存在，避免裁切/横滑干扰编辑
+            Text(
+                text = "P",
+                style =
+                    TextStyle(
+                        color = theme.lineNumber,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
-        val valueStyle =
-            TextStyle(
-                color = theme.foreground,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-            )
+        } else {
+            Row(
+                modifier =
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val labelStyle =
+                    TextStyle(
+                        color = theme.lineNumber,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                val valueStyle =
+                    TextStyle(
+                        color = theme.foreground,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
 
-        Text("Lines: ${metrics.lineCount}", style = labelStyle)
-        Text("IO: ${metrics.ioTimeMs}ms", style = labelStyle)
-        Text("Parse: ${metrics.parseTimeMs}ms", style = labelStyle)
-        Text("Highlight: ${metrics.highlightTimeMs}ms", style = labelStyle)
-        Text("Total: ${metrics.totalLoadTimeMs}ms", style = labelStyle)
+                Text("Lines: ${metrics.lineCount}", style = labelStyle, maxLines = 1)
+                Text("IO: ${metrics.ioTimeMs}ms", style = labelStyle, maxLines = 1)
+                Text("Parse: ${metrics.parseTimeMs}ms", style = labelStyle, maxLines = 1)
+                Text("Highlight: ${metrics.highlightTimeMs}ms", style = labelStyle, maxLines = 1)
+                Text("Total: ${metrics.totalLoadTimeMs}ms", style = labelStyle, maxLines = 1)
+            }
+        }
     }
 }
 

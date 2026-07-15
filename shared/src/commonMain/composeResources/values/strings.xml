@@ -311,6 +311,11 @@
     <string name="arsc_viewer_title">ARSC Viewer</string>
     <string name="dex_parsing">Parsing DEX files…</string>
     <string name="dex_parse_error">Error: %1$s</string>
+    <string name="dex_parse_stage_loading">Loading %1$s</string>
+    <string name="dex_parse_stage_parsing">Parsing classes</string>
+    <string name="dex_parse_stage_building">Building package tree</string>
+    <string name="dex_parse_file">File %1$d of %2$d</string>
+    <string name="dex_parse_classes">%1$d / %2$d classes</string>
     <string name="dex_decompiling">Decompiling…</string>
     <string name="dex_decompile_error">Decompile failed</string>
     <string name="dex_converting">Converting DEX → JAR…</string>
@@ -343,6 +348,14 @@
     <string name="smali_unsaved_message">Smali code has been modified. Save before exiting?</string>
     <string name="smali_save_exit">Save &amp; Exit</string>
     <string name="smali_discard_exit">Discard</string>
+    <string name="smali_goto_line">Go to Line</string>
+    <string name="smali_goto_line_hint">Enter line number (1-%1$d)</string>
+    <string name="smali_goto_confirm">Go</string>
+    <string name="smali_goto_cancel">Cancel</string>
+    <string name="settings_smali_editor">Smali Editor</string>
+    <string name="settings_smali_editor_summary">Editor used when opening smali code</string>
+    <string name="settings_smali_editor_webview">Web Editor (WebView)</string>
+    <string name="settings_smali_editor_native">Native Editor (Canvas)</string>
 
     <!-- Translate -->
     <string name="translate_title">Translate</string>

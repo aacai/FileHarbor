@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -86,6 +88,7 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.FlowPreview
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.ui.component.HorizontalScrollbar
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
 import kotlin.math.hypot
@@ -100,6 +103,9 @@ import kotlin.math.roundToInt
 private class LineLayoutStore : MutableMap<Int, TextLayoutResult> by mutableMapOf()
 
 private val SELECTION_HANDLE_COLOR = Color(0xFF2196F3)
+
+/** 触发全文件最宽行测量的最大行数；超过则回退原 rightGutter 行为，避免测量开销。 */
+private const val MAX_LINES_FOR_MEASURE_WIDTH = 20_000
 
 /** 正在拖拽的选区手柄：起点或终点。 */
 private enum class DraggingHandle { None, Start, End }
@@ -211,6 +217,28 @@ fun NativeCodeEditor(
                 .width
         val dp = with(density) { measured.toDp() + 24.dp }
         mutableStateOf(dp)
+    }
+
+    // 全文件最宽行像素宽（非换行模式撑开横向滚动范围，FR-001/FR-002）。
+    // 与 ReadOnlyLine 渲染同参（editorFont + fontSize + softWrap=false + Clip），保证测量==实际宽度。
+    // 移动端（FULL/PERFORMANCE 均可能）必须生效，故不限制性能模式；仅超大文件由行数阈值保护，避免测量开销。
+    val measureMaxWidth = lineCount <= MAX_LINES_FOR_MEASURE_WIDTH
+    val maxLineWidthDp by remember(lines, state.fontSize, density, measureMaxWidth) {
+        if (!measureMaxWidth) {
+            mutableStateOf(0.dp)
+        } else {
+            val style = TextStyle(fontSize = state.fontSize.sp, fontFamily = editorFont)
+            val maxPx = lines.maxOfOrNull { line ->
+                textMeasurer
+                    .measure(
+                        text = AnnotatedString(line),
+                        style = style,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                    ).size.width
+            } ?: 0
+            mutableStateOf(with(density) { maxPx.toDp() })
+        }
     }
 
     val lineLayouts = remember { LineLayoutStore() }
@@ -491,7 +519,7 @@ fun NativeCodeEditor(
                         if (state.isWordWrap) {
                             viewportWidth
                         } else {
-                            viewportWidth + rightGutter
+                            maxOf(viewportWidth + rightGutter, maxLineWidthDp + 100.dp)
                         }
 
                     LazyColumnScrollbar(
@@ -778,6 +806,18 @@ fun NativeCodeEditor(
                         }
                     }
 
+                    // 底部横向滚动条：非换行模式下可视化横向滚动位置并支持拖拽（FR-008/FR-009）
+                    if (!state.isWordWrap) {
+                        HorizontalScrollbar(
+                            scrollState = horizontalScrollState,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .height(8.dp),
+                        )
+                    }
+
                     // 单一持久输入层：常驻叠加在当前行之上。实例不随当前行切换而卸载，
                     // 换行/滚动/重组只移动其位置，因此软键盘焦点零丢失。
                     // 有选区时仅隐藏输入层（保持挂载以保留键盘焦点），避免拖选时 InputLayer 跟着光标跳行造成闪烁。
@@ -813,6 +853,7 @@ fun NativeCodeEditor(
                             onCursorChange = onCursorChange,
                             onEnterKey = onEnterKey,
                             onPasteText = onPasteText,
+                            horizontalScrollState = horizontalScrollState,
                             modifier =
                                 Modifier
                                     .offset {
@@ -1089,6 +1130,7 @@ private fun InputLayer(
     onCursorChange: (line: Int, column: Int) -> Unit,
     onEnterKey: (line: Int, column: Int) -> Unit,
     onPasteText: (String) -> Unit = {},
+    horizontalScrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val initialCol = cursorColumn.coerceIn(0, line.length)
@@ -1210,7 +1252,18 @@ private fun InputLayer(
                 imeAction = ImeAction.None,
             ),
         modifier =
-            modifier
+            Modifier
+                // 横向拖拽放行给横向滚动：当前行被 InputLayer 整行覆盖，否则横向手势会被
+                // BasicTextField 吞掉导致「当前行区域滑不动」。纵向拖拽/点击不消费，下传处理光标。
+                .pointerInput(horizontalScrollState) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {},
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            horizontalScrollState.dispatchRawDelta(-dragAmount)
+                        },
+                    )
+                }.then(modifier)
                 .testTag("editor-basictextfield")
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { keyEvent ->

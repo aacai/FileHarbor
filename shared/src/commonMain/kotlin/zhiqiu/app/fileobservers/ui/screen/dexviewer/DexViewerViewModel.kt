@@ -110,6 +110,20 @@ enum class DexTab(val label: String) {
 
 class DexViewerViewModel : ViewModel() {
 
+    companion object {
+        /** 解析结果缓存：以 dex 文件集合为键，避免从 smali 编辑器返回时整树重新解析（reload）。 */
+        private val parseCache = mutableMapOf<String, CachedParseResult>()
+
+        private data class CachedParseResult(
+            val classes: List<DexClassInfo>,
+            val packageTree: DexPackageNode?,
+            val modifiedDexFiles: Set<String>,
+            val selectedSearchPackages: Set<String>,
+        )
+
+        private fun cacheKey(dexFiles: Set<String>): String = dexFiles.sorted().joinToString("|")
+    }
+
     private val _state = MutableStateFlow(DexViewerState())
     val state: StateFlow<DexViewerState> = _state.asStateFlow()
 
@@ -183,6 +197,21 @@ class DexViewerViewModel : ViewModel() {
         val selectedFiles = _state.value.selectedDexFiles
         if (selectedFiles.isEmpty()) return
 
+        // 命中缓存：从 smali 编辑器返回时即时恢复，避免整树重新解析（reload）
+        val cached = parseCache[cacheKey(selectedFiles)]
+        if (cached != null) {
+            _state.value = _state.value.copy(
+                isLoading = false,
+                error = null,
+                parseProgress = null,
+                classes = cached.classes,
+                packageTree = cached.packageTree,
+                modifiedDexFiles = cached.modifiedDexFiles,
+                selectedSearchPackages = cached.selectedSearchPackages,
+            )
+            return
+        }
+
         lastParsePercent = -1
         lastParsePhase = ""
         viewModelScope.launch(Dispatchers.IO) {
@@ -195,6 +224,12 @@ class DexViewerViewModel : ViewModel() {
                 val tree = DexParser.buildPackageTree(classes)
                 val allPackages = mutableListOf<String>()
                 collectAllSearchPackagePaths(tree, "", allPackages)
+                parseCache[cacheKey(selectedFiles)] = CachedParseResult(
+                    classes = classes,
+                    packageTree = tree,
+                    modifiedDexFiles = _state.value.modifiedDexFiles,
+                    selectedSearchPackages = allPackages.toSet(),
+                )
                 _state.value = _state.value.copy(
                     isLoading = false,
                     parseProgress = null,
@@ -219,6 +254,8 @@ class DexViewerViewModel : ViewModel() {
     fun markDexModified(dexPath: String) {
         if (dexPath !in _state.value.modifiedDexFiles) {
             _state.value = _state.value.copy(modifiedDexFiles = _state.value.modifiedDexFiles + dexPath)
+            val key = cacheKey(_state.value.selectedDexFiles)
+            parseCache[key]?.let { parseCache[key] = it.copy(modifiedDexFiles = _state.value.modifiedDexFiles) }
         }
     }
 
@@ -291,6 +328,8 @@ class DexViewerViewModel : ViewModel() {
             )
             if (result.isSuccess) {
                 DexBackupManager.clear(modified)
+                // dex 整体已重写，下次进入需重新解析以反映最新内容
+                parseCache.remove(cacheKey(_state.value.selectedDexFiles))
             }
             onComplete(result.isSuccess)
         }
@@ -318,6 +357,7 @@ class DexViewerViewModel : ViewModel() {
                 DexBackupManager.clear(modified)
             }
             _state.value = _state.value.copy(modifiedDexFiles = emptySet())
+            parseCache.remove(cacheKey(_state.value.selectedDexFiles))
             onComplete()
         }
     }
