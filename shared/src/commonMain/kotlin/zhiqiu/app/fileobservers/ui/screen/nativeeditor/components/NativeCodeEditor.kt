@@ -57,6 +57,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.collection.MutableIntObjectMap
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -98,9 +99,31 @@ import kotlin.math.roundToInt
  * 行文本布局结果的稳定容器。用 [Stable] 包装可变 Map，使依赖它的组件（ReadOnlyLine、HandleLayer 等）
  * 在仅光标移动时能被 Compose 跳过重组，避免所有可见行重新测量/布局导致掉帧。
  * 它不是 Compose 状态容器，写入不会触发重组（区别于 mutableStateMapOf），避免滚动时反复失效。
+ *
+ * 内部用 [MutableIntObjectMap]（androidx.collection，KMP 通用）替代 HashMap：行号 key 为 Int，
+ * 用 IntObjectMap 可避免 HashMap 对 Int key 的装箱，更省内存、查找更快（对应 Android SparseArray）。
  */
 @Stable
-private class LineLayoutStore : MutableMap<Int, TextLayoutResult> by mutableMapOf()
+private class LineLayoutStore {
+    private val store = MutableIntObjectMap<TextLayoutResult>()
+
+    operator fun get(key: Int): TextLayoutResult? = store.get(key)
+
+    fun put(
+        key: Int,
+        value: TextLayoutResult,
+    ) {
+        store.put(key, value)
+    }
+
+    // 注意：MutableIntObjectMap 有 internal 的 values 后备数组，会遮蔽接口 values 属性，
+    // 故用 forEachValue 暴露遍历，避免误触 internal 字段。
+    inline fun forEachValue(action: (TextLayoutResult) -> Unit) = store.forEachValue(action)
+
+    fun isNotEmpty(): Boolean = !store.isEmpty()
+
+    fun isEmpty(): Boolean = store.isEmpty()
+}
 
 private val SELECTION_HANDLE_COLOR = Color(0xFF2196F3)
 
@@ -204,7 +227,12 @@ fun NativeCodeEditor(
     val inputLayerOffsetX =
         remember { derivedStateOf { -horizontalScrollState.value.toFloat() } }
 
-    val lines = remember(state.content, state.highlightVersion) { state.content.getLines() }
+    // 仅依赖文本内容（state.content）拆分行列表：行文本在渐进高亮期间不变，
+    // highlightVersion 不应进入依赖——否则大文件（ChunkedLineBuffer.getLines 无缓存，
+    // 每次全量 split）会在每次 highlightVersion+1 时重 split 全量行并触发 maxLineWidthDp
+    // 重测全量行（最多 2 万次 measure），一次渐进高亮累计数十万次测量，反而引发卡顿/ANR。
+    // 逐行重高亮由 ReadOnlyLine 的 highlightVersion 参数独立驱动，与此处行拆分解耦。
+    val lines = remember(state.content) { state.content.getLines() }
     val lineCount = lines.size
     // 每行在全文中的起始字符偏移（换行符计 1 字符），与 ViewModel.findMatches 的偏移体系一致
     val lineStartOffsets =
@@ -991,8 +1019,8 @@ private fun mapColOnLine(
 }
 
 /** 从任一可见行布局估算等宽字符宽度。 */
-private fun computeCharWidth(lineLayouts: Map<Int, TextLayoutResult>): Float? {
-    for (lr in lineLayouts.values) {
+private fun computeCharWidth(lineLayouts: LineLayoutStore): Float? {
+    lineLayouts.forEachValue { lr ->
         val len = lr.layoutInput.text.length
         if (len > 0) {
             val w = lr.getLineRight(0) - lr.getLineLeft(0)

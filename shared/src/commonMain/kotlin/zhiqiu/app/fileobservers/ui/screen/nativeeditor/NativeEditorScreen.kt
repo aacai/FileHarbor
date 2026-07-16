@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -377,7 +378,11 @@ fun NativeEditorScreenContent(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Window Size Class：在屏幕根（约束必为窗口尺寸，不会无限）一次性算出，
+        // 下传给 PerformancePanel，使手机与缩小的桌面窗口都判为 compact 只显示「P」。
+        val windowWidthSizeClass =
+            zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.windowWidthSizeClassOf(maxWidth)
         Scaffold(
             topBar = {
                 NativeEditorTopBar(
@@ -529,6 +534,7 @@ fun NativeEditorScreenContent(
                     PerformancePanel(
                         metrics = state.performanceMetrics,
                         theme = editorTheme,
+                        windowWidthSizeClass = windowWidthSizeClass,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

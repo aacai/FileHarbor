@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+import androidx.collection.MutableIntLongMap
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -22,7 +23,9 @@ class ChunkedLineBuffer(
         }
 
     private var _lineCount: Int = 0
-    private val lineOffsets = mutableMapOf<Int, Long>()
+    // chunkIndex -> 文件内字节偏移。静态全量映射（初始化时一次填好），无需 LRU 序，
+    // 用 MutableIntLongMap 避免 HashMap 对 Int key / Long value 的双重装箱。
+    private val lineOffsets = MutableIntLongMap()
     private var fileSize: Long = 0L
     private var initialized = false
     private val editOps = mutableListOf<EditOp>()
@@ -44,7 +47,7 @@ class ChunkedLineBuffer(
 
                 while (!source.exhausted()) {
                     if (lineIndex % chunkSize == 0) {
-                        lineOffsets[lineIndex / chunkSize] = offset
+                        lineOffsets.put(lineIndex / chunkSize, offset)
                     }
 
                     val byte = source.readByte()
@@ -222,7 +225,7 @@ class ChunkedLineBuffer(
 
     private fun findOffset(lineIndex: Int): Long {
         val chunkIndex = lineIndex / chunkSize
-        val baseOffset = lineOffsets[chunkIndex] ?: 0L
+        val baseOffset = lineOffsets.getOrDefault(chunkIndex, 0L)
         val baseLine = chunkIndex * chunkSize
 
         if (lineIndex == baseLine) return baseOffset
