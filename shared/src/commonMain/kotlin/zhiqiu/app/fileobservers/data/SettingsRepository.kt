@@ -54,6 +54,9 @@ class SettingsRepository {
         const val KEY_LAN_LAST_MANUAL_IP = "lan_last_manual_ip"
         const val KEY_LAN_RECEIVE_DIR = "lan_receive_dir"
         const val KEY_SMALI_EDITOR_ENGINE = "smali_editor_engine"
+        const val KEY_JAVA_DECOMPILE_ENGINE = "java_decompile_engine"
+        const val VALUE_JAVA_ENGINE_WEBVIEW = "webview"
+        const val VALUE_JAVA_ENGINE_NATIVE = "native"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -144,6 +147,10 @@ class SettingsRepository {
     val smaliEditorEngine: Flow<String> = _smaliEditorEngine.asStateFlow()
     val smaliEditorEngineFirst: String get() = _smaliEditorEngine.value
 
+    private val _javaDecompileEngine = MutableStateFlow(VALUE_JAVA_ENGINE_WEBVIEW)
+    val javaDecompileEngine: Flow<String> = _javaDecompileEngine.asStateFlow()
+    val javaDecompileEngineFirst: String get() = _javaDecompileEngine.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -161,6 +168,7 @@ class SettingsRepository {
         _decompileType.value = store[KEY_DECOMPILE_TYPE] ?: VALUE_DECOMPILE_JADX
         _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
         _smaliEditorEngine.value = store[KEY_SMALI_EDITOR_ENGINE] ?: VALUE_SMALI_ENGINE_WEBVIEW
+        _javaDecompileEngine.value = store[KEY_JAVA_DECOMPILE_ENGINE] ?: VALUE_JAVA_ENGINE_WEBVIEW
         _translateSourceLang.value = store[KEY_TRANSLATE_SOURCE_LANG] ?: VALUE_TRANSLATE_SOURCE_LANG_DEFAULT
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
         _translateProvider.value = store[KEY_TRANSLATE_PROVIDER] ?: VALUE_TRANSLATE_PROVIDER_DEFAULT
@@ -305,5 +313,10 @@ class SettingsRepository {
     suspend fun setSmaliEditorEngine(engine: String) {
         _smaliEditorEngine.value = engine
         SettingsPersistence.save(KEY_SMALI_EDITOR_ENGINE, engine)
+    }
+
+    suspend fun setJavaDecompileEngine(engine: String) {
+        _javaDecompileEngine.value = engine
+        SettingsPersistence.save(KEY_JAVA_DECOMPILE_ENGINE, engine)
     }
 }

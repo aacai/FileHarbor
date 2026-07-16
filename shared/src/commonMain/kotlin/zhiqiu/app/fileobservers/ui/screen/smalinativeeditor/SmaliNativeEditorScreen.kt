@@ -55,6 +55,7 @@ import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionRange
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.JavaDecompileScreen
+import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.JavaDecompileNativeScreen
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileModeDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliAiSidePanel
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliCodeMenuDialog
@@ -85,12 +86,19 @@ data class SmaliNativeEditorScreen(
         val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(
             initial = SettingsRepository.VALUE_JADX_MODE_AUTO
         )
+        val javaDecompileEngine by settingsRepository.javaDecompileEngine.collectAsState(
+            initial = SettingsRepository.VALUE_JAVA_ENGINE_WEBVIEW
+        )
         SmaliNativeEditorScreenContent(
             dexPath = dexPath,
             className = className,
             onBack = { navigator.pop() },
             onNavigateToDecompile = { type, mode ->
-                navigator.push(JavaDecompileScreen(dexPath, className, type, mode))
+                if (javaDecompileEngine == SettingsRepository.VALUE_JAVA_ENGINE_NATIVE) {
+                    navigator.push(JavaDecompileNativeScreen(dexPath, className, type, mode))
+                } else {
+                    navigator.push(JavaDecompileScreen(dexPath, className, type, mode))
+                }
             },
             onNavigateToIrAnalysis = {
                 navigator.push(IrAnalysisScreen(dexPath, className))

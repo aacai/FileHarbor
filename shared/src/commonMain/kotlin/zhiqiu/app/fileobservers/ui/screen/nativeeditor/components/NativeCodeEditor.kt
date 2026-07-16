@@ -154,6 +154,8 @@ fun NativeCodeEditor(
     onSelectLine: (line: Int) -> Unit = {},
     onTranslate: () -> Unit = {},
     highlightCache: HighlightCache,
+    searchMatches: List<IntRange> = emptyList(),
+    searchCurrentIndex: Int = 0,
     theme: EditorTheme = if (isDarkTheme()) EditorTheme.dark() else EditorTheme.light(),
     modifier: Modifier = Modifier,
 ) {
@@ -204,6 +206,17 @@ fun NativeCodeEditor(
 
     val lines = remember(state.content, state.highlightVersion) { state.content.getLines() }
     val lineCount = lines.size
+    // 每行在全文中的起始字符偏移（换行符计 1 字符），与 ViewModel.findMatches 的偏移体系一致
+    val lineStartOffsets =
+        remember(lines) {
+            val arr = IntArray(lines.size)
+            var acc = 0
+            for (i in lines.indices) {
+                arr[i] = acc
+                acc += lines[i].length + 1
+            }
+            arr
+        }
     val digitCount = maxOf(1, lineCount.toString().length)
     val textMeasurer = rememberTextMeasurer()
     // 行号栏宽度按当前字号下实际等宽数字字形测量，避免放大字号后行号被裁切（FR-1）；
@@ -800,6 +813,9 @@ fun NativeCodeEditor(
                                         onSelectWord = onSelectWord,
                                         onLayout = stableOnLayout,
                                         lineLayouts = lineLayouts,
+                                        searchMatches = state.searchMatches,
+                                        searchCurrentIndex = state.searchCurrentIndex,
+                                        globalLineStart = lineStartOffsets[index],
                                     )
                                 }
                             }
@@ -1008,6 +1024,9 @@ private fun ReadOnlyLine(
     onSelectWord: (line: Int, col: Int) -> Unit,
     lineLayouts: LineLayoutStore,
     onLayout: (TextLayoutResult) -> Unit,
+    searchMatches: List<IntRange> = emptyList(),
+    searchCurrentIndex: Int = 0,
+    globalLineStart: Int = 0,
 ) {
     // base 高亮不依赖 selection：拖动选区时未选中行不会重建整行高亮
     // MINIMAL 模式禁用高亮，改用纯文本显示
@@ -1021,21 +1040,49 @@ private fun ReadOnlyLine(
         }
     // 仅当选区覆盖本行时叠加轻量背景，否则直接复用 base（引用相等，不重建）
     val lineSelectionRange = selection?.getSelectedRangeInLine(lineIndex)
+    // 本行内命中的搜索范围（将全文偏移换算为行内偏移）
+    val matchSpans =
+        remember(
+            searchMatches,
+            searchCurrentIndex,
+            globalLineStart,
+            line.length,
+            theme.findBackground,
+            theme.findCurrentBackground,
+        ) {
+            val spans = mutableListOf<Pair<IntRange, Color>>()
+            searchMatches.forEachIndexed { idx, m ->
+                val localStart = (m.first - globalLineStart).coerceAtLeast(0)
+                // m.last 为包含端点，故实际结束（开区间）= m.last + 1
+                val localEndExclusive = (m.last + 1 - globalLineStart).coerceAtMost(line.length)
+                if (localEndExclusive > localStart) {
+                    val color =
+                        if (idx == searchCurrentIndex) {
+                            theme.findCurrentBackground
+                        } else {
+                            theme.findBackground
+                        }
+                    spans.add((localStart until localEndExclusive) to color)
+                }
+            }
+            spans
+        }
     val annotatedLine =
-        remember(baseAnnotated, lineSelectionRange, theme.selectionBackground) {
-            val range = lineSelectionRange
-            if (range != null) {
-                // getSelectedRangeInLine 返回闭区间，addStyle 的 end 为开区间，需 +1
-                val start = range.first.coerceIn(0, line.length)
-                val end =
-                    if (range.last >= line.length) {
-                        line.length
-                    } else {
-                        range.last + 1
-                    }
-                if (end > start) {
-                    buildAnnotatedString {
-                        append(baseAnnotated)
+        remember(baseAnnotated, lineSelectionRange, theme.selectionBackground, matchSpans) {
+            buildAnnotatedString {
+                append(baseAnnotated)
+                // 选区背景
+                val range = lineSelectionRange
+                if (range != null) {
+                    // getSelectedRangeInLine 返回闭区间，addStyle 的 end 为开区间，需 +1
+                    val start = range.first.coerceIn(0, line.length)
+                    val end =
+                        if (range.last >= line.length) {
+                            line.length
+                        } else {
+                            range.last + 1
+                        }
+                    if (end > start) {
                         addStyle(
                             androidx.compose.ui.text.SpanStyle(
                                 background = theme.selectionBackground,
@@ -1044,11 +1091,15 @@ private fun ReadOnlyLine(
                             end,
                         )
                     }
-                } else {
-                    baseAnnotated
                 }
-            } else {
-                baseAnnotated
+                // 搜索命中背景（当前命中覆盖其上）
+                for ((r, color) in matchSpans) {
+                    addStyle(
+                        androidx.compose.ui.text.SpanStyle(background = color),
+                        r.first,
+                        r.last,
+                    )
+                }
             }
         }
 

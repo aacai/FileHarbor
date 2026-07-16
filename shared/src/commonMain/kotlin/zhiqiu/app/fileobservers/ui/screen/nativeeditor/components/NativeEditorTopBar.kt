@@ -11,11 +11,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewHeadline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.editor_go_to_line
 import fileobserverskm.shared.generated.resources.editor_redo
 import fileobserverskm.shared.generated.resources.editor_save
 import fileobserverskm.shared.generated.resources.editor_undo
+import fileobserverskm.shared.generated.resources.editor_word_wrap_off
+import fileobserverskm.shared.generated.resources.editor_word_wrap_on
+import fileobserverskm.shared.generated.resources.search
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
@@ -52,8 +59,11 @@ internal fun NativeEditorTopBar(
     onBack: () -> Unit,
     onRequestExit: () -> Unit,
     viewModel: NativeEditorViewModel,
+    onOpenSearch: () -> Unit = {},
+    onGoToLine: () -> Unit = {},
 ) {
     var showLanguageMenu by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     TopAppBar(
         title = {
@@ -200,6 +210,60 @@ internal fun NativeEditorTopBar(
                         },
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
+            }
+
+            // 搜索
+            val searchDesc = stringResource(Res.string.search)
+            IconButton(
+                onClick = onOpenSearch,
+                enabled = !state.isLoading,
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = searchDesc,
+                    tint = if (!state.isLoading) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                )
+            }
+
+            // 更多菜单：跳转行 / 自动换行
+            Box {
+                IconButton(onClick = { showMoreMenu = true }) {
+                    Icon(Icons.Default.ViewHeadline, contentDescription = "更多")
+                }
+                DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_go_to_line)) },
+                        onClick = {
+                            showMoreMenu = false
+                            onGoToLine()
+                        },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (state.isWordWrap) {
+                                        Res.string.editor_word_wrap_on
+                                    } else {
+                                        Res.string.editor_word_wrap_off
+                                    },
+                                ),
+                            )
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            viewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
+                        },
+                    )
+                }
             }
         },
         colors =

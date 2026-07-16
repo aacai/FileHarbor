@@ -1,5 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+/** 搜索选项：区分大小写 / 全词匹配 / 正则表达式 */
+enum class SearchOption {
+    CASE,
+    WHOLE_WORD,
+    REGEX,
+}
+
 sealed interface NativeEditorEvent {
     data class ContentChanged(
         val newText: String,
@@ -82,6 +89,20 @@ sealed interface NativeEditorEvent {
     ) : NativeEditorEvent
 
     data object ToggleReadOnly : NativeEditorEvent
+
+    // ---- 搜索 / 替换 ----
+    data object OpenSearch : NativeEditorEvent
+    data object CloseSearch : NativeEditorEvent
+    data object ToggleReplace : NativeEditorEvent
+    data class ReplaceQueryChanged(val query: String) : NativeEditorEvent
+    data object SearchNext : NativeEditorEvent
+    data object SearchPrev : NativeEditorEvent
+    data object ReplaceNext : NativeEditorEvent
+    data object ReplaceAll : NativeEditorEvent
+    data class SearchOptionToggled(val option: SearchOption) : NativeEditorEvent
+
+    // ---- 跳转行 ----
+    data class GoToLine(val line: Int) : NativeEditorEvent
 
     data object DismissError : NativeEditorEvent
 

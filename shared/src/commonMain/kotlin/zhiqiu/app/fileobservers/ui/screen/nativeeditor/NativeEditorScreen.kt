@@ -66,6 +66,9 @@ import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorTopBar
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeSearchReplacePanel
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.PerformancePanel
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TranslateResultDialog
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.autoTargetLang
@@ -100,6 +103,7 @@ fun NativeEditorScreenContent(
 
     var showLanguageMenu by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var showGotoLine by remember { mutableStateOf(false) }
 
     // 翻译弹窗状态
     var translateText by remember { mutableStateOf<String?>(null) }
@@ -214,6 +218,21 @@ fun NativeEditorScreenContent(
 
                 ctrl && event.key == Key.A -> {
                     viewModel.onEvent(NativeEditorEvent.SelectAll)
+                    true
+                }
+
+                ctrl && event.key == Key.F -> {
+                    viewModel.onEvent(NativeEditorEvent.OpenSearch)
+                    true
+                }
+
+                ctrl && event.key == Key.G -> {
+                    showGotoLine = true
+                    true
+                }
+
+                ctrl && event.key == Key.W -> {
+                    viewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
                     true
                 }
 
@@ -347,6 +366,17 @@ fun NativeEditorScreenContent(
         )
     }
 
+    if (showGotoLine) {
+        NativeGoToLineDialog(
+            lineCount = state.content.lineCount,
+            onConfirm = { line ->
+                showGotoLine = false
+                viewModel.onEvent(NativeEditorEvent.GoToLine(line))
+            },
+            onDismiss = { showGotoLine = false },
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
@@ -355,6 +385,8 @@ fun NativeEditorScreenContent(
                     onBack = onBack,
                     onRequestExit = { showExitDialog = true },
                     viewModel = viewModel,
+                    onOpenSearch = { viewModel.onEvent(NativeEditorEvent.OpenSearch) },
+                    onGoToLine = { showGotoLine = true },
                 )
             },
         ) { innerPadding ->
@@ -479,11 +511,18 @@ fun NativeEditorScreenContent(
                             val text = selectedText()
                             if (text.isNotBlank()) startTranslate(text)
                         },
+                        searchMatches = state.searchMatches,
+                        searchCurrentIndex = state.searchCurrentIndex,
                         highlightCache = viewModel.highlightCache,
                         theme = editorTheme,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+
+                NativeSearchReplacePanel(
+                    state = state,
+                    viewModel = viewModel,
+                )
 
                 if (state.performanceMetrics.lineCount > 0) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -493,6 +532,8 @@ fun NativeEditorScreenContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+
+                NativeEditorStatusBar(state = state)
             }
         }
     }

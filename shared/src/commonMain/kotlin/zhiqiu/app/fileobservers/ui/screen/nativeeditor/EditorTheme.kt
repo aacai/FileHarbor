@@ -17,6 +17,8 @@ data class EditorTheme(
     val lineNumberActive: Color,
     val currentLineBackground: Color,
     val selectionBackground: Color,
+    val findBackground: Color,
+    val findCurrentBackground: Color,
     val keyword: Color,
     val string: Color,
     val comment: Color,
@@ -36,6 +38,8 @@ data class EditorTheme(
                 lineNumberActive = Color(0xFF1565C0),
                 currentLineBackground = Color(0xFFFFF9C4),
                 selectionBackground = Color(0xFFE3F2FD),
+                findBackground = Color(0xFFFFE082),
+                findCurrentBackground = Color(0xFFFFB300),
                 keyword = Color(0xFF1976D2), // 蓝色
                 string = Color(0xFF388E3C), // 绿色
                 comment = Color(0xFF757575), // 灰色
@@ -55,6 +59,8 @@ data class EditorTheme(
                 lineNumberActive = Color(0xFF4FC3F7),
                 currentLineBackground = Color(0xFF2A2D2E),
                 selectionBackground = Color(0xFF264F78),
+                findBackground = Color(0xFF6B5B00),
+                findCurrentBackground = Color(0xFFA6800C),
                 keyword = Color(0xFF569CD6), // 浅蓝色
                 string = Color(0xFFCE9178), // 浅橙色
                 comment = Color(0xFF6A9955), // 浅绿色

@@ -156,6 +156,7 @@
     <string name="settings_default_decompiler">默认反编译器</string>
 
     <!-- APK Info -->
+    <string name="apk_loading_info">正在读取 APK 信息…</string>
     <string name="apk_details_title">APK 详情</string>
     <string name="apk_version">版本</string>
     <string name="apk_size">大小</string>
@@ -226,6 +227,7 @@
     <string name="editor_read_failed">读取失败：%1$s</string>
     <string name="editor_find_replace">查找与替换</string>
     <string name="editor_go_to_line">跳转到行</string>
+    <string name="editor_goto_line_hint">请输入行号（1-%1$d）</string>
     <string name="editor_toggle_comment">切换注释</string>
     <string name="editor_read_only_on">只读：开</string>
     <string name="editor_read_only_off">只读：关</string>
@@ -580,6 +582,14 @@
     <string name="apk_extractor_extract_dir_summary">提取 APK 时将复制到此目录</string>
     <string name="apk_extractor_select_dir">选择目录</string>
 
+    <!-- APK 反编译导出 -->
+    <string name="apk_decompile">反编译</string>
+    <string name="apk_decompile_desc">反编译 APK 为 Java 并导出全部资源</string>
+    <string name="apk_decompile_decompiling">正在反编译 APK…</string>
+    <string name="apk_decompile_success">已反编译至：%1$s（%2$d 个类，标注 %3$d 处字符串）</string>
+    <string name="apk_decompile_failed">反编译失败：%1$s</string>
+    <string name="apk_decompile_java_only">资源解码失败，仅导出 Java</string>
+
     <!-- Quick Text Editor -->
     <string name="quick_text_editor_title">文本编辑器</string>
     <string name="quick_text_editor_hint">在这里随便写点什么…</string>
@@ -727,4 +737,7 @@
     <string name="large_file_warning_message">文件大小：%1$s\n\n大文件可能导致性能问题或内存占用过高，是否继续打开？</string>
     <string name="large_file_continue">继续打开</string>
     <string name="large_file_cancel">取消</string>
+    <string name="settings_java_decompile_engine">Java 反编译编辑器</string>
+    <string name="settings_java_decompile_webview">WebView</string>
+    <string name="settings_java_decompile_native">原生 (Canvas)</string>
 </resources>

@@ -162,6 +162,7 @@
     <string name="settings_default_decompiler">Default decompiler</string>
 
     <!-- APK Info -->
+    <string name="apk_loading_info">Loading APK info…</string>
     <string name="apk_details_title">APK Details</string>
     <string name="apk_version">Version</string>
     <string name="apk_size">Size</string>
@@ -232,6 +233,7 @@
     <string name="editor_read_failed">Failed to read: %1$s</string>
     <string name="editor_find_replace">Find &amp; Replace</string>
     <string name="editor_go_to_line">Go to Line</string>
+    <string name="editor_goto_line_hint">Enter line number (1-%1$d)</string>
     <string name="editor_toggle_comment">Toggle Comment</string>
     <string name="editor_read_only_on">Read Only: ON</string>
     <string name="editor_read_only_off">Read Only: OFF</string>
@@ -586,6 +588,14 @@
     <string name="apk_extractor_extract_dir_summary">APK files will be copied here when extracted</string>
     <string name="apk_extractor_select_dir">Select directory</string>
 
+    <!-- APK Decompile Export -->
+    <string name="apk_decompile">Decompile</string>
+    <string name="apk_decompile_desc">Decompile APK to Java and export all resources</string>
+    <string name="apk_decompile_decompiling">Decompiling APK…</string>
+    <string name="apk_decompile_success">Decompiled to: %1$s (%2$d classes, %3$d strings annotated)</string>
+    <string name="apk_decompile_failed">Decompile failed: %1$s</string>
+    <string name="apk_decompile_java_only">Resources decode failed, exported Java only</string>
+
     <!-- Quick Text Editor -->
     <string name="quick_text_editor_title">Text Editor</string>
     <string name="quick_text_editor_hint">Type anything here…</string>
@@ -733,4 +743,7 @@
     <string name="large_file_warning_message">File size: %1$s\n\nLarge files may cause performance issues or memory problems. Continue opening?</string>
     <string name="large_file_continue">Continue</string>
     <string name="large_file_cancel">Cancel</string>
+    <string name="settings_java_decompile_engine">Java Decompile Editor</string>
+    <string name="settings_java_decompile_webview">WebView</string>
+    <string name="settings_java_decompile_native">Native (Canvas)</string>
 </resources>

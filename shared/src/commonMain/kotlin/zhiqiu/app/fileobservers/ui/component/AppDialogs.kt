@@ -9,6 +9,8 @@ import fileobserverskm.shared.generated.resources.apk_data_path
 import fileobserverskm.shared.generated.resources.apk_details_title
 import fileobserverskm.shared.generated.resources.apk_extractor_extract
 import fileobserverskm.shared.generated.resources.apk_features
+import fileobserverskm.shared.generated.resources.apk_decompile
+import fileobserverskm.shared.generated.resources.apk_decompile_desc
 import fileobserverskm.shared.generated.resources.apk_install
 import fileobserverskm.shared.generated.resources.apk_install_path
 import fileobserverskm.shared.generated.resources.apk_min_sdk
@@ -106,6 +108,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Pause
@@ -864,6 +867,7 @@ internal fun ApkFeaturesDialog(
     onDexMerge: () -> Unit = {},
     onControlFlowObfuscate: () -> Unit = {},
     onSignApk: () -> Unit = {},
+    onDecompile: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     AppDialog(
@@ -945,6 +949,32 @@ internal fun ApkFeaturesDialog(
                 )
                 Text(
                     text = stringResource(Res.string.apk_sign_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        HorizontalDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onDecompile() }
+                .padding(vertical = 12.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Code,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.apk_decompile),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = stringResource(Res.string.apk_decompile_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

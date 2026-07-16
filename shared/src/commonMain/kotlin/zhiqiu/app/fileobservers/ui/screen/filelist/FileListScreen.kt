@@ -1,11 +1,17 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.apk_loading_info
 import fileobserverskm.shared.generated.resources.apk_signing
 import fileobserverskm.shared.generated.resources.apk_sign_action
 import fileobserverskm.shared.generated.resources.apk_sign_title
 import fileobserverskm.shared.generated.resources.apk_unsigned_install_anyway
 import fileobserverskm.shared.generated.resources.apk_unsigned_warning
+import fileobserverskm.shared.generated.resources.apk_decompile
+import fileobserverskm.shared.generated.resources.apk_decompile_decompiling
+import fileobserverskm.shared.generated.resources.apk_decompile_success
+import fileobserverskm.shared.generated.resources.apk_decompile_failed
+import fileobserverskm.shared.generated.resources.apk_decompile_java_only
 import fileobserverskm.shared.generated.resources.archive_preview
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.confirm
@@ -55,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
@@ -92,7 +99,10 @@ import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
+import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
+import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
+import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.ExtractionResultCard
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileobservers.ui.screen.AppDrawer
@@ -214,11 +224,15 @@ fun FileListScreenContent(
     val archiveTaskState by viewModel.archiveTaskState.collectAsState()
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkInfo by viewModel.apkInfoState.collectAsState()
+    val isLoadingApkInfo by viewModel.isLoadingApkInfo.collectAsState()
     val showApkFeatures by viewModel.showApkFeatures.collectAsState()
     val showApkSignDialog by viewModel.showApkSignDialog.collectAsState()
     val isSigningApk by viewModel.isSigningApk.collectAsState()
     val showApkUnsignedWarning by viewModel.showApkUnsignedWarning.collectAsState()
     val signatureMismatchInfo by viewModel.signatureMismatchInfo.collectAsState()
+    val extractDir by settingsRepository.apkExtractDir.collectAsState(initial = "")
+    val decompileVm = remember { ApkDecompileViewModel() }
+    val decompileState by decompileVm.state.collectAsState()
     val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
     val archivePasswordRequest by viewModel.archivePasswordRequest.collectAsState()
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
@@ -328,6 +342,14 @@ fun FileListScreenContent(
         ProgressLoadingDialog(
             title = stringResource(Res.string.decoding_resource),
             message = stringResource(Res.string.decoding_resource_desc)
+        )
+    }
+
+    // 加载 APK 详情时先显示 loading，加载完成后再弹出详情弹窗
+    if (isLoadingApkInfo) {
+        ProgressLoadingDialog(
+            title = stringResource(Res.string.apk_loading_info),
+            message = ""
         )
     }
 
@@ -532,8 +554,48 @@ fun FileListScreenContent(
                 viewModel.clearApkFeatures()
                 viewModel.showApkSignDialog()
             },
+            onDecompile = {
+                val info = apkInfo ?: return@ApkFeaturesDialog
+                viewModel.clearApkFeatures()
+                val dir = extractDir.ifBlank { settingsRepository.apkExtractDirFirst }
+                decompileVm.decompile(info.filePath, info.appName, dir)
+            },
             onDismiss = { viewModel.clearApkFeatures() }
         )
+    }
+
+    if (decompileState.isDecompiling) {
+        ProgressOverlay(
+            title = stringResource(Res.string.apk_decompile_decompiling),
+            progress = null
+        )
+    }
+
+    val decompileFailedMsg = stringResource(Res.string.apk_decompile_failed)
+    val decompileJavaOnlyMsg = stringResource(Res.string.apk_decompile_java_only)
+    LaunchedEffect(decompileState.result) {
+        val r = decompileState.result ?: return@LaunchedEffect
+        if (!r.success) {
+            viewModel.toastState.show(decompileFailedMsg.format(r.message ?: ""))
+            decompileVm.clearResult()
+        } else if (r.message == "resources_decode_failed") {
+            viewModel.toastState.show(decompileJavaOnlyMsg)
+        }
+    }
+
+    decompileState.result?.let { r ->
+        if (r.success) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ExtractionResultCard(
+                    filePath = r.rootDir,
+                    onLocate = { viewModel.locateFile(activePanel, r.rootDir) },
+                    onClose = { decompileVm.clearResult() },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp)
+                )
+            }
+        }
     }
 
     if (showApkSignDialog) {

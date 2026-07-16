@@ -191,6 +191,21 @@ class NativeEditorViewModel(
             is NativeEditorEvent.CancelLoadLargeFile -> {
                 handleCancelLoadLargeFile()
             }
+
+            is NativeEditorEvent.OpenSearch -> handleOpenSearch()
+            is NativeEditorEvent.CloseSearch -> handleCloseSearch()
+            is NativeEditorEvent.ToggleReplace -> {
+                _state.value = _state.value.copy(isReplaceExpanded = !_state.value.isReplaceExpanded)
+            }
+            is NativeEditorEvent.ReplaceQueryChanged -> {
+                _state.value = _state.value.copy(replaceQuery = event.query)
+            }
+            is NativeEditorEvent.SearchNext -> handleSearchNavigate(+1)
+            is NativeEditorEvent.SearchPrev -> handleSearchNavigate(-1)
+            is NativeEditorEvent.ReplaceNext -> handleReplaceNext()
+            is NativeEditorEvent.ReplaceAll -> handleReplaceAll()
+            is NativeEditorEvent.SearchOptionToggled -> handleSearchOptionToggled(event.option)
+            is NativeEditorEvent.GoToLine -> handleGoToLine(event.line)
         }
     }
 
@@ -324,12 +339,15 @@ class NativeEditorViewModel(
 
     private fun handleSearchQueryChanged(query: String) {
         // 先更新查询词以便 UI 即时回显，重文本的匹配放到后台并防抖，避免主线程卡顿
-        _state.value = _state.value.copy(searchQuery = query)
+        _state.value = _state.value.copy(searchQuery = query, searchCurrentIndex = 0)
         searchJob?.cancel()
         if (query.isEmpty()) {
             _state.value = _state.value.copy(searchMatches = emptyList())
             return
         }
+        val case = _state.value.isCaseSensitive
+        val whole = _state.value.isWholeWord
+        val regex = _state.value.isRegex
         searchJob =
             viewModelScope.launch {
                 delay(200) // 输入防抖：停顿 200ms 后才执行扫描
@@ -338,28 +356,180 @@ class NativeEditorViewModel(
                 val text = withContext(Dispatchers.Main) { _state.value.content.getText() }
                 val matches =
                     try {
-                        withContext(defaultDispatcher) { findMatches(text, query) }
+                        withContext(defaultDispatcher) { findMatches(text, query, case, whole, regex) }
                     } catch (t: Throwable) {
                         reportError("Search", t)
                         emptyList()
                     }
-                if (isActive) _state.value = _state.value.copy(searchMatches = matches)
+                if (!isActive) return@launch
+                _state.value = _state.value.copy(searchMatches = matches)
+                if (matches.isNotEmpty()) locateMatch(matches, 0)
             }
     }
 
     private fun findMatches(
         text: String,
         query: String,
+        caseSensitive: Boolean,
+        wholeWord: Boolean,
+        regex: Boolean,
     ): List<IntRange> {
+        if (query.isEmpty()) return emptyList()
+        if (regex) {
+            val pattern =
+                runCatching {
+                    Regex(query, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
+                }.getOrNull() ?: return emptyList()
+            return pattern.findAll(text).map { it.range }.toList()
+        }
+        val q = if (caseSensitive) query else query.lowercase()
+        val t = if (caseSensitive) text else text.lowercase()
         val matches = mutableListOf<IntRange>()
         var startIndex = 0
         while (true) {
-            val index = text.indexOf(query, startIndex, ignoreCase = false)
+            val index = t.indexOf(q, startIndex)
             if (index == -1) break
-            matches.add(index until index + query.length)
+            val end = index + query.length
+            if (wholeWord && !isWordBoundary(text, index, end)) {
+                startIndex = index + 1
+                continue
+            }
+            matches.add(index until end)
             startIndex = index + 1
         }
         return matches
+    }
+
+    /** 判断 [start, end) 是否处于单词边界（用于全词匹配）。 */
+    private fun isWordBoundary(
+        text: String,
+        start: Int,
+        end: Int,
+    ): Boolean {
+        val before = if (start > 0) text[start - 1] else '\n'
+        val after = if (end < text.length) text[end] else '\n'
+        return !before.isWordChar() && !after.isWordChar()
+    }
+
+    private fun Char.isWordChar(): Boolean = this.isLetterOrDigit() || this == '_'
+
+    /** 把全文字符偏移换算成 (行, 列)。 */
+    private fun offsetToLineCol(offset: Int): Pair<Int, Int> {
+        val lines = _state.value.content.getLines()
+        var acc = 0
+        for ((i, line) in lines.withIndex()) {
+            val len = line.length
+            if (offset <= acc + len) return i to (offset - acc).coerceAtLeast(0)
+            acc += len + 1
+        }
+        return (lines.lastIndex.coerceAtLeast(0)) to 0
+    }
+
+    /** 把光标定位到 [matches] 的第 [index] 处匹配起点，并清除选区。 */
+    private fun locateMatch(
+        matches: List<IntRange>,
+        index: Int,
+    ) {
+        if (matches.isEmpty()) return
+        val idx = index.coerceIn(0, matches.lastIndex)
+        val (line, col) = offsetToLineCol(matches[idx].first)
+        _state.value =
+            _state.value.copy(
+                searchCurrentIndex = idx,
+                cursorLine = line,
+                cursorColumn = col,
+                selection = null,
+            )
+    }
+
+    private fun handleOpenSearch() {
+        _state.value = _state.value.copy(isSearchOpen = true)
+    }
+
+    private fun handleCloseSearch() {
+        _state.value =
+            _state.value.copy(
+                isSearchOpen = false,
+                searchMatches = emptyList(),
+                searchCurrentIndex = 0,
+            )
+    }
+
+    private fun handleSearchNavigate(direction: Int) {
+        val matches = _state.value.searchMatches
+        if (matches.isEmpty()) return
+        val idx = (_state.value.searchCurrentIndex + direction).mod(matches.size)
+        locateMatch(matches, idx)
+    }
+
+    private fun handleSearchOptionToggled(option: SearchOption) {
+        val s = _state.value
+        val newState =
+            when (option) {
+                SearchOption.CASE -> s.copy(isCaseSensitive = !s.isCaseSensitive)
+                SearchOption.WHOLE_WORD -> s.copy(isWholeWord = !s.isWholeWord)
+                SearchOption.REGEX -> s.copy(isRegex = !s.isRegex)
+            }
+        _state.value = newState
+        handleSearchQueryChanged(newState.searchQuery)
+    }
+
+    /** 同步重算当前匹配（用于替换后刷新，避免依赖防抖任务）。 */
+    private fun refreshSearchNow() {
+        searchJob?.cancel()
+        val s = _state.value
+        val query = s.searchQuery
+        if (query.isEmpty()) {
+            _state.value = s.copy(searchMatches = emptyList(), searchCurrentIndex = 0)
+            return
+        }
+        val text = s.content.getText()
+        val matches =
+            runCatching {
+                findMatches(text, query, s.isCaseSensitive, s.isWholeWord, s.isRegex)
+            }.getOrDefault(emptyList())
+        _state.value = s.copy(searchMatches = matches, searchCurrentIndex = 0)
+    }
+
+    private fun handleReplaceNext() {
+        val s = _state.value
+        val matches = s.searchMatches
+        if (matches.isEmpty()) return
+        val idx = s.searchCurrentIndex.coerceIn(0, matches.lastIndex)
+        val range = matches[idx]
+        val text = s.content.getText()
+        if (range.last > text.length) return
+        val newText = text.replaceRange(range, s.replaceQuery)
+        handleContentChanged(newText)
+        refreshSearchNow()
+        val refreshed = _state.value.searchMatches
+        if (refreshed.isNotEmpty()) locateMatch(refreshed, idx.coerceAtMost(refreshed.lastIndex))
+    }
+
+    private fun handleReplaceAll() {
+        val s = _state.value
+        val matches = s.searchMatches
+        if (matches.isEmpty()) return
+        val text = s.content.getText()
+        var newText = text
+        for (i in matches.lastIndex downTo 0) {
+            val r = matches[i]
+            if (r.last <= newText.length) newText = newText.replaceRange(r, s.replaceQuery)
+        }
+        handleContentChanged(newText)
+        refreshSearchNow()
+    }
+
+    private fun handleGoToLine(line: Int) {
+        val lineCount = _state.value.content.lineCount
+        if (line < 1 || line > lineCount) return
+        val target = (line - 1).coerceIn(0, (lineCount - 1).coerceAtLeast(0))
+        _state.value =
+            _state.value.copy(
+                cursorLine = target,
+                cursorColumn = 0,
+                selection = null,
+            )
     }
 
     private fun handleToggleWordWrap() {

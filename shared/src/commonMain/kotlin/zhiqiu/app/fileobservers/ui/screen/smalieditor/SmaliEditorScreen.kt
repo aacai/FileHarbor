@@ -38,6 +38,7 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
+import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.JavaDecompileNativeScreen
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.core.util.SmaliMember
 import zhiqiu.app.fileobservers.core.util.SmaliMemberType
@@ -73,13 +74,18 @@ data class SmaliEditorScreen(
         val isDarkTheme = settingsRepository.isDarkTheme()
         val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
         val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
+        val javaDecompileEngine by settingsRepository.javaDecompileEngine.collectAsState(initial = SettingsRepository.VALUE_JAVA_ENGINE_WEBVIEW)
         SmaliEditorScreenContent(
             dexPath = dexPath,
             className = className,
             isDarkTheme = isDarkTheme,
             onBack = { navigator.pop() },
             onNavigateToDecompile = { type, mode ->
-                navigator.push(JavaDecompileScreen(dexPath, className, type, mode))
+                if (javaDecompileEngine == SettingsRepository.VALUE_JAVA_ENGINE_NATIVE) {
+                    navigator.push(JavaDecompileNativeScreen(dexPath, className, type, mode))
+                } else {
+                    navigator.push(JavaDecompileScreen(dexPath, className, type, mode))
+                }
             },
             onNavigateToIrAnalysis = {
                 navigator.push(IrAnalysisScreen(dexPath, className))

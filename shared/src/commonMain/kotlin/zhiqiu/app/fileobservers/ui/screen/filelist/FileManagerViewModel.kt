@@ -138,6 +138,9 @@ class FileManagerViewModel(
     private val _apkInfoState = MutableStateFlow<ApkInfo?>(null)
     val apkInfoState: StateFlow<ApkInfo?> = _apkInfoState.asStateFlow()
 
+    private val _isLoadingApkInfo = MutableStateFlow(false)
+    val isLoadingApkInfo: StateFlow<Boolean> = _isLoadingApkInfo.asStateFlow()
+
     private val _apkInfoPanelIndex = MutableStateFlow(-1)
     val apkInfoPanelIndex: StateFlow<Int> = _apkInfoPanelIndex.asStateFlow()
 
@@ -262,25 +265,17 @@ class FileManagerViewModel(
     }
 
     // --- APK Info ---
+    // 先加载完整信息再弹出详情弹窗，避免先显示空内容再刷新的别扭体验。
     fun loadApkInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
-        val quickInfo = ApkInfo(
-            appName = file.name,
-            packageName = "",
-            versionName = "",
-            versionCode = 0,
-            icon = null,
-            targetSdkVersion = 0,
-            minSdkVersion = null,
-            fileSize = file.size,
-            filePath = file.path
-        )
-        _apkInfoPanelIndex.value = panelIndex
-        _apkInfoState.value = quickInfo
-
         viewModelScope.launch(Dispatchers.IO) {
+            _isLoadingApkInfo.value = true
             val info = ApkInfo.loadFromFile(file.path)
+            _isLoadingApkInfo.value = false
             if (info != null) {
+                _apkInfoPanelIndex.value = panelIndex
                 _apkInfoState.value = info
+            } else {
+                toastState.show(getString(Res.string.toast_apk_info_failed))
             }
         }
     }
@@ -288,6 +283,7 @@ class FileManagerViewModel(
     fun clearApkInfo() {
         _apkInfoState.value = null
         _apkInfoPanelIndex.value = -1
+        _isLoadingApkInfo.value = false
     }
 
     fun previewApkAsArchive() {
