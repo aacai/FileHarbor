@@ -80,13 +80,20 @@ import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TextEditorTopBar
 
 class TextEditorScreen(
     private val filePath: String? = null,
+    private val sourceApkPath: String? = null,
+    private val sourceEntryName: String? = null,
 ) : Screen {
     override val key = uniqueScreenKey
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        TextEditorScreenContent(onBack = { navigator.pop() }, initialFilePath = filePath)
+        TextEditorScreenContent(
+            onBack = { navigator.pop() },
+            initialFilePath = filePath,
+            sourceApkPath = sourceApkPath,
+            sourceEntryName = sourceEntryName,
+        )
     }
 }
 
@@ -95,6 +102,8 @@ class TextEditorScreen(
 fun TextEditorScreenContent(
     onBack: () -> Unit,
     initialFilePath: String? = null,
+    sourceApkPath: String? = null,
+    sourceEntryName: String? = null,
     viewModel: NativeEditorViewModel = remember { NativeEditorViewModel() },
 ) {
     val state by viewModel.state.collectAsState()
@@ -263,7 +272,8 @@ fun TextEditorScreenContent(
         }
     }
 
-    LaunchedEffect(initialFilePath) {
+    LaunchedEffect(initialFilePath, sourceApkPath, sourceEntryName) {
+        viewModel.setSourceContext(sourceApkPath, sourceEntryName)
         if (state.content.lineCount <= 1 && !state.isLoading) {
             viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath ?: "TextView.java"))
         }

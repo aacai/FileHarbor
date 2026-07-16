@@ -23,6 +23,7 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
+import zhiqiu.app.fileobservers.core.util.ApkXmlRecompiler
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
 
 /**
@@ -61,6 +62,20 @@ class NativeEditorViewModel(
 
     // 待加载的文件路径（用于大文件警告确认后继续加载）
     private var pendingFilePath: String? = null
+
+    // 文件来源 APK 上下文：仅当文件是从 APK 内二进制 XML 解码而来时才有值，用于「回编译」写回
+    private var sourceApkPath: String? = null
+    private var sourceEntryName: String? = null
+
+    /** 设置当前文件的来源 APK 信息（来自 APK 内 XML 时由编辑器传入）。 */
+    fun setSourceContext(apkPath: String?, entryName: String?) {
+        sourceApkPath = apkPath
+        sourceEntryName = entryName
+        _state.value = _state.value.copy(
+            sourceApkPath = apkPath,
+            sourceEntryName = entryName,
+        )
+    }
 
     fun onEvent(event: NativeEditorEvent) {
         // 统一异常捕获：任何同步 handler 抛出的异常都不再直接崩溃进程，
@@ -157,6 +172,10 @@ class NativeEditorViewModel(
 
             is NativeEditorEvent.ToggleReadOnly -> {
                 handleToggleReadOnly()
+            }
+
+            is NativeEditorEvent.Recompile -> {
+                handleRecompile()
             }
 
             is NativeEditorEvent.Save -> {
@@ -1041,6 +1060,22 @@ class NativeEditorViewModel(
 
     private fun handleSave() {
         viewModelScope.launch(GlobalCrashState.handler) { save() }
+    }
+
+    private fun handleRecompile() {
+        val apkPath = sourceApkPath
+        val entryName = sourceEntryName
+        if (apkPath.isNullOrBlank() || entryName.isNullOrBlank()) {
+            _uiEvents.tryEmit("当前文件不是来自 APK 内的 XML，无法回编译")
+            return
+        }
+        val content = _state.value.content.getText()
+        viewModelScope.launch(GlobalCrashState.handler) {
+            _uiEvents.tryEmit("正在回编译并写回 APK...")
+            ApkXmlRecompiler.recompile(apkPath, entryName, content)
+                .onSuccess { _uiEvents.tryEmit("回编译成功，已用 testkey 重新签名") }
+                .onFailure { _uiEvents.tryEmit("回编译失败：${it.message}") }
+        }
     }
 
     private fun handleCutSelection() {

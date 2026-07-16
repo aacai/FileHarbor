@@ -6,6 +6,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.editor_read_only
 import fileobserverskm.shared.generated.resources.editor_search
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
@@ -61,10 +64,35 @@ fun TextEditorTopBar(
             }
         },
         actions = {
+            // 只读模式切换：只读时高亮锁定图标，可点按切换回可编辑
+            IconButton(onClick = { editorViewModel.onEvent(NativeEditorEvent.ToggleReadOnly) }) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = stringResource(Res.string.editor_read_only),
+                    tint = if (editorState.isReadOnly) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
             IconButton(onClick = onOpenSearch) {
                 Icon(
                     Icons.Default.Search,
                     contentDescription = stringResource(Res.string.editor_search),
+                )
+            }
+            // 回编译：仅当本文件来自 APK 内二进制 XML 时可用，
+            // 点击后把当前文本 XML 编码为二进制并写回来源 APK（用 testkey 重新签名）
+            val canRecompile =
+                !editorState.sourceApkPath.isNullOrBlank() &&
+                    !editorState.sourceEntryName.isNullOrBlank()
+            IconButton(
+                onClick = { editorViewModel.onEvent(NativeEditorEvent.Recompile) },
+                enabled = canRecompile,
+            ) {
+                Icon(
+                    Icons.Default.Build,
+                    contentDescription = "回编译",
+                    tint = if (canRecompile) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }
             IconButton(onClick = onSaveClick, enabled = editorState.isModified) {

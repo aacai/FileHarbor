@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -441,28 +440,22 @@ fun ProgressLoadingDialog(
             }
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(
-                strokeWidth = 3.dp,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(message, style = MaterialTheme.typography.bodyMedium)
-                if (progress in 0..100) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { progress / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+            if (progress in 0..100) {
+                // 有确定进度：用 macOS 风格进度条，去掉冗余的转圈圈
+                MacProgressIndicator(progress = progress / 100f)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                // 不确定进度：macOS 风格滑动条（同样不显示转圈圈）
+                MacProgressIndicator(progress = null)
             }
         }
     }

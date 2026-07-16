@@ -47,6 +47,9 @@ data class NativeEditorState(
     val highlightVersion: Int = 0,
     val selection: SelectionRange? = null,
     val isReadOnly: Boolean = false,
+    // 当文件来自 APK 内二进制 XML 时记录来源信息，用于「回编译」写回 APK
+    val sourceApkPath: String? = null,
+    val sourceEntryName: String? = null,
     val rightGutterDp: Float = 160f,
     val performanceMode: PerformanceMode = PerformanceMode.FULL,
     // 大文件警告对话框状态

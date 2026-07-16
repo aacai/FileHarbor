@@ -16,6 +16,9 @@ data class FileListNavCallbacks(
     val onNavigateToLan: () -> Unit = {},
     val onNavigateToNativeEditor: (String) -> Unit = {},
     val onOpenTextFile: (String) -> Unit,
+    val onOpenAndroidXml: (filePath: String, apkPath: String, entryName: String) -> Unit = { filePath, _, _ ->
+        onOpenTextFile(filePath)
+    },
     val onOpenImageFile: (imagePaths: List<String>, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,

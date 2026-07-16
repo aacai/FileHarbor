@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -39,6 +40,7 @@ import fileobserverskm.shared.generated.resources.action_ai
 import fileobserverskm.shared.generated.resources.action_more
 import fileobserverskm.shared.generated.resources.action_redo
 import fileobserverskm.shared.generated.resources.action_undo
+import fileobserverskm.shared.generated.resources.editor_read_only
 import fileobserverskm.shared.generated.resources.editor_annotate_resources
 import fileobserverskm.shared.generated.resources.editor_back
 import fileobserverskm.shared.generated.resources.editor_copy_selection
@@ -141,6 +143,16 @@ fun SmaliNativeEditorTopBar(
                     Icons.Default.Search,
                     contentDescription = stringResource(Res.string.editor_search),
                     tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            // 只读模式切换：只读时高亮锁定图标，可点按切换回可编辑
+            IconButton(onClick = { editorViewModel.onEvent(NativeEditorEvent.ToggleReadOnly) }) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = stringResource(Res.string.editor_read_only),
+                    tint = if (editorState.isReadOnly) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
             }
 

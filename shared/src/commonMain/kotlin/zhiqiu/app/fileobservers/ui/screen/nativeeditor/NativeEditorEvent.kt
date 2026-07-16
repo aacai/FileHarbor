@@ -85,6 +85,9 @@ sealed interface NativeEditorEvent {
 
     data object ToggleReadOnly : NativeEditorEvent
 
+    /** 将当前编辑的文本 XML 回编译为二进制并写回来源 APK（仅当文件来自 APK 内时使用） */
+    data object Recompile : NativeEditorEvent
+
     // ---- 搜索 / 替换 ----
     data object OpenSearch : NativeEditorEvent
     data object CloseSearch : NativeEditorEvent

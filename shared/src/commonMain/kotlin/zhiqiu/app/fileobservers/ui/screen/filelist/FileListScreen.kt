@@ -162,6 +162,15 @@ class FileListScreen : Screen {
                             onOpenTextFile = { filePath ->
                                 navigator.push(TextEditorScreen(filePath = filePath))
                             },
+                            onOpenAndroidXml = { filePath, apkPath, entryName ->
+                                navigator.push(
+                                    TextEditorScreen(
+                                        filePath = filePath,
+                                        sourceApkPath = apkPath,
+                                        sourceEntryName = entryName,
+                                    )
+                                )
+                            },
                             onOpenImageFile = { imagePaths, initialIndex ->
                                 navigator.push(
                                         ImagePreviewScreen(
@@ -289,6 +298,8 @@ fun FileListScreenContent(
                         viewModel.showDexMergeDialog(directory)
                     }
                     override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
+                    override fun openAndroidXml(filePath: String, apkPath: String, entryName: String) =
+                            navCallbacks.onOpenAndroidXml(filePath, apkPath, entryName)
                 }
             }
     val dispatchers =
@@ -306,6 +317,12 @@ fun FileListScreenContent(
 
     LaunchedEffect(Unit) {
         viewModel.openTextFileEvent.collect { filePath -> navCallbacks.onOpenTextFile(filePath) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.openAndroidXmlEvent.collect { event ->
+            navCallbacks.onOpenAndroidXml(event.filePath, event.apkPath, event.entryName)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -600,9 +617,10 @@ fun FileListScreenContent(
                     // 必须同时关闭 APK 详情弹窗：它用 Popup(独立窗口) 渲染，会盖住主窗口内的
                     // 反编译进度条/结果卡片/失败提示，否则点击后看起来"没反应"。
                     viewModel.clearApkInfo()
-                    // 反编译输出目录：{workDir}/FO/decompile/{appName}
+                    // 反编译输出：{workDir}/FO/decompile/{apk文件名}/
                     val decompileDir = File(workDir, "FO/decompile").absolutePath
-                    decompileVm.decompile(info.filePath, info.appName, decompileDir)
+                    val apkFileName = File(info.filePath).nameWithoutExtension.ifBlank { info.appName }
+                    decompileVm.decompile(info.filePath, apkFileName, decompileDir)
                 },
                 onDismiss = { viewModel.clearApkFeatures() }
         )
@@ -1047,8 +1065,12 @@ fun FileListScreenContent(
     LaunchedEffect(decompileState.result) {
         val r = decompileState.result ?: return@LaunchedEffect
         if (!r.success) {
-            viewModel.toastState.show(decompileFailedMsg.format(r.message ?: ""))
+            viewModel.toastState.show(decompileFailedMsg.format(r.message))
             decompileVm.clearResult()
+        } else if (r.message.startsWith("java_decompile_failed")) {
+            // Java 反编译失败但资源可能导出成功，提示用户
+            val errorDetail = r.message.removePrefix("java_decompile_failed: ")
+            viewModel.toastState.show("Java 反编译失败：$errorDetail")
         } else if (r.message == "resources_decode_failed") {
             viewModel.toastState.show(decompileJavaOnlyMsg)
         }
@@ -1056,8 +1078,9 @@ fun FileListScreenContent(
 
     decompileState.result?.let { r ->
         if (r.success) {
-            // 定位时优先跳到 Java 源码目录（src/java），让用户一眼看到反编译产物
-            val locateDir = r.javaDir.ifBlank { r.rootDir }
+            // 定位时优先跳到 Java 源码目录（src/java），如果 Java 文件为 0 则跳到根目录
+            val hasJava = r.javaFiles > 0
+            val locateDir = if (hasJava) r.javaDir.ifBlank { r.rootDir } else r.rootDir
             Box(modifier = Modifier.fillMaxSize()) {
                 ExtractionResultCard(
                         filePath = locateDir,

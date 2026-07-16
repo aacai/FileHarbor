@@ -128,8 +128,11 @@ private class LineLayoutStore {
 
 private val SELECTION_HANDLE_COLOR = Color(0xFF2196F3)
 
-/** 触发全文件最宽行测量的最大行数；超过则回退原 rightGutter 行为，避免测量开销。 */
+/** 触发全文件最宽行测量的最大行数；超过则回退按最长行×字符宽估算，避免测量开销。 */
 private const val MAX_LINES_FOR_MEASURE_WIDTH = 20_000
+
+/** 最宽行之外再预留的字符数（光标/手柄/末尾可读性）。 */
+private const val CONTENT_END_PADDING_CHARS = 4
 
 /** 正在拖拽的选区手柄：起点或终点。 */
 private enum class DraggingHandle { None, Start, End }
@@ -251,26 +254,48 @@ fun NativeCodeEditor(
     }
 
     // 全文件最宽行像素宽（非换行模式撑开横向滚动范围，FR-001/FR-002）。
-    // 与 ReadOnlyLine 渲染同参（editorFont + fontSize + softWrap=false + Clip），保证测量==实际宽度。
-    // 移动端（FULL/PERFORMANCE 均可能）必须生效，故不限制性能模式；仅超大文件由行数阈值保护，避免测量开销。
+    // 与 ReadOnlyLine 渲染同参（editorFont + fontSize + softWrap=false + Clip），保证测量≈实际宽度。
+    // 另用可见行 TextLayoutResult 校正低估；超大文件改为「最长行×宽字符」估算。
     val measureMaxWidth = lineCount <= MAX_LINES_FOR_MEASURE_WIDTH
-    val maxLineWidthDp by remember(lines, state.fontSize, density, measureMaxWidth) {
-        if (!measureMaxWidth) {
-            mutableStateOf(0.dp)
-        } else {
+    // 用偏宽字符估字宽：Android 上 editorFont 非等宽，单用 "M" 会低估含 CJK 的行。
+    val wideCharWidthDp =
+        remember(state.fontSize, density) {
             val style = TextStyle(fontSize = state.fontSize.sp, fontFamily = editorFont)
-            val maxPx = lines.maxOfOrNull { line ->
+            val px =
                 textMeasurer
-                    .measure(
-                        text = AnnotatedString(line),
-                        style = style,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                    ).size.width
-            } ?: 0
+                    .measure(text = AnnotatedString("国"), style = style)
+                    .size
+                    .width
+                    .coerceAtLeast(
+                        textMeasurer
+                            .measure(text = AnnotatedString("W"), style = style)
+                            .size
+                            .width,
+                    )
+            with(density) { px.toDp() }
+        }
+    val maxLineWidthDp by
+        remember(lines, state.fontSize, density, measureMaxWidth, wideCharWidthDp) {
+            val style = TextStyle(fontSize = state.fontSize.sp, fontFamily = editorFont)
+            val maxPx =
+                if (measureMaxWidth) {
+                    lines.maxOfOrNull { line ->
+                        textMeasurer
+                            .measure(
+                                text = AnnotatedString(line),
+                                style = style,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                            ).size.width
+                    } ?: 0
+                } else {
+                    val maxLen = lines.maxOfOrNull { it.length } ?: 0
+                    with(density) { (wideCharWidthDp * maxLen).roundToPx() }
+                }
             mutableStateOf(with(density) { maxPx.toDp() })
         }
-    }
+    // 可见行真实布局宽度（预测量可能略窄）；随内容/字号重置
+    var observedMaxLineWidthDp by remember(state.content, state.fontSize) { mutableStateOf(0.dp) }
 
     val lineLayouts = remember { LineLayoutStore() }
 
@@ -548,12 +573,14 @@ fun NativeCodeEditor(
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
                     val viewportWidth = maxWidth
-                    // 非换行模式下加入右侧留白，使视图可向右滚动超过代码宽度
+                    // 非换行：以「最宽行 / 实测布局」为底，再加 rightGutter + 数个字符宽，避免看不到行末
                     val contentWidth =
                         if (state.isWordWrap) {
                             viewportWidth
                         } else {
-                            maxOf(viewportWidth + rightGutter, maxLineWidthDp + 100.dp)
+                            val endPad = rightGutter + wideCharWidthDp * CONTENT_END_PADDING_CHARS
+                            val textWidth = maxOf(maxLineWidthDp, observedMaxLineWidthDp)
+                            maxOf(viewportWidth + rightGutter, textWidth + endPad)
                         }
 
                     LazyColumnScrollbar(
@@ -773,9 +800,22 @@ fun NativeCodeEditor(
                                 key = { index, _ -> "content_$index" },
                             ) { index, line ->
                                 val stableOnLayout =
-                                    remember(index, lineLayouts) {
+                                    remember(index, lineLayouts, density) {
                                         { lr: TextLayoutResult ->
                                             lineLayouts.put(index, lr)
+                                            // maxIntrinsicWidth 不受容器裁切影响，避免「宽度不够→测到裁切宽→再也撑不开」
+                                            val intrinsicPx =
+                                                runCatching {
+                                                    lr.multiParagraph.maxIntrinsicWidth
+                                                }.getOrElse {
+                                                    runCatching { lr.getLineRight(0) }
+                                                        .getOrDefault(lr.size.width.toFloat())
+                                                }
+                                            val lineRightDp =
+                                                with(density) { intrinsicPx.toDp() }
+                                            if (lineRightDp > observedMaxLineWidthDp) {
+                                                observedMaxLineWidthDp = lineRightDp
+                                            }
                                             Unit
                                         }
                                     }

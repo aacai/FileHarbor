@@ -102,10 +102,18 @@ internal fun FinderScreenContent(
     var isMergingDex by remember { mutableStateOf(false) }
     var dexMergeResult by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        fileManagerViewModel.openAndroidXmlEvent.collect { event ->
+            navCallbacks.onOpenAndroidXml(event.filePath, event.apkPath, event.entryName)
+        }
+    }
+
     // 复用已验证的 FileActionDispatcher（与移动模式完全一致）
     val navigator = remember(navCallbacks) {
         object : FileNavigator {
             override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
+            override fun openAndroidXml(filePath: String, apkPath: String, entryName: String) =
+                navCallbacks.onOpenAndroidXml(filePath, apkPath, entryName)
             override fun openImageFile(imagePaths: List<String>, initialIndex: Int) = navCallbacks.onOpenImageFile(imagePaths, initialIndex)
             override fun openDexViewer(
                 dexFiles: List<String>,

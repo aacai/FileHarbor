@@ -168,6 +168,18 @@ class FileManagerViewModel(
     private val _openTextFileEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val openTextFileEvent: SharedFlow<String> = _openTextFileEvent.asSharedFlow()
 
+    /** 从 APK 内打开的 XML：携带解码后的临时文件路径、来源 APK 路径与 entry 名，用于回编译写回。 */
+    data class OpenAndroidXmlEvent(
+        val filePath: String,
+        val apkPath: String,
+        val entryName: String,
+    )
+
+    private val _openAndroidXmlEvent =
+        MutableSharedFlow<OpenAndroidXmlEvent>(extraBufferCapacity = 1)
+    val openAndroidXmlEvent: SharedFlow<OpenAndroidXmlEvent> =
+        _openAndroidXmlEvent.asSharedFlow()
+
     private val _dexMergeState = MutableStateFlow(DexMergeState())
     val dexMergeState: StateFlow<DexMergeState> = _dexMergeState.asStateFlow()
 
@@ -742,12 +754,29 @@ class FileManagerViewModel(
     }
 
     // --- Android resource decoding ---
-    fun openAndroidResourceFile(file: FileInfo, apkPath: String? = null) {
+    fun openAndroidResourceFile(
+        file: FileInfo,
+        apkPath: String? = null,
+        entryName: String? = null,
+    ) {
         _isDecodingResource.value = true
         viewModelScope.launch(Dispatchers.IO) {
             val srcFile = File(file.path)
-            val decodedFile = decodeAndroidResourceIfNeeded(srcFile, apkPath)
-            _openTextFileEvent.tryEmit(decodedFile.absolutePath)
+            // 压缩包预览带 archivePath；否则向上查找邻近 .apk，以便用 arsc 解成 @type/name
+            val resolvedApk = apkPath?.takeIf { it.isNotBlank() }
+                ?: ResourceIdResolver.findApkForDex(file.path)
+            val decodedFile = decodeAndroidResourceIfNeeded(srcFile, resolvedApk)
+            if (resolvedApk != null) {
+                _openAndroidXmlEvent.tryEmit(
+                    OpenAndroidXmlEvent(
+                        filePath = decodedFile.absolutePath,
+                        apkPath = resolvedApk,
+                        entryName = entryName ?: file.path,
+                    ),
+                )
+            } else {
+                _openTextFileEvent.tryEmit(decodedFile.absolutePath)
+            }
             _isDecodingResource.value = false
         }
     }

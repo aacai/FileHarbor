@@ -245,7 +245,7 @@ class FileActionDispatcher(
             isArscFile(file) -> navigator.openArscFile(file.path)
             isXmlFile(file) -> {
                 val apkPath = viewModel.panels.value[panelIndex].archivePreview?.archivePath
-                viewModel.openAndroidResourceFile(file, apkPath)
+                viewModel.openAndroidResourceFile(file, apkPath, archiveEntry?.path)
             }
             isDexFile(file) -> onOpenDexFile(file)
             isSoFile(file.name) -> navigator.openSoFile(file.path)

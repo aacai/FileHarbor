@@ -44,7 +44,15 @@ object AndroidResourceDecoder {
 
     fun decodeBinaryXml(file: File, resourceTable: ResourceTable? = null): String = runCatching {
         val buffer = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
-        val parser = BinaryXmlParser(buffer, null)
+        val parser = BinaryXmlParser(buffer, resourceTable)
+        // apk-parser 默认 Locales.any 会把引用展开为字符串内容；locale=null 才输出 @type/name
+        if (resourceTable != null) {
+            runCatching {
+                val localeField = BinaryXmlParser::class.java.getDeclaredField("locale")
+                localeField.isAccessible = true
+                localeField.set(parser, null)
+            }
+        }
         val translator = XmlTranslator()
         parser.xmlStreamer = translator
         parser.parse()
@@ -58,26 +66,31 @@ object AndroidResourceDecoder {
         "Failed to decode binary XML: ${e.message}"
     }
 
-    private val HEX_REF_PATTERN = Regex("""@(0x[0-9a-fA-F]{7,8})""")
-    private val QMARK_REF_PATTERN = Regex("""\?(0x[0-9a-fA-F]{7,8})""")
+    // resourceId:0x7f… / @0x7f… / @7f… / ?0x… / ?7f…
+    private val HEX_REF_PATTERN = Regex(
+        """(?:resourceId:0x([0-9a-fA-F]{7,8}))|([?@])(?:0x)?([0-9a-fA-F]{7,8})\b"""
+    )
 
     private fun resolveResourceReferences(
         xml: String,
         resourceMap: Map<Int, ResourceInfo>
     ): String {
-        var result = HEX_REF_PATTERN.replace(xml) { match ->
-            val hexStr = match.groupValues[1]
-            val resId = runCatching { java.lang.Long.decode(hexStr).toInt() }.getOrNull()
+        // 仅把资源 ID 字面量映射为 @type/name 符号名，不展开为真实内容
+        return HEX_REF_PATTERN.replace(xml) { match ->
+            val resourceIdHex = match.groups[1]?.value
+            val prefix: String
+            val hexBody: String
+            if (resourceIdHex != null) {
+                prefix = "@"
+                hexBody = resourceIdHex
+            } else {
+                prefix = match.groupValues[2]
+                hexBody = match.groupValues[3]
+            }
+            val resId = runCatching { java.lang.Long.decode("0x$hexBody").toInt() }.getOrNull()
             val info = resId?.let { resourceMap[it] }
-            if (info != null) "@${info.typeName}/${info.entryName}" else match.value
+            if (info != null) "$prefix${info.typeName}/${info.entryName}" else match.value
         }
-        result = QMARK_REF_PATTERN.replace(result) { match ->
-            val hexStr = match.groupValues[1]
-            val resId = runCatching { java.lang.Long.decode(hexStr).toInt() }.getOrNull()
-            val info = resId?.let { resourceMap[it] }
-            if (info != null) "?${info.typeName}/${info.entryName}" else match.value
-        }
-        return result
     }
 
     fun decodeArsc(file: File): String = runCatching {
