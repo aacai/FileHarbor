@@ -64,7 +64,6 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSaveProgressDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexUnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.SmaliEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.SmaliNativeEditorScreen
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -83,20 +82,12 @@ data class DexViewerScreen(
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val settingsRepository = LocalSettingsRepository.current
-        val smaliEditorEngine by settingsRepository.smaliEditorEngine.collectAsState(
-            initial = SettingsRepository.VALUE_SMALI_ENGINE_WEBVIEW
-        )
-        val useNativeSmaliEditor = smaliEditorEngine == SettingsRepository.VALUE_SMALI_ENGINE_NATIVE
         DexViewerScreenContent(
             dexFiles = dexFiles,
             archiveContext = archiveContext,
             onBack = { navigator.pop() },
             onOpenSmaliCode = { dexPath, className ->
-                if (useNativeSmaliEditor) {
-                    navigator.push(SmaliNativeEditorScreen(dexPath = dexPath, className = className))
-                } else {
-                    navigator.push(SmaliEditorScreen(dexPath = dexPath, className = className))
-                }
+                navigator.push(SmaliNativeEditorScreen(dexPath = dexPath, className = className))
             }
         )
     }

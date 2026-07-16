@@ -107,6 +107,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Forward10
@@ -464,14 +467,19 @@ internal fun ArchiveOptionsDialog(
             )
         }
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             DialogInputField(
                 value = outputName,
                 onValueChange = { outputName = it },
                 label = stringResource(Res.string.archive_output_name)
             )
 
-            DialogDropdownField(
+            DialogSegmentedField(
                 value = format,
                 values = ArchiveFormat.entries,
                 label = stringResource(Res.string.archive_format),
@@ -509,19 +517,19 @@ internal fun ArchiveOptionsDialog(
                 )
             }
 
-            if (format == ArchiveFormat.ZIP || format == ArchiveFormat.SEVEN_Z) {
-                DialogCheckboxRow(
-                    checked = usePassword,
-                    onCheckedChange = { usePassword = it },
-                    label = stringResource(Res.string.archive_use_password)
+            HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+
+            DialogCheckboxRow(
+                checked = usePassword,
+                onCheckedChange = { usePassword = it },
+                label = stringResource(Res.string.archive_use_password)
+            )
+            AnimatedVisibility(visible = usePassword) {
+                DialogInputField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(Res.string.archive_password)
                 )
-                if (usePassword) {
-                    DialogInputField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = stringResource(Res.string.archive_password)
-                    )
-                }
             }
 
             if (format == ArchiveFormat.ZIP) {
@@ -530,7 +538,7 @@ internal fun ArchiveOptionsDialog(
                     onCheckedChange = { splitArchive = it },
                     label = stringResource(Res.string.archive_split)
                 )
-                if (splitArchive) {
+                AnimatedVisibility(visible = splitArchive) {
                     DialogInputField(
                         value = splitSizeMb,
                         onValueChange = { splitSizeMb = it.filter(Char::isDigit) },

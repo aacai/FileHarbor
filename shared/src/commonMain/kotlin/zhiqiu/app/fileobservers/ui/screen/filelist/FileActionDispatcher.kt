@@ -37,6 +37,8 @@ import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.copy
 import fileobserverskm.shared.generated.resources.delete
 import fileobserverskm.shared.generated.resources.delete_confirm
+import fileobserverskm.shared.generated.resources.delete_selected_confirm
+import fileobserverskm.shared.generated.resources.delete_selected_size
 import fileobserverskm.shared.generated.resources.details
 import fileobserverskm.shared.generated.resources.dex_action_convert_jar
 import fileobserverskm.shared.generated.resources.dex_action_merge
@@ -67,6 +69,7 @@ import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
+import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.isAudioFile
 import zhiqiu.app.fileobservers.core.util.isEditableTextFile
@@ -138,15 +141,6 @@ class FileActionDispatcher(
     // --- Regular file state ---
     var regularFile by mutableStateOf<FileInfo?>(null)
 
-    // --- Directory picker state for copy/move in single-panel mode ---
-    var directoryPickerRequest by mutableStateOf<DirectoryPickerRequest?>(null)
-
-    data class DirectoryPickerRequest(
-        val paths: List<String>,
-        val isCopy: Boolean,
-        val initialPath: String
-    )
-
     private fun localPickerInitialPath(): String {
         val current = viewModel.panels.value[panelIndex].path
         return if (current.isNotBlank() && !FtpPathUtils.isFtpPath(current)) {
@@ -156,16 +150,21 @@ class FileActionDispatcher(
         }
     }
 
-    // --- File action dialog state (moved from FilePanel) ---
+    // --- 统一决策类对话框状态机：同一时间仅一个待处理操作，互斥性自动保证 ---
     var actionFile by mutableStateOf<FileInfo?>(null)
-    var detailFile by mutableStateOf<FileInfo?>(null)
-    var renameFile by mutableStateOf<FileInfo?>(null)
-    var deleteFile by mutableStateOf<FileInfo?>(null)
-    var batchRenameFileNames by mutableStateOf<List<String>?>(null)
-    var compressFile by mutableStateOf<FileInfo?>(null)
-    var compressSelection by mutableStateOf(false)
-    var extractFile by mutableStateOf<FileInfo?>(null)
-    var extractSelection by mutableStateOf(false)
+    var fileDialog by mutableStateOf<FileDialog>(FileDialog.None)
+
+    sealed class FileDialog {
+        object None : FileDialog()
+        data class Delete(val panelIndex: Int, val file: FileInfo) : FileDialog()
+        data class Rename(val panelIndex: Int, val file: FileInfo) : FileDialog()
+        data class BatchRename(val panelIndex: Int, val names: List<String>) : FileDialog()
+        data class Compress(val panelIndex: Int, val file: FileInfo?, val isSelection: Boolean) : FileDialog()
+        data class Extract(val panelIndex: Int, val file: FileInfo?, val isSelection: Boolean) : FileDialog()
+        data class PickDirectory(val paths: List<String>, val isCopy: Boolean, val initialPath: String) : FileDialog()
+        data class Detail(val file: FileInfo) : FileDialog()
+        data class BatchDelete(val panelIndex: Int, val count: Int, val totalSize: Long) : FileDialog()
+    }
 
     fun onFileClick(file: FileInfo) {
         val preview = viewModel.panels.value[panelIndex].archivePreview
@@ -246,11 +245,7 @@ class FileActionDispatcher(
             isArscFile(file) -> navigator.openArscFile(file.path)
             isXmlFile(file) -> {
                 val apkPath = viewModel.panels.value[panelIndex].archivePreview?.archivePath
-                if (apkPath != null && AndroidResourceDecoder.isBinaryXml(File(file.path))) {
-                    navigator.openBinaryXmlEditor(file.path, apkPath)
-                } else {
-                    viewModel.openAndroidResourceFile(file, apkPath)
-                }
+                viewModel.openAndroidResourceFile(file, apkPath)
             }
             isDexFile(file) -> onOpenDexFile(file)
             isSoFile(file.name) -> navigator.openSoFile(file.path)
@@ -329,7 +324,7 @@ class FileActionDispatcher(
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
         if (otherPanelPath.isBlank()) {
-            directoryPickerRequest = DirectoryPickerRequest(
+            fileDialog = FileDialog.PickDirectory(
                 paths = listOf(path),
                 isCopy = true,
                 initialPath = localPickerInitialPath()
@@ -342,7 +337,7 @@ class FileActionDispatcher(
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
         if (otherPanelPath.isBlank()) {
-            directoryPickerRequest = DirectoryPickerRequest(
+            fileDialog = FileDialog.PickDirectory(
                 paths = listOf(path),
                 isCopy = false,
                 initialPath = localPickerInitialPath()
@@ -363,13 +358,16 @@ class FileActionDispatcher(
         viewModel.refreshPanelAfterExternalMove(panelIndex, movedPaths)
     fun onDropFilesOntoArchive(archivePath: String, paths: List<String>, sourcePanelIndex: Int?) =
         viewModel.dropFilesOntoArchive(panelIndex, archivePath, paths)
-    fun onBatchDelete() = viewModel.requestBatchDelete(panelIndex)
+    fun onBatchDelete() {
+        val info = viewModel.requestBatchDelete(panelIndex)
+        if (info != null) fileDialog = FileDialog.BatchDelete(panelIndex, info.first, info.second)
+    }
     fun onBatchRename(template: String) = viewModel.batchRenameFiles(panelIndex, template)
     fun onBatchCopy() {
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
         if (otherPanelPath.isBlank()) {
-            directoryPickerRequest = DirectoryPickerRequest(
+            fileDialog = FileDialog.PickDirectory(
                 paths = viewModel.panels.value[panelIndex].selectedFiles.toList(),
                 isCopy = true,
                 initialPath = localPickerInitialPath()
@@ -382,7 +380,7 @@ class FileActionDispatcher(
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
         if (otherPanelPath.isBlank()) {
-            directoryPickerRequest = DirectoryPickerRequest(
+            fileDialog = FileDialog.PickDirectory(
                 paths = viewModel.panels.value[panelIndex].selectedFiles.toList(),
                 isCopy = false,
                 initialPath = localPickerInitialPath()
@@ -394,7 +392,7 @@ class FileActionDispatcher(
     fun onRefresh() = viewModel.refreshPanel(panelIndex)
 
     fun confirmDirectoryPicker(targetPath: String) {
-        directoryPickerRequest?.let { request ->
+        (fileDialog as? FileDialog.PickDirectory)?.let { request ->
             if (request.isCopy) {
                 if (request.paths.size == 1) {
                     viewModel.copyFileToPath(panelIndex, request.paths.first(), targetPath)
@@ -408,7 +406,7 @@ class FileActionDispatcher(
                     viewModel.moveSelectionToPath(panelIndex, targetPath)
                 }
             }
-            directoryPickerRequest = null
+            fileDialog = FileDialog.None
         }
     }
     fun onPreviewArchive(path: String) = viewModel.previewArchive(panelIndex, path)
@@ -464,12 +462,13 @@ class FileActionDispatcher(
 
             val actions = buildList {
                 add(ActionItem(Icons.Default.Archive, strCompress) {
-                    if (isSelectionMode) compressSelection = true else compressFile = file
+                    fileDialog = if (isSelectionMode) FileDialog.Compress(panelIndex, null, true)
+                    else FileDialog.Compress(panelIndex, file, false)
                     actionFile = null
                 })
                 if (isSelectionMode && canExtractSelection) {
                     add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                        extractSelection = true
+                        fileDialog = FileDialog.Extract(panelIndex, null, true)
                         actionFile = null
                     })
                 }
@@ -481,7 +480,7 @@ class FileActionDispatcher(
                 }
                 if (!isSelectionMode && archiveFile) {
                     add(ActionItem(Icons.Default.Unarchive, strExtract) {
-                        extractFile = file
+                        fileDialog = FileDialog.Extract(panelIndex, file, false)
                         actionFile = null
                     })
                 }
@@ -489,13 +488,13 @@ class FileActionDispatcher(
                     if (isSelectionMode) {
                         if (isArchivePreview) onDeleteSelectedArchiveEntries() else onBatchDelete()
                     } else {
-                        deleteFile = file
+                        fileDialog = FileDialog.Delete(panelIndex, file)
                     }
                     actionFile = null
                 })
                 add(ActionItem(Icons.Default.Edit, if (isSelectionMode) strBatchRename else strRename) {
-                    if (isSelectionMode) batchRenameFileNames = panelState.selectedFiles.map { File(it).name }
-                    else renameFile = file
+                    if (isSelectionMode) fileDialog = FileDialog.BatchRename(panelIndex, panelState.selectedFiles.map { File(it).name })
+                    else fileDialog = FileDialog.Rename(panelIndex, file)
                     actionFile = null
                 })
                 add(ActionItem(Icons.Default.ContentCopy, strCopy) {
@@ -507,7 +506,7 @@ class FileActionDispatcher(
                     actionFile = null
                 })
                 add(ActionItem(Icons.Default.Info, strDetails) {
-                    detailFile = file
+                    fileDialog = FileDialog.Detail(file)
                     actionFile = null
                 })
                 add(ActionItem(Icons.Default.Refresh, strClose) {
@@ -522,107 +521,107 @@ class FileActionDispatcher(
             )
         }
 
-        directoryPickerRequest?.let { request ->
-            DirectoryPickerDialog(
-                initialPath = request.initialPath,
-                onDismiss = { directoryPickerRequest = null },
-                onConfirm = { targetPath -> confirmDirectoryPicker(targetPath) }
-            )
-        }
+        when (val dialog = fileDialog) {
+            is FileDialog.None -> {}
 
-        deleteFile?.let { file ->
-            val isArchivePreview = panelState.archivePreview != null
-            ConfirmDialog(
-                title = stringResource(Res.string.delete),
-                message = stringResource(Res.string.delete_confirm, file.name),
-                confirmLabel = stringResource(Res.string.delete),
-                onConfirm = {
-                    if (isArchivePreview) {
-                        onDeleteArchiveEntry(file.path)
-                    } else {
-                        onDeleteFile(file.path)
+            is FileDialog.Delete -> {
+                val isArchivePreview = panelState.archivePreview != null
+                ConfirmDialog(
+                    title = stringResource(Res.string.delete),
+                    message = stringResource(Res.string.delete_confirm, dialog.file.name),
+                    confirmLabel = stringResource(Res.string.delete),
+                    onConfirm = {
+                        if (isArchivePreview) onDeleteArchiveEntry(dialog.file.path)
+                        else onDeleteFile(dialog.file.path)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.Rename -> {
+                InputDialog(
+                    title = stringResource(Res.string.rename_title),
+                    initialValue = dialog.file.name,
+                    positiveLabel = stringResource(Res.string.confirm),
+                    onConfirm = { newName ->
+                        onRenameFile(dialog.file.path, newName)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.BatchRename -> {
+                BatchRenameDialog(
+                    fileNames = dialog.names,
+                    onConfirm = { template ->
+                        onBatchRename(template)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.Compress -> {
+                ArchiveOptionsDialog(
+                    title = stringResource(Res.string.archive_compress),
+                    defaultName = if (dialog.isSelection) "archive.zip" else "${dialog.file!!.name}.zip",
+                    onConfirm = { options ->
+                        if (dialog.isSelection) onCompressSelection(options)
+                        else onCompressFile(dialog.file!!.path, options)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.Extract -> {
+                ArchivePasswordDialog(
+                    title = stringResource(Res.string.archive_extract),
+                    onConfirm = { password ->
+                        if (dialog.isSelection) onExtractSelectedArchive(password)
+                        else onExtractArchive(dialog.file!!.path, password)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.PickDirectory -> {
+                DirectoryPickerDialog(
+                    initialPath = dialog.initialPath,
+                    onDismiss = { fileDialog = FileDialog.None },
+                    onConfirm = { targetPath -> confirmDirectoryPicker(targetPath) }
+                )
+            }
+
+            is FileDialog.Detail -> {
+                FileDetailDialog(
+                    fileInfo = dialog.file,
+                    onDismiss = { fileDialog = FileDialog.None }
+                )
+            }
+
+            is FileDialog.BatchDelete -> {
+                ConfirmDialog(
+                    title = stringResource(Res.string.delete),
+                    message = buildString {
+                        appendLine(stringResource(Res.string.delete_selected_confirm, dialog.count))
+                        append(stringResource(Res.string.delete_selected_size, dialog.totalSize.formatFileSize()))
+                    },
+                    confirmLabel = stringResource(Res.string.delete),
+                    isDestructive = true,
+                    onConfirm = {
+                        viewModel.confirmBatchDelete(dialog.panelIndex)
+                        fileDialog = FileDialog.None
+                    },
+                    onDismiss = {
+                        viewModel.cancelBatchDelete()
+                        fileDialog = FileDialog.None
                     }
-                    deleteFile = null
-                },
-                onDismiss = { deleteFile = null }
-            )
-        }
-
-        renameFile?.let { file ->
-            InputDialog(
-                title = stringResource(Res.string.rename_title),
-                initialValue = file.name,
-                positiveLabel = stringResource(Res.string.confirm),
-                onConfirm = { newName ->
-                    onRenameFile(file.path, newName)
-                    renameFile = null
-                },
-                onDismiss = { renameFile = null }
-            )
-        }
-
-        detailFile?.let { file ->
-            FileDetailDialog(
-                fileInfo = file,
-                onDismiss = { detailFile = null }
-            )
-        }
-
-        batchRenameFileNames?.let { names ->
-            BatchRenameDialog(
-                fileNames = names,
-                onConfirm = { template ->
-                    onBatchRename(template)
-                    batchRenameFileNames = null
-                },
-                onDismiss = { batchRenameFileNames = null }
-            )
-        }
-
-        compressFile?.let { file ->
-            ArchiveOptionsDialog(
-                title = stringResource(Res.string.archive_compress),
-                defaultName = "${file.name}.zip",
-                onConfirm = { options ->
-                    onCompressFile(file.path, options)
-                    compressFile = null
-                },
-                onDismiss = { compressFile = null }
-            )
-        }
-
-        if (compressSelection) {
-            ArchiveOptionsDialog(
-                title = stringResource(Res.string.archive_compress),
-                defaultName = "archive.zip",
-                onConfirm = { options ->
-                    onCompressSelection(options)
-                    compressSelection = false
-                },
-                onDismiss = { compressSelection = false }
-            )
-        }
-
-        extractFile?.let { file ->
-            ArchivePasswordDialog(
-                title = stringResource(Res.string.archive_extract),
-                onConfirm = { password ->
-                    onExtractArchive(file.path, password)
-                    extractFile = null
-                },
-                onDismiss = { extractFile = null }
-            )
-        }
-
-        if (extractSelection) {
-            ArchivePasswordDialog(
-                title = stringResource(Res.string.archive_extract),
-                onConfirm = { password ->
-                    onExtractSelectedArchive(password)
-                    extractSelection = false
-                },
-                onDismiss = { extractSelection = false }
-            )
+                )
+            }
         }
     }
 

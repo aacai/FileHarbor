@@ -17,6 +17,28 @@ import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getTempDir
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_apk_saved_signed
+import fileobserverskm.shared.generated.resources.archive_compress_done
+import fileobserverskm.shared.generated.resources.archive_compressing
+import fileobserverskm.shared.generated.resources.archive_deleted
+import fileobserverskm.shared.generated.resources.archive_extract_done
+import fileobserverskm.shared.generated.resources.archive_extract_file_failed
+import fileobserverskm.shared.generated.resources.archive_extracting
+import fileobserverskm.shared.generated.resources.archive_password_required
+import fileobserverskm.shared.generated.resources.archive_password_wrong
+import fileobserverskm.shared.generated.resources.archive_preview_failed
+import fileobserverskm.shared.generated.resources.archive_removing_deleted
+import fileobserverskm.shared.generated.resources.archive_saved
+import fileobserverskm.shared.generated.resources.archive_save_signing
+import fileobserverskm.shared.generated.resources.archive_signing_apk
+import fileobserverskm.shared.generated.resources.archive_saving
+import fileobserverskm.shared.generated.resources.archive_task_cancelled
+import fileobserverskm.shared.generated.resources.archive_task_failed
+import fileobserverskm.shared.generated.resources.archive_task_running
+import fileobserverskm.shared.generated.resources.archive_updating_modified
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import java.io.File
 
 data class ArchivePreviewState(
@@ -162,7 +184,7 @@ internal class ArchiveTaskManager(
                 },
                 onFailure = {
                     AppLogger.logger.e(tag = "ArchiveManager") { "Extract failed: ${it.message}" }
-                    provider.toastState.show("无法从压缩包中提取文件：${it.message}")
+                    provider.toastState.show(getString(Res.string.archive_extract_file_failed, it.message ?: ""))
                 }
             )
         }
@@ -277,7 +299,11 @@ internal class ArchiveTaskManager(
 
         AppLogger.logger.i(tag = "ArchiveManager") { "confirmArchiveExitSave: panel=$panelIndex, archive=${preview.archivePath}, extracted=${preview.extractedEntries.size}" }
 
-        startArchiveTask(if (isApk) "Saving & signing..." else "Saving...") {
+        startArchiveTask(if (isApk) Res.string.archive_save_signing else Res.string.archive_saving) {
+            val updatingTitle = getString(Res.string.archive_updating_modified)
+            val removingTitle = getString(Res.string.archive_removing_deleted)
+            val signingTitle = getString(Res.string.archive_signing_apk)
+            val savedMsg = getString(if (isApk) Res.string.archive_apk_saved_signed else Res.string.archive_saved)
             if (createBackup) {
                 val backupFile = File(archiveFile.parentFile, "${archiveFile.name}.bak")
                 archiveFile.copyTo(backupFile, overwrite = true)
@@ -294,7 +320,7 @@ internal class ArchiveTaskManager(
                     archiveFile = archiveFile,
                     replacements = replacements,
                     onProgress = { progress ->
-                        updateArchiveProgress("Updating modified files...", progress)
+                        updateArchiveProgress(updatingTitle, progress)
                     },
                     shouldCancel = { archiveTaskCancelled }
                 )
@@ -305,19 +331,19 @@ internal class ArchiveTaskManager(
                     archiveFile = archiveFile,
                     deletedEntries = preview.deletedEntries,
                     onProgress = { progress ->
-                        updateArchiveProgress("Removing deleted entries...", progress)
+                        updateArchiveProgress(removingTitle, progress)
                     },
                     shouldCancel = { archiveTaskCancelled }
                 )
             }
 
             if (isApk) {
-                updateArchiveProgress("Signing APK...", -1)
+                updateArchiveProgress(signingTitle, -1)
                 signApkFile(archiveFile)
             }
 
             exitArchivePreview(panelIndex)
-            provider.toastState.show(if (isApk) "APK saved and signed" else "Archive saved")
+            provider.toastState.show(savedMsg)
         }
     }
 
@@ -343,7 +369,7 @@ internal class ArchiveTaskManager(
             )
         }
         loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
-        provider.toastState.show("已从压缩包中删除")
+        scope.launch { provider.toastState.show(getString(Res.string.archive_deleted)) }
     }
 
     fun deleteSelectedArchiveEntries(panelIndex: Int) {
@@ -359,7 +385,7 @@ internal class ArchiveTaskManager(
             )
         }
         loadArchivePreview(panelIndex, preview.archivePath, preview.innerPath, preview.originPath, preview.password)
-        provider.toastState.show("已从压缩包中删除")
+        scope.launch { provider.toastState.show(getString(Res.string.archive_deleted)) }
     }
 
     fun refreshArchivePanel(panelIndex: Int): Boolean {
@@ -385,17 +411,19 @@ internal class ArchiveTaskManager(
     }
 
     fun compressFile(panelIndex: Int, path: String, options: ArchiveCreateOptions) {
-        startArchiveTask("正在压缩...") {
+        startArchiveTask(Res.string.archive_compressing) {
+            val title = getString(Res.string.archive_compressing)
+            val doneMsg = getString(Res.string.archive_compress_done)
             val file = File(path)
             ArchiveManager.createArchive(
                 sources = listOf(file),
                 outputDirectory = file.parentFile ?: File(provider.getPanel(panelIndex).path),
                 options = options,
-                onProgress = { progress -> updateArchiveProgress("正在压缩...", progress) },
+                onProgress = { progress -> updateArchiveProgress(title, progress) },
                 shouldCancel = { archiveTaskCancelled }
             )
             provider.reloadFiles(panelIndex, provider.getPanel(panelIndex).path)
-            provider.toastState.show("压缩完成")
+            provider.toastState.show(doneMsg)
         }
     }
 
@@ -404,19 +432,21 @@ internal class ArchiveTaskManager(
         val files = panel.selectedFiles.map { File(it) }
         if (files.isEmpty()) return
 
-        startArchiveTask("正在压缩...") {
+        startArchiveTask(Res.string.archive_compressing) {
+            val title = getString(Res.string.archive_compressing)
+            val doneMsg = getString(Res.string.archive_compress_done)
             ArchiveManager.createArchive(
                 sources = files,
                 outputDirectory = File(panel.path),
                 options = options,
-                onProgress = { progress -> updateArchiveProgress("正在压缩...", progress) },
+                onProgress = { progress -> updateArchiveProgress(title, progress) },
                 shouldCancel = { archiveTaskCancelled }
             )
             provider.updatePanel(panelIndex) {
                 it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
             }
             provider.reloadFiles(panelIndex, panel.path)
-            provider.toastState.show("压缩完成")
+            provider.toastState.show(doneMsg)
         }
     }
 
@@ -424,16 +454,18 @@ internal class ArchiveTaskManager(
         val archiveFile = File(archivePath)
         val outputDir = File(archiveFile.parentFile, archiveFile.nameWithoutExtension)
 
-        startArchiveTask("正在解压...") {
+        startArchiveTask(Res.string.archive_extracting) {
+            val title = getString(Res.string.archive_extracting)
+            val doneMsg = getString(Res.string.archive_extract_done)
             ArchiveManager.extractZip(
                 archiveFile = archiveFile,
                 outputDirectory = outputDir,
                 password = password,
-                onProgress = { progress -> updateArchiveProgress("正在解压...", progress) },
+                onProgress = { progress -> updateArchiveProgress(title, progress) },
                 shouldCancel = { archiveTaskCancelled }
             )
             provider.reloadFiles(panelIndex, provider.getPanel(panelIndex).path)
-            provider.toastState.show("解压完成")
+            provider.toastState.show(doneMsg)
         }
     }
 
@@ -448,7 +480,7 @@ internal class ArchiveTaskManager(
         archiveTaskCancelled = true
         archiveTask?.cancel()
         _archiveTaskState.value = null
-        provider.toastState.show("任务已取消")
+        scope.launch { provider.toastState.show(getString(Res.string.archive_task_cancelled)) }
     }
 
     fun previewApkAsArchive(apkInfoState: () -> zhiqiu.app.fileobservers.core.util.ApkInfo?, apkInfoPanelIndex: () -> Int, clearApkInfo: () -> Unit) {
@@ -486,59 +518,26 @@ internal class ArchiveTaskManager(
             val result = runCatching {
                 ArchiveManager.listZipEntries(File(resolvedPath), innerPath, password)
             }
-            result.fold(
-                onSuccess = { files ->
-                    val currentPreview = provider.getPanel(panelIndex).archivePreview
-                    val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
-                    val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
-                        ?: File(getTempDir(), "archive_extract_${resolvedPath.hashCode()}").absolutePath
-                    File(tempDir).mkdirs()
-                    val preservedEntries = currentPreview?.extractedEntries
-                        ?: loadExtractedEntriesMetadata(tempDir)
-                    val filteredFiles = files.filterNot { file ->
-                        val entryPath = if (innerPath.isBlank()) file.name else "$innerPath/${file.name}"
-                        val normalized = entryPath.trim('/')
-                        preservedDeleted.any { deleted ->
-                            normalized == deleted || normalized.startsWith("$deleted/")
-                        }
-                    }
-                    val sortedFiles = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(filteredFiles, provider.sortConfig().field, provider.sortConfig().order)
+            val failure = result.exceptionOrNull()
+            val wrongMsg = getString(Res.string.archive_password_wrong)
+            val reqMsg = getString(Res.string.archive_password_required)
+            val failedMsg = getString(Res.string.archive_preview_failed)
+            if (failure != null) {
+                if (ArchiveManager.isPasswordRequiredError(failure)) {
+                    _archivePasswordRequest.value = ArchivePasswordRequest(
+                        panelIndex = panelIndex,
+                        archivePath = resolvedPath,
+                        innerPath = innerPath,
+                        originPath = originPath,
+                        wrongPassword = password != null
+                    )
                     provider.updatePanel(panelIndex) {
-                        it.copy(
-                            path = ArchiveManager.archiveDisplayPath(resolvedPath, innerPath),
-                            fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),
-                            selectedFiles = emptySet(),
-                            swipeAnchorPath = null,
-                            isMultiSelectMode = false,
-                            archivePreview = ArchivePreviewState(
-                                archivePath = resolvedPath,
-                                innerPath = innerPath,
-                                originPath = originPath,
-                                password = password,
-                                deletedEntries = preservedDeleted,
-                                extractedEntries = preservedEntries,
-                                tempExtractDir = tempDir
-                            )
-                        )
+                        it.copy(fileListState = FileListState.Error(
+                            if (password != null) wrongMsg else reqMsg
+                        ))
                     }
-                },
-                onFailure = { e ->
-                    if (ArchiveManager.isPasswordRequiredError(e)) {
-                        _archivePasswordRequest.value = ArchivePasswordRequest(
-                            panelIndex = panelIndex,
-                            archivePath = resolvedPath,
-                            innerPath = innerPath,
-                            originPath = originPath,
-                            wrongPassword = password != null
-                        )
-                        provider.updatePanel(panelIndex) {
-                            it.copy(fileListState = FileListState.Error(
-                                if (password != null) "密码错误" else "需要密码"
-                            ))
-                        }
-                        return@fold
-                    }
-                    provider.toastState.show("预览失败：${e.message}")
+                } else {
+                    provider.toastState.show(failedMsg)
                     val panel = provider.getPanel(panelIndex)
                     provider.updatePanel(panelIndex) {
                         val cachedFiles = provider.cache()[panel.path]
@@ -547,11 +546,46 @@ internal class ArchiveTaskManager(
                                 val hiddenFiltered = if (provider.showHiddenFiles()) files else files.filterNot { f -> f.name.startsWith(".") }
                                 val sorted = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(hiddenFiltered, provider.sortConfig().field, provider.sortConfig().order)
                                 if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                            } ?: FileListState.Error("预览失败：${e.message}")
+                            } ?: FileListState.Error(failedMsg)
                         )
                     }
                 }
-            )
+            } else {
+                val files = result.getOrNull()!!
+                val currentPreview = provider.getPanel(panelIndex).archivePreview
+                val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
+                val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
+                    ?: File(getTempDir(), "archive_extract_${resolvedPath.hashCode()}").absolutePath
+                File(tempDir).mkdirs()
+                val preservedEntries = currentPreview?.extractedEntries
+                    ?: loadExtractedEntriesMetadata(tempDir)
+                val filteredFiles = files.filterNot { file ->
+                    val entryPath = if (innerPath.isBlank()) file.name else "$innerPath/${file.name}"
+                    val normalized = entryPath.trim('/')
+                    preservedDeleted.any { deleted ->
+                        normalized == deleted || normalized.startsWith("$deleted/")
+                    }
+                }
+                val sortedFiles = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(filteredFiles, provider.sortConfig().field, provider.sortConfig().order)
+                provider.updatePanel(panelIndex) {
+                    it.copy(
+                        path = ArchiveManager.archiveDisplayPath(resolvedPath, innerPath),
+                        fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),
+                        selectedFiles = emptySet(),
+                        swipeAnchorPath = null,
+                        isMultiSelectMode = false,
+                        archivePreview = ArchivePreviewState(
+                            archivePath = resolvedPath,
+                            innerPath = innerPath,
+                            originPath = originPath,
+                            password = password,
+                            deletedEntries = preservedDeleted,
+                            extractedEntries = preservedEntries,
+                            tempExtractDir = tempDir
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -565,17 +599,17 @@ internal class ArchiveTaskManager(
         return outputFile
     }
 
-    private fun startArchiveTask(title: String, block: suspend () -> Unit) {
+    private fun startArchiveTask(titleRes: StringResource, block: suspend () -> Unit) {
         if (archiveTask?.isActive == true) {
-            provider.toastState.show("已有归档任务正在运行")
+            scope.launch { provider.toastState.show(getString(Res.string.archive_task_running)) }
             return
         }
         archiveTaskCancelled = false
-        _archiveTaskState.value = ArchiveTaskState(title)
         archiveTask = scope.launch(Dispatchers.IO) {
+            _archiveTaskState.value = ArchiveTaskState(getString(titleRes))
             runCatching { block() }.onFailure { e ->
                 if (!archiveTaskCancelled) {
-                    provider.toastState.show("归档任务失败：${e.message}")
+                    provider.toastState.show(getString(Res.string.archive_task_failed, e.message ?: ""))
                 }
             }
             if (!archiveTaskCancelled) {

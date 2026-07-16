@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer
 
+import androidx.collection.MutableScatterMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +113,7 @@ class DexViewerViewModel : ViewModel() {
 
     companion object {
         /** 解析结果缓存：以 dex 文件集合为键，避免从 smali 编辑器返回时整树重新解析（reload）。 */
-        private val parseCache = mutableMapOf<String, CachedParseResult>()
+        private val parseCache = MutableScatterMap<String, CachedParseResult>()
 
         private data class CachedParseResult(
             val classes: List<DexClassInfo>,

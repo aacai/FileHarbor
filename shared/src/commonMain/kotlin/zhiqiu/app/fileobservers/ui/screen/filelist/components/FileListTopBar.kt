@@ -1,18 +1,30 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.action_ai
 import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.close_search
 import fileobserverskm.shared.generated.resources.confirm
-import fileobserverskm.shared.generated.resources.search_files
-import fileobserverskm.shared.generated.resources.sort_by_name
-import fileobserverskm.shared.generated.resources.sort_by_size
-import fileobserverskm.shared.generated.resources.sort_by_time
+import fileobserverskm.shared.generated.resources.dex_search_history
+import fileobserverskm.shared.generated.resources.dex_search_history_empty
+import fileobserverskm.shared.generated.resources.editor_match_case
+import fileobserverskm.shared.generated.resources.editor_regex
+import fileobserverskm.shared.generated.resources.editor_regex_invalid
 import fileobserverskm.shared.generated.resources.file_manager
 import fileobserverskm.shared.generated.resources.menu
 import fileobserverskm.shared.generated.resources.parent_dir
 import fileobserverskm.shared.generated.resources.search
+import fileobserverskm.shared.generated.resources.search_files
+import fileobserverskm.shared.generated.resources.search_no_results
+import fileobserverskm.shared.generated.resources.search_reached_limit
+import fileobserverskm.shared.generated.resources.search_results_count
+import fileobserverskm.shared.generated.resources.search_searching_progress
+import fileobserverskm.shared.generated.resources.search_stop
 import fileobserverskm.shared.generated.resources.sort
+import fileobserverskm.shared.generated.resources.sort_by_name
+import fileobserverskm.shared.generated.resources.sort_by_size
+import fileobserverskm.shared.generated.resources.sort_by_time
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.background
@@ -34,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
@@ -46,26 +59,31 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.SortField
 import zhiqiu.app.fileobservers.core.util.SortOrder
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.AppDialog
-import zhiqiu.app.fileobservers.ui.component.DialogCheckboxRow
 import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
@@ -190,28 +208,37 @@ fun FileSearchDialog(
     var showHistory by remember { mutableStateOf(false) }
     var regexError by remember { mutableStateOf<String?>(null) }
 
-    val strSearchFiles = stringResource(Res.string.search_files)
-    val strCancel = stringResource(Res.string.cancel)
-    val strConfirm = stringResource(Res.string.confirm)
+    val matchCaseLabel = stringResource(Res.string.editor_match_case)
+    val regexLabel = stringResource(Res.string.editor_regex)
+    val regexInvalid = stringResource(Res.string.editor_regex_invalid)
+    val noHistory = stringResource(Res.string.dex_search_history_empty)
+    val searching = stringResource(Res.string.search_searching_progress)
+    val foundCount = stringResource(Res.string.search_results_count)
+    val noResults = stringResource(Res.string.search_no_results)
+    val reachedLimit = stringResource(Res.string.search_reached_limit)
+    val strStop = stringResource(Res.string.search_stop)
+    val strHistory = stringResource(Res.string.dex_search_history)
 
     AppDialog(
         onDismiss = {
             onCancelSearch()
             onDismiss()
         },
-        title = { DialogTitle(strSearchFiles) },
+        widthFraction = 0.92f,
+        maxWidth = 560.dp,
+        title = { DialogTitle(stringResource(Res.string.search_files)) },
         buttons = {
             if (searchState == DeepSearchState.SEARCHING) {
-                DialogTextButton(label = "停止", onClick = onCancelSearch)
+                DialogTextButton(label = strStop, onClick = onCancelSearch)
             } else {
                 if (searchResults.isNotEmpty() || searchState == DeepSearchState.DONE) {
                     DialogTextButton(label = stringResource(Res.string.close_search), onClick = onClear)
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                DialogTextButton(label = strCancel, onClick = onDismiss)
+                DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
                 Spacer(modifier = Modifier.width(8.dp))
                 DialogPrimaryButton(
-                    label = strConfirm,
+                    label = stringResource(Res.string.confirm),
                     onClick = {
                         if (useRegex && query.isNotBlank()) {
                             try {
@@ -219,7 +246,7 @@ fun FileSearchDialog(
                                 regexError = null
                                 onStartSearch(query, caseSensitive, useRegex)
                             } catch (_: Exception) {
-                                regexError = "正则表达式不合法"
+                                regexError = regexInvalid
                             }
                         } else {
                             regexError = null
@@ -231,7 +258,8 @@ fun FileSearchDialog(
             }
         }
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 搜索输入框
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = query,
@@ -239,14 +267,25 @@ fun FileSearchDialog(
                         query = it
                         regexError = null
                     },
-                    label = { Text(strSearchFiles) },
+                    placeholder = { Text(stringResource(Res.string.search_files)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     isError = regexError != null,
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
                     trailingIcon = {
                         if (query.isNotBlank()) {
-                            TextButton(onClick = { query = "" }) {
-                                Text("✕")
+                            IconButton(onClick = { query = ""; regexError = null }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(Res.string.close),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -256,7 +295,7 @@ fun FileSearchDialog(
                     IconButton(onClick = { showHistory = true }) {
                         Icon(
                             Icons.Default.History,
-                            contentDescription = "搜索历史",
+                            contentDescription = strHistory,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -268,7 +307,7 @@ fun FileSearchDialog(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        "暂无搜索记录",
+                                        noHistory,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
@@ -295,58 +334,79 @@ fun FileSearchDialog(
                 }
             }
 
-            if (regexError != null) {
-                Text(
-                    text = regexError!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
+            // 选项：区分大小写 / 正则（图标开关，对齐文本编辑器搜索框）
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    DialogCheckboxRow(
-                        checked = caseSensitive,
-                        onCheckedChange = { caseSensitive = it },
-                        label = "区分大小写"
+                SearchToggleButton(
+                    selected = caseSensitive,
+                    contentDescription = matchCaseLabel,
+                    onClick = { caseSensitive = !caseSensitive }
+                ) {
+                    Text(
+                        "Aa",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif,
+                        lineHeight = 14.sp
                     )
                 }
-                Box(modifier = Modifier.weight(1f)) {
-                    DialogCheckboxRow(
-                        checked = useRegex,
-                        onCheckedChange = {
-                            useRegex = it
-                            regexError = null
-                        },
-                        label = "正则表达式"
+                SearchToggleButton(
+                    selected = useRegex,
+                    contentDescription = regexLabel,
+                    onClick = {
+                        useRegex = !useRegex
+                        regexError = null
+                    }
+                ) {
+                    Text(
+                        ".*",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 14.sp
                     )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // 状态文本（与输入同行，节省纵向空间）
+                when {
+                    searchState == DeepSearchState.SEARCHING -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = searching.format(searchResults.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    searchState == DeepSearchState.DONE || searchState == DeepSearchState.CANCELLED -> {
+                        Text(
+                            text = if (searchResults.isEmpty()) noResults
+                            else foundCount.format(searchResults.size) +
+                                if (searchResults.size >= 500) reachedLimit else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            // Search progress and results
-            if (searchState == DeepSearchState.SEARCHING) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "正在搜索… 已找到 ${searchResults.size} 项",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else if (searchState == DeepSearchState.DONE || searchState == DeepSearchState.CANCELLED) {
+            if (regexError != null) {
                 Text(
-                    text = if (searchResults.isEmpty()) "未找到匹配文件"
-                    else "共找到 ${searchResults.size} 项${if (searchResults.size >= 500) "（已达上限）" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    text = regexError ?: regexInvalid,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -360,6 +420,30 @@ fun FileSearchDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchToggleButton(
+    selected: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val containerColor =
+        if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh
+    val contentColor =
+        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(32.dp),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = containerColor),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Box(contentAlignment = Alignment.Center, content = { content() })
         }
     }
 }

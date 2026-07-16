@@ -96,6 +96,7 @@ data class FileLoadingState(
     val progress: Int = -1,
     val speed: String = "",
     val cancellable: Boolean = false,
+    val cancelLabel: String = "",
     val onCancel: () -> Unit = {}
 )
 
@@ -202,6 +203,7 @@ class FileManagerViewModel(
         progress: Int,
         speed: String,
         cancellable: Boolean,
+        cancelLabel: String,
         onCancel: () -> Unit
     ) {
         _fileLoadingState.value = FileLoadingState(
@@ -211,6 +213,7 @@ class FileManagerViewModel(
             progress = progress,
             speed = speed,
             cancellable = cancellable,
+            cancelLabel = cancelLabel,
             onCancel = onCancel
         )
     }
@@ -229,7 +232,6 @@ class FileManagerViewModel(
     val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
     val archiveExitRequest: StateFlow<ArchiveExitRequest?> = archiveManager.archiveExitRequest
     val archivePasswordRequest: StateFlow<ArchivePasswordRequest?> = archiveManager.archivePasswordRequest
-    val batchDeleteRequest: StateFlow<Pair<Int, Pair<Int, Long>>?> = fileOpManager.batchDeleteRequest
 
     // --- PanelContextProvider implementation ---
     override fun getPanel(index: Int): PanelState = _panels.value[index]
@@ -817,8 +819,8 @@ class FileManagerViewModel(
     fun createNewFolder(panelIndex: Int) = fileOpManager.createNewFolder(panelIndex)
     fun isPreviewableArchive(path: String): Boolean = fileOpManager.isPreviewableArchive(path)
     fun isSplitZipSelection(panelIndex: Int): Boolean = fileOpManager.isSplitZipSelection(panelIndex)
-    fun requestBatchDelete(panelIndex: Int) = fileOpManager.requestBatchDelete(panelIndex)
-    fun confirmBatchDelete() = fileOpManager.confirmBatchDelete()
+    fun requestBatchDelete(panelIndex: Int): Pair<Int, Long>? = fileOpManager.requestBatchDelete(panelIndex)
+    fun confirmBatchDelete(panelIndex: Int) = fileOpManager.confirmBatchDelete(panelIndex)
     fun cancelBatchDelete() = fileOpManager.cancelBatchDelete()
     fun deleteFile(panelIndex: Int, path: String) = fileOpManager.deleteFile(panelIndex, path)
     fun batchRenameFiles(panelIndex: Int, template: String) = fileOpManager.batchRenameFiles(panelIndex, template)

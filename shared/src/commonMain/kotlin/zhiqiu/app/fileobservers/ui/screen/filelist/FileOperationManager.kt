@@ -3,8 +3,6 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
@@ -17,16 +15,24 @@ import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getTempDir
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.delete_cancelled
+import fileobserverskm.shared.generated.resources.delete_failed_multi
+import fileobserverskm.shared.generated.resources.delete_failed_single
+import fileobserverskm.shared.generated.resources.delete_loading_message
+import fileobserverskm.shared.generated.resources.delete_progress_title
+import fileobserverskm.shared.generated.resources.delete_success
+import fileobserverskm.shared.generated.resources.delete_success_single
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
+import kotlin.math.max
 
 internal class FileOperationManager(
     private val scope: CoroutineScope,
     private val provider: PanelContextProvider,
 ) {
-    private val _batchDeleteRequest = MutableStateFlow<Pair<Int, Pair<Int, Long>>?>(null)
-    val batchDeleteRequest: StateFlow<Pair<Int, Pair<Int, Long>>?> = _batchDeleteRequest.asStateFlow()
-
     val cache: MutableMap<String, List<FileInfo>> = mutableMapOf()
 
     fun refreshPanel(panelIndex: Int) {
@@ -183,45 +189,92 @@ internal class FileOperationManager(
         }
     }
 
-    fun requestBatchDelete(panelIndex: Int) {
+    /** 计算批量删除的 (数量, 总大小)；无选中时返回 null，由 UI 决定是否弹确认框。 */
+    fun requestBatchDelete(panelIndex: Int): Pair<Int, Long>? {
         val info = getSelectedFilesInfo(panelIndex)
-        if (info.first > 0) {
-            _batchDeleteRequest.value = Pair(panelIndex, info)
-        }
+        return if (info.first > 0) info else null
     }
 
-    fun confirmBatchDelete() {
-        val request = _batchDeleteRequest.value ?: return
-        _batchDeleteRequest.value = null
-        deleteSelectedFiles(request.first)
+    fun confirmBatchDelete(panelIndex: Int) {
+        deleteSelectedFiles(panelIndex)
     }
 
     fun cancelBatchDelete() {
-        _batchDeleteRequest.value = null
+        // 对话框关闭由 UI 层重置
     }
+
+    fun cancelDelete() {
+        _deleteCancelled.value = true
+    }
+
+    private val _deleteCancelled = MutableStateFlow(false)
+
+    /**
+     * 逐个删除文件并通过通用加载弹窗汇报进度，支持中途取消。
+     * 不负责刷新面板与提示，交由调用方处理。
+     */
+    private suspend fun deleteItemsWithProgress(panelIndex: Int, paths: List<String>): DeleteResult {
+        if (paths.isEmpty()) return DeleteResult(emptyList(), 0, false)
+        _deleteCancelled.value = false
+
+        val allItems = mutableListOf<File>()
+        paths.forEach { p ->
+            val f = File(p)
+            if (f.isDirectory) allItems.addAll(f.walkBottomUp().toList())
+            else allItems.add(f)
+        }
+        val total = allItems.size
+        val step = max(1, total / 100)
+        provider.showFileLoading(
+            title = getString(Res.string.delete_progress_title),
+            message = if (paths.size == 1) paths.first().substringAfterLast('/')
+            else getString(Res.string.delete_loading_message, paths.size),
+            progress = 0,
+            cancellable = true,
+            cancelLabel = getString(Res.string.cancel)
+        ) { _deleteCancelled.value = true }
+
+        val failures = mutableListOf<String>()
+        var done = 0
+        for (file in allItems) {
+            if (_deleteCancelled.value) break
+            if (!file.delete() && file.exists()) failures.add(file.name)
+            done++
+            if (done % step == 0 || done == total) {
+                provider.updateFileLoading(progress = done * 100 / total)
+            }
+        }
+        provider.hideFileLoading()
+        return DeleteResult(failures, done, _deleteCancelled.value)
+    }
+
+    private data class DeleteResult(
+        val failures: List<String>,
+        val processed: Int,
+        val cancelled: Boolean
+    )
 
     fun deleteSelectedFiles(panelIndex: Int) {
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
-            val selectedCount = panel.selectedFiles.size
-            val failures = panel.selectedFiles.mapNotNull { path ->
-                val name = File(path).name
-                runCatching {
-                    require(File(path).exists()) { "文件不存在" }
-                    val file = File(path)
-                    val success = if (file.isDirectory) file.deleteRecursively() else file.delete()
-                    require(success) { diagnoseDeleteFailure(file) }
-                }.exceptionOrNull()?.let { "$name (${it.message})" }
-            }
+            val paths = panel.selectedFiles.toList()
+            val selectedCount = paths.size
+            if (selectedCount == 0) return@launch
+            val result = deleteItemsWithProgress(panelIndex, paths)
             cache.remove(panel.path)
             provider.updatePanel(panelIndex) {
                 it.copy(selectedFiles = emptySet(), swipeAnchorPath = null, isMultiSelectMode = false)
             }
             provider.loadFiles(panelIndex, panel.path)
-            if (failures.isEmpty() && selectedCount > 0) {
-                provider.toastState.show("已成功删除 $selectedCount 项")
-            } else if (failures.isNotEmpty()) {
-                provider.toastState.show("${failures.size} 个文件删除失败：${failures.joinToString("、")}")
+            val deleted = result.processed - result.failures.size
+            when {
+                result.failures.isEmpty() -> provider.toastState.show(getString(Res.string.delete_success, selectedCount))
+                result.cancelled -> provider.toastState.show(
+                    getString(Res.string.delete_cancelled, deleted, result.failures.size)
+                )
+                else -> provider.toastState.show(
+                    getString(Res.string.delete_failed_multi, result.failures.size, result.failures.joinToString("、"))
+                )
             }
         }
     }
@@ -229,18 +282,15 @@ internal class FileOperationManager(
     fun deleteFile(panelIndex: Int, path: String) {
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
-            val file = File(path)
-            val name = file.name
-            val result = runCatching {
-                val file = File(path)
-                require(file.exists()) { "文件不存在" }
-                if (file.isDirectory) file.deleteRecursively() else file.delete()
+            val name = File(path).name
+            val result = deleteItemsWithProgress(panelIndex, listOf(path))
+            if (result.failures.isEmpty()) {
+                provider.toastState.show(getString(Res.string.delete_success_single))
+            } else {
+                provider.toastState.show(
+                    getString(Res.string.delete_failed_single, name, result.failures.first())
+                )
             }
-            result.onFailure { e ->
-                provider.toastState.show("删除失败：$name (${e.message})")
-                return@launch
-            }
-            provider.toastState.show("删除成功")
             cache.remove(panel.path)
             provider.updatePanel(panelIndex) {
                 val selectedFiles = it.selectedFiles - path
@@ -252,20 +302,6 @@ internal class FileOperationManager(
             }
             provider.loadFiles(panelIndex, panel.path)
         }
-    }
-
-    private fun diagnoseDeleteFailure(file: File): String {
-        val reasons = mutableListOf<String>()
-        if (!file.exists()) reasons += "File does not exist"
-        if (file.isDirectory) {
-            val children = file.listFiles()
-            if (children != null && children.isNotEmpty()) reasons += "Directory not empty (${children.size} items)"
-        }
-        if (!file.canWrite()) reasons += "No write permission"
-        if (!file.canRead()) reasons += "No read permission"
-        if (file.isHidden) reasons += "Hidden file"
-        if (reasons.isEmpty()) reasons += "Unknown reason (may be in use)"
-        return reasons.joinToString(", ")
     }
 
     fun batchRenameFiles(panelIndex: Int, template: String) {

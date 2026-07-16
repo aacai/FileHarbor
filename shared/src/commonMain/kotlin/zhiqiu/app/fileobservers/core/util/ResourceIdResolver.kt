@@ -74,6 +74,17 @@ object ResourceIdResolver {
         tableCache.clear()
     }
 
+    /**
+     * 将资源 ID 字面量（0x 十六进制或纯十进制）解析为 Int。
+     * 供 [JavaResourceAnnotator] 与 [SmaliResourceAnnotator] 共用，避免重复实现。
+     */
+    fun parseResourceIdLiteral(literal: String): Int? = runCatching {
+        when {
+            literal.startsWith("0x", ignoreCase = true) -> java.lang.Long.decode(literal).toInt()
+            else -> literal.toLong().toInt()
+        }
+    }.getOrNull()
+
     private fun parseApkResourceTable(apkPath: String) {
         val arscBytes = extractArscFromZip(apkPath) ?: return
         val buffer = ByteBuffer.wrap(arscBytes).order(ByteOrder.LITTLE_ENDIAN)

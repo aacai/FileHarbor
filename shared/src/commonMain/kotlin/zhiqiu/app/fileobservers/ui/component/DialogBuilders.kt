@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
@@ -32,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -49,9 +53,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
+import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -62,10 +69,14 @@ fun AppDialog(
     onDismiss: () -> Unit,
     title: @Composable ColumnScope.() -> Unit,
     buttons: @Composable RowScope.() -> Unit = {},
-    widthFraction: Float = 0.60f,
+    widthFraction: Float? = null,
+    maxWidth: Dp = 560.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = widthFraction) { _ ->
+    val sizeClass = rememberWindowSizeClass()
+    val resolvedWidth = widthFraction
+        ?: if (sizeClass == WindowSizeClass.COMPACT) 0.92f else 0.62f
+    AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
@@ -169,6 +180,12 @@ fun <T> DialogDropdownField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = true },
+            colors = OutlinedTextFieldDefaults.colors(
+                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledBorderColor = MaterialTheme.colorScheme.outline
+            ),
             enabled = false
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -177,6 +194,53 @@ fun <T> DialogDropdownField(
                     text = { Text(displayName(item)) },
                     onClick = { onSelect(item); expanded = false }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun <T> DialogSegmentedField(
+    value: T,
+    values: List<T>,
+    label: String,
+    displayName: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            values.forEach { item ->
+                val selected = item == value
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier.clickable { onSelect(item) }
+                ) {
+                    Text(
+                        text = displayName(item),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
             }
         }
     }
@@ -201,6 +265,7 @@ internal fun AnimatedDialog(
     /** 长按唤出时忽略本次按下的抬起，避免松手即关闭或误触菜单项 */
     guardInitialPointerUp: Boolean = false,
     widthFraction: Float = 0.60f,
+    maxWidth: Dp? = null,
     content: @Composable (interactionEnabled: Boolean) -> Unit
 ) {
     var isShowing by remember { mutableStateOf(false) }
@@ -270,6 +335,7 @@ internal fun AnimatedDialog(
                         exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
                         modifier = Modifier
                             .fillMaxWidth(widthFraction)
+                            .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

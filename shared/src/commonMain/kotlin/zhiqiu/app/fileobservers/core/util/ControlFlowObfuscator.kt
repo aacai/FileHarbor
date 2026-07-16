@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.core.util
 
+import androidx.collection.MutableScatterMap
 import org.jf.baksmali.Adaptors.ClassDefinition
 import org.jf.baksmali.BaksmaliOptions
 import org.jf.baksmali.formatter.BaksmaliWriter
@@ -331,7 +332,7 @@ object ControlFlowObfuscator {
                     Smali.assemble(smaliOptions, tempDir.absolutePath)
                 }
 
-                val obfuscatedClassMap = mutableMapOf<String, ClassDef>()
+                val obfuscatedClassMap = MutableScatterMap<String, ClassDef>()
 
                 if (bulkSuccess && bulkOutputFile.exists()) {
                     runCatching { DexFileFactory.loadDexFile(bulkOutputFile, null) }

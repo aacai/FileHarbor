@@ -20,7 +20,6 @@ data class FileListNavCallbacks(
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
     val onOpenArscFile: (String) -> Unit,
-    val onOpenBinaryXmlEditor: (binaryXmlPath: String, apkPath: String) -> Unit = { _, _ -> },
     val onControlFlowObfuscate: (dexFiles: List<String>, apkPath: String?) -> Unit,
     val onOpenVideoFile: (String) -> Unit
 )

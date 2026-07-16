@@ -19,6 +19,7 @@ internal interface PanelContextProvider {
         progress: Int = -1,
         speed: String = "",
         cancellable: Boolean = false,
+        cancelLabel: String = "",
         onCancel: () -> Unit = {}
     )
     fun updateFileLoading(progress: Int, speed: String = "")

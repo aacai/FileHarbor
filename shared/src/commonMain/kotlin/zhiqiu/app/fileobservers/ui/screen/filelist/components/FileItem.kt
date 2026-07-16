@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
+import androidx.collection.MutableScatterMap
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -328,7 +329,8 @@ private fun FileItemContent(
 }
 
 // 图片/视频缩略图内存缓存（APK 走 ApkIconRepository）
-private val mediaThumbnailCache = mutableMapOf<String, ImageBitmap>()
+// ScatterMap 无 per-entry Node 对象，比 HashMap 更省内存；缩略图缓存可能累积大量条目。
+private val mediaThumbnailCache = MutableScatterMap<String, ImageBitmap>()
 
 @Composable
 private fun CachedBitmapThumbnail(

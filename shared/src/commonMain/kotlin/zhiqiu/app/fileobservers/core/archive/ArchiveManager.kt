@@ -86,7 +86,24 @@ data class ArchiveEntryInfo(
     val isDirectory: Boolean
 )
 
-object ArchiveManager {
+    object ArchiveManager {
+    private const val IO_BUFFER_SIZE = 64 * 1024
+
+    /**
+     * 进度上报节流：避免逐文件/逐 entry 频繁更新 StateFlow 触发 UI 重组风暴。
+     * 起点(<=0)与终点(>=100)必定上报，中间按时间间隔合并。
+     */
+    private fun makeProgressEmitter(onProgress: (Int) -> Unit, intervalMs: Long = 50): (Int) -> Unit {
+        var lastEmit = 0L
+        return { value ->
+            val now = System.currentTimeMillis()
+            if (value >= 100 || value <= 0 || now - lastEmit >= intervalMs) {
+                lastEmit = now
+                onProgress(value)
+            }
+        }
+    }
+
     const val DEFAULT_SPLIT_SIZE_BYTES = 100L * 1024L * 1024L
     private const val MIN_SPLIT_SIZE_BYTES = 64L * 1024L
 
@@ -437,7 +454,6 @@ object ArchiveManager {
         } else {
             ZipFile(outputFile, options.password.toCharArray())
         }
-        zipFile.isRunInThread = true
         if (options.splitArchive) {
             zipFile.createSplitZipFile(
                 sources,
@@ -475,6 +491,7 @@ object ArchiveManager {
         val allFiles = sources.flatMap { collectFiles(it) }
         val total = allFiles.size
 
+        val emit = makeProgressEmitter(onProgress)
         openSeekableChannel(outputFile).use { channel ->
             SevenZOutputFile(channel).use { sz ->
                 allFiles.forEachIndexed { index, fileInfo ->
@@ -482,7 +499,7 @@ object ArchiveManager {
                     val entry = sz.createArchiveEntry(fileInfo.file, fileInfo.entryPath)
                     sz.putArchiveEntry(entry)
                     if (fileInfo.file.isFile) {
-                        val buf = ByteArray(8192)
+                        val buf = ByteArray(IO_BUFFER_SIZE)
                         FileInputStream(fileInfo.file).use { fis ->
                             var n: Int
                             while (fis.read(buf).also { n = it } != -1) {
@@ -491,10 +508,11 @@ object ArchiveManager {
                         }
                     }
                     sz.closeArchiveEntry()
-                    onProgress(((index + 1) * 100) / total)
+                    emit(((index + 1) * 100) / total)
                 }
             }
         }
+        emit(100)
 
         return outputFile
     }
@@ -530,18 +548,20 @@ object ArchiveManager {
             }
 
             TarArchiveOutputStream(wrappedStream).use { tarOut ->
+                val emit = makeProgressEmitter(onProgress)
                 tarOut.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX)
                 allFiles.forEachIndexed { index, fileInfo ->
                     check(!shouldCancel()) { "任务已取消" }
                     val entry = TarArchiveEntry(fileInfo.file, fileInfo.entryPath)
                     tarOut.putArchiveEntry(entry)
                     if (fileInfo.file.isFile) {
-                        fileInfo.file.inputStream().use { it.copyTo(tarOut) }
+                        fileInfo.file.inputStream().use { it.copyTo(tarOut, bufferSize = IO_BUFFER_SIZE) }
                     }
                     tarOut.closeArchiveEntry()
-                    onProgress(((index + 1) * 100) / total)
+                    emit(((index + 1) * 100) / total)
                 }
                 tarOut.finish()
+                emit(100)
             }
         }
 
@@ -582,8 +602,9 @@ object ArchiveManager {
         onProgress: (Int) -> Unit, shouldCancel: () -> Boolean
     ) {
         val zipFile = openZipFile(archiveFile, password)
-        zipFile.isRunInThread = true
+        onProgress(0)
         zipFile.extractAll(outputDirectory.absolutePath)
+        onProgress(100)
     }
 
     private fun extractSevenZ(
@@ -595,8 +616,10 @@ object ArchiveManager {
                 setSeekableByteChannel(channel)
                 password?.let { setPassword(it.toCharArray()) }
             }.get().use { szFile ->
-                var entry = szFile.nextEntry
-                while (entry != null) {
+                val entries = generateSequence { szFile.nextEntry }.toList()
+                val total = entries.size.coerceAtLeast(1)
+                val emit = makeProgressEmitter(onProgress)
+                entries.forEachIndexed { index, entry ->
                     check(!shouldCancel()) { "任务已取消" }
                     val outFile = File(outputDirectory, entry.name)
                     if (entry.isDirectory) {
@@ -604,11 +627,12 @@ object ArchiveManager {
                     } else {
                         outFile.parentFile?.mkdirs()
                         FileOutputStream(outFile).use { fos ->
-                            szFile.getInputStream(entry).copyTo(fos)
+                            szFile.getInputStream(entry).copyTo(fos, bufferSize = IO_BUFFER_SIZE)
                         }
                     }
-                    entry = szFile.nextEntry
+                    emit((index + 1) * 100 / total)
                 }
+                emit(100)
             }
         }
     }
@@ -618,6 +642,7 @@ object ArchiveManager {
         onProgress: (Int) -> Unit, shouldCancel: () -> Boolean
     ) {
         openTarInputStream(archiveFile).use { tarIn ->
+            val emit = makeProgressEmitter(onProgress)
             var entry = tarIn.nextEntry
             var index = 0
             while (entry != null) {
@@ -628,13 +653,14 @@ object ArchiveManager {
                 } else {
                     outFile.parentFile?.mkdirs()
                     FileOutputStream(outFile).use { fos ->
-                        tarIn.copyTo(fos)
+                        tarIn.copyTo(fos, bufferSize = IO_BUFFER_SIZE)
                     }
                 }
                 index++
-                onProgress((index * 100).coerceAtMost(100))
+                emit((index * 100).coerceAtMost(100))
                 entry = tarIn.nextEntry
             }
+            emit(100)
         }
     }
 

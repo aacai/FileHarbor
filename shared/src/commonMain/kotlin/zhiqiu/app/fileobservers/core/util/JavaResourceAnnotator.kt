@@ -25,7 +25,7 @@ object JavaResourceAnnotator {
         var result = line
         for (match in matches.reversed()) {
             val literal = match.groupValues[1]
-            val id = parseJavaIntLiteral(literal) ?: continue
+            val id = ResourceIdResolver.parseResourceIdLiteral(literal) ?: continue
             val info = resourceMap[id] ?: continue
 
             val end = match.range.last + 1
@@ -57,11 +57,4 @@ object JavaResourceAnnotator {
 
     private fun escapeComment(value: String): String =
         value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-
-    private fun parseJavaIntLiteral(literal: String): Int? = runCatching {
-        when {
-            literal.startsWith("0x", ignoreCase = true) -> java.lang.Long.decode(literal).toInt()
-            else -> literal.toLong().toInt()
-        }
-    }.getOrNull()
 }

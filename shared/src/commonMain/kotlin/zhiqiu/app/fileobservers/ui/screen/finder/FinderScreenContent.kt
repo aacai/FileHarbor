@@ -113,7 +113,6 @@ internal fun FinderScreenContent(
             ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
             override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
             override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
-            override fun openBinaryXmlEditor(binaryXmlPath: String, apkPath: String) = navCallbacks.onOpenBinaryXmlEditor(binaryXmlPath, apkPath)
             override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
                 dexMergeDirectory = directory
@@ -461,7 +460,9 @@ internal fun FinderScreenContent(
             title = fileLoadingState.title,
             message = fileLoadingState.message,
             progress = fileLoadingState.progress,
-            speed = fileLoadingState.speed
+            speed = fileLoadingState.speed,
+            cancelLabel = fileLoadingState.cancelLabel.takeIf { fileLoadingState.cancellable },
+            onCancel = fileLoadingState.onCancel.takeIf { fileLoadingState.cancellable }
         )
     }
 

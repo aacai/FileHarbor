@@ -19,7 +19,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
@@ -46,7 +45,6 @@ import zhiqiu.app.fileobservers.ui.screen.components.DrawerNavigationItem
 import zhiqiu.app.fileobservers.ui.screen.components.DrawerSectionHeader
 import zhiqiu.app.fileobservers.ui.screen.components.FtpMountItem
 import zhiqiu.app.fileobservers.ui.screen.components.ThemeToggleButton
-import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberFilePickerLauncher
 
 @Composable
 fun AppDrawer(
@@ -76,11 +74,6 @@ fun AppDrawer(
     }
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val strFileManager = stringResource(Res.string.file_manager)
-
-    // 原生编辑器文件选择器：选中文件后交给外部导航打开
-    val nativeEditorPicker = rememberFilePickerLauncher { fileInfo ->
-        fileInfo?.let { onOpenFileInNativeEditor(it.path) }
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)
@@ -157,15 +150,6 @@ fun AppDrawer(
                 label = { Text(stringResource(Res.string.quick_text_editor_title)) },
                 selected = false,
                 onClick = onTextEditorClick
-            )
-        }
-
-        item {
-            DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Code, contentDescription = null) },
-                label = { Text("代码编辑器（选择文件）") },
-                selected = false,
-                onClick = { nativeEditorPicker.launch() }
             )
         }
 
