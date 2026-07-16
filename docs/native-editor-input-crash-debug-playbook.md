@@ -6,7 +6,7 @@
 
 本文记录可复用的排查套路：从「猜 TextField」到「模拟器复现 + adb 自动输入 + logcat 抓真栈 + UI 回归测试 + 装包复验」。
 
-> **跑 Gradle 不要 sleep、不要再写 sh：** 见 [gradle-realtime-output-for-agents.md](./gradle-realtime-output-for-agents.md)（`--console=plain` + 足够等待 / 匹配 `BUILD SUCCESSFUL`）。
+> **跑 Gradle 不要 sleep、不要再写 sh：** 见 [gradle-realtime-output-for-agents.md](gradle-realtime-output-for-agents.md)（`--console=plain` + 足够等待 / 匹配 `BUILD SUCCESSFUL`）。
 
 ---
 
@@ -53,7 +53,7 @@ flowchart TD
 ./gradlew :androidApp:assembleDebug --console=plain
 ```
 
-不要 `sleep` 等构建、不要为 Gradle 包一层 sh。细节见 [gradle-realtime-output-for-agents.md](./gradle-realtime-output-for-agents.md)。
+不要 `sleep` 等构建、不要为 Gradle 包一层 sh。细节见 [gradle-realtime-output-for-agents.md](gradle-realtime-output-for-agents.md)。
 
 ### 3.1 模拟器（真机同时在线时必须指定 SERIAL）
 
@@ -230,7 +230,7 @@ fun colX(line: Int, col: Int): Float? {
 
 ### 7.3 设备侧「自动输入验收脚本」
 
-仓库已提供可执行脚本：[`scripts/verify-native-editor-input.sh`](../../scripts/verify-native-editor-input.sh)
+仓库已提供可执行脚本：[`scripts/verify-native-editor-input.sh`](../scripts/verify-native-editor-input.sh)
 
 ```bash
 # 先装包并推送 TextView.java（见第 3 节）

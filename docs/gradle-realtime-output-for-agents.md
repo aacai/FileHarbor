@@ -120,7 +120,7 @@ adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 |------|--------|------|
 | 编译 | `BUILD SUCCESSFUL` | `./gradlew :androidApp:assembleDebug --console=plain` |
 | 安装 | 退出码 0 | `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk` |
-| 输入/闪退验收 | logcat 无 FATAL | 见 [native-editor-input-crash-debug-playbook.md](./native-editor-input-crash-debug-playbook.md) |
+| 输入/闪退验收 | logcat 无 FATAL | 见 [native-editor-input-crash-debug-playbook.md](native-editor-input-crash-debug-playbook.md) |
 
 **Gradle 步骤永远不需要 sleep。** 只有 adb / 模拟器 boot 等才允许「短间隔轮询 + 上限」，且与 Gradle 无关。
 
@@ -154,5 +154,5 @@ adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
 ## 7. 相关文档
 
-- 输入闪退 + adb 验收：[native-editor-input-crash-debug-playbook.md](./native-editor-input-crash-debug-playbook.md)
-- adb 脚本（不包 Gradle）：[`scripts/verify-native-editor-input.sh`](../../scripts/verify-native-editor-input.sh)
+- 输入闪退 + adb 验收：[native-editor-input-crash-debug-playbook.md](native-editor-input-crash-debug-playbook.md)
+- adb 脚本（不包 Gradle）：[`scripts/verify-native-editor-input.sh`](../scripts/verify-native-editor-input.sh)
