@@ -1,187 +1,519 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
 
-import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.editor_save_exit
-import fileobserverskm.shared.generated.resources.editor_unsaved_changes
-import fileobserverskm.shared.generated.resources.editor_unsaved_message
-import org.jetbrains.compose.resources.stringResource
-
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
-import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import zhiqiu.app.fileobservers.data.SettingsRepository
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.copied_to_clipboard
+import fileobserverskm.shared.generated.resources.editor_cut_done
+import fileobserverskm.shared.generated.resources.editor_pasted
+import fileobserverskm.shared.generated.resources.editor_save_exit
+import fileobserverskm.shared.generated.resources.editor_unsaved_changes
+import fileobserverskm.shared.generated.resources.editor_unsaved_message
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorStatusBar
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorTopBar
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorWebView
-import zhiqiu.app.fileobservers.ui.screen.texteditor.components.SearchReplacePanel
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.LargeFileStrategy
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeSearchReplacePanel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.TranslateResultDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.autoTargetLang
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.detectSourceLang
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.isDarkTheme
+import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TextEditorTopBar
 
-data class TextEditorScreen(
-    val filePath: String,
-    val readOnly: Boolean = false
+class TextEditorScreen(
+    private val filePath: String? = null,
 ) : Screen {
-
     override val key = uniqueScreenKey
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val settingsRepository = LocalSettingsRepository.current
-        val isDarkTheme = settingsRepository.isDarkTheme()
-        TextEditorScreenContent(
-            filePath = filePath,
-            isDarkTheme = isDarkTheme,
-            isReadOnly = readOnly,
-            onBack = { navigator.pop() }
-        )
-    }
-}
-
-@Composable
-private fun SettingsRepository.isDarkTheme(): Boolean {
-    val darkMode by darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
-    return when (darkMode) {
-        SettingsRepository.VALUE_DARK -> true
-        SettingsRepository.VALUE_LIGHT -> false
-        else -> androidx.compose.foundation.isSystemInDarkTheme()
+        TextEditorScreenContent(onBack = { navigator.pop() }, initialFilePath = filePath)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TextEditorScreenContent(
-    filePath: String,
-    isDarkTheme: Boolean = false,
-    isReadOnly: Boolean = false,
     onBack: () -> Unit,
-    viewModel: TextEditorViewModel = remember { TextEditorViewModel(filePath) }
+    initialFilePath: String? = null,
+    viewModel: NativeEditorViewModel = remember { NativeEditorViewModel() },
 ) {
     val state by viewModel.state.collectAsState()
+
     val toastState = rememberCustomToastState()
+    val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val editorFocusRequester = remember { FocusRequester() }
+
     var showExitDialog by remember { mutableStateOf(false) }
+    var showGotoLine by remember { mutableStateOf(false) }
 
-    val unsavedTitle = stringResource(Res.string.editor_unsaved_changes)
-    val unsavedMessage = stringResource(Res.string.editor_unsaved_message)
-    val saveExitLabel = stringResource(Res.string.editor_save_exit)
+    var translateText by remember { mutableStateOf<String?>(null) }
+    var translateSourceLang by remember { mutableStateOf("en") }
+    var translateTargetLang by remember { mutableStateOf("zh-CN") }
+    var translateResult by remember { mutableStateOf<String?>(null) }
+    var translateIsLoading by remember { mutableStateOf(false) }
+    var translateError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(filePath) {
-        viewModel.loadFile(filePath)
+    fun runTranslate(text: String) {
+        translateIsLoading = true
+        translateError = null
+        translateResult = null
+        scope.launch {
+            TranslateUtils
+                .translate(text, translateSourceLang, translateTargetLang)
+                .onSuccess { translateResult = it }
+                .onFailure { translateError = it.message ?: "translate failed" }
+            translateIsLoading = false
+        }
     }
 
-    LaunchedEffect(isDarkTheme) {
-        viewModel.setDarkTheme(isDarkTheme)
+    fun startTranslate(text: String) {
+        translateText = text
+        translateSourceLang = detectSourceLang(text)
+        translateTargetLang = autoTargetLang(translateSourceLang)
+        runTranslate(text)
     }
 
-    LaunchedEffect(state.isEditorReady, state.fileName) {
-        if (state.isEditorReady && state.fileName.isNotBlank()) {
-            val ext = state.fileName.substringAfterLast('.', "").lowercase()
-            if (ext.isNotEmpty() && state.currentLanguage == "Plain Text") {
-                viewModel.setLanguage(ext)
+    val copiedMsg = stringResource(Res.string.copied_to_clipboard)
+    val cutDoneMsg = stringResource(Res.string.editor_cut_done)
+    val pastedMsg = stringResource(Res.string.editor_pasted)
+
+    fun selectedText(): String {
+        val sel = viewModel.state.value.selection ?: return ""
+        return sel.getSelectedText(
+            viewModel.state.value.content.getLines(),
+        )
+    }
+
+    fun copySelection() {
+        val text = selectedText()
+        if (text.isNotBlank()) {
+            clipboardManager.setText(AnnotatedString(text))
+            toastState.show(copiedMsg)
+        }
+    }
+
+    fun cutSelection() {
+        val state = viewModel.state.value
+        val sel = state.selection
+
+        if (sel != null && sel.isNotEmpty()) {
+            val text = sel.getSelectedText(state.content.getLines())
+            clipboardManager.setText(AnnotatedString(text))
+            viewModel.onEvent(NativeEditorEvent.CutSelection)
+            if (text.isNotBlank()) toastState.show(cutDoneMsg)
+        } else {
+            val currentLine = state.cursorLine.coerceIn(0, state.content.lineCount - 1)
+            val lineText = state.content.getLine(currentLine)
+            clipboardManager.setText(AnnotatedString(lineText))
+            viewModel.onEvent(NativeEditorEvent.CutCurrentLine)
+            toastState.show(cutDoneMsg)
+        }
+    }
+
+    fun pasteSelection() {
+        val clip = clipboardManager.getText()?.text ?: return
+        if (clip.isNotBlank()) {
+            viewModel.onEvent(NativeEditorEvent.PasteSelection(clip))
+            toastState.show(pastedMsg)
+        }
+    }
+
+    fun pasteText(text: String) {
+        if (text.isNotBlank()) {
+            viewModel.onEvent(NativeEditorEvent.PasteSelection(text))
+            toastState.show(pastedMsg)
+        }
+    }
+
+    val keyHandler: (KeyEvent) -> Boolean = { event ->
+        if (event.type != KeyEventType.KeyDown) {
+            false
+        } else {
+            val ctrl = event.isCtrlPressed || event.isMetaPressed
+            when {
+                ctrl && event.key == Key.S -> {
+                    viewModel.onEvent(NativeEditorEvent.Save)
+                    true
+                }
+
+                ctrl && event.key == Key.Z -> {
+                    if (event.isShiftPressed) {
+                        viewModel.onEvent(NativeEditorEvent.Redo)
+                    } else {
+                        viewModel.onEvent(NativeEditorEvent.Undo)
+                    }
+                    true
+                }
+
+                ctrl && event.key == Key.Y -> {
+                    viewModel.onEvent(NativeEditorEvent.Redo)
+                    true
+                }
+
+                ctrl && event.key == Key.A -> {
+                    viewModel.onEvent(NativeEditorEvent.SelectAll)
+                    true
+                }
+
+                ctrl && event.key == Key.F -> {
+                    viewModel.onEvent(NativeEditorEvent.OpenSearch)
+                    true
+                }
+
+                ctrl && event.key == Key.G -> {
+                    showGotoLine = true
+                    true
+                }
+
+                ctrl && event.key == Key.W -> {
+                    viewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
+                    true
+                }
+
+                event.key == Key.Escape -> {
+                    if (viewModel.state.value.isModified) showExitDialog = true else onBack()
+                    true
+                }
+
+                ctrl && event.key == Key.X -> {
+                    cutSelection()
+                    true
+                }
+
+                ctrl && event.key == Key.V -> {
+                    pasteSelection()
+                    true
+                }
+
+                ctrl && event.key == Key.C -> {
+                    val sel = viewModel.state.value.selection
+                    if (sel != null && sel.isNotEmpty()) {
+                        copySelection()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                else -> {
+                    false
+                }
             }
+        }
+    }
+
+    LaunchedEffect(initialFilePath) {
+        if (state.content.lineCount <= 1 && !state.isLoading) {
+            viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath ?: "TextView.java"))
+        }
+    }
+
+    LaunchedEffect(state.selection != null) {
+        if (state.selection != null) {
+            runCatching { editorFocusRequester.requestFocus() }
         }
     }
 
     LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is TextEditorViewModel.EditorEvent.ShowSnackbar -> {
-                    toastState.show(event.message)
-                }
-                is TextEditorViewModel.EditorEvent.NavigateBack -> onBack()
-            }
-        }
+        viewModel.uiEvents.collect { toastState.show(it) }
     }
 
     if (showExitDialog) {
         ConfirmDialog(
-            title = unsavedTitle,
-            message = unsavedMessage,
-            confirmLabel = saveExitLabel,
-            isDestructive = false,
+            title = stringResource(Res.string.editor_unsaved_changes),
+            message = stringResource(Res.string.editor_unsaved_message),
+            confirmLabel = stringResource(Res.string.editor_save_exit),
             onConfirm = {
                 showExitDialog = false
-                viewModel.saveAndExit()
+                scope.launch {
+                    viewModel.save()
+                    onBack()
+                }
             },
             onDismiss = {
                 showExitDialog = false
-                viewModel.discardAndExit()
-            }
+                onBack()
+            },
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    state.showLargeFileWarning?.let { warning ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
+            title = { Text("大文件警告") },
+            text = {
+                Column {
+                    Text("文件大小: ${LargeFileStrategy.formatFileSize(warning.fileSize)}")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "此文件较大，加载可能需要较长时间并占用较多内存。" +
+                            "编辑器将以性能优化模式运行，部分功能可能受限。",
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("是否继续打开？")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.onEvent(NativeEditorEvent.ConfirmLoadLargeFile) },
+                ) {
+                    Text("继续打开")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
+                ) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+
+    translateText?.let { src ->
+        TranslateResultDialog(
+            sourceText = src,
+            translatedResult = translateResult,
+            isTranslating = translateIsLoading,
+            error = translateError,
+            sourceLang = translateSourceLang,
+            targetLang = translateTargetLang,
+            onSourceLangChange = {
+                translateSourceLang = it
+                runTranslate(src)
+            },
+            onTargetLangChange = {
+                translateTargetLang = it
+                runTranslate(src)
+            },
+            onSwapLangs = {
+                val t = translateSourceLang
+                translateSourceLang = translateTargetLang
+                translateTargetLang = t
+                runTranslate(src)
+            },
+            onSplitText = { startTranslate(it) },
+            onDismiss = { translateText = null },
+        )
+    }
+
+    if (showGotoLine) {
+        NativeGoToLineDialog(
+            lineCount = state.content.lineCount,
+            onConfirm = { line ->
+                showGotoLine = false
+                viewModel.onEvent(NativeEditorEvent.GoToLine(line))
+            },
+            onDismiss = { showGotoLine = false },
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
-            EditorTopBar(
-                state = state,
-                viewModel = viewModel,
-                onBackClick = {
-                    if (state.isModified) showExitDialog = true else onBack()
+                TextEditorTopBar(
+                    editorState = state,
+                    editorViewModel = viewModel,
+                    onBackClick = {
+                        if (state.isModified) showExitDialog = true else onBack()
+                    },
+                    onSaveClick = { viewModel.onEvent(NativeEditorEvent.Save) },
+                    onOpenSearch = { viewModel.onEvent(NativeEditorEvent.OpenSearch) },
+                    onGoToLine = { showGotoLine = true },
+                )
+            },
+        ) { innerPadding ->
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                val isDark = isDarkTheme()
+                val editorTheme =
+                    remember(isDark) {
+                        if (isDark) EditorTheme.dark() else EditorTheme.light()
+                    }
+                if (state.isLoading) {
+                    MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
                 }
-            )
-        },
-        bottomBar = {
-            EditorStatusBar(state = state, viewModel = viewModel)
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (state.isLoading) {
-                MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
-            }
 
-            state.error?.let { error ->
-                val errorMsg = when (error) {
-                    is EditorError.ReadFailed -> "Read failed: ${error.message}"
+                state.error?.let { error ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .heightIn(max = 160.dp)
+                                    .verticalScroll(rememberScrollState()),
+                        )
+                        IconButton(
+                            onClick = { viewModel.onEvent(NativeEditorEvent.DismissError) },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "关闭错误提示",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
                 }
+
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .focusRequester(editorFocusRequester)
+                            .focusable()
+                            .onPreviewKeyEvent(keyHandler),
                 ) {
-                    Text(errorMsg, color = MaterialTheme.colorScheme.error)
-                }
-            } ?: run {
-                Box(modifier = Modifier.weight(1f)) {
-                    EditorWebView(
-                        viewModel = viewModel,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    SearchReplacePanel(
+                    NativeCodeEditor(
                         state = state,
-                        viewModel = viewModel,
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                        onLineContentChange = { lineIndex, newLineText ->
+                            viewModel.onEvent(
+                                NativeEditorEvent.LineContentChanged(lineIndex, newLineText),
+                            )
+                        },
+                        onCursorChange =
+                            remember(viewModel) {
+                                { line, column ->
+                                    viewModel.onEvent(NativeEditorEvent.CursorMoved(line, column))
+                                }
+                            },
+                        onEnterKey = { line, column ->
+                            viewModel.onEvent(NativeEditorEvent.EnterPressed(line, column))
+                        },
+                        onSelectionStarted =
+                            remember(viewModel) {
+                                { line, col ->
+                                    viewModel.onEvent(NativeEditorEvent.SelectionStarted(line, col))
+                                }
+                            },
+                        onSelectionUpdated =
+                            remember(viewModel) {
+                                { line, col ->
+                                    viewModel.onEvent(NativeEditorEvent.SelectionUpdated(line, col))
+                                }
+                            },
+                        onSelectWord =
+                            remember(viewModel) {
+                                { line, col ->
+                                    viewModel.onEvent(NativeEditorEvent.SelectWord(line, col))
+                                }
+                            },
+                        onSelectionHandleDragged = { anchorLine, anchorCol, dragLine, dragCol ->
+                            viewModel.onEvent(
+                                NativeEditorEvent.SelectionHandleDragged(
+                                    anchorLine,
+                                    anchorCol,
+                                    dragLine,
+                                    dragCol,
+                                ),
+                            )
+                        },
+                        onSelectionCleared =
+                            remember(viewModel) {
+                                { viewModel.onEvent(NativeEditorEvent.SelectionCleared) }
+                            },
+                        onFontSizeChanged = {
+                            viewModel.onEvent(NativeEditorEvent.FontSizeChanged(it))
+                        },
+                        onCopy = { copySelection() },
+                        onCut = { cutSelection() },
+                        onPaste = { pasteSelection() },
+                        onPasteText = { pasteText(it) },
+                        onSelectAll = {
+                            viewModel.onEvent(NativeEditorEvent.SelectAll)
+                        },
+                        onSelectLine = {
+                            viewModel.onEvent(NativeEditorEvent.SelectLine(it))
+                        },
+                        onTranslate = {
+                            val text = selectedText()
+                            if (text.isNotBlank()) startTranslate(text)
+                        },
+                        searchMatches = state.searchMatches,
+                        searchCurrentIndex = state.searchCurrentIndex,
+                        highlightCache = viewModel.highlightCache,
+                        theme = editorTheme,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
+
+                NativeSearchReplacePanel(
+                    state = state,
+                    viewModel = viewModel,
+                )
+
+                NativeEditorStatusBar(state = state)
             }
         }
-    }
     }
 }

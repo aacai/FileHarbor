@@ -92,6 +92,7 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.component.HorizontalScrollbar
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SearchMatch
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -177,7 +178,7 @@ fun NativeCodeEditor(
     onSelectLine: (line: Int) -> Unit = {},
     onTranslate: () -> Unit = {},
     highlightCache: HighlightCache,
-    searchMatches: List<IntRange> = emptyList(),
+    searchMatches: List<SearchMatch> = emptyList(),
     searchCurrentIndex: Int = 0,
     theme: EditorTheme = if (isDarkTheme()) EditorTheme.dark() else EditorTheme.light(),
     modifier: Modifier = Modifier,
@@ -234,17 +235,6 @@ fun NativeCodeEditor(
     // 逐行重高亮由 ReadOnlyLine 的 highlightVersion 参数独立驱动，与此处行拆分解耦。
     val lines = remember(state.content) { state.content.getLines() }
     val lineCount = lines.size
-    // 每行在全文中的起始字符偏移（换行符计 1 字符），与 ViewModel.findMatches 的偏移体系一致
-    val lineStartOffsets =
-        remember(lines) {
-            val arr = IntArray(lines.size)
-            var acc = 0
-            for (i in lines.indices) {
-                arr[i] = acc
-                acc += lines[i].length + 1
-            }
-            arr
-        }
     val digitCount = maxOf(1, lineCount.toString().length)
     val textMeasurer = rememberTextMeasurer()
     // 行号栏宽度按当前字号下实际等宽数字字形测量，避免放大字号后行号被裁切（FR-1）；
@@ -305,7 +295,8 @@ fun NativeCodeEditor(
     val rightGutter = state.rightGutterDp.dp
 
     // 光标行变化时只在光标行不在视口内时才滚动，避免点击视口内的行导致视口跳动；
-    // 手指拖选 / 拖手柄期间完全跳过，避免「扩选改 cursor → 滚屏 → 坐标跳动」闪烁
+    // 手指拖选 / 拖手柄期间完全跳过，避免「扩选改 cursor → 滚屏 → 坐标跳动」闪烁。
+    // 需滚动时居中定位到目标行，确保搜索跳转 / 定位行始终落在可见区域中心而非边缘。
     LaunchedEffect(state.cursorLine, isHandleDragging, isSelecting) {
         if (isHandleDragging || isSelecting) return@LaunchedEffect
         if (state.cursorLine in 0 until lineCount) {
@@ -313,7 +304,9 @@ fun NativeCodeEditor(
             val first = visible.firstOrNull()?.index ?: 0
             val last = visible.lastOrNull()?.index ?: 0
             if (state.cursorLine < first || state.cursorLine > last) {
-                contentListState.scrollToItem(state.cursorLine)
+                val vpHeight = contentListState.layoutInfo.viewportSize.height
+                val centerOffset = ((vpHeight - lineHeightPx) / 2f).toInt().coerceAtLeast(0)
+                runCatching { contentListState.scrollToItem(state.cursorLine, centerOffset) }
                 lineNumberListState.scrollToItem(state.cursorLine)
             }
         }
@@ -704,24 +697,8 @@ fun NativeCodeEditor(
                                                         movedDuringPress =
                                                             true
                                                     }
-                                                    if (!selectionStarted &&
-                                                        movedDuringPress &&
-                                                        latestHasSelection
-                                                    ) {
-                                                        isSelecting = true
-                                                        selectionStarted = true
-                                                        selectionHomeLine =
-                                                            mapToLineCol(
-                                                                Offset(
-                                                                    pos.x + latestHScroll,
-                                                                    pos.y,
-                                                                ),
-                                                                lines,
-                                                                lineLayouts,
-                                                                contentListState,
-                                                                lineHeightPx,
-                                                            ).first
-                                                    }
+                                                    // 选区存在时，正文普通拖拽不再触发扩选：交给 LazyColumn 自由滚动看代码，
+                                                    // 多选仅保留「拖拽选区手柄」与「长按起选后拖拽」两种方式。
                                                     if (isSelecting) {
                                                         val now = pressedChanges.first().uptimeMillis
                                                         if (now - lastSelectUpdate >= 16L) {
@@ -802,13 +779,19 @@ fun NativeCodeEditor(
                                             Unit
                                         }
                                     }
+                                // 当前搜索匹配所在行：用「当前匹配」高亮独占背景，抑制常规当前行背景避免淡化
+                                val searchMatchOnThisLine =
+                                    state.searchMatches.getOrNull(state.searchCurrentIndex)?.line == index
                                 Box(
                                     modifier =
                                         Modifier
                                             .width(contentWidth)
                                             .height(lineHeightDp)
                                             .drawBehind {
-                                                if (state.selection == null && index == currentLineIndex) {
+                                                if (state.selection == null &&
+                                                    index == currentLineIndex &&
+                                                    !searchMatchOnThisLine
+                                                ) {
                                                     drawRect(theme.currentLineBackground)
                                                 }
                                             },
@@ -843,7 +826,6 @@ fun NativeCodeEditor(
                                         lineLayouts = lineLayouts,
                                         searchMatches = state.searchMatches,
                                         searchCurrentIndex = state.searchCurrentIndex,
-                                        globalLineStart = lineStartOffsets[index],
                                     )
                                 }
                             }
@@ -1052,9 +1034,8 @@ private fun ReadOnlyLine(
     onSelectWord: (line: Int, col: Int) -> Unit,
     lineLayouts: LineLayoutStore,
     onLayout: (TextLayoutResult) -> Unit,
-    searchMatches: List<IntRange> = emptyList(),
+    searchMatches: List<SearchMatch> = emptyList(),
     searchCurrentIndex: Int = 0,
-    globalLineStart: Int = 0,
 ) {
     // base 高亮不依赖 selection：拖动选区时未选中行不会重建整行高亮
     // MINIMAL 模式禁用高亮，改用纯文本显示
@@ -1068,29 +1049,31 @@ private fun ReadOnlyLine(
         }
     // 仅当选区覆盖本行时叠加轻量背景，否则直接复用 base（引用相等，不重建）
     val lineSelectionRange = selection?.getSelectedRangeInLine(lineIndex)
-    // 本行内命中的搜索范围（将全文偏移换算为行内偏移）
+    // 本行内命中的搜索范围：直接用 [SearchMatch.line] 命中当前行，[startCol,endCol) 高亮，
+    // 不再依赖全局偏移减行起始偏移的换算（该换算在单行编辑后因行快照陈旧而错位）。
     val matchSpans =
         remember(
             searchMatches,
             searchCurrentIndex,
-            globalLineStart,
+            lineIndex,
             line.length,
             theme.findBackground,
             theme.findCurrentBackground,
         ) {
             val spans = mutableListOf<Pair<IntRange, Color>>()
             searchMatches.forEachIndexed { idx, m ->
-                val localStart = (m.first - globalLineStart).coerceAtLeast(0)
-                // m.last 为包含端点，故实际结束（开区间）= m.last + 1
-                val localEndExclusive = (m.last + 1 - globalLineStart).coerceAtMost(line.length)
-                if (localEndExclusive > localStart) {
-                    val color =
-                        if (idx == searchCurrentIndex) {
-                            theme.findCurrentBackground
-                        } else {
-                            theme.findBackground
-                        }
-                    spans.add((localStart until localEndExclusive) to color)
+                if (m.line == lineIndex) {
+                    val start = m.startCol.coerceIn(0, line.length)
+                    val end = m.endCol.coerceIn(0, line.length)
+                    if (end > start) {
+                        val color =
+                            if (idx == searchCurrentIndex) {
+                                theme.findCurrentBackground
+                            } else {
+                                theme.findBackground
+                            }
+                        spans.add((start until end) to color)
+                    }
                 }
             }
             spans

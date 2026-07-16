@@ -8,10 +8,14 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,10 +34,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.action_ai
+import fileobserverskm.shared.generated.resources.action_more
+import fileobserverskm.shared.generated.resources.action_redo
+import fileobserverskm.shared.generated.resources.action_undo
+import fileobserverskm.shared.generated.resources.editor_annotate_resources
+import fileobserverskm.shared.generated.resources.editor_back
+import fileobserverskm.shared.generated.resources.editor_copy_selection
+import fileobserverskm.shared.generated.resources.editor_decompile_options
+import fileobserverskm.shared.generated.resources.editor_go_to_line
+import fileobserverskm.shared.generated.resources.editor_ir_analysis
+import fileobserverskm.shared.generated.resources.editor_java_decompile
+import fileobserverskm.shared.generated.resources.editor_resource_lookup
+import fileobserverskm.shared.generated.resources.editor_save
+import fileobserverskm.shared.generated.resources.editor_search
+import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,13 +67,23 @@ fun SmaliNativeEditorTopBar(
     onDecompileLongClick: () -> Unit,
     onIrAnalysisClick: () -> Unit = {},
     onTitleClick: () -> Unit = {},
-    onCodeMenuClick: () -> Unit = {},
     onAiClick: () -> Unit = {},
     onCopySelection: () -> Unit = {},
     onJumpToLine: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    annotateResources: Boolean = false,
+    annotateEnabled: Boolean = false,
+    hasApkResources: Boolean = false,
+    onToggleAnnotate: () -> Unit = {},
+    onResourceLookup: () -> Unit = {},
+    windowSizeClass: WindowSizeClass = WindowSizeClass.COMPACT
 ) {
-    var showCodeMenu by remember { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
+
+    // 高频操作始终显示在外层；低频操作按窗口尺寸收进「更多」
+    val showAnnotateInline = hasApkResources && windowSizeClass != WindowSizeClass.COMPACT
+    val showAiInline = windowSizeClass == WindowSizeClass.EXPANDED && isDesktop
 
     TopAppBar(
         title = {
@@ -67,17 +98,21 @@ fun SmaliNativeEditorTopBar(
         },
         navigationIcon = {
             IconButton(onClick = onBackClick) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(Res.string.editor_back)
+                )
             }
         },
         actions = {
+            // 始终显示：撤销 / 重做 / 保存 / 搜索
             IconButton(
                 onClick = { editorViewModel.onEvent(NativeEditorEvent.Undo) },
                 enabled = editorState.canUndo
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
-                    contentDescription = "Undo",
+                    contentDescription = stringResource(Res.string.action_undo),
                     tint = if (editorState.canUndo) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurface.copy(0.38f)
                 )
@@ -88,7 +123,7 @@ fun SmaliNativeEditorTopBar(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.Redo,
-                    contentDescription = "Redo",
+                    contentDescription = stringResource(Res.string.action_redo),
                     tint = if (editorState.canRedo) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurface.copy(0.38f)
                 )
@@ -96,91 +131,136 @@ fun SmaliNativeEditorTopBar(
             IconButton(onClick = onSaveClick, enabled = editorState.isModified) {
                 Icon(
                     Icons.Default.Save,
-                    contentDescription = "Save",
+                    contentDescription = stringResource(Res.string.editor_save),
                     tint = if (editorState.isModified) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
             }
+            IconButton(onClick = onOpenSearch) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = stringResource(Res.string.editor_search),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
-            if (isDesktop) {
+            // 中/大屏：资源 ID 注释常驻外层
+            if (showAnnotateInline) {
+                IconButton(onClick = onToggleAnnotate, enabled = annotateEnabled) {
+                    Icon(
+                        Icons.Default.Comment,
+                        contentDescription = stringResource(Res.string.editor_annotate_resources),
+                        tint = when {
+                            !annotateEnabled -> MaterialTheme.colorScheme.onSurface.copy(0.38f)
+                            annotateResources -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
+            }
+
+            // 大屏（桌面）：AI 常驻外层
+            if (showAiInline) {
                 IconButton(onClick = onAiClick) {
                     Icon(
                         Icons.Default.AutoAwesome,
-                        contentDescription = "AI",
+                        contentDescription = stringResource(Res.string.action_ai),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = onCodeMenuClick) {
+            }
+
+            // 更多：低频操作汇总
+            Box {
+                IconButton(onClick = { showOverflow = true }) {
                     Icon(
-                        Icons.Default.Code,
-                        contentDescription = "Code",
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(Res.string.action_more),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-            } else {
-                Box {
-                    IconButton(onClick = { showCodeMenu = true }) {
-                        Icon(
-                            Icons.Default.Code,
-                            contentDescription = "Code",
-                            tint = MaterialTheme.colorScheme.onSurface
+                DropdownMenu(
+                    expanded = showOverflow,
+                    onDismissRequest = { showOverflow = false }
+                ) {
+                    // 窄屏：资源 ID 注释收到此处
+                    if (windowSizeClass == WindowSizeClass.COMPACT && hasApkResources) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.editor_annotate_resources)) },
+                            onClick = { showOverflow = false; onToggleAnnotate() },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Comment,
+                                    contentDescription = null,
+                                    tint = when {
+                                        !annotateEnabled -> MaterialTheme.colorScheme.onSurface.copy(0.38f)
+                                        annotateResources -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            },
+                            enabled = annotateEnabled
                         )
                     }
-                    DropdownMenu(
-                        expanded = showCodeMenu,
-                        onDismissRequest = { showCodeMenu = false }
-                    ) {
-                        SmaliCodeMenuItems(
-                            onDismiss = { showCodeMenu = false },
-                            onDecompileClick = onDecompileClick,
-                            onDecompileLongClick = onDecompileLongClick,
-                            onIrAnalysisClick = onIrAnalysisClick,
-                            onCopySelection = onCopySelection,
-                            onJumpToLine = onJumpToLine
+                    if (hasApkResources) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.editor_resource_lookup)) },
+                            onClick = { showOverflow = false; onResourceLookup() },
+                            leadingIcon = {
+                                Icon(Icons.Default.Translate, contentDescription = null)
+                            }
                         )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_java_decompile)) },
+                        onClick = { showOverflow = false; onDecompileClick() },
+                        leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_decompile_options)) },
+                        onClick = { showOverflow = false; onDecompileLongClick() },
+                        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_ir_analysis)) },
+                        onClick = { showOverflow = false; onIrAnalysisClick() },
+                        leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null) }
+                    )
+                    // 非大屏桌面：AI 收到此处
+                    if (windowSizeClass != WindowSizeClass.EXPANDED || !isDesktop) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.action_ai)) },
+                            onClick = { showOverflow = false; onAiClick() },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_go_to_line)) },
+                        onClick = { showOverflow = false; onJumpToLine() },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.editor_copy_selection)) },
+                        onClick = { showOverflow = false; onCopySelection() },
+                        leadingIcon = {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        }
+                    )
                 }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
-    )
-}
-
-@Composable
-private fun SmaliCodeMenuItems(
-    onDismiss: () -> Unit,
-    onDecompileClick: () -> Unit,
-    onDecompileLongClick: () -> Unit,
-    onIrAnalysisClick: () -> Unit,
-    onCopySelection: () -> Unit,
-    onJumpToLine: () -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text("Java") },
-        onClick = { onDismiss(); onDecompileClick() },
-        leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) }
-    )
-    DropdownMenuItem(
-        text = { Text("Decompile Options") },
-        onClick = { onDismiss(); onDecompileLongClick() },
-        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
-    )
-    DropdownMenuItem(
-        text = { Text("IR Analysis") },
-        onClick = { onDismiss(); onIrAnalysisClick() },
-        leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null) }
-    )
-    HorizontalDivider()
-    DropdownMenuItem(
-        text = { Text("Copy Selection") },
-        onClick = { onDismiss(); onCopySelection() },
-        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) }
-    )
-    DropdownMenuItem(
-        text = { Text("Go to Line") },
-        onClick = { onDismiss(); onJumpToLine() },
-        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) }
     )
 }

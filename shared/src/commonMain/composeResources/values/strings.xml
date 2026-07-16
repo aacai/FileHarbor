@@ -12,7 +12,6 @@
     <string name="move">Move</string>
     <string name="sync_directory">Sync directory</string>
     <string name="details">Details</string>
-    <string name="refresh">Refresh</string>
     <string name="search">Search</string>
     <string name="sort">Sort</string>
     <string name="menu">Menu</string>
@@ -21,9 +20,22 @@
 
     <!-- TopBar -->
     <string name="file_manager">File Manager</string>
-    <string name="search_files">Search files…</string>
+    <string name="search_files">Search files</string>
     <string name="parent_dir">Parent directory</string>
     <string name="close_search">Close search</string>
+
+    <!-- File Search -->
+    <string name="search_stop">Stop</string>
+    <string name="search_searching_progress">Searching… %1$d found</string>
+    <string name="search_results_count">Found %1$d item(s)</string>
+    <string name="search_no_results">No matching files</string>
+    <string name="search_reached_limit"> (limit reached)</string>
+
+    <!-- Toolbar actions -->
+    <string name="action_undo">Undo</string>
+    <string name="action_redo">Redo</string>
+    <string name="action_ai">AI</string>
+    <string name="action_more">More</string>
 
     <!-- Sort -->
     <string name="sort_by_name">Name</string>
@@ -31,24 +43,28 @@
     <string name="sort_by_time">Time</string>
 
     <!-- BottomBar -->
-    <string name="multi_select">Select</string>
     <string name="selected_count">%1$d selected</string>
     <string name="select_all">Select all</string>
     <string name="deselect_all">Deselect all</string>
 
     <!-- Sidebar -->
-    <string name="internal_storage">Internal Storage</string>
-    <string name="sd_card">SD Card (%1$s)</string>
-    <string name="home">Home</string>
     <string name="work_dir">Work Dir</string>
     <string name="settings">Settings</string>
-    <string name="dark_mode">Dark mode</string>
-    <string name="light_mode">Light mode</string>
 
     <!-- File actions -->
     <string name="delete_confirm">Delete %1$s?</string>
     <string name="delete_selected_confirm">Delete %1$d selected items?</string>
     <string name="delete_selected_size">Total size: %1$s</string>
+
+    <!-- Delete -->
+    <string name="delete_progress_title">Deleting…</string>
+    <string name="delete_loading_message">Deleting %1$d items…</string>
+    <string name="delete_success">Successfully deleted %1$d item(s)</string>
+    <string name="delete_cancelled">Cancelled. Deleted %1$d, %2$d not completed</string>
+    <string name="delete_failed_multi">%1$d files failed to delete: %2$s</string>
+    <string name="delete_failed_single">Delete failed: %1$s (%2$s)</string>
+    <string name="delete_success_single">Deleted successfully</string>
+
     <string name="rename_title">Rename</string>
     <string name="file_detail_path">Path: %1$s</string>
     <string name="file_detail_type">Type: %1$s</string>
@@ -61,7 +77,6 @@
     <string name="type_unknown">Unknown</string>
 
     <!-- File action messages -->
-    <string name="downloading">Downloading…</string>
     <string name="ftp_download_failed">FTP file download failed</string>
     <string name="unsupported_preview_type">Preview not supported for this file type</string>
     <string name="speed_mb">MB/s</string>
@@ -75,8 +90,6 @@
     <string name="archive_output_name">Archive name</string>
     <string name="archive_format">Format</string>
     <string name="archive_method">Compression method</string>
-    <string name="archive_compression_level">Compression level</string>
-    <string name="archive_method_store">Store only (STORE)</string>
     <string name="archive_use_password">Use password</string>
     <string name="archive_password">Password</string>
     <string name="archive_password_optional">Password (optional)</string>
@@ -87,14 +100,29 @@
     <string name="archive_unsaved_message">Archive has been modified. Save changes before exiting?</string>
     <string name="archive_save_exit">Save &amp; Exit</string>
     <string name="archive_discard_exit">Discard</string>
-    <string name="archive_saving">Saving archive…</string>
-    <string name="archive_save_success">Archive saved</string>
-    <string name="archive_save_failed">Save failed: %1$s</string>
-    <string name="archive_signing_apk">Signing APK…</string>
-    <string name="archive_apk_signed">APK signed successfully</string>
     <string name="archive_apk_sign_failed">APK signing failed: %1$s</string>
-    <string name="archive_entry_deleted">Entry deleted from archive</string>
     <string name="archive_create_backup">Create backup of original file</string>
+
+    <!-- Archive task / toast strings -->
+    <string name="archive_saving">Saving…</string>
+    <string name="archive_save_signing">Saving &amp; signing…</string>
+    <string name="archive_updating_modified">Updating modified files…</string>
+    <string name="archive_removing_deleted">Removing deleted entries…</string>
+    <string name="archive_signing_apk">Signing APK…</string>
+    <string name="archive_compressing">Compressing…</string>
+    <string name="archive_extracting">Extracting…</string>
+    <string name="archive_saved">Archive saved</string>
+    <string name="archive_apk_saved_signed">APK saved and signed</string>
+    <string name="archive_deleted">Deleted from archive</string>
+    <string name="archive_compress_done">Compression complete</string>
+    <string name="archive_extract_done">Extraction complete</string>
+    <string name="archive_task_cancelled">Task cancelled</string>
+    <string name="archive_task_running">An archive task is already running</string>
+    <string name="archive_extract_file_failed">Cannot extract file from archive: %1$s</string>
+    <string name="archive_preview_failed">Preview failed: %1$s</string>
+    <string name="archive_task_failed">Archive task failed: %1$s</string>
+    <string name="archive_password_wrong">Wrong password</string>
+    <string name="archive_password_required">Password required</string>
 
     <string name="batch_rename">Batch Rename</string>
     <string name="batch_rename_hint">{S}=name  {Index}=#  {P}=ext</string>
@@ -105,10 +133,7 @@
     <string name="error_invalid_path">Invalid path or not a directory</string>
     <string name="error_no_permission">No permission to access this directory</string>
     <string name="error_read_failed">Failed to read: %1$s</string>
-    <string name="error_delete_failed">Failed to delete %1$s: %2$s</string>
-    <string name="error_delete_batch">%1$d items failed to delete: %2$s</string>
     <string name="error_file_not_found">File does not exist</string>
-    <string name="error_permission_denied">Permission denied</string>
     <string name="error_unknown">Unknown error</string>
     <string name="toast_apk_info_failed">Cannot read APK info</string>
     <string name="toast_install_failed">Cannot install this APK</string>
@@ -117,9 +142,6 @@
     <string name="error_ftp_connection_failed">FTP connection failed</string>
 
     <!-- Permission -->
-    <string name="permission_required">Storage Permission Required</string>
-    <string name="permission_desc">This app needs storage access to manage your files</string>
-    <string name="grant_permission">Grant Permission</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -132,7 +154,6 @@
     <string name="settings_dark_mode_follow_system">Follow system</string>
     <string name="settings_dark_mode_light">Light</string>
     <string name="settings_dark_mode_dark">Dark</string>
-    <string name="settings_restart_hint">Language change will take effect after restarting the app</string>
     <string name="settings_file_browser">File browser</string>
     <string name="settings_show_hidden_files">Show hidden files</string>
     <string name="settings_show_hidden_files_summary">Display files and folders starting with a dot</string>
@@ -155,10 +176,6 @@
     <string name="settings_clear_data_success">Cached data cleared</string>
 
     <!-- Desktop Toolbar -->
-    <string name="up">Up</string>
-    <string name="create_new_folder">New Folder</string>
-    <string name="properties">Properties</string>
-    <string name="invert_selection">Invert Selection</string>
     <string name="settings_default_decompiler">Default decompiler</string>
 
     <!-- APK Info -->
@@ -174,7 +191,6 @@
     <string name="apk_features">Features</string>
     <string name="apk_view">View</string>
     <string name="apk_install">Install</string>
-    <string name="apk_open_failed">Failed to open APK</string>
     <string name="apk_signature_status">Signature</string>
     <string name="apk_signature_signed">Signed</string>
     <string name="apk_signature_unsigned">Not signed</string>
@@ -214,15 +230,11 @@
     <string name="keystore_store_password">Keystore Password</string>
     <string name="keystore_key_password">Key Password</string>
     <string name="keystore_import_failed">Import failed: wrong password or alias</string>
-    <string name="keystore_type_jks">JKS Keystore</string>
-    <string name="keystore_type_pk8_pem">PK8 + PEM</string>
     <string name="keystore_pk8_file">Private Key (.pk8)</string>
     <string name="keystore_pem_file">Certificate (.pem)</string>
     <string name="keystore_pk8_pem_import">Import PK8+PEM</string>
     <string name="keystore_pk8_pem_hint">Select platform signing key pair</string>
     <string name="keystore_pk8_pem_invalid">Invalid pk8 or pem file</string>
-    <string name="keystore_pk8_select">Select .pk8 file</string>
-    <string name="keystore_pem_select">Select .pem file</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">Unsaved Changes</string>
@@ -230,41 +242,38 @@
     <string name="editor_save_exit">Save &amp; Exit</string>
     <string name="editor_saved">Saved</string>
     <string name="editor_save_failed">Save failed: %1$s</string>
-    <string name="editor_read_failed">Failed to read: %1$s</string>
-    <string name="editor_find_replace">Find &amp; Replace</string>
     <string name="editor_go_to_line">Go to Line</string>
     <string name="editor_goto_line_hint">Enter line number (1-%1$d)</string>
-    <string name="editor_toggle_comment">Toggle Comment</string>
-    <string name="editor_read_only_on">Read Only: ON</string>
-    <string name="editor_read_only_off">Read Only: OFF</string>
-    <string name="editor_word_wrap_on">Word Wrap: ON</string>
-    <string name="editor_word_wrap_off">Word Wrap: OFF</string>
-    <string name="editor_font_size">Font Size: %1$dsp</string>
-    <string name="editor_font_family">Font</string>
-    <string name="editor_tab_size">Tab Size: %1$d</string>
     <string name="editor_chars">%1$d chars</string>
     <string name="editor_read_only">READ ONLY</string>
     <string name="editor_back">Back</string>
-    <string name="editor_undo">Undo</string>
-    <string name="editor_redo">Redo</string>
     <string name="editor_save">Save</string>
-    <string name="editor_more">More</string>
-    <string name="editor_cut">Cut</string>
-    <string name="editor_paste">Paste</string>
     <string name="editor_translate">Translate</string>
     <string name="editor_cut_done">Cut</string>
     <string name="editor_pasted">Pasted</string>
     <string name="editor_search_hint">Find</string>
+    <string name="editor_search">Search</string>
     <string name="editor_replace_hint">Replace</string>
     <string name="editor_no_results">No results</string>
     <string name="editor_match_case">Match Case</string>
     <string name="editor_whole_word">Match Whole Word</string>
     <string name="editor_regex">Use Regular Expression</string>
+    <string name="editor_regex_invalid">Invalid regex</string>
     <string name="editor_option_on">%1$s: ON</string>
     <string name="editor_option_off">%1$s: OFF</string>
 
+    <!-- Editor Actions -->
+    <string name="editor_annotate_resources">资源 ID 注释</string>
+    <string name="editor_resource_lookup">资源查找</string>
+    <string name="editor_java_decompile">Java 反编译</string>
+    <string name="editor_decompile_options">反编译选项</string>
+    <string name="editor_ir_analysis">IR 分析</string>
+    <string name="editor_copy_selection">复制选区</string>
+    <string name="editor_word_wrap">自动换行</string>
+    <string name="editor_word_wrap_on">自动换行：开</string>
+    <string name="editor_word_wrap_off">自动换行：关</string>
+
     <!-- DEX Search -->
-    <string name="dex_search_hint">Search class, package, method…</string>
     <string name="dex_search_no_results">No results</string>
     <string name="dex_search_result_count">%1$d result(s)</string>
     <string name="dex_search_type_all">All</string>
@@ -277,14 +286,11 @@
     <string name="dex_search_field_prefix">field: %1$s</string>
     <string name="dex_search_code_prefix">code: %1$s</string>
     <string name="dex_search_integer_prefix">integer: %1$s</string>
-    <string name="dex_search_class_suffix">.class</string>
     <string name="dex_search_filter_title">Search Filter</string>
     <string name="dex_search_input_label">Search for</string>
     <string name="dex_search_history">History</string>
     <string name="dex_search_history_empty">No history</string>
     <string name="dex_search_path_label">Search in</string>
-    <string name="dex_search_path_count">%1$d package(s)</string>
-    <string name="dex_search_options">Options</string>
     <string name="dex_search_case_sensitive">Case sensitive</string>
     <string name="dex_search_regex">Regular expression</string>
     <string name="dex_search_invalid_regex">Invalid regular expression</string>
@@ -292,11 +298,8 @@
     <string name="dex_search_path_dialog_title">Select Search Path</string>
 
     <!-- DEX Viewer -->
-    <string name="dex_action_title">DEX File Actions</string>
     <string name="dex_action_viewer">Viewer</string>
-    <string name="dex_action_viewer_desc">View classes and methods in DEX file</string>
     <string name="dex_action_convert_jar">Convert to JAR</string>
-    <string name="dex_action_convert_jar_desc">Convert DEX to JAR format</string>
     <string name="dex_select_title">Select DEX Files</string>
     <string name="dex_select_found">Found %1$d DEX file(s) in this directory</string>
     <string name="dex_select_parse">Parse</string>
@@ -316,8 +319,6 @@
     <string name="dex_parse_stage_loading">Loading %1$s</string>
     <string name="dex_parse_stage_parsing">Parsing classes</string>
     <string name="dex_parse_stage_building">Building package tree</string>
-    <string name="dex_parse_file">File %1$d of %2$d</string>
-    <string name="dex_parse_classes">%1$d / %2$d classes</string>
     <string name="dex_decompiling">Decompiling…</string>
     <string name="dex_decompile_error">Decompile failed</string>
     <string name="dex_converting">Converting DEX → JAR…</string>
@@ -344,8 +345,6 @@
     <string name="dex_select_mode">Select</string>
     <string name="dex_delete">Delete</string>
     <string name="dex_selected_count">%1$d selected</string>
-    <string name="dex_close_selection">Close selection</string>
-    <string name="dex_delete_selected">Delete selected</string>
     <string name="smali_unsaved_title">Unsaved Changes</string>
     <string name="smali_unsaved_message">Smali code has been modified. Save before exiting?</string>
     <string name="smali_save_exit">Save &amp; Exit</string>
@@ -354,10 +353,6 @@
     <string name="smali_goto_line_hint">Enter line number (1-%1$d)</string>
     <string name="smali_goto_confirm">Go</string>
     <string name="smali_goto_cancel">Cancel</string>
-    <string name="settings_smali_editor">Smali Editor</string>
-    <string name="settings_smali_editor_summary">Editor used when opening smali code</string>
-    <string name="settings_smali_editor_webview">Web Editor (WebView)</string>
-    <string name="settings_smali_editor_native">Native Editor (Canvas)</string>
 
     <!-- Translate -->
     <string name="translate_title">Translate</string>
@@ -366,7 +361,6 @@
     <string name="translate_input_hint">Enter text to translate</string>
     <string name="translate_action">Translate</string>
     <string name="translate_result">Result</string>
-    <string name="translate_selected_text">Translate</string>
     <string name="translate_service">Service</string>
     <string name="translate_auto">Auto</string>
     <string name="translate_copy">Copy</string>
@@ -374,9 +368,6 @@
     <string name="translate_chars">%1$d characters</string>
     <string name="translate_result_placeholder">Translation will appear here</string>
     <string name="translate_swap">Swap languages</string>
-    <string name="split_camel_case">Camel</string>
-    <string name="split_snake_case">Snake</string>
-    <string name="split_result">Split Result</string>
     <string name="copied_to_clipboard">Copied</string>
 
     <!-- Control Flow Obfuscation -->
@@ -404,7 +395,6 @@
     <string name="cfg_obfuscate_result_summary">Obfuscated %1$d / %2$d methods</string>
     <string name="cfg_obfuscate_result_skipped">Skipped: %1$d methods (abstract/native/empty)</string>
     <string name="cfg_obfuscate_result_errors">Errors: %1$d</string>
-    <string name="cfg_obfuscate_processing">Obfuscating…</string>
     <string name="cfg_obfuscate_processing_title">Control Flow Obfuscation</string>
     <string name="cfg_obfuscate_cancel">Cancel</string>
     <string name="cfg_obfuscate_cancel_confirm_title">Cancel Obfuscation?</string>
@@ -421,9 +411,6 @@
     <string name="cfg_obfuscate_apk">Control Flow Obfuscation</string>
     <string name="cfg_obfuscate_apk_desc">Obfuscate DEX control flow to resist reverse engineering</string>
     <string name="cfg_obfuscate_dex">CF Obfuscate</string>
-    <string name="cfg_obfuscate_dex_desc">Apply control flow obfuscation to DEX bytecode</string>
-    <string name="cfg_obfuscate_success">Obfuscation complete: %1$s</string>
-    <string name="cfg_obfuscate_failed">Obfuscation failed: %1$s</string>
 
     <!-- File open actions -->
     <string name="open_as_text">Open as text</string>
@@ -458,7 +445,6 @@
     <string name="ftp_stop">Stop Server</string>
     <string name="ftp_clients">Connected Clients</string>
     <string name="ftp_no_clients">No clients connected</string>
-    <string name="ftp_select_dir">Select Directory</string>
     <string name="ftp_server_error">Server error: %1$s</string>
     <string name="ftp_scan_to_connect">Scan to connect</string>
     <string name="ftp_server_config">Server Config</string>
@@ -473,20 +459,6 @@
     <string name="qr_scan_point_camera">Point camera at QR code</string>
 
     <!-- AI Chat -->
-    <string name="ai_chat">AI Chat</string>
-    <string name="ai_chat_settings">AI Settings</string>
-    <string name="ai_chat_new_conversation">New Conversation</string>
-    <string name="ai_chat_conversation_list">Conversations</string>
-    <string name="ai_chat_no_conversations">No conversations yet</string>
-    <string name="ai_chat_input_hint">Type a message...</string>
-    <string name="ai_chat_send">Send</string>
-    <string name="ai_chat_provider">Provider</string>
-    <string name="ai_chat_model">Model</string>
-    <string name="ai_chat_api_key">API Key</string>
-    <string name="ai_chat_api_url">API URL</string>
-    <string name="ai_chat_system_prompt">System Prompt</string>
-    <string name="ai_chat_messages">%1$d messages</string>
-    <string name="ai_chat_start_conversation">Start a new conversation</string>
     <string name="ai_chat_hello">Hello, I\'m AI Assistant</string>
     <string name="ai_chat_how_can_help">How can I help you?</string>
     <string name="ai_chat_no_models">No models available</string>
@@ -496,7 +468,6 @@
     <string name="ai_chat_sending">Sending...</string>
     <string name="ai_chat_generating_suggestions">Generating suggestions...</string>
     <string name="ai_chat_click_to_generate">Click to generate suggestions</string>
-    <string name="ai_chat_generate_recommendations">Generate recommendations</string>
     <string name="ai_chat_you_may_also_ask">You may also ask</string>
     <string name="ai_chat_batch_change">Change batch</string>
     <string name="ai_chat_copy">Copy</string>
@@ -509,53 +480,21 @@
     <string name="ai_chat_delete_confirm">Delete this message?</string>
     <string name="ai_chat_delete_single">Delete this only</string>
     <string name="ai_chat_delete_pair">Delete Q&amp;A pair (%1$d messages)</string>
-    <string name="ai_chat_web_search">Web search</string>
     <string name="ai_chat_web_search_enabled">Web search enabled</string>
-    <string name="ai_chat_optimize_prompt">Optimize prompt</string>
     <string name="ai_chat_optimizing_prompt">Optimizing prompt...</string>
     <string name="ai_chat_searching">Searching the web...</string>
     <string name="ai_chat_select_model">Select model</string>
-    <string name="ai_chat_no_model">No model</string>
-    <string name="ai_chat_select_model_hint">Please select a model first</string>
-    <string name="ai_chat_connection_error">Connection error, please check settings</string>
-    <string name="ai_chat_api_key_empty">API Key cannot be empty</string>
     <string name="ai_chat_send_message">Send message to AI assistant</string>
 
     <!-- AI Settings -->
     <string name="ai_settings_title">AI Settings</string>
     <string name="ai_settings_added_models">Added Models</string>
-    <string name="ai_settings_add_model">Add Model</string>
     <string name="ai_settings_no_models">No models, click + to add</string>
     <string name="ai_settings_chat_models">Chat Models</string>
     <string name="ai_settings_image_models">Image Generation</string>
     <string name="ai_settings_asr_models">Speech Recognition</string>
     <string name="ai_settings_tts_models">Text to Speech</string>
     <string name="ai_settings_embedding_models">Text Embedding</string>
-    <string name="ai_settings_supports_vision">Supports vision</string>
-    <string name="ai_settings_provider">Provider</string>
-    <string name="ai_settings_custom_provider">Custom Provider</string>
-    <string name="ai_settings_select_provider">Select Provider</string>
-    <string name="ai_settings_api_url">API URL</string>
-    <string name="ai_settings_api_url_hint">http://localhost:1234/v1</string>
-    <string name="ai_settings_fetch_models">Fetch Models</string>
-    <string name="ai_settings_fetching_models">Fetching models...</string>
-    <string name="ai_settings_models_available">%1$d models available</string>
-    <string name="ai_settings_select_model_click">Click to select model</string>
-    <string name="ai_settings_lm_studio_hint">LM Studio local deployment, no API Key needed</string>
-    <string name="ai_settings_api_key">API Key</string>
-    <string name="ai_settings_model_name">Model Name</string>
-    <string name="ai_settings_model_name_hint">e.g. gpt-4o</string>
-    <string name="ai_settings_select_model">Select Model</string>
-    <string name="ai_settings_click_to_select_model">Click to select model</string>
-    <string name="ai_settings_output_format">Output Format</string>
-    <string name="ai_settings_test_connection">Test</string>
-    <string name="ai_settings_testing_connection">Testing...</string>
-    <string name="ai_settings_connection_success">Connection successful!</string>
-    <string name="ai_settings_connection_failed">Failed: %1$s</string>
-    <string name="ai_settings_connection_error">Error: %1$s</string>
-    <string name="ai_settings_please_fill_api_key">Please fill in API Key</string>
-    <string name="ai_settings_please_fill_api_url">Please fill in API URL</string>
-    <string name="ai_settings_confirm">Confirm</string>
     <string name="ai_settings_debug">Debug</string>
     <string name="ai_settings_debug_mode">Debug Mode</string>
     <string name="ai_settings_debug_mode_desc">Show web search details in conversation, click to view page preview</string>
@@ -569,7 +508,6 @@
     <string name="image_picker_user_image">User sent image</string>
     <string name="image_picker_ai_image">AI generated image</string>
     <string name="image_picker_generating_image">Generating image...</string>
-    <string name="image_picker_image_generation_failed">Image generation failed: %1$s</string>
 
     <!-- APK Extractor -->
     <string name="apk_extractor_title">Extract APK</string>
@@ -582,7 +520,6 @@
     <string name="apk_extractor_empty">No installed apps</string>
     <string name="apk_extractor_permission_required">Query all packages permission is required to list installed apps. Please update the app and try again.</string>
     <string name="apk_extractor_extracting">Extracting…</string>
-    <string name="apk_extractor_extract_success">Extracted to: %1$s</string>
     <string name="apk_extractor_extract_failed">Extract failed: %1$s</string>
     <string name="apk_extractor_extract_dir">APK extract directory</string>
     <string name="apk_extractor_extract_dir_summary">APK files will be copied here when extracted</string>
@@ -592,6 +529,10 @@
     <string name="apk_decompile">Decompile</string>
     <string name="apk_decompile_desc">Decompile APK to Java and export all resources</string>
     <string name="apk_decompile_decompiling">Decompiling APK…</string>
+    <string name="apk_decompile_extracting_dex">Extracting dex files…</string>
+    <string name="apk_decompile_decompiling_java">Decompiling Java code…</string>
+    <string name="apk_decompile_exporting_resources">Exporting resource files…</string>
+    <string name="apk_decompile_annotating_ids">Annotating resource IDs…</string>
     <string name="apk_decompile_success">Decompiled to: %1$s (%2$d classes, %3$d strings annotated)</string>
     <string name="apk_decompile_failed">Decompile failed: %1$s</string>
     <string name="apk_decompile_java_only">Resources decode failed, exported Java only</string>
@@ -609,10 +550,6 @@
 
     <!-- LAN -->
     <string name="lan_screen_title">LAN</string>
-    <string name="lan_screen_discovering">Discovering devices...</string>
-    <string name="lan_screen_no_devices">No devices found</string>
-    <string name="lan_screen_select_file_hint">Select file</string>
-    <string name="lan_screen_transfer_complete">Transfer complete</string>
     <string name="lan_screen_transfer_failed">Transfer failed</string>
     <string name="lan_settings_title">LAN Settings</string>
     <string name="lan_settings_device_name">Device Name</string>
@@ -630,31 +567,16 @@
     <string name="lan_recv_dir_open">Open folder</string>
 
     <!-- LAN Device -->
-    <string name="lan_device_discovered">Discovered devices (%1$d)</string>
     <string name="lan_device_searching">Searching for devices...</string>
     <string name="lan_device_none">No devices available</string>
-    <string name="lan_device_refresh_hint">Tap refresh button to search</string>
     <string name="lan_device_connected">Connected</string>
     <string name="lan_device_offline">Offline</string>
     <string name="lan_last_seen_just_now">Just now</string>
     <string name="lan_last_seen_minutes_ago">%1$d min ago</string>
-    <string name="lan_device_selected">Selected</string>
 
     <!-- LAN Transfer -->
     <string name="lan_transfer_send_files">Send files</string>
-    <string name="lan_transfer_select_file">Select file</string>
-    <string name="lan_transfer_selected_files">Selected files (%1$d)</string>
-    <string name="lan_transfer_target_device">Target device</string>
-    <string name="lan_transfer_no_devices">No devices available</string>
     <string name="lan_transfer_send">Send</string>
-    <string name="lan_transfer_sending">Sending...</string>
-    <string name="lan_transfer_remove">Remove</string>
-    <string name="lan_transfer_cancel">Cancel</string>
-    <string name="lan_transfer_speed">Speed: %1$s/s</string>
-    <string name="lan_transfer_remaining">Remaining: %1$s</string>
-    <string name="lan_transfer_minutes_seconds">%1$d min %2$d sec</string>
-    <string name="lan_transfer_seconds">%1$d sec</string>
-    <string name="lan_transfer_file">File transfer</string>
 
     <!-- LAN Receive -->
     <string name="lan_receive_title">Receive file</string>
@@ -676,19 +598,8 @@
     <string name="lan_back">Back</string>
     <string name="lan_settings">Settings</string>
     <string name="lan_refresh">Refresh</string>
-    <string name="lan_file_picker_placeholder">File selection will be implemented soon.\nPlease configure file picker in settings later.</string>
 
     <!-- Manual Connection -->
-    <string name="lan_manual_connect_title">Manual Connection</string>
-    <string name="lan_manual_connect_desc">Enter target device IP address</string>
-    <string name="lan_manual_ip_hint">192.168.</string>
-    <string name="lan_manual_ip_placeholder">Enter IP address</string>
-    <string name="lan_manual_connect">Connect</string>
-    <string name="lan_manual_connecting">Connecting...</string>
-    <string name="lan_manual_invalid_ip">Invalid IP format. Example: 192.168.1.100</string>
-    <string name="lan_manual_wifi_hint">Please ensure target device is on the same WiFi network and has LAN feature enabled</string>
-    <string name="lan_manual_connect_success">Successfully connected to %1$s</string>
-    <string name="lan_manual_connect_failed">Failed to connect to %1$s</string>
 
     <string name="lan_debug_info">Debug info</string>
     <string name="lan_chat_protocol">Connection protocol</string>
@@ -739,11 +650,4 @@
     <string name="arsc_search_placeholder">Search resource name, value, or ID...</string>
 
     <!-- Large File Warning -->
-    <string name="large_file_warning_title">Large File Warning</string>
-    <string name="large_file_warning_message">File size: %1$s\n\nLarge files may cause performance issues or memory problems. Continue opening?</string>
-    <string name="large_file_continue">Continue</string>
-    <string name="large_file_cancel">Cancel</string>
-    <string name="settings_java_decompile_engine">Java Decompile Editor</string>
-    <string name="settings_java_decompile_webview">WebView</string>
-    <string name="settings_java_decompile_native">Native (Canvas)</string>
 </resources>

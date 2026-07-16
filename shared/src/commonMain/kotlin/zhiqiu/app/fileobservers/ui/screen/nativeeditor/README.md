@@ -11,7 +11,6 @@ Kotlin Multiplatform（KMP）实现的轻量原生代码编辑器 Composable，�
 - **选区与拖拽**：Android 风格选区手柄、拖拽选取、点击行号栏选中整行。
 - **撤销 / 重做**：基于 `EditOp` 的 `UndoManager`。
 - **主题**：浅色 / 深色 `EditorTheme`，token 配色可定制。
-- **性能面板**：加载耗时指标（行数 / IO / 解析 / 高亮 / 总耗时，`PerformancePanel`）。
 - **健壮性**：崩溃边界（`RootCrashBoundary` / `EditorErrorPage`）。
 
 ## 模块位置

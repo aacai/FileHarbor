@@ -24,10 +24,6 @@ import fileobserverskm.shared.generated.resources.settings_clear_data_summary
 import fileobserverskm.shared.generated.resources.settings_data
 import fileobserverskm.shared.generated.resources.settings_decompiler
 import fileobserverskm.shared.generated.resources.settings_default_decompiler
-import fileobserverskm.shared.generated.resources.settings_smali_editor
-import fileobserverskm.shared.generated.resources.settings_smali_editor_summary
-import fileobserverskm.shared.generated.resources.settings_smali_editor_webview
-import fileobserverskm.shared.generated.resources.settings_smali_editor_native
 import fileobserverskm.shared.generated.resources.settings_file_browser
 import fileobserverskm.shared.generated.resources.settings_language
 import fileobserverskm.shared.generated.resources.settings_language_chinese
@@ -138,8 +134,6 @@ fun SettingsScreenContent(
     val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
-    val smaliEditorEngine by settingsRepository.smaliEditorEngine.collectAsState(initial = SettingsRepository.VALUE_SMALI_ENGINE_WEBVIEW)
-    val javaDecompileEngine by settingsRepository.javaDecompileEngine.collectAsState(initial = SettingsRepository.VALUE_JAVA_ENGINE_WEBVIEW)
     val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV1 by settingsRepository.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
@@ -160,8 +154,6 @@ fun SettingsScreenContent(
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
-    var showSmaliEngineDialog by remember { mutableStateOf(false) }
-    var showJavaEngineDialog by remember { mutableStateOf(false) }
     var showUiStyleSheet by remember { mutableStateOf(false) }
     var showApkExtractDirDialog by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
@@ -445,44 +437,6 @@ fun SettingsScreenContent(
             }
 
             item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_smali_editor),
-                    summary = if (smaliEditorEngine == SettingsRepository.VALUE_SMALI_ENGINE_NATIVE) {
-                        stringResource(Res.string.settings_smali_editor_native)
-                    } else {
-                        stringResource(Res.string.settings_smali_editor_webview)
-                    },
-                    onClick = { showSmaliEngineDialog = true }
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Code,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_java_decompile_engine),
-                    summary = if (javaDecompileEngine == SettingsRepository.VALUE_JAVA_ENGINE_NATIVE) {
-                        stringResource(Res.string.settings_java_decompile_native)
-                    } else {
-                        stringResource(Res.string.settings_java_decompile_webview)
-                    },
-                    onClick = { showJavaEngineDialog = true }
-                )
-            }
-
-            item {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             }
 
@@ -587,88 +541,6 @@ fun SettingsScreenContent(
             },
             onDismiss = { showDecompileSheet = false }
         )
-    }
-
-    if (showSmaliEngineDialog) {
-        AlertDialog(
-            onDismissRequest = { showSmaliEngineDialog = false },
-            title = { Text(stringResource(Res.string.settings_smali_editor)) },
-            text = {
-                Column {
-                    listOf(
-                        SettingsRepository.VALUE_SMALI_ENGINE_WEBVIEW to
-                            stringResource(Res.string.settings_smali_editor_webview),
-                        SettingsRepository.VALUE_SMALI_ENGINE_NATIVE to
-                            stringResource(Res.string.settings_smali_editor_native),
-                    ).forEach { (value, label) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    scope.launch { settingsRepository.setSmaliEditorEngine(value) }
-                                    showSmaliEngineDialog = false
-                                }
-                        ) {
-                            RadioButton(
-                                selected = smaliEditorEngine == value,
-                                onClick = {
-                                    scope.launch { settingsRepository.setSmaliEditorEngine(value) }
-                                    showSmaliEngineDialog = false
-                                }
-                            )
-                            Text(label, modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSmaliEngineDialog = false }) {
-                    Text(stringResource(Res.string.smali_goto_cancel))
-                }
-            }
-        )
-
-    if (showJavaEngineDialog) {
-        AlertDialog(
-            onDismissRequest = { showJavaEngineDialog = false },
-            title = { Text(stringResource(Res.string.settings_java_decompile_engine)) },
-            text = {
-                Column {
-                    listOf(
-                        SettingsRepository.VALUE_JAVA_ENGINE_WEBVIEW to
-                            stringResource(Res.string.settings_java_decompile_webview),
-                        SettingsRepository.VALUE_JAVA_ENGINE_NATIVE to
-                            stringResource(Res.string.settings_java_decompile_native),
-                    ).forEach { (value, label) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    scope.launch { settingsRepository.setJavaDecompileEngine(value) }
-                                    showJavaEngineDialog = false
-                                }
-                        ) {
-                            RadioButton(
-                                selected = javaDecompileEngine == value,
-                                onClick = {
-                                    scope.launch { settingsRepository.setJavaDecompileEngine(value) }
-                                    showJavaEngineDialog = false
-                                }
-                            )
-                            Text(label, modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showJavaEngineDialog = false }) {
-                    Text(stringResource(Res.string.smali_goto_cancel))
-                }
-            }
-        )
-    }
     }
 
     if (showUiStyleSheet) {

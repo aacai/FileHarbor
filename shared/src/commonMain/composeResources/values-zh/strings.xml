@@ -12,7 +12,6 @@
     <string name="move">移动</string>
     <string name="sync_directory">同步目录</string>
     <string name="details">详情</string>
-    <string name="refresh">刷新</string>
     <string name="search">搜索</string>
     <string name="sort">排序</string>
     <string name="menu">菜单</string>
@@ -21,9 +20,22 @@
 
     <!-- TopBar -->
     <string name="file_manager">文件管理器</string>
-    <string name="search_files">搜索文件…</string>
+    <string name="search_files">搜索文件</string>
     <string name="parent_dir">上级目录</string>
     <string name="close_search">关闭搜索</string>
+
+    <!-- File Search -->
+    <string name="search_stop">停止</string>
+    <string name="search_searching_progress">正在搜索… 已找到 %1$d 项</string>
+    <string name="search_results_count">共找到 %1$d 项</string>
+    <string name="search_no_results">未找到匹配文件</string>
+    <string name="search_reached_limit">（已达上限）</string>
+
+    <!-- Toolbar actions -->
+    <string name="action_undo">撤销</string>
+    <string name="action_redo">重做</string>
+    <string name="action_ai">AI</string>
+    <string name="action_more">更多</string>
 
     <!-- Sort -->
     <string name="sort_by_name">名称</string>
@@ -31,24 +43,28 @@
     <string name="sort_by_time">时间</string>
 
     <!-- BottomBar -->
-    <string name="multi_select">多选</string>
     <string name="selected_count">已选择 %1$d 项</string>
     <string name="select_all">全选</string>
     <string name="deselect_all">取消全选</string>
 
     <!-- Sidebar -->
-    <string name="internal_storage">内部存储</string>
-    <string name="sd_card">SD 卡 (%1$s)</string>
-    <string name="home">主页</string>
     <string name="work_dir">工作目录</string>
     <string name="settings">设置</string>
-    <string name="dark_mode">深色模式</string>
-    <string name="light_mode">浅色模式</string>
 
     <!-- File actions -->
     <string name="delete_confirm">删除 %1$s？</string>
     <string name="delete_selected_confirm">删除选中的 %1$d 项？</string>
     <string name="delete_selected_size">总大小：%1$s</string>
+
+    <!-- 删除 -->
+    <string name="delete_progress_title">删除中…</string>
+    <string name="delete_loading_message">正在删除 %1$d 个文件…</string>
+    <string name="delete_success">已成功删除 %1$d 项</string>
+    <string name="delete_cancelled">已取消，已删除 %1$d 项，%2$d 项未完成</string>
+    <string name="delete_failed_multi">%1$d 个文件删除失败：%2$s</string>
+    <string name="delete_failed_single">删除失败：%1$s（%2$s）</string>
+    <string name="delete_success_single">删除成功</string>
+
     <string name="rename_title">重命名</string>
     <string name="file_detail_path">路径：%1$s</string>
     <string name="file_detail_type">类型：%1$s</string>
@@ -61,7 +77,6 @@
     <string name="type_unknown">未知</string>
 
     <!-- File action messages -->
-    <string name="downloading">正在下载</string>
     <string name="ftp_download_failed">FTP 文件下载失败</string>
     <string name="unsupported_preview_type">不支持预览此类型文件</string>
     <string name="speed_mb">MB/s</string>
@@ -75,8 +90,6 @@
     <string name="archive_output_name">压缩包名称</string>
     <string name="archive_format">格式</string>
     <string name="archive_method">压缩方式</string>
-    <string name="archive_compression_level">压缩等级</string>
-    <string name="archive_method_store">仅存储 (STORE)</string>
     <string name="archive_use_password">使用密码</string>
     <string name="archive_password">密码</string>
     <string name="archive_password_optional">密码（可选）</string>
@@ -87,14 +100,29 @@
     <string name="archive_unsaved_message">压缩包已修改，退出前是否保存？</string>
     <string name="archive_save_exit">保存并退出</string>
     <string name="archive_discard_exit">放弃</string>
-    <string name="archive_saving">正在保存压缩包…</string>
-    <string name="archive_save_success">压缩包已保存</string>
-    <string name="archive_save_failed">保存失败：%1$s</string>
-    <string name="archive_signing_apk">正在签名 APK…</string>
-    <string name="archive_apk_signed">APK 签名成功</string>
     <string name="archive_apk_sign_failed">APK 签名失败：%1$s</string>
-    <string name="archive_entry_deleted">已从压缩包中删除</string>
     <string name="archive_create_backup">创建原始文件备份</string>
+
+    <!-- 归档任务 / Toast 字符串 -->
+    <string name="archive_saving">保存中…</string>
+    <string name="archive_save_signing">保存并签名中…</string>
+    <string name="archive_updating_modified">正在更新已修改的文件…</string>
+    <string name="archive_removing_deleted">正在移除已删除的条目…</string>
+    <string name="archive_signing_apk">正在签名 APK…</string>
+    <string name="archive_compressing">正在压缩…</string>
+    <string name="archive_extracting">正在解压…</string>
+    <string name="archive_saved">压缩包已保存</string>
+    <string name="archive_apk_saved_signed">APK 已保存并签名</string>
+    <string name="archive_deleted">已从压缩包中删除</string>
+    <string name="archive_compress_done">压缩完成</string>
+    <string name="archive_extract_done">解压完成</string>
+    <string name="archive_task_cancelled">任务已取消</string>
+    <string name="archive_task_running">已有归档任务正在运行</string>
+    <string name="archive_extract_file_failed">无法从压缩包中提取文件：%1$s</string>
+    <string name="archive_preview_failed">预览失败：%1$s</string>
+    <string name="archive_task_failed">归档任务失败：%1$s</string>
+    <string name="archive_password_wrong">密码错误</string>
+    <string name="archive_password_required">需要密码</string>
 
     <string name="batch_rename">批量重命名</string>
     <string name="batch_rename_hint">{S}=名称  {Index}=序号  {P}=扩展名</string>
@@ -105,10 +133,7 @@
     <string name="error_invalid_path">路径无效或不是目录</string>
     <string name="error_no_permission">无权限访问该目录</string>
     <string name="error_read_failed">读取失败：%1$s</string>
-    <string name="error_delete_failed">删除 %1$s 失败：%2$s</string>
-    <string name="error_delete_batch">%1$d 项删除失败：%2$s</string>
     <string name="error_file_not_found">文件不存在</string>
-    <string name="error_permission_denied">权限被拒绝</string>
     <string name="error_unknown">未知错误</string>
     <string name="toast_apk_info_failed">无法读取 APK 信息</string>
     <string name="toast_install_failed">无法安装此 APK</string>
@@ -117,9 +142,6 @@
     <string name="error_ftp_connection_failed">FTP 连接失败</string>
 
     <!-- Permission -->
-    <string name="permission_required">需要存储权限</string>
-    <string name="permission_desc">此应用需要存储访问权限来管理您的文件</string>
-    <string name="grant_permission">授予权限</string>
 
     <!-- Settings -->
     <string name="settings_title">设置</string>
@@ -132,7 +154,6 @@
     <string name="settings_dark_mode_follow_system">跟随系统</string>
     <string name="settings_dark_mode_light">浅色</string>
     <string name="settings_dark_mode_dark">深色</string>
-    <string name="settings_restart_hint">语言更改将在重启应用后生效</string>
     <string name="settings_file_browser">文件浏览器</string>
     <string name="settings_show_hidden_files">显示隐藏文件</string>
     <string name="settings_show_hidden_files_summary">显示以点开头的文件和文件夹</string>
@@ -168,7 +189,6 @@
     <string name="apk_features">特性</string>
     <string name="apk_view">查看</string>
     <string name="apk_install">安装</string>
-    <string name="apk_open_failed">无法打开 APK</string>
     <string name="apk_signature_status">签名状态</string>
     <string name="apk_signature_signed">已签名</string>
     <string name="apk_signature_unsigned">未签名</string>
@@ -208,15 +228,11 @@
     <string name="keystore_store_password">密钥库密码</string>
     <string name="keystore_key_password">密钥密码</string>
     <string name="keystore_import_failed">导入失败：密码或别名错误</string>
-    <string name="keystore_type_jks">JKS 密钥库</string>
-    <string name="keystore_type_pk8_pem">PK8 + PEM</string>
     <string name="keystore_pk8_file">私钥 (.pk8)</string>
     <string name="keystore_pem_file">证书 (.pem)</string>
     <string name="keystore_pk8_pem_import">导入 PK8+PEM</string>
     <string name="keystore_pk8_pem_hint">选择平台签名密钥对</string>
     <string name="keystore_pk8_pem_invalid">无效的 pk8 或 pem 文件</string>
-    <string name="keystore_pk8_select">选择 .pk8 文件</string>
-    <string name="keystore_pem_select">选择 .pem 文件</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">未保存的更改</string>
@@ -224,41 +240,27 @@
     <string name="editor_save_exit">保存并退出</string>
     <string name="editor_saved">已保存</string>
     <string name="editor_save_failed">保存失败：%1$s</string>
-    <string name="editor_read_failed">读取失败：%1$s</string>
-    <string name="editor_find_replace">查找与替换</string>
     <string name="editor_go_to_line">跳转到行</string>
     <string name="editor_goto_line_hint">请输入行号（1-%1$d）</string>
-    <string name="editor_toggle_comment">切换注释</string>
-    <string name="editor_read_only_on">只读：开</string>
-    <string name="editor_read_only_off">只读：关</string>
-    <string name="editor_word_wrap_on">自动换行：开</string>
-    <string name="editor_word_wrap_off">自动换行：关</string>
-    <string name="editor_font_size">字体大小：%1$dsp</string>
-    <string name="editor_font_family">字体</string>
-    <string name="editor_tab_size">Tab 大小：%1$d</string>
     <string name="editor_chars">%1$d 个字符</string>
     <string name="editor_read_only">只读</string>
     <string name="editor_back">返回</string>
-    <string name="editor_undo">撤销</string>
-    <string name="editor_redo">重做</string>
     <string name="editor_save">保存</string>
-    <string name="editor_more">更多</string>
-    <string name="editor_cut">剪切</string>
-    <string name="editor_paste">粘贴</string>
     <string name="editor_translate">翻译</string>
     <string name="editor_cut_done">已剪切</string>
     <string name="editor_pasted">已粘贴</string>
     <string name="editor_search_hint">查找</string>
+    <string name="editor_search">搜索</string>
     <string name="editor_replace_hint">替换</string>
     <string name="editor_no_results">无结果</string>
     <string name="editor_match_case">区分大小写</string>
     <string name="editor_whole_word">全字匹配</string>
     <string name="editor_regex">使用正则表达式</string>
+    <string name="editor_regex_invalid">正则表达式无效</string>
     <string name="editor_option_on">%1$s：开</string>
     <string name="editor_option_off">%1$s：关</string>
 
     <!-- DEX 搜索 -->
-    <string name="dex_search_hint">搜索类、包、方法…</string>
     <string name="dex_search_no_results">无结果</string>
     <string name="dex_search_result_count">%1$d 条结果</string>
     <string name="dex_search_type_all">全部</string>
@@ -271,14 +273,11 @@
     <string name="dex_search_field_prefix">字段: %1$s</string>
     <string name="dex_search_code_prefix">代码: %1$s</string>
     <string name="dex_search_integer_prefix">整数: %1$s</string>
-    <string name="dex_search_class_suffix">.class</string>
     <string name="dex_search_filter_title">搜索筛选</string>
     <string name="dex_search_input_label">查找内容</string>
     <string name="dex_search_history">历史记录</string>
     <string name="dex_search_history_empty">暂无搜索记录</string>
     <string name="dex_search_path_label">搜索路径</string>
-    <string name="dex_search_path_count">%1$d 个包</string>
-    <string name="dex_search_options">搜索选项</string>
     <string name="dex_search_case_sensitive">大小写敏感</string>
     <string name="dex_search_regex">正则表达式</string>
     <string name="dex_search_invalid_regex">无效的正则表达式</string>
@@ -286,11 +285,8 @@
     <string name="dex_search_path_dialog_title">选择搜索路径</string>
 
     <!-- DEX Viewer -->
-    <string name="dex_action_title">DEX 文件操作</string>
     <string name="dex_action_viewer">查看器</string>
-    <string name="dex_action_viewer_desc">查看 DEX 文件中的类和方法</string>
     <string name="dex_action_convert_jar">转换为 JAR</string>
-    <string name="dex_action_convert_jar_desc">将 DEX 转换为 JAR 格式</string>
     <string name="dex_select_title">选择 DEX 文件</string>
     <string name="dex_select_found">在此目录中找到 %1$d 个 DEX 文件</string>
     <string name="dex_select_parse">解析</string>
@@ -310,8 +306,6 @@
     <string name="dex_parse_stage_loading">正在加载 %1$s</string>
     <string name="dex_parse_stage_parsing">正在解析类</string>
     <string name="dex_parse_stage_building">正在构建包树</string>
-    <string name="dex_parse_file">第 %1$d / %2$d 个文件</string>
-    <string name="dex_parse_classes">%1$d / %2$d 个类</string>
     <string name="dex_decompiling">正在反编译…</string>
     <string name="dex_decompile_error">反编译失败</string>
     <string name="dex_converting">正在转换 DEX → JAR…</string>
@@ -338,8 +332,6 @@
     <string name="dex_select_mode">选择</string>
     <string name="dex_delete">删除</string>
     <string name="dex_selected_count">已选择 %1$d 项</string>
-    <string name="dex_close_selection">关闭选择</string>
-    <string name="dex_delete_selected">删除选中</string>
     <string name="smali_unsaved_title">未保存的更改</string>
     <string name="smali_unsaved_message">Smali 代码已修改，退出前是否保存？</string>
     <string name="smali_save_exit">保存并退出</string>
@@ -348,10 +340,6 @@
     <string name="smali_goto_line_hint">输入行号（1-%1$d）</string>
     <string name="smali_goto_confirm">跳转</string>
     <string name="smali_goto_cancel">取消</string>
-    <string name="settings_smali_editor">Smali 编辑器</string>
-    <string name="settings_smali_editor_summary">打开 smali 代码时使用的编辑器</string>
-    <string name="settings_smali_editor_webview">网页编辑器 (WebView)</string>
-    <string name="settings_smali_editor_native">原生编辑器 (Canvas)</string>
 
     <!-- Translate -->
     <string name="translate_title">翻译</string>
@@ -360,7 +348,6 @@
     <string name="translate_input_hint">输入要翻译的文本</string>
     <string name="translate_action">翻译</string>
     <string name="translate_result">结果</string>
-    <string name="translate_selected_text">翻译</string>
     <string name="translate_service">翻译服务</string>
     <string name="translate_auto">自动</string>
     <string name="translate_copy">复制</string>
@@ -368,9 +355,6 @@
     <string name="translate_chars">%1$d 字符</string>
     <string name="translate_result_placeholder">翻译结果将显示在这里</string>
     <string name="translate_swap">交换语言</string>
-    <string name="split_camel_case">驼峰</string>
-    <string name="split_snake_case">下划线</string>
-    <string name="split_result">拆分结果</string>
     <string name="copied_to_clipboard">已复制</string>
 
     <!-- 控制流混淆 -->
@@ -398,7 +382,6 @@
     <string name="cfg_obfuscate_result_summary">已混淆 %1$d / %2$d 个方法</string>
     <string name="cfg_obfuscate_result_skipped">跳过：%1$d 个方法（抽象/本地/空方法）</string>
     <string name="cfg_obfuscate_result_errors">错误：%1$d 个</string>
-    <string name="cfg_obfuscate_processing">正在混淆…</string>
     <string name="cfg_obfuscate_processing_title">控制流混淆</string>
     <string name="cfg_obfuscate_cancel">取消</string>
     <string name="cfg_obfuscate_cancel_confirm_title">取消混淆？</string>
@@ -415,9 +398,6 @@
     <string name="cfg_obfuscate_apk">控制流混淆</string>
     <string name="cfg_obfuscate_apk_desc">混淆 DEX 控制流以对抗逆向分析</string>
     <string name="cfg_obfuscate_dex">控制流混淆</string>
-    <string name="cfg_obfuscate_dex_desc">对 DEX 字节码应用控制流混淆</string>
-    <string name="cfg_obfuscate_success">混淆完成：%1$s</string>
-    <string name="cfg_obfuscate_failed">混淆失败：%1$s</string>
 
     <!-- File open actions -->
     <string name="open_as_text">以文本打开</string>
@@ -452,7 +432,6 @@
     <string name="ftp_stop">停止服务</string>
     <string name="ftp_clients">已连接客户端</string>
     <string name="ftp_no_clients">无客户端连接</string>
-    <string name="ftp_select_dir">选择目录</string>
     <string name="ftp_server_error">服务器错误：%1$s</string>
     <string name="ftp_scan_to_connect">扫描二维码连接</string>
     <string name="ftp_server_config">服务器配置</string>
@@ -467,20 +446,6 @@
     <string name="qr_scan_point_camera">将相机对准二维码</string>
 
     <!-- AI Chat -->
-    <string name="ai_chat">AI 聊天</string>
-    <string name="ai_chat_settings">AI 设置</string>
-    <string name="ai_chat_new_conversation">新建对话</string>
-    <string name="ai_chat_conversation_list">对话列表</string>
-    <string name="ai_chat_no_conversations">暂无对话</string>
-    <string name="ai_chat_input_hint">输入消息...</string>
-    <string name="ai_chat_send">发送</string>
-    <string name="ai_chat_provider">提供商</string>
-    <string name="ai_chat_model">模型</string>
-    <string name="ai_chat_api_key">API Key</string>
-    <string name="ai_chat_api_url">API 地址</string>
-    <string name="ai_chat_system_prompt">系统提示词</string>
-    <string name="ai_chat_messages">%1$d 条消息</string>
-    <string name="ai_chat_start_conversation">开始新的对话</string>
     <string name="ai_chat_hello">你好，我是 AI 助手</string>
     <string name="ai_chat_how_can_help">有什么可以帮你的？</string>
     <string name="ai_chat_no_models">暂无可用模型</string>
@@ -490,7 +455,6 @@
     <string name="ai_chat_sending">发送中...</string>
     <string name="ai_chat_generating_suggestions">正在生成推荐...</string>
     <string name="ai_chat_click_to_generate">点击生成推荐</string>
-    <string name="ai_chat_generate_recommendations">生成推荐</string>
     <string name="ai_chat_you_may_also_ask">你可能还想问</string>
     <string name="ai_chat_batch_change">换一批</string>
     <string name="ai_chat_copy">复制</string>
@@ -503,53 +467,21 @@
     <string name="ai_chat_delete_confirm">确定删除这条消息吗？</string>
     <string name="ai_chat_delete_single">仅删除此条</string>
     <string name="ai_chat_delete_pair">删除一问一答（%1$d 条）</string>
-    <string name="ai_chat_web_search">联网搜索</string>
     <string name="ai_chat_web_search_enabled">联网搜索已开启</string>
-    <string name="ai_chat_optimize_prompt">优化提示词</string>
     <string name="ai_chat_optimizing_prompt">正在优化提示词...</string>
     <string name="ai_chat_searching">正在联网搜索...</string>
     <string name="ai_chat_select_model">选择模型</string>
-    <string name="ai_chat_no_model">暂无模型</string>
-    <string name="ai_chat_select_model_hint">请先选择一个模型</string>
-    <string name="ai_chat_connection_error">连接错误，请检查设置</string>
-    <string name="ai_chat_api_key_empty">API Key 不能为空</string>
     <string name="ai_chat_send_message">给 AI 助手发送消息</string>
 
     <!-- AI Settings -->
     <string name="ai_settings_title">AI 设置</string>
     <string name="ai_settings_added_models">已添加的模型</string>
-    <string name="ai_settings_add_model">添加模型</string>
     <string name="ai_settings_no_models">暂无模型，点击 + 添加</string>
     <string name="ai_settings_chat_models">💬 对话</string>
     <string name="ai_settings_image_models">🖼️ 文生图</string>
     <string name="ai_settings_asr_models">🎤 语音识别</string>
     <string name="ai_settings_tts_models">🔊 语音合成</string>
     <string name="ai_settings_embedding_models">🔢 文本嵌入</string>
-    <string name="ai_settings_supports_vision">支持图像</string>
-    <string name="ai_settings_provider">提供商</string>
-    <string name="ai_settings_custom_provider">自定义提供商</string>
-    <string name="ai_settings_select_provider">选择提供商</string>
-    <string name="ai_settings_api_url">API 地址</string>
-    <string name="ai_settings_api_url_hint">http://localhost:1234/v1</string>
-    <string name="ai_settings_fetch_models">获取模型列表</string>
-    <string name="ai_settings_fetching_models">正在获取模型列表...</string>
-    <string name="ai_settings_models_available">%1$d 个可用模型</string>
-    <string name="ai_settings_select_model_click">点击选择模型</string>
-    <string name="ai_settings_lm_studio_hint">LM Studio 本地部署无需 API Key</string>
-    <string name="ai_settings_api_key">API Key</string>
-    <string name="ai_settings_model_name">模型名称</string>
-    <string name="ai_settings_model_name_hint">例如: gpt-4o</string>
-    <string name="ai_settings_select_model">选择模型</string>
-    <string name="ai_settings_click_to_select_model">点击选择模型</string>
-    <string name="ai_settings_output_format">输出格式</string>
-    <string name="ai_settings_test_connection">测试</string>
-    <string name="ai_settings_testing_connection">测试中...</string>
-    <string name="ai_settings_connection_success">连接成功！</string>
-    <string name="ai_settings_connection_failed">失败：%1$s</string>
-    <string name="ai_settings_connection_error">错误：%1$s</string>
-    <string name="ai_settings_please_fill_api_key">请先填写 API Key</string>
-    <string name="ai_settings_please_fill_api_url">请先填写 API 地址</string>
-    <string name="ai_settings_confirm">确定</string>
     <string name="ai_settings_debug">调试</string>
     <string name="ai_settings_debug_mode">调试模式</string>
     <string name="ai_settings_debug_mode_desc">开启后在对话中显示联网搜索详情，可点击查看页面预览</string>
@@ -563,7 +495,6 @@
     <string name="image_picker_user_image">用户发送的图片</string>
     <string name="image_picker_ai_image">AI 生成的图片</string>
     <string name="image_picker_generating_image">正在生成图片...</string>
-    <string name="image_picker_image_generation_failed">图片生成失败：%1$s</string>
 
     <!-- APK Extractor -->
     <string name="apk_extractor_title">提取 APK</string>
@@ -576,7 +507,6 @@
     <string name="apk_extractor_empty">暂无已安装应用</string>
     <string name="apk_extractor_permission_required">需要「查询所有应用」权限才能列出已安装应用，请更新应用后重试。</string>
     <string name="apk_extractor_extracting">提取中…</string>
-    <string name="apk_extractor_extract_success">已提取至：%1$s</string>
     <string name="apk_extractor_extract_failed">提取失败：%1$s</string>
     <string name="apk_extractor_extract_dir">APK 提取目录</string>
     <string name="apk_extractor_extract_dir_summary">提取 APK 时将复制到此目录</string>
@@ -586,6 +516,10 @@
     <string name="apk_decompile">反编译</string>
     <string name="apk_decompile_desc">反编译 APK 为 Java 并导出全部资源</string>
     <string name="apk_decompile_decompiling">正在反编译 APK…</string>
+    <string name="apk_decompile_extracting_dex">正在抽取 dex 文件…</string>
+    <string name="apk_decompile_decompiling_java">正在反编译 Java 代码…</string>
+    <string name="apk_decompile_exporting_resources">正在导出资源文件…</string>
+    <string name="apk_decompile_annotating_ids">正在标注资源 ID…</string>
     <string name="apk_decompile_success">已反编译至：%1$s（%2$d 个类，标注 %3$d 处字符串）</string>
     <string name="apk_decompile_failed">反编译失败：%1$s</string>
     <string name="apk_decompile_java_only">资源解码失败，仅导出 Java</string>
@@ -603,10 +537,6 @@
 
     <!-- 局域网 -->
     <string name="lan_screen_title">局域网</string>
-    <string name="lan_screen_discovering">正在搜索设备...</string>
-    <string name="lan_screen_no_devices">未发现设备</string>
-    <string name="lan_screen_select_file_hint">选择文件</string>
-    <string name="lan_screen_transfer_complete">传输完成</string>
     <string name="lan_screen_transfer_failed">传输失败</string>
     <string name="lan_settings_title">局域网设置</string>
     <string name="lan_settings_device_name">设备名称</string>
@@ -624,31 +554,16 @@
     <string name="lan_recv_dir_open">打开目录</string>
 
     <!-- 局域网设备 -->
-    <string name="lan_device_discovered">发现设备 (%1$d)</string>
     <string name="lan_device_searching">正在搜索设备...</string>
     <string name="lan_device_none">暂无设备</string>
-    <string name="lan_device_refresh_hint">点击刷新按钮开始搜索</string>
     <string name="lan_device_connected">已连接</string>
     <string name="lan_device_offline">离线</string>
     <string name="lan_last_seen_just_now">刚刚</string>
     <string name="lan_last_seen_minutes_ago">%1$d 分钟前</string>
-    <string name="lan_device_selected">已选中</string>
 
     <!-- 局域网传输 -->
     <string name="lan_transfer_send_files">发送文件</string>
-    <string name="lan_transfer_select_file">选择文件</string>
-    <string name="lan_transfer_selected_files">已选文件 (%1$d)</string>
-    <string name="lan_transfer_target_device">目标设备</string>
-    <string name="lan_transfer_no_devices">暂无可用设备</string>
     <string name="lan_transfer_send">发送</string>
-    <string name="lan_transfer_sending">发送中...</string>
-    <string name="lan_transfer_remove">移除</string>
-    <string name="lan_transfer_cancel">取消</string>
-    <string name="lan_transfer_speed">速度: %1$s/s</string>
-    <string name="lan_transfer_remaining">剩余: %1$s</string>
-    <string name="lan_transfer_minutes_seconds">%1$d 分 %2$d 秒</string>
-    <string name="lan_transfer_seconds">%1$d 秒</string>
-    <string name="lan_transfer_file">文件传输</string>
 
     <!-- 局域网接收 -->
     <string name="lan_receive_title">接收文件</string>
@@ -670,19 +585,8 @@
     <string name="lan_back">返回</string>
     <string name="lan_settings">设置</string>
     <string name="lan_refresh">刷新</string>
-    <string name="lan_file_picker_placeholder">文件选择功能即将实现。\n请稍后在设置中配置文件选择器。</string>
 
     <!-- 手动连接 -->
-    <string name="lan_manual_connect_title">手动连接</string>
-    <string name="lan_manual_connect_desc">输入目标设备 IP 地址</string>
-    <string name="lan_manual_ip_hint">192.168.</string>
-    <string name="lan_manual_ip_placeholder">输入 IP 地址</string>
-    <string name="lan_manual_connect">连接</string>
-    <string name="lan_manual_connecting">正在连接...</string>
-    <string name="lan_manual_invalid_ip">IP 格式无效，示例：192.168.1.100</string>
-    <string name="lan_manual_wifi_hint">请确保目标设备在同一 WiFi 下，且已打开局域网功能</string>
-    <string name="lan_manual_connect_success">成功连接到 %1$s</string>
-    <string name="lan_manual_connect_failed">连接 %1$s 失败</string>
 
     <string name="lan_debug_info">调试信息</string>
     <string name="lan_chat_protocol">连接协议</string>
@@ -733,11 +637,4 @@
     <string name="arsc_search_placeholder">搜索资源名、值或 ID…</string>
 
     <!-- 大文件警告 -->
-    <string name="large_file_warning_title">大文件警告</string>
-    <string name="large_file_warning_message">文件大小：%1$s\n\n大文件可能导致性能问题或内存占用过高，是否继续打开？</string>
-    <string name="large_file_continue">继续打开</string>
-    <string name="large_file_cancel">取消</string>
-    <string name="settings_java_decompile_engine">Java 反编译编辑器</string>
-    <string name="settings_java_decompile_webview">WebView</string>
-    <string name="settings_java_decompile_native">原生 (Canvas)</string>
 </resources>

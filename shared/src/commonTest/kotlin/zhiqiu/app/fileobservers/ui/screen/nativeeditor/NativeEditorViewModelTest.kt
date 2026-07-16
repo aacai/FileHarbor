@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SearchMatch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeEditorViewModelTest {
@@ -164,7 +165,37 @@ class NativeEditorViewModelTest {
             // 查询词同步回显；匹配为后台防抖异步计算，需推进虚拟时间至空闲
             assertEquals("hello", viewModel.state.value.searchQuery)
             advanceUntilIdle()
-            assertEquals(2, viewModel.state.value.searchMatches.size)
+            val matches = viewModel.state.value.searchMatches
+            // 回归：匹配须携带「行号 + 行内列区间」，而非陈旧的全文偏移，
+            // 否则编辑单行后高亮错位、删除后旧高亮残留。
+            assertEquals(2, matches.size)
+            assertEquals(SearchMatch(0, 0, 5), matches[0])
+            assertEquals(SearchMatch(0, 12, 17), matches[1])
+        }
+
+    @Test
+    fun testRegexValidationBeforeSearch() =
+        runTest {
+            viewModel.onEvent(NativeEditorEvent.ContentChanged("abc 123 def 456"))
+            // 进入正则模式
+            viewModel.onEvent(NativeEditorEvent.SearchOptionToggled(SearchOption.REGEX))
+            // 合法正则：无错误标记，且能正常匹配
+            viewModel.onEvent(NativeEditorEvent.SearchQueryChanged("""\d+"""))
+            assertFalse(viewModel.state.value.searchRegexError)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.searchMatches.isNotEmpty())
+
+            // 非法正则：搜索前即标记错误，且中止扫描（无匹配）
+            viewModel.onEvent(NativeEditorEvent.SearchQueryChanged("""\d{"""))
+            assertTrue(viewModel.state.value.searchRegexError)
+            advanceUntilIdle()
+            assertEquals(0, viewModel.state.value.searchMatches.size)
+
+            // 改正为合法正则后错误清除
+            viewModel.onEvent(NativeEditorEvent.SearchQueryChanged("""\d{2,}"""))
+            assertFalse(viewModel.state.value.searchRegexError)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.searchMatches.isNotEmpty())
         }
 
     @Test

@@ -24,7 +24,6 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.measureLoadPerformance
 
 /**
  * 编辑器核心视图模型，承载文本编辑、光标、选区、语法高亮、搜索、撤销/重做与文件读写等全部逻辑。
@@ -113,10 +112,6 @@ class NativeEditorViewModel(
 
             is NativeEditorEvent.LoadFile -> {
                 handleLoadFile(event.path)
-            }
-
-            is NativeEditorEvent.LoadFromUrl -> {
-                handleLoadFromUrl(event.url, event.fileName)
             }
 
             is NativeEditorEvent.FontSizeChanged -> {
@@ -339,9 +334,15 @@ class NativeEditorViewModel(
 
     private fun handleSearchQueryChanged(query: String) {
         // 先更新查询词以便 UI 即时回显，重文本的匹配放到后台并防抖，避免主线程卡顿
-        _state.value = _state.value.copy(searchQuery = query, searchCurrentIndex = 0)
+        val regexError = validateRegex(query)
+        _state.value = _state.value.copy(
+            searchQuery = query,
+            searchCurrentIndex = 0,
+            searchRegexError = regexError,
+        )
         searchJob?.cancel()
-        if (query.isEmpty()) {
+        if (query.isEmpty() || regexError) {
+            // 空查询或正则非法：清空旧匹配、中止扫描（正则非法时保留 searchRegexError=true 供 UI 提示）
             _state.value = _state.value.copy(searchMatches = emptyList())
             return
         }
@@ -367,24 +368,37 @@ class NativeEditorViewModel(
             }
     }
 
+    /**
+     * 校验当前搜索表达式的合法性（仅正则模式生效）。
+     *
+     * 在搜索**执行前**核验表达式，避免把非法正则传给 [Regex] 后静默失败（高亮消失但用户无从得知原因）。
+     * 返回 true 表示表达式非法（或当前非正则模式 / 空查询时为 false，即无需提示）。
+     */
+    private fun validateRegex(query: String): Boolean {
+        if (!_state.value.isRegex || query.isEmpty()) return false
+        return runCatching { Regex(query) }.exceptionOrNull() != null
+    }
+
     private fun findMatches(
         text: String,
         query: String,
         caseSensitive: Boolean,
         wholeWord: Boolean,
         regex: Boolean,
-    ): List<IntRange> {
+    ): List<SearchMatch> {
         if (query.isEmpty()) return emptyList()
+        // 与渲染端同源的最新分行，保证 line/col 与编辑器实际显示行一致
+        val lines = _state.value.content.getLines()
         if (regex) {
             val pattern =
                 runCatching {
                     Regex(query, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
                 }.getOrNull() ?: return emptyList()
-            return pattern.findAll(text).map { it.range }.toList()
+            return pattern.findAll(text).mapNotNull { rangeToMatch(it.range, lines) }.toList()
         }
         val q = if (caseSensitive) query else query.lowercase()
         val t = if (caseSensitive) text else text.lowercase()
-        val matches = mutableListOf<IntRange>()
+        val matches = mutableListOf<SearchMatch>()
         var startIndex = 0
         while (true) {
             val index = t.indexOf(q, startIndex)
@@ -394,10 +408,47 @@ class NativeEditorViewModel(
                 startIndex = index + 1
                 continue
             }
-            matches.add(index until end)
+            rangeToMatch(index until end, lines)?.let { matches.add(it) }
             startIndex = index + 1
         }
         return matches
+    }
+
+    /** 将全局字符偏移（命中区间）转换为 [SearchMatch]（行号 + 行内列区间）。 */
+    private fun rangeToMatch(range: IntRange, lines: List<String>): SearchMatch? {
+        val start = lineColForOffset(range.first, lines) ?: return null
+        val end = lineColForOffset(range.last, lines) ?: return null
+        val startCol = start.second
+        val endCol =
+            if (end.first == start.first) {
+                // 单行命中：end 为命中最后一个字符，列区间需 +1 变开区间
+                end.second + 1
+            } else {
+                // 跨多行：仅高亮起始行（与旧实现单行行为一致），延伸到行尾
+                lines.getOrNull(start.first)?.length ?: 0
+            }
+        return SearchMatch(start.first, startCol, endCol.coerceAtLeast(startCol))
+    }
+
+    /** 把 [SearchMatch] 还原为全局字符区间，供替换操作使用（基于最新分行，避免陈旧偏移）。 */
+    private fun matchRange(m: SearchMatch, lines: List<String>): IntRange {
+        var acc = 0
+        for (i in 0 until m.line) acc += lines[i].length + 1
+        val start = acc + m.startCol
+        val endExclusive = acc + m.endCol
+        return start until endExclusive
+    }
+
+    /** 把全文字符偏移换算成 (行, 列)。 */
+    private fun lineColForOffset(offset: Int, lines: List<String>): Pair<Int, Int>? {
+        if (offset < 0) return null
+        var acc = 0
+        for ((i, line) in lines.withIndex()) {
+            val len = line.length
+            if (offset <= acc + len) return i to (offset - acc).coerceAtLeast(0)
+            acc += len + 1
+        }
+        return null
     }
 
     /** 判断 [start, end) 是否处于单词边界（用于全词匹配）。 */
@@ -413,37 +464,27 @@ class NativeEditorViewModel(
 
     private fun Char.isWordChar(): Boolean = this.isLetterOrDigit() || this == '_'
 
-    /** 把全文字符偏移换算成 (行, 列)。 */
-    private fun offsetToLineCol(offset: Int): Pair<Int, Int> {
-        val lines = _state.value.content.getLines()
-        var acc = 0
-        for ((i, line) in lines.withIndex()) {
-            val len = line.length
-            if (offset <= acc + len) return i to (offset - acc).coerceAtLeast(0)
-            acc += len + 1
-        }
-        return (lines.lastIndex.coerceAtLeast(0)) to 0
-    }
-
     /** 把光标定位到 [matches] 的第 [index] 处匹配起点，并清除选区。 */
     private fun locateMatch(
-        matches: List<IntRange>,
+        matches: List<SearchMatch>,
         index: Int,
     ) {
         if (matches.isEmpty()) return
         val idx = index.coerceIn(0, matches.lastIndex)
-        val (line, col) = offsetToLineCol(matches[idx].first)
+        val m = matches[idx]
         _state.value =
             _state.value.copy(
                 searchCurrentIndex = idx,
-                cursorLine = line,
-                cursorColumn = col,
+                cursorLine = m.line,
+                cursorColumn = m.startCol,
                 selection = null,
             )
     }
 
     private fun handleOpenSearch() {
-        _state.value = _state.value.copy(isSearchOpen = true)
+        // 打开时若已是正则模式且存在查询词，立即核验表达式合法性（如从历史状态恢复）
+        val regexError = validateRegex(_state.value.searchQuery)
+        _state.value = _state.value.copy(isSearchOpen = true, searchRegexError = regexError)
     }
 
     private fun handleCloseSearch() {
@@ -479,8 +520,13 @@ class NativeEditorViewModel(
         searchJob?.cancel()
         val s = _state.value
         val query = s.searchQuery
-        if (query.isEmpty()) {
-            _state.value = s.copy(searchMatches = emptyList(), searchCurrentIndex = 0)
+        if (query.isEmpty() || validateRegex(query)) {
+            // 空查询或正则非法：清空匹配并保留/设置错误标记
+            _state.value = s.copy(
+                searchMatches = emptyList(),
+                searchCurrentIndex = 0,
+                searchRegexError = if (query.isNotEmpty()) true else s.searchRegexError,
+            )
             return
         }
         val text = s.content.getText()
@@ -496,9 +542,10 @@ class NativeEditorViewModel(
         val matches = s.searchMatches
         if (matches.isEmpty()) return
         val idx = s.searchCurrentIndex.coerceIn(0, matches.lastIndex)
-        val range = matches[idx]
+        val lines = s.content.getLines()
+        val range = matchRange(matches[idx], lines)
         val text = s.content.getText()
-        if (range.last > text.length) return
+        if (range.last >= text.length) return
         val newText = text.replaceRange(range, s.replaceQuery)
         handleContentChanged(newText)
         refreshSearchNow()
@@ -510,11 +557,15 @@ class NativeEditorViewModel(
         val s = _state.value
         val matches = s.searchMatches
         if (matches.isEmpty()) return
+        val lines = s.content.getLines()
         val text = s.content.getText()
         var newText = text
+        // 从后往前替换，低位匹配偏移不受影响（位于其后的文本已先处理）
         for (i in matches.lastIndex downTo 0) {
-            val r = matches[i]
-            if (r.last <= newText.length) newText = newText.replaceRange(r, s.replaceQuery)
+            val r = matchRange(matches[i], lines)
+            if (r.first >= 0 && r.last < newText.length) {
+                newText = newText.replaceRange(r, s.replaceQuery)
+            }
         }
         handleContentChanged(newText)
         refreshSearchNow()
@@ -1093,49 +1144,6 @@ class NativeEditorViewModel(
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
-    }
-
-    private fun handleLoadFromUrl(
-        url: String,
-        fileName: String,
-    ) {
-        viewModelScope.launch(GlobalCrashState.handler) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
-            try {
-                val language = EditorLanguage.fromExtension(fileName.substringAfterLast('.', ""))
-                val (content, metrics) = measureLoadPerformance(url, language)
-                if (content == null) {
-                    _state.value = _state.value.copy(isLoading = false, error = "下载文件失败")
-                    return@launch
-                }
-                val newContent = LineBuffer(content)
-                // 根据内容大小和行数判断性能模式
-                val fileSize = content.length.toLong()
-                val lineCount = newContent.lineCount
-                val performanceMode = LargeFileStrategy.getPerformanceMode(fileSize, lineCount)
-                highlighter = createSyntaxHighlighter(language)
-                highlightCache = HighlightCache(highlighter, lineCount)
-                val lines = newContent.getLines()
-                highlightCache.prefill(lines)
-                _state.value =
-                    NativeEditorState(
-                        content = newContent,
-                        language = language,
-                        isLoading = false,
-                        fileName = fileName,
-                        filePath = "",
-                        originalText = content,
-                        canUndo = false,
-                        canRedo = false,
-                        performanceMetrics = metrics,
-                        performanceMode = performanceMode,
-                    )
-                undoManager.clear()
-                startIncrementalHighlight(lines)
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
-            }
-        }
     }
 
     /**

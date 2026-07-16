@@ -29,7 +29,7 @@ compose.resources {
 
 kotlin {
     jvm()
-    
+
     android {
        namespace = "zhiqiu.app.fileobservers.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -45,7 +45,7 @@ kotlin {
            isIncludeAndroidResources = true
        }
     }
-    
+
     sourceSets {
         val jvmShared by creating {
             dependsOn(commonMain.get())
@@ -83,6 +83,7 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
+            implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.materialIconsExtended)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
@@ -165,4 +166,17 @@ dependencies {
     add("kspCommonMainMetadata", libs.room3.compiler)
     add("kspAndroid", libs.room3.compiler)
     add("kspJvm", libs.room3.compiler)
+}
+
+tasks.withType<ProcessResources> {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Fix KSP task execution order
+tasks.configureEach {
+    when (name) {
+        "kspKotlinJvm", "kspAndroidMain" -> {
+            mustRunAfter("kspCommonMainKotlinMetadata")
+        }
+    }
 }

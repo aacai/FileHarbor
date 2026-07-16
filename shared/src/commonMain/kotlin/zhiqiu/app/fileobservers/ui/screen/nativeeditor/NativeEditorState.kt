@@ -1,7 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.PerformanceMetrics
-
 /**
  * 大文件警告信息
  */
@@ -29,13 +27,16 @@ data class NativeEditorState(
     val tabSize: Int = 4,
     val isWordWrap: Boolean = false,
     val searchQuery: String = "",
-    val searchMatches: List<IntRange> = emptyList(),
+    val searchMatches: List<SearchMatch> = emptyList(),
     val isSearchOpen: Boolean = false,
     val replaceQuery: String = "",
     val isReplaceExpanded: Boolean = false,
     val isCaseSensitive: Boolean = false,
     val isWholeWord: Boolean = false,
     val isRegex: Boolean = false,
+    // 正则模式下，当前搜索表达式是否非法。非法时 UI 展示提示引导用户修正，
+    // 且搜索扫描被中止（避免非法正则传给 Regex 后静默失败、高亮莫名消失）。
+    val searchRegexError: Boolean = false,
     val searchCurrentIndex: Int = 0,
     val isLoading: Boolean = false,
     val error: String? = null,
@@ -43,7 +44,6 @@ data class NativeEditorState(
     val filePath: String = "",
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val performanceMetrics: PerformanceMetrics = PerformanceMetrics(),
     val highlightVersion: Int = 0,
     val selection: SelectionRange? = null,
     val isReadOnly: Boolean = false,
@@ -51,4 +51,23 @@ data class NativeEditorState(
     val performanceMode: PerformanceMode = PerformanceMode.FULL,
     // 大文件警告对话框状态
     val showLargeFileWarning: LargeFileWarning? = null,
+)
+
+/**
+ * 搜索匹配结果。
+ *
+ * 直接用「行号 + 行内列区间」表达，而非全局字符偏移（[IntRange]）。
+ * 原因：编辑器渲染行时依赖 [NativeCodeEditor] 内部的 [List]<String> 分行快照，
+ * 而单行编辑会原地修改 [ILineBuffer] 导致该快照/行起始偏移在编辑后变为陈旧；
+ * 若匹配仍用全局偏移再减去「陈旧的行起始偏移」换算行内列，就会出现高亮错位、
+ * 删除后旧高亮残留、定位不到正确代码行的缺陷。改用 line/col 后，渲染端直接按
+ * [line] 命中、用 [startCol]/[endCol] 高亮，与偏移映射解耦，彻底规避上述问题。
+ */
+data class SearchMatch(
+    /** 命中所在行号（0 基，与编辑器渲染行索引一致）。 */
+    val line: Int,
+    /** 命中起始列（0 基，含）。 */
+    val startCol: Int,
+    /** 命中结束列（0 基，开区间，不含）。 */
+    val endCol: Int,
 )

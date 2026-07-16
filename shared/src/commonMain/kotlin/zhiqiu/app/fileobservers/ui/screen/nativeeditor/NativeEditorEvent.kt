@@ -45,11 +45,6 @@ sealed interface NativeEditorEvent {
         val path: String,
     ) : NativeEditorEvent
 
-    data class LoadFromUrl(
-        val url: String,
-        val fileName: String,
-    ) : NativeEditorEvent
-
     data class FontSizeChanged(
         val size: Int,
     ) : NativeEditorEvent
