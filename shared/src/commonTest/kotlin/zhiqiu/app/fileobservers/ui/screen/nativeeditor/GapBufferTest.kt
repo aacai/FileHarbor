@@ -36,4 +36,23 @@ class GapBufferTest {
         assertEquals("line1", buf.getLine(0))
         assertEquals("line2", buf.getLine(1))
     }
+
+    @Test
+    fun insertInMiddleWithSmallGap_doesNotCorruptRightSide() {
+        // 默认容量 32：先塞满左侧 20 行（gap 仅剩 12），再在中间插行，
+        // moveCount(16) > gapSize(12) 会触发源/目标重叠；正向拷贝会把右侧写成 null。
+        val buf = GapBuffer()
+        repeat(20) { i ->
+            buf.insertLine(i, "line-$i-xxxxxxxx")
+        }
+        buf.setLine(3, "line-")
+        buf.insertLine(4, "3-xxxxxxxx")
+
+        assertEquals(21, buf.size)
+        assertEquals("line-", buf.getLine(3))
+        assertEquals("3-xxxxxxxx", buf.getLine(4))
+        assertEquals("line-4-xxxxxxxx", buf.getLine(5))
+        assertEquals("line-19-xxxxxxxx", buf.getLine(20))
+        assertEquals(21, buf.getLines().size)
+    }
 }

@@ -21,13 +21,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -179,6 +185,7 @@ fun NativeCodeEditor(
     onPasteText: (String) -> Unit = {},
     onSelectAll: () -> Unit = {},
     onSelectLine: (line: Int) -> Unit = {},
+    onToggleFold: (startLine: Int) -> Unit = {},
     onTranslate: () -> Unit = {},
     highlightCache: HighlightCache,
     searchMatches: List<SearchMatch> = emptyList(),
@@ -189,6 +196,7 @@ fun NativeCodeEditor(
     val density = LocalDensity.current
     val lineHeightPx = with(density) { state.fontSize.sp.toPx() } * 1.5f
     val lineHeightDp = with(density) { lineHeightPx.toDp() }
+    val foldingEnabled = state.performanceMode.enableCodeFolding
 
     val lineNumberListState = rememberLazyListState()
     val contentListState = rememberLazyListState()
@@ -211,45 +219,62 @@ fun NativeCodeEditor(
         inputLayerColumn = state.cursorColumn
     }
 
+    // 仅依赖文本内容修订号拆分行列表：渐进高亮只升 highlightVersion，不升 contentRevision，
+    // 避免大文件每次 tokenize 块都全量 getLines + 重测最宽行。
+    val lines = remember(state.content, state.contentRevision) { state.content.getLines() }
+    val lineCount = lines.size
+    val foldViewport = remember(lineCount, state.foldRegions, state.collapsedFolds, foldingEnabled) {
+        if (!foldingEnabled) FoldViewport.identity(lineCount)
+        else CodeFolding.viewport(lineCount, state.foldRegions, state.collapsedFolds)
+    }
+    val foldableStarts = remember(state.foldRegions, foldingEnabled) {
+        if (!foldingEnabled) emptySet()
+        else state.foldRegions.mapTo(mutableSetOf()) { it.startLine }
+    }
+    val latestFoldViewport by rememberUpdatedState(foldViewport)
+    val latestCursorLine by rememberUpdatedState(state.cursorLine)
+    val latestHasSelectionForInput by rememberUpdatedState(state.selection != null)
+    val latestInputLayerLine by rememberUpdatedState(inputLayerLine)
+    // 折叠前后用于把「当前视口锚点逻辑行」映射到新的可见下标，避免 LazyList 仍按旧 index 导致跳顶/滑不到底
+    var previousFoldViewport by remember { mutableStateOf(foldViewport) }
+    var foldScrollReady by remember { mutableStateOf(false) }
+
     // 单一持久输入层：始终渲染同一个 BasicTextField 实例（不随当前行切换卸载），
     // 因此换行/滚动/重组都不会丢失软键盘焦点。其垂直位置跟随当前行、水平位置跟随横向滚动。
+    // 注意：必须用 rememberUpdatedState 读光标/选区；直接在 remember{derivedStateOf} 里读
+    // 参数 state 会捕获首帧快照，叠加 visibleAt<0 → -10000 后输入层飞出屏幕，表现为无法输入。
     val currentLineTopY =
         remember {
             derivedStateOf {
                 val anchorLine =
-                    if (state.selection == null) {
-                        state.cursorLine
+                    if (!latestHasSelectionForInput) {
+                        latestCursorLine
                     } else {
-                        inputLayerLine
+                        latestInputLayerLine
                     }
+                val vis = latestFoldViewport.nearestVisibleAtOrBefore(anchorLine)
                 val firstIndex = contentListState.firstVisibleItemIndex
                 val firstOffset = contentListState.firstVisibleItemScrollOffset
                 val top0 = -firstOffset.toFloat()
-                top0 + (anchorLine - firstIndex) * lineHeightPx
+                top0 + (vis - firstIndex) * lineHeightPx
             }
         }
     val inputLayerOffsetX =
         remember { derivedStateOf { -horizontalScrollState.value.toFloat() } }
 
-    // 仅依赖文本内容（state.content）拆分行列表：行文本在渐进高亮期间不变，
-    // highlightVersion 不应进入依赖——否则大文件（ChunkedLineBuffer.getLines 无缓存，
-    // 每次全量 split）会在每次 highlightVersion+1 时重 split 全量行并触发 maxLineWidthDp
-    // 重测全量行（最多 2 万次 measure），一次渐进高亮累计数十万次测量，反而引发卡顿/ANR。
-    // 逐行重高亮由 ReadOnlyLine 的 highlightVersion 参数独立驱动，与此处行拆分解耦。
-    val lines = remember(state.content) { state.content.getLines() }
-    val lineCount = lines.size
     val digitCount = maxOf(1, lineCount.toString().length)
     val textMeasurer = rememberTextMeasurer()
+    val foldGutterWidth = if (foldingEnabled) 16.dp else 0.dp
     // 行号栏宽度按当前字号下实际等宽数字字形测量，避免放大字号后行号被裁切（FR-1）；
     // 额外预留 24.dp 留白，避免默认字号下视觉过窄（FR-2）。随 fontSize / digitCount 缓存，滚动不重测。
-    val lineNumberWidth by remember(state.fontSize, digitCount, density) {
+    val lineNumberWidth by remember(state.fontSize, digitCount, density, foldGutterWidth) {
         val style = TextStyle(fontSize = state.fontSize.sp, fontFamily = editorFont)
         val measured =
             textMeasurer
                 .measure(text = AnnotatedString("0".repeat(digitCount)), style = style)
                 .size
                 .width
-        val dp = with(density) { measured.toDp() + 24.dp }
+        val dp = with(density) { measured.toDp() + 24.dp } + foldGutterWidth
         mutableStateOf(dp)
     }
 
@@ -306,12 +331,18 @@ fun NativeCodeEditor(
     var isHandleDragging by remember { mutableStateOf(false) }
     // 拖动手柄/手指扩选时的本地选区预览，避免等 ViewModel 回写后再画高亮导致双帧对跳
     var dragPreviewSelection by remember { mutableStateOf<SelectionRange?>(null) }
+    // 空白处长按/双击：在光标处弹出仅含粘贴的菜单（无选区）
+    var pasteMenuCaret by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val displaySelection = dragPreviewSelection ?: state.selection
     // pointerInput 块生命周期内读取最新选区，避免闭包陈旧导致「有菜单却拖不动」
     val latestHasSelection by rememberUpdatedState(state.selection != null)
     val latestSelection by rememberUpdatedState(state.selection)
     val latestOnCursorChange by rememberUpdatedState(onCursorChange)
     val latestOnSelectionUpdated by rememberUpdatedState(onSelectionUpdated)
+    val latestOnSelectionCleared by rememberUpdatedState(onSelectionCleared)
+    val latestOnSelectWord by rememberUpdatedState(onSelectWord)
+    val latestLines by rememberUpdatedState(lines)
+    val latestIsReadOnly by rememberUpdatedState(state.isReadOnly)
     val currentFontSize by rememberUpdatedState(state.fontSize)
     val latestHScroll by
         rememberUpdatedState(
@@ -319,22 +350,71 @@ fun NativeCodeEditor(
         )
     val rightGutter = state.rightGutterDp.dp
 
+    // 有真实选区时收起空白粘贴菜单
+    LaunchedEffect(state.selection) {
+        if (state.selection?.isNotEmpty() == true) pasteMenuCaret = null
+    }
+    // 滚动时收起空白粘贴菜单
+    LaunchedEffect(pasteMenuCaret) {
+        if (pasteMenuCaret == null) return@LaunchedEffect
+        var last =
+            contentListState.firstVisibleItemIndex to contentListState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            contentListState.firstVisibleItemIndex to contentListState.firstVisibleItemScrollOffset
+        }.collect { cur ->
+            if (cur != last) pasteMenuCaret = null
+            last = cur
+        }
+    }
+
     // 光标行变化时只在光标行不在视口内时才滚动，避免点击视口内的行导致视口跳动；
     // 手指拖选 / 拖手柄期间完全跳过，避免「扩选改 cursor → 滚屏 → 坐标跳动」闪烁。
-    // 需滚动时居中定位到目标行，确保搜索跳转 / 定位行始终落在可见区域中心而非边缘。
+    // 注意：不要依赖 foldViewport——折叠时由下方专用 Effect 保视口，避免错误 scrollOffset 跳顶。
     LaunchedEffect(state.cursorLine, isHandleDragging, isSelecting) {
         if (isHandleDragging || isSelecting) return@LaunchedEffect
-        if (state.cursorLine in 0 until lineCount) {
-            val visible = contentListState.layoutInfo.visibleItemsInfo
-            val first = visible.firstOrNull()?.index ?: 0
-            val last = visible.lastOrNull()?.index ?: 0
-            if (state.cursorLine < first || state.cursorLine > last) {
-                val vpHeight = contentListState.layoutInfo.viewportSize.height
-                val centerOffset = ((vpHeight - lineHeightPx) / 2f).toInt().coerceAtLeast(0)
-                runCatching { contentListState.scrollToItem(state.cursorLine, centerOffset) }
-                lineNumberListState.scrollToItem(state.cursorLine)
-            }
+        val visIndex = foldViewport.visibleAt(state.cursorLine)
+        if (visIndex < 0) return@LaunchedEffect
+        val visible = contentListState.layoutInfo.visibleItemsInfo
+        val first = visible.firstOrNull()?.index ?: 0
+        val last = visible.lastOrNull()?.index ?: 0
+        if (visIndex < first || visIndex > last) {
+            val vpHeight = contentListState.layoutInfo.viewportSize.height
+            // scrollOffset 为「item 顶部相对视口顶部」；负值把目标行拉到视口中部
+            val centerPad = ((vpHeight - lineHeightPx) / 2f).toInt().coerceAtLeast(0)
+            runCatching { contentListState.scrollToItem(visIndex, -centerPad) }
+            runCatching { lineNumberListState.scrollToItem(visIndex, -centerPad) }
         }
+    }
+
+    // 仅在「折叠集合」变化时重映射滚动；foldRegions 防抖刷新也会换新 List，
+    // 若监听整个 foldViewport 会在输入时反复 scrollToItem，导致无法编辑。
+    LaunchedEffect(state.collapsedFolds) {
+        if (!foldScrollReady) {
+            previousFoldViewport = foldViewport
+            foldScrollReady = true
+            return@LaunchedEffect
+        }
+        val prev = previousFoldViewport
+        val oldFirst = contentListState.firstVisibleItemIndex
+        val oldOffset = contentListState.firstVisibleItemScrollOffset
+        val anchorLogical = if (prev.visibleCount > 0) {
+            prev.logicalAt(oldFirst.coerceIn(0, prev.visibleCount - 1))
+        } else {
+            0
+        }
+        val targetVis = foldViewport.nearestVisibleAtOrBefore(anchorLogical)
+            .coerceIn(0, (foldViewport.visibleCount - 1).coerceAtLeast(0))
+        previousFoldViewport = foldViewport
+        if (foldViewport.visibleCount <= 0) return@LaunchedEffect
+        // 可见行数未变（例如仅刷新了 foldRegions）时不必滚动
+        if (prev.visibleCount == foldViewport.visibleCount &&
+            prev.logicalAt(oldFirst.coerceIn(0, (prev.visibleCount - 1).coerceAtLeast(0))) ==
+            foldViewport.logicalAt(targetVis)
+        ) {
+            return@LaunchedEffect
+        }
+        runCatching { contentListState.scrollToItem(targetVis, oldOffset) }
+        runCatching { lineNumberListState.scrollToItem(targetVis, oldOffset) }
     }
 
     // 编辑区 → 行号栏单向滚动同步（避免双向同步导致循环跳动）
@@ -348,25 +428,24 @@ fun NativeCodeEditor(
     }
 
     // 滚动时动态更新可见行范围，触发按需高亮
-    LaunchedEffect(contentListState, lines, highlightCache.generation) {
+    LaunchedEffect(contentListState, foldViewport, highlightCache.generation) {
         snapshotFlow {
             val visibleItems = contentListState.layoutInfo.visibleItemsInfo
             if (visibleItems.isEmpty()) {
                 null
             } else {
-                val first = visibleItems.first().index
-                val last = visibleItems.last().index
-                // 向外扩展 5 行预高亮，提升滚动体验
-                val expandedFirst = maxOf(0, first - 5)
-                val expandedLast = minOf(lines.lastIndex, last + 5)
+                val firstVis = visibleItems.first().index
+                val lastVis = visibleItems.last().index
+                val firstLogical = foldViewport.logicalAt(firstVis)
+                val lastLogical = foldViewport.logicalAt(lastVis)
+                val expandedFirst = maxOf(0, firstLogical - 5)
+                val expandedLast = minOf(lines.lastIndex, lastLogical + 5)
                 expandedFirst to expandedLast
             }
         }.sample(50).distinctUntilChanged().collectLatest { range ->
             if (range != null) {
                 val (startLine, endLine) = range
-                // 更新可见行范围
                 highlightCache.updateVisibleRange(startLine, endLine + 1)
-                // 在后台执行按需高亮
                 val currentGen = highlightCache.generation
                 scope.launch {
                     highlightCache.tokenizeVisibleRange(
@@ -375,7 +454,6 @@ fun NativeCodeEditor(
                         lines = lines,
                         expectedGen = currentGen
                     )
-                    // 主动清理不可见的缓存（防止大文件场景下内存无限增长）
                     highlightCache.trimInvisibleCache(threshold = 0.8f)
                 }
             }
@@ -414,12 +492,13 @@ fun NativeCodeEditor(
                         modifier =
                             Modifier
                                 .offset {
-                                    // 在布局阶段计算，避免组合阶段读取 state.cursorLine 导致整列重组
                                     val lnFirstIndex = lineNumberListState.firstVisibleItemIndex
                                     val lnFirstOffset = lineNumberListState.firstVisibleItemScrollOffset
+                                    val vis = latestFoldViewport.visibleAt(state.cursorLine)
                                     IntOffset(
                                         0,
-                                        ((-lnFirstOffset).toFloat() + (state.cursorLine - lnFirstIndex) * lineHeightPx).roundToInt()
+                                        if (vis < 0) -10_000
+                                        else ((-lnFirstOffset).toFloat() + (vis - lnFirstIndex) * lineHeightPx).roundToInt()
                                     )
                                 }.width(lineNumberWidth)
                                 .height(lineHeightDp)
@@ -432,51 +511,86 @@ fun NativeCodeEditor(
                     userScrollEnabled = false,
                     modifier = Modifier.fillMaxHeight(),
                 ) {
-                    itemsIndexed(items = lines, key = { index, _ -> "ln_$index" }) {
-                        index,
-                        _,
-                        ->
-                        Box(
+                    items(
+                        count = foldViewport.visibleCount,
+                        key = { vis -> "ln_${foldViewport.logicalAt(vis)}" },
+                    ) { visIndex ->
+                        val logicalIndex = foldViewport.logicalAt(visIndex)
+                        val canFold = logicalIndex in foldableStarts
+                        val isCollapsed = logicalIndex in state.collapsedFolds
+                        Row(
                             modifier =
                                 Modifier
                                     .width(lineNumberWidth)
                                     .height(lineHeightDp)
-                                    .padding(end = 8.dp)
-                                    .clickable {
-                                        onSelectLine(index)
-                                        if (!isReadOnly) focusRequestTick++
-                                    }.testTag("editor-linenum-$index"),
-                            contentAlignment = Alignment.CenterEnd,
+                                    .padding(end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = (index + 1).toString(),
+                                text = (logicalIndex + 1).toString(),
                                 color = theme.lineNumber,
                                 fontSize = state.fontSize.sp,
                                 fontFamily = editorFont,
                                 lineHeight = lineHeightDp.value.sp,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            onSelectLine(logicalIndex)
+                                            if (!isReadOnly) focusRequestTick++
+                                        }
+                                        .testTag("editor-linenum-$logicalIndex")
+                                        .padding(end = 2.dp),
                             )
+                            if (foldingEnabled) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .width(foldGutterWidth)
+                                            .fillMaxHeight()
+                                            .then(
+                                                if (canFold) {
+                                                    Modifier.clickable {
+                                                        onToggleFold(logicalIndex)
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (canFold) {
+                                        Icon(
+                                            imageVector = if (isCollapsed) {
+                                                Icons.Default.KeyboardArrowDown
+                                            } else {
+                                                Icons.Default.KeyboardArrowUp
+                                            },
+                                            contentDescription = if (isCollapsed) "Expand" else "Collapse",
+                                            tint = theme.lineNumber,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                // 顶部覆盖层：仅在此绘制「活动行号」（用 theme.lineNumberActive 上色），
-                // 行号项本身仍不读 state.cursorLine → 点击时整列零重绘，仅本层重组。
-                // 普通 Box 无 pointer 修饰，点击会穿透到下方的 clickable 行号项，不破坏选区。
-                // 活动行号始终跟随 state.cursorLine，不受 state.selection 是否为空影响，
-                // 恢复「点行号→选区在 N 行、蓝色高亮落到 N+1 行」的可见反馈。
+                // 顶部覆盖层：仅在此绘制「活动行号」
                 Box(
                     modifier =
                         Modifier
                             .offset {
-                                // 在布局阶段计算，避免组合阶段读取 state.cursorLine 导致整列重组
                                 val lnFirstIndex = lineNumberListState.firstVisibleItemIndex
                                 val lnFirstOffset = lineNumberListState.firstVisibleItemScrollOffset
+                                val vis = latestFoldViewport.visibleAt(state.cursorLine)
                                 IntOffset(
                                     0,
-                                    ((-lnFirstOffset).toFloat() + (state.cursorLine - lnFirstIndex) * lineHeightPx).roundToInt()
+                                    if (vis < 0) -10_000
+                                    else ((-lnFirstOffset).toFloat() + (vis - lnFirstIndex) * lineHeightPx).roundToInt()
                                 )
-                            }.width(lineNumberWidth)
+                            }.width(lineNumberWidth - foldGutterWidth)
                             .height(lineHeightDp),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
@@ -487,7 +601,7 @@ fun NativeCodeEditor(
                         fontFamily = editorFont,
                         lineHeight = lineHeightDp.value.sp,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
                     )
                 }
             }
@@ -643,6 +757,12 @@ fun NativeCodeEditor(
                                                                 }
                                                             }
                                                         dragPreviewSelection = null
+                                                        // 松手后仍是空选区：清掉，避免「选中 0 字符」仍弹菜单
+                                                        val left =
+                                                            latestSelection?.normalize()
+                                                        if (left == null || !left.isNotEmpty()) {
+                                                            onSelectionCleared()
+                                                        }
                                                     }
                                                     isSelecting =
                                                         false
@@ -678,35 +798,69 @@ fun NativeCodeEditor(
                                                         false
                                                     selectionStarted =
                                                         false
+                                                    val scrollIndex0 =
+                                                        contentListState.firstVisibleItemIndex
+                                                    val scrollOffset0 =
+                                                        contentListState.firstVisibleItemScrollOffset
                                                     scope.launch {
                                                         delay(350)
                                                         if (downRegistered &&
                                                             !movedDuringPress &&
                                                             !selectionStarted
                                                         ) {
+                                                            // 滑动列表中：取消长按，避免「想滑却选中」
+                                                            if (contentListState.firstVisibleItemIndex != scrollIndex0 ||
+                                                                kotlin.math.abs(
+                                                                    contentListState.firstVisibleItemScrollOffset -
+                                                                        scrollOffset0,
+                                                                ) > 3
+                                                            ) {
+                                                                return@launch
+                                                            }
                                                             val origin = downPos ?: return@launch
+                                                            val contentPos =
+                                                                Offset(
+                                                                    origin.x + latestHScroll,
+                                                                    origin.y,
+                                                                )
                                                             val (
                                                                 line,
                                                                 col,
                                                             ) =
                                                                 mapToLineCol(
-                                                                    Offset(
-                                                                        origin.x +
-                                                                            latestHScroll,
-                                                                        origin.y,
-                                                                    ),
-                                                                    lines,
+                                                                    contentPos,
+                                                                    latestLines,
+                                                                    latestFoldViewport,
                                                                     lineLayouts,
                                                                     contentListState,
                                                                     lineHeightPx,
                                                                 )
-                                                            isSelecting = true
-                                                            selectionStarted = true
-                                                            selectionHomeLine = line
-                                                            onSelectWord(
-                                                                line,
-                                                                col,
-                                                            )
+                                                            val pastEnd =
+                                                                isPastEndOfLineText(
+                                                                    contentPos.x,
+                                                                    line,
+                                                                    latestLines,
+                                                                    lineLayouts,
+                                                                )
+                                                            val text =
+                                                                latestLines.getOrNull(line).orEmpty()
+                                                            val codeWord =
+                                                                !pastEnd &&
+                                                                    WordBoundary.wordRangeAt(text, col) != null
+                                                            if (codeWord) {
+                                                                pasteMenuCaret = null
+                                                                isSelecting = true
+                                                                selectionStarted = true
+                                                                selectionHomeLine = line
+                                                                latestOnSelectWord(line, col)
+                                                            } else if (!latestIsReadOnly) {
+                                                                // 空白/标点/行尾空白：定位光标并弹出粘贴菜单
+                                                                selectionStarted = true
+                                                                isSelecting = false
+                                                                pasteMenuCaret = line to col
+                                                                latestOnSelectionCleared()
+                                                                latestOnCursorChange(line, col)
+                                                            }
                                                         }
                                                     }
                                                 } else {
@@ -720,7 +874,8 @@ fun NativeCodeEditor(
                                                                         it.y,
                                                                 )
                                                             } ?: 0f
-                                                    if (dist > 10f) {
+                                                    // 提高阈值，轻微滑动不算长按起选
+                                                    if (dist > 28f) {
                                                         movedDuringPress =
                                                             true
                                                     }
@@ -739,6 +894,7 @@ fun NativeCodeEditor(
                                                                 mapToLineCol(
                                                                     contentPos,
                                                                     lines,
+                                                                    latestFoldViewport,
                                                                     lineLayouts,
                                                                     contentListState,
                                                                     lineHeightPx,
@@ -748,13 +904,12 @@ fun NativeCodeEditor(
                                                             val firstOffset =
                                                                 contentListState
                                                                     .firstVisibleItemScrollOffset
+                                                            val homeVis =
+                                                                latestFoldViewport.visibleAt(selectionHomeLine)
                                                             val homeTop =
-                                                                if (selectionHomeLine >= 0) {
+                                                                if (homeVis >= 0) {
                                                                     -firstOffset.toFloat() +
-                                                                        (
-                                                                            selectionHomeLine -
-                                                                                firstIndex
-                                                                        ) *
+                                                                        (homeVis - firstIndex) *
                                                                         lineHeightPx
                                                                 } else {
                                                                     0f
@@ -795,15 +950,17 @@ fun NativeCodeEditor(
                                         }
                                     },
                         ) {
-                            itemsIndexed(
-                                items = lines,
-                                key = { index, _ -> "content_$index" },
-                            ) { index, line ->
+                            items(
+                                count = foldViewport.visibleCount,
+                                key = { vis -> "content_${foldViewport.logicalAt(vis)}" },
+                            ) { visIndex ->
+                                val logicalIndex = foldViewport.logicalAt(visIndex)
+                                val line = lines.getOrNull(logicalIndex) ?: ""
+                                val isCollapsedFold = logicalIndex in state.collapsedFolds
                                 val stableOnLayout =
-                                    remember(index, lineLayouts, density) {
+                                    remember(logicalIndex, lineLayouts, density) {
                                         { lr: TextLayoutResult ->
-                                            lineLayouts.put(index, lr)
-                                            // maxIntrinsicWidth 不受容器裁切影响，避免「宽度不够→测到裁切宽→再也撑不开」
+                                            lineLayouts.put(logicalIndex, lr)
                                             val intrinsicPx =
                                                 runCatching {
                                                     lr.multiParagraph.maxIntrinsicWidth
@@ -819,9 +976,8 @@ fun NativeCodeEditor(
                                             Unit
                                         }
                                     }
-                                // 当前搜索匹配所在行：用「当前匹配」高亮独占背景，抑制常规当前行背景避免淡化
                                 val searchMatchOnThisLine =
-                                    state.searchMatches.getOrNull(state.searchCurrentIndex)?.line == index
+                                    state.searchMatches.getOrNull(state.searchCurrentIndex)?.line == logicalIndex
                                 Box(
                                     modifier =
                                         Modifier
@@ -829,18 +985,16 @@ fun NativeCodeEditor(
                                             .height(lineHeightDp)
                                             .drawBehind {
                                                 if (state.selection == null &&
-                                                    index == currentLineIndex &&
+                                                    logicalIndex == currentLineIndex &&
                                                     !searchMatchOnThisLine
                                                 ) {
                                                     drawRect(theme.currentLineBackground)
                                                 }
                                             },
                                 ) {
-                                    // 所有行统一用 ReadOnlyLine 渲染高亮文本（含当前行）。
-                                    // 当前行上方的可编辑输入由常驻 InputLayer 叠加提供，避免逐行挂载 BasicTextField 导致的焦点丢失。
                                     ReadOnlyLine(
                                         line = line,
-                                        lineIndex = index,
+                                        lineIndex = logicalIndex,
                                         fontSize = state.fontSize,
                                         lineHeightSp =
                                             lineHeightDp.value.sp,
@@ -852,7 +1006,10 @@ fun NativeCodeEditor(
                                         isWordWrap = state.isWordWrap,
                                         isReadOnly = state.isReadOnly,
                                         enableSyntaxHighlight = state.performanceMode.enableSyntaxHighlight,
-                                        onCursorChange = onCursorChange,
+                                        onCursorChange = { line, col ->
+                                            pasteMenuCaret = null
+                                            onCursorChange(line, col)
+                                        },
                                         onRequestEditFocus = requestEditFocus,
                                         selection = displaySelection,
                                         onSelectionStarted =
@@ -861,12 +1018,32 @@ fun NativeCodeEditor(
                                         onSelectionUpdated,
                                         onSelectionCleared =
                                         onSelectionCleared,
-                                        onSelectWord = onSelectWord,
+                                        onSelectWord = { line, col ->
+                                            pasteMenuCaret = null
+                                            onSelectWord(line, col)
+                                        },
+                                        onBlankContextMenu = { line, col ->
+                                            if (!state.isReadOnly) {
+                                                pasteMenuCaret = line to col
+                                                onSelectionCleared()
+                                                onCursorChange(line, col)
+                                            }
+                                        },
                                         onLayout = stableOnLayout,
                                         lineLayouts = lineLayouts,
                                         searchMatches = state.searchMatches,
                                         searchCurrentIndex = state.searchCurrentIndex,
                                     )
+                                    if (isCollapsedFold) {
+                                        FoldEllipsisBadge(
+                                            fontSize = state.fontSize,
+                                            lineHeightDp = lineHeightDp,
+                                            color = theme.comment,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterEnd)
+                                                .padding(end = 10.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -884,8 +1061,7 @@ fun NativeCodeEditor(
                         )
                     }
 
-                    // 单一持久输入层：常驻叠加在当前行之上。实例不随当前行切换而卸载，
-                    // 换行/滚动/重组只移动其位置，因此软键盘焦点零丢失。
+                    // 单一持久输入层：常驻叠加在当前行之上（在手柄层之下，避免挡住长按选词与拖动手柄）。
                     // 有选区时仅隐藏输入层（保持挂载以保留键盘焦点），避免拖选时 InputLayer 跟着光标跳行造成闪烁。
                     if (!state.isReadOnly) {
                         InputLayer(
@@ -941,7 +1117,7 @@ fun NativeCodeEditor(
                         )
                     }
 
-                    // 可拖拽水滴手柄图层（最上层）：Android 风格插入游标 + 选区双手柄
+                    // 可拖拽水滴手柄图层：Android 风格插入游标 + 选区双手柄
                     // 手指拖选过程中隐藏手柄，避免错误坐标下手柄乱跳；松手后再显示
                     HandleLayer(
                         selection = displaySelection,
@@ -950,6 +1126,7 @@ fun NativeCodeEditor(
                         isReadOnly = state.isReadOnly,
                         handlesVisible = !isSelecting,
                         lines = lines,
+                        foldViewport = foldViewport,
                         lineLayouts = lineLayouts,
                         contentListState = contentListState,
                         lineHeightPx = lineHeightPx,
@@ -963,6 +1140,7 @@ fun NativeCodeEditor(
                             },
                         onCursorChange = onCursorChange,
                         onSelectionHandleDragged = onSelectionHandleDragged,
+                        onSelectionCleared = onSelectionCleared,
                         onHandleDragActiveChange = { active ->
                             isHandleDragging = active
                         },
@@ -973,11 +1151,19 @@ fun NativeCodeEditor(
                         modifier = Modifier.fillMaxSize().clipToBounds(),
                     )
 
-                    // 松手后用系统 TextToolbar（Android 浮动选中菜单）；拖选/拖手柄期间隐藏
+                    // 松手后用系统 TextToolbar；非空选区显示完整菜单，空白处显示粘贴菜单
                     SystemSelectionToolbar(
                         selection = state.selection,
-                        visible = state.selection != null && !isSelecting && !isHandleDragging,
+                        caretPaste = pasteMenuCaret,
+                        visible =
+                            !isSelecting &&
+                                !isHandleDragging &&
+                                (
+                                    state.selection?.isNotEmpty() == true ||
+                                        (pasteMenuCaret != null && !state.isReadOnly)
+                                    ),
                         lines = lines,
+                        foldViewport = foldViewport,
                         lineLayouts = lineLayouts,
                         contentListState = contentListState,
                         lineHeightPx = lineHeightPx,
@@ -990,30 +1176,52 @@ fun NativeCodeEditor(
                         isReadOnly = state.isReadOnly,
                         onCopy = onCopy,
                         onCut = onCut,
-                        onPaste = onPaste,
+                        onPaste = {
+                            onPaste()
+                            pasteMenuCaret = null
+                        },
                         onSelectAll = onSelectAll,
                         onTranslate = onTranslate,
-                        modifier = Modifier.fillMaxSize(),
+                        // 勿用 fillMaxSize：空 Box 在部分平台会挡住下层 LazyColumn 的长按/点击。
+                        // 仅需定位锚点，用 0 尺寸占位即可。
+                        modifier = Modifier,
                     )
+
                 }
             }
         }
     }
 }
 
-/** 将内容区局部坐标映射到 (行, 列)。优先使用可见行的 TextLayoutResult 精确映射，否则用等宽字符宽度估算。 */
+/** 手指是否点在该行文本右侧空白（含空行）。 */
+private fun isPastEndOfLineText(
+    contentX: Float,
+    lineIndex: Int,
+    lines: List<String>,
+    lineLayouts: LineLayoutStore,
+): Boolean {
+    val line = lines.getOrNull(lineIndex) ?: return true
+    if (line.isEmpty()) return true
+    val lr = lineLayouts[lineIndex] ?: return false
+    return contentX > lr.getLineRight(0) + 4f
+}
+
+/** 将内容区局部坐标映射到 (逻辑行, 列)。优先使用可见行的 TextLayoutResult 精确映射，否则用等宽字符宽度估算。 */
 private fun mapToLineCol(
     pos: Offset,
     lines: List<String>,
+    foldViewport: FoldViewport,
     lineLayouts: LineLayoutStore,
     contentListState: androidx.compose.foundation.lazy.LazyListState,
     lineHeightPx: Float,
 ): Pair<Int, Int> {
     val firstIndex = contentListState.firstVisibleItemIndex
     val firstOffset = contentListState.firstVisibleItemScrollOffset
-    val lineIndex =
+    val visibleIndex =
         (firstIndex + ((pos.y + firstOffset) / lineHeightPx).toInt())
-            .coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+            .coerceIn(0, (foldViewport.visibleCount - 1).coerceAtLeast(0))
+    val lineIndex = foldViewport.logicalAt(visibleIndex)
+        .coerceIn(0, lines.lastIndex.coerceAtLeast(0))
     return lineIndex to mapColOnLine(pos.x, lineIndex, lines, lineLayouts, lineHeightPx)
 }
 
@@ -1072,6 +1280,7 @@ private fun ReadOnlyLine(
     onSelectionUpdated: (line: Int, col: Int) -> Unit,
     onSelectionCleared: () -> Unit,
     onSelectWord: (line: Int, col: Int) -> Unit,
+    onBlankContextMenu: (line: Int, col: Int) -> Unit = { _, _ -> },
     lineLayouts: LineLayoutStore,
     onLayout: (TextLayoutResult) -> Unit,
     searchMatches: List<SearchMatch> = emptyList(),
@@ -1166,17 +1375,39 @@ private fun ReadOnlyLine(
         modifier =
             Modifier.fillMaxWidth().pointerInput(lineIndex, selection != null) {
                 detectTapGestures(
-                    onDoubleTap = { offset ->
-                        // VS Code 风格双击选词：以点击位置为锚点选中同类连续字符段
+                    onLongPress = { offset ->
                         val lr = lineLayouts[lineIndex]
                         val lineRight = lr?.getLineRight(0) ?: 0f
+                        val pastEnd = offset.x > lineRight + 4f
                         val column =
-                            if (offset.x > lineRight + 4f) {
+                            if (pastEnd) {
                                 line.length
                             } else {
                                 lr?.getOffsetForPosition(offset) ?: 0
                             }
-                        onSelectWord(lineIndex, column)
+                        if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
+                            onSelectWord(lineIndex, column)
+                        } else {
+                            onBlankContextMenu(lineIndex, column)
+                        }
+                        if (!isReadOnly) onRequestEditFocus()
+                    },
+                    onDoubleTap = { offset ->
+                        val lr = lineLayouts[lineIndex]
+                        val lineRight = lr?.getLineRight(0) ?: 0f
+                        val pastEnd = offset.x > lineRight + 4f
+                        val column =
+                            if (pastEnd) {
+                                line.length
+                            } else {
+                                lr?.getOffsetForPosition(offset) ?: 0
+                            }
+                        // 仅代码标识符起选；空白/行尾空白弹出粘贴菜单
+                        if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
+                            onSelectWord(lineIndex, column)
+                        } else {
+                            onBlankContextMenu(lineIndex, column)
+                        }
                         if (!isReadOnly) onRequestEditFocus()
                     },
                     onTap = { offset ->
@@ -1202,6 +1433,34 @@ private fun ReadOnlyLine(
                 )
             },
     )
+}
+
+/** 折叠行尾提示：淡色圆角胶囊 + 中点省略，不改动行文本以免干扰布局/输入。 */
+@Composable
+private fun FoldEllipsisBadge(
+    fontSize: Int,
+    lineHeightDp: androidx.compose.ui.unit.Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .height((lineHeightDp.value * 0.72f).dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(color.copy(alpha = 0.14f))
+                .padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "···",
+            color = color.copy(alpha = 0.85f),
+            fontSize = (fontSize * 0.85f).sp,
+            fontFamily = editorFont,
+            letterSpacing = 1.5.sp,
+            maxLines = 1,
+        )
+    }
 }
 
 /**
@@ -1411,6 +1670,7 @@ private fun HandleLayer(
     isReadOnly: Boolean,
     handlesVisible: Boolean = true,
     lines: List<String>,
+    foldViewport: FoldViewport,
     lineLayouts: LineLayoutStore,
     contentListState: androidx.compose.foundation.lazy.LazyListState,
     lineHeightPx: Float,
@@ -1419,6 +1679,7 @@ private fun HandleLayer(
     horizontalScrollOffset: Float,
     onCursorChange: (line: Int, column: Int) -> Unit,
     onSelectionHandleDragged: (anchorLine: Int, anchorCol: Int, dragLine: Int, dragCol: Int) -> Unit,
+    onSelectionCleared: () -> Unit = {},
     onHandleDragActiveChange: (Boolean) -> Unit = {},
     onDragSelectionPreview: (SelectionRange?) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -1436,9 +1697,12 @@ private fun HandleLayer(
 
     // 行顶 Y：依赖滚动位置，仅在 Canvas 绘制 / offset 布局作用域内读取，
     // 因此滚动时只触发重绘/重布局，不触发本组件重组（避免每帧重组导致卡顿）
-    fun lineTopY(line: Int): Float =
-        -contentListState.firstVisibleItemScrollOffset.toFloat() +
-            (line - contentListState.firstVisibleItemIndex) * lineHeightPx
+    fun lineTopY(line: Int): Float {
+        val vis = foldViewport.visibleAt(line)
+        if (vis < 0) return -10_000f
+        return -contentListState.firstVisibleItemScrollOffset.toFloat() +
+            (vis - contentListState.firstVisibleItemIndex) * lineHeightPx
+    }
 
     // 拖拽期间使用冻结的布局快照，避免选区更新导致手柄位置闪烁
     fun effectiveLayouts(): LineLayoutStore = if (dragging && dragStartLayouts.isNotEmpty()) dragStartLayouts else lineLayouts
@@ -1478,6 +1742,7 @@ private fun HandleLayer(
         mapToLineCol(
             Offset(pos.x + horizontalScrollOffset, pos.y),
             lines,
+            foldViewport,
             effectiveLayouts(),
             contentListState,
             lineHeightPx,
@@ -1508,7 +1773,10 @@ private fun HandleLayer(
         val (aL, aC) = anchor
         val (dL, dC) = dragActiveEnd
         val wasSelectionDrag = draggingWhich != DraggingHandle.None
-        if (wasSelectionDrag) {
+        val collapsedSel =
+            wasSelectionDrag &&
+                !SelectionRange(aL, aC, dL, dC).normalize().isNotEmpty()
+        if (wasSelectionDrag && !collapsedSel) {
             onSelectionHandleDragged(aL, aC, dL, dC)
         }
         dragging = false
@@ -1518,8 +1786,12 @@ private fun HandleLayer(
         onDragSelectionPreview(null)
         onHandleDragActiveChange(false)
         if (wasSelectionDrag) {
-            SelectionRange(aL, aC, dL, dC).normalize().let { n ->
-                if (n.isNotEmpty()) {
+            if (collapsedSel) {
+                // 手柄拖到重合：视为取消选区，不保留空选区、不弹菜单
+                onSelectionCleared()
+                onCursorChange(dL, dC)
+            } else {
+                SelectionRange(aL, aC, dL, dC).normalize().let { n ->
                     onCursorChange(n.endLine, n.endCol)
                 }
             }
@@ -1763,13 +2035,16 @@ private fun DraggableHandle(
 }
 
 /**
- * 调用平台选区菜单：Android 为系统浮动菜单并附带「翻译」；拖选过程中 [visible]=false 时隐藏。
+ * 调用平台选区菜单：有选区时为复制/剪切/粘贴/全选；空白处为粘贴/全选。
+ * 拖选过程中 [visible]=false 时隐藏。
  */
 @Composable
 private fun SystemSelectionToolbar(
     selection: SelectionRange?,
+    caretPaste: Pair<Int, Int>? = null,
     visible: Boolean,
     lines: List<String>,
+    foldViewport: FoldViewport,
     lineLayouts: LineLayoutStore,
     contentListState: LazyListState,
     lineHeightPx: Float,
@@ -1783,10 +2058,13 @@ private fun SystemSelectionToolbar(
     modifier: Modifier = Modifier,
 ) {
     val translateLabel = stringResource(Res.string.editor_translate)
+    val sel = selection?.normalize()?.takeIf { it.isNotEmpty() }
+    val pasteOnly = sel == null && caretPaste != null
     val textToolbar =
         rememberSelectionTextToolbar(
             translateLabel = translateLabel,
             onTranslate = onTranslate,
+            showTranslate = !pasteOnly,
         )
     var layoutCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestOnCopy by rememberUpdatedState(onCopy)
@@ -1803,22 +2081,33 @@ private fun SystemSelectionToolbar(
     LaunchedEffect(
         visible,
         selection,
+        caretPaste,
         layoutCoords,
         contentListState.firstVisibleItemIndex,
         contentListState.firstVisibleItemScrollOffset,
         horizontalScrollOffset,
         lines.size,
+        foldViewport,
     ) {
-        val sel = selection?.normalize()
         val coords = layoutCoords
-        if (!visible || sel == null || coords == null || !coords.isAttached) {
+        if (!visible || coords == null || !coords.isAttached) {
+            textToolbar.hide()
+            return@LaunchedEffect
+        }
+        val anchorSel = sel
+        val caret = caretPaste
+        if (anchorSel == null && caret == null) {
             textToolbar.hide()
             return@LaunchedEffect
         }
         val firstIndex = contentListState.firstVisibleItemIndex
         val firstOffset = contentListState.firstVisibleItemScrollOffset
 
-        fun lineTop(line: Int): Float = -firstOffset.toFloat() + (line - firstIndex) * lineHeightPx
+        fun lineTop(line: Int): Float {
+            val vis = foldViewport.visibleAt(line)
+            if (vis < 0) return -10_000f
+            return -firstOffset.toFloat() + (vis - firstIndex) * lineHeightPx
+        }
 
         fun colX(
             line: Int,
@@ -1848,12 +2137,24 @@ private fun SystemSelectionToolbar(
                 ) - horizontalScrollOffset
             }.getOrDefault(col.coerceIn(0, textLen) * charW - horizontalScrollOffset)
         }
-        val top = lineTop(sel.startLine)
-        val bottom = lineTop(sel.endLine) + lineHeightPx
-        val left = minOf(colX(sel.startLine, sel.startCol), colX(sel.endLine, sel.endCol))
-        val right =
-            maxOf(colX(sel.startLine, sel.startCol), colX(sel.endLine, sel.endCol))
-                .coerceAtLeast(left + 1f)
+        val top: Float
+        val bottom: Float
+        val left: Float
+        val right: Float
+        if (anchorSel != null) {
+            top = lineTop(anchorSel.startLine)
+            bottom = lineTop(anchorSel.endLine) + lineHeightPx
+            left = minOf(colX(anchorSel.startLine, anchorSel.startCol), colX(anchorSel.endLine, anchorSel.endCol))
+            right =
+                maxOf(colX(anchorSel.startLine, anchorSel.startCol), colX(anchorSel.endLine, anchorSel.endCol))
+                    .coerceAtLeast(left + 1f)
+        } else {
+            val (cl, cc) = caret!!
+            top = lineTop(cl)
+            bottom = top + lineHeightPx
+            left = colX(cl, cc)
+            right = left + 1f
+        }
         val topLeft = coords.localToWindow(Offset(left, top))
         val bottomRight = coords.localToWindow(Offset(right, bottom))
         val rect =
@@ -1863,12 +2164,18 @@ private fun SystemSelectionToolbar(
                 right = bottomRight.x,
                 bottom = bottomRight.y,
             )
+        val hasSelection = anchorSel != null
         textToolbar.showMenu(
             rect = rect,
-            onCopyRequested = {
-                latestOnCopy()
-                textToolbar.hide()
-            },
+            onCopyRequested =
+                if (hasSelection) {
+                    {
+                        latestOnCopy()
+                        textToolbar.hide()
+                    }
+                } else {
+                    null
+                },
             onPasteRequested =
                 if (!isReadOnly) {
                     {
@@ -1879,7 +2186,7 @@ private fun SystemSelectionToolbar(
                     null
                 },
             onCutRequested =
-                if (!isReadOnly) {
+                if (hasSelection && !isReadOnly) {
                     {
                         latestOnCut()
                         textToolbar.hide()

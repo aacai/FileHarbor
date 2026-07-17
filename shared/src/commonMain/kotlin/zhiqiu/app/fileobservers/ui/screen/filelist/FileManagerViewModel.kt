@@ -1,7 +1,20 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import cafe.adriel.voyager.core.model.ScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
+import fileobserverskm.shared.generated.resources.error_file_not_found
+import fileobserverskm.shared.generated.resources.error_ftp_connection_failed
+import fileobserverskm.shared.generated.resources.error_ftp_invalid_path
+import fileobserverskm.shared.generated.resources.error_ftp_mount_not_found
+import fileobserverskm.shared.generated.resources.error_invalid_path
+import fileobserverskm.shared.generated.resources.error_no_permission
+import fileobserverskm.shared.generated.resources.error_read_failed
+import fileobserverskm.shared.generated.resources.error_unknown
+import fileobserverskm.shared.generated.resources.toast_apk_info_failed_detail
+import fileobserverskm.shared.generated.resources.toast_install_failed
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -17,47 +30,35 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
+import org.jetbrains.compose.resources.getString
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
-import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileSearchEngine
-import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
+import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.SortConfig
+import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
 import zhiqiu.app.fileobservers.core.util.isImageFile
+import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreRepository
+import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
-import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.getTempDir
 import zhiqiu.app.fileobservers.installApk
-import zhiqiu.app.fileobservers.uninstallApp
 import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
-import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
-import fileobserverskm.shared.generated.resources.error_file_not_found
-import fileobserverskm.shared.generated.resources.error_ftp_connection_failed
-import fileobserverskm.shared.generated.resources.error_ftp_invalid_path
-import fileobserverskm.shared.generated.resources.error_ftp_mount_not_found
-import fileobserverskm.shared.generated.resources.error_invalid_path
-import fileobserverskm.shared.generated.resources.error_no_permission
-import fileobserverskm.shared.generated.resources.error_read_failed
-import fileobserverskm.shared.generated.resources.error_unknown
-import fileobserverskm.shared.generated.resources.toast_apk_info_failed
-import fileobserverskm.shared.generated.resources.toast_install_failed
-import org.jetbrains.compose.resources.getString
+import zhiqiu.app.fileobservers.uninstallApp
 import java.io.File
 import java.io.IOException
 
@@ -102,8 +103,9 @@ data class FileLoadingState(
 
 @OptIn(FlowPreview::class)
 class FileManagerViewModel(
-    private val ftpMountRepository: FtpMountRepository? = null
-) : ViewModel(), PanelContextProvider {
+    val ftpMountRepository: FtpMountRepository = FtpMountRepository(),
+    private val settingsRepository: SettingsRepository? = null,
+) : ScreenModel, PanelContextProvider {
 
     companion object {
         const val PANEL_LEFT = 0
@@ -113,6 +115,18 @@ class FileManagerViewModel(
 
         // 标记是否刚从压缩包内打开文件并返回，用于恢复压缩包浏览状态
         var isReturningFromArchiveFile: Boolean = false
+    }
+
+    /** 供 Dispatcher 等外部挂起任务使用，与 Screen 同生命周期 */
+    val scope: CoroutineScope get() = screenModelScope
+
+    private var welcomeShown = false
+
+    /** 每个 ScreenModel 实例仅消费一次欢迎 toast */
+    fun consumeWelcomeToast(): Boolean {
+        if (welcomeShown) return false
+        welcomeShown = true
+        return true
     }
 
     fun isFtpPath(path: String): Boolean = path.startsWith("ftp://") || path.startsWith("sftp://")
@@ -125,10 +139,6 @@ class FileManagerViewModel(
 
     private val _activePanel = MutableStateFlow(PANEL_LEFT)
     val activePanel: StateFlow<Int> = _activePanel.asStateFlow()
-
-    val activePanelState by derivedStateOf {
-        _panels.value.getOrElse(_activePanel.value) { _panels.value.first() }
-    }
 
     private val _isDecodingResource = MutableStateFlow(false)
     val isDecodingResource: StateFlow<Boolean> = _isDecodingResource.asStateFlow()
@@ -238,8 +248,8 @@ class FileManagerViewModel(
         _fileLoadingState.value = FileLoadingState()
     }
 
-    internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
-    internal val fileOpManager = FileOperationManager(viewModelScope, this)
+    internal val archiveManager = ArchiveTaskManager(screenModelScope, this)
+    internal val fileOpManager = FileOperationManager(screenModelScope, this)
 
     val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
     val archiveExitRequest: StateFlow<ArchiveExitRequest?> = archiveManager.archiveExitRequest
@@ -281,7 +291,7 @@ class FileManagerViewModel(
     // --- APK Info ---
     // 先加载完整信息再弹出详情弹窗，避免先显示空内容再刷新的别扭体验。
     fun loadApkInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             _isLoadingApkInfo.value = true
             val info = ApkInfo.loadFromFile(file.path)
             _isLoadingApkInfo.value = false
@@ -289,7 +299,12 @@ class FileManagerViewModel(
                 _apkInfoPanelIndex.value = panelIndex
                 _apkInfoState.value = info
             } else {
-                toastState.show(getString(Res.string.toast_apk_info_failed))
+                toastState.show(
+                    getString(
+                        Res.string.toast_apk_info_failed_detail,
+                        "读不到 APK 图标"
+                    )
+                )
             }
         }
     }
@@ -309,7 +324,7 @@ class FileManagerViewModel(
     }
 
     fun previewApkAsArchiveByPath(panelIndex: Int, apkPath: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             val info = ApkInfo.loadFromFile(apkPath)
             if (info != null) {
                 _apkInfoPanelIndex.value = panelIndex
@@ -318,7 +333,12 @@ class FileManagerViewModel(
                     previewApkAsArchive()
                 }
             } else {
-                toastState.show(getString(Res.string.toast_apk_info_failed))
+                toastState.show(
+                    getString(
+                        Res.string.toast_apk_info_failed_detail,
+                        "读不到 APK 图标"
+                    )
+                )
             }
         }
     }
@@ -353,7 +373,7 @@ class FileManagerViewModel(
         val apkPath = _pendingInstallApk ?: return
         _signatureMismatchInfo.value = null
         _pendingInstallApk = null
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
                 if (!success) toastState.show(getString(Res.string.toast_install_failed))
@@ -367,7 +387,7 @@ class FileManagerViewModel(
         val apkPath = _pendingInstallApk ?: return
         _signatureMismatchInfo.value = null
         _pendingInstallApk = null
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             uninstallApp(info.packageName)
             kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
@@ -390,7 +410,7 @@ class FileManagerViewModel(
 
         val keystoreInfo = keystoreRepository?.activeKeystore?.value
 
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             if (!inputApk.exists()) {
                 toastState.show(getString(Res.string.error_file_not_found))
                 return@launch
@@ -577,7 +597,7 @@ class FileManagerViewModel(
         val panel = _panels.value[_activePanel.value]
         val maxResults = 500
 
-        _deepSearchJob = viewModelScope.launch(Dispatchers.IO) {
+        _deepSearchJob = screenModelScope.launch(Dispatchers.IO) {
             val flow = when {
                 panel.archivePreview != null -> {
                     FileSearchEngine.searchArchive(
@@ -760,7 +780,7 @@ class FileManagerViewModel(
         entryName: String? = null,
     ) {
         _isDecodingResource.value = true
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             val srcFile = File(file.path)
             // 压缩包预览带 archivePath；否则向上查找邻近 .apk，以便用 arsc 解成 @type/name
             val resolvedApk = apkPath?.takeIf { it.isNotBlank() }
@@ -784,7 +804,23 @@ class FileManagerViewModel(
     private fun decodeAndroidResourceIfNeeded(file: File, apkPath: String? = null): File {
         if (AndroidResourceDecoder.isBinaryXml(file)) {
             val resourceTable = apkPath?.let { ResourceIdResolver.getResourceTable(it) }
-            val decoded = AndroidResourceDecoder.decodeBinaryXml(file, resourceTable)
+            var decoded = AndroidResourceDecoder.decodeBinaryXml(file, resourceTable)
+            val annotateOpts = settingsRepository?.xmlAnnotateOptionsFirst()
+                ?: XmlResourceAnnotator.Options.DEFAULT
+            if (annotateOpts.enabled && !apkPath.isNullOrBlank()) {
+                val resMap = ResourceIdResolver.resolveFromApk(apkPath)
+                if (resMap.isNotEmpty()) {
+                    decoded = runCatching {
+                        XmlResourceAnnotator.annotate(
+                            xml = decoded,
+                            resourceMap = resMap,
+                            apkPath = apkPath,
+                            options = annotateOpts,
+                            resourceTable = resourceTable,
+                        )
+                    }.getOrDefault(decoded)
+                }
+            }
             val tempDir = File(getTempDir(), "decoded_res_${currentTimeMillis()}")
             tempDir.mkdirs()
             val tempFile = File(tempDir, file.name)
@@ -844,7 +880,17 @@ class FileManagerViewModel(
             fileOpManager.refreshPanel(panelIndex)
         }
     }
-    fun refreshActivePanel() = fileOpManager.refreshActivePanel { _activePanel.value }
+
+    fun refreshActivePanel() = refreshPanel(_activePanel.value)
+
+    /** 回到前台时刷新所有已打开面板；silent 加载不先清空列表，滚动位置可保留 */
+    fun refreshAllPanelsOnResume() {
+        _panels.value.forEachIndexed { index, panel ->
+            if (panel.path.isNotBlank() || panel.archivePreview != null) {
+                refreshPanel(index)
+            }
+        }
+    }
     fun createNewFolder(panelIndex: Int) = fileOpManager.createNewFolder(panelIndex)
     fun isPreviewableArchive(path: String): Boolean = fileOpManager.isPreviewableArchive(path)
     fun isSplitZipSelection(panelIndex: Int): Boolean = fileOpManager.isSplitZipSelection(panelIndex)
@@ -899,7 +945,7 @@ class FileManagerViewModel(
                     }
                 }
             }
-            .launchIn(viewModelScope)
+            .launchIn(screenModelScope)
 
         _searchQueries
             .debounce(300)
@@ -911,12 +957,12 @@ class FileManagerViewModel(
                     searchFiles(panelIndex, query)
                 }
             }
-            .launchIn(viewModelScope)
+            .launchIn(screenModelScope)
     }
 
     private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
         AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             if (!silent) {
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }
             }
@@ -948,7 +994,7 @@ class FileManagerViewModel(
                     val eager = apkPaths.take(EAGER_APK_ICON_PRELOAD)
                     ApkIconRepository.preload(eager)
                     if (apkPaths.size > eager.size) {
-                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), viewModelScope)
+                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), screenModelScope)
                     }
                 }
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
@@ -975,7 +1021,7 @@ class FileManagerViewModel(
             .map { it.path }
             .toList()
         if (apkPaths.isNotEmpty()) {
-            ApkIconRepository.requestLoad(apkPaths, viewModelScope)
+            ApkIconRepository.requestLoad(apkPaths, screenModelScope)
         }
     }
 
@@ -991,7 +1037,7 @@ class FileManagerViewModel(
         }
 
         val mountId = match.groupValues[2].toLongOrNull()
-        if (mountId == null || ftpMountRepository == null) {
+        if (mountId == null) {
             updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound)) }
             return
         }
@@ -1035,7 +1081,7 @@ class FileManagerViewModel(
     }
 
     private fun searchFiles(panelIndex: Int, query: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenModelScope.launch(Dispatchers.IO) {
             val panel = _panels.value[panelIndex]
             val allFiles = fileOpManager.cache[panel.path]
                 ?: when (panel.fileListState) {

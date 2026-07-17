@@ -13,7 +13,6 @@ import fileobserverskm.shared.generated.resources.editor_regex
 import fileobserverskm.shared.generated.resources.editor_regex_invalid
 import fileobserverskm.shared.generated.resources.file_manager
 import fileobserverskm.shared.generated.resources.menu
-import fileobserverskm.shared.generated.resources.parent_dir
 import fileobserverskm.shared.generated.resources.search
 import fileobserverskm.shared.generated.resources.search_files
 import fileobserverskm.shared.generated.resources.search_no_results
@@ -40,18 +39,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -95,32 +91,25 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 fun FileListTopBar(
     panelState: PanelState,
     onMenuClick: () -> Unit,
-    onNavigateUp: () -> Unit,
     onSearchClick: () -> Unit,
     onSort: (SortConfig) -> Unit,
     sortConfig: SortConfig,
-    onScanQrClick: () -> Unit = {}
 ) {
     var isSortExpanded by remember { mutableStateOf(false) }
     val strFileManager = stringResource(Res.string.file_manager)
     val strMenu = stringResource(Res.string.menu)
-    val strParentDir = stringResource(Res.string.parent_dir)
     val strSearch = stringResource(Res.string.search)
     val strSort = stringResource(Res.string.sort)
 
     TopAppBar(
         title = {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = panelState.path.ifBlank { strFileManager },
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            Text(
+                text = panelState.path.ifBlank { strFileManager },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         },
         navigationIcon = {
             IconButton(onClick = onMenuClick) {
@@ -128,60 +117,37 @@ fun FileListTopBar(
             }
         },
         actions = {
-            LazyRow(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                modifier = Modifier.padding(end = 4.dp)
-            ) {
-                item(key = "navigate_up") {
-                    IconButton(onClick = onNavigateUp) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strParentDir)
-                    }
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Default.Search, contentDescription = strSearch)
+            }
+            Box {
+                IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
                 }
-                item {
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                item(key = "search") {
-                    IconButton(onClick = onSearchClick) {
-                        Icon(Icons.Default.Search, contentDescription = strSearch)
-                    }
-                }
-                item(key = "sort") {
-                    Box {
-                        IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
-                        }
-                        // 当前排序指示器
-                        if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(6.dp)
-                                    .size(6.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(50)
-                                    )
+                // 当前排序指示器
+                if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(6.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(50)
                             )
-                        }
-                        DropdownMenu(
-                            expanded = isSortExpanded,
-                            onDismissRequest = { isSortExpanded = false }
-                        ) {
-                            SortMenuItems(
-                                currentConfig = sortConfig,
-                                onSortChange = { config ->
-                                    onSort(config)
-                                    isSortExpanded = false
-                                }
-                            )
-                        }
-                    }
+                    )
                 }
-                item(key = "scan_qr") {
-                    IconButton(onClick = onScanQrClick) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
-                    }
+                DropdownMenu(
+                    expanded = isSortExpanded,
+                    onDismissRequest = { isSortExpanded = false }
+                ) {
+                    SortMenuItems(
+                        currentConfig = sortConfig,
+                        onSortChange = { config ->
+                            onSort(config)
+                            isSortExpanded = false
+                        }
+                    )
                 }
             }
         }

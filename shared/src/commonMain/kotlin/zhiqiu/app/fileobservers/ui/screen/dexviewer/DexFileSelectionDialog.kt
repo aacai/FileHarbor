@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.structure.SelectionSet
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
@@ -63,8 +64,8 @@ fun DexFileSelectionDialog(
         DexParser.findDexFilesInDirectory(directoryPath)
     }
 
-    var selectedFiles by remember {
-        mutableStateOf(dexFiles.map { it.absolutePath }.toSet())
+    var selection by remember {
+        mutableStateOf(SelectionSet(dexFiles.map { it.absolutePath }))
     }
 
     var failedFiles by remember { mutableStateOf<List<DexParser.FailedDexFile>?>(null) }
@@ -83,14 +84,11 @@ fun DexFileSelectionDialog(
         title = { DialogTitle(stringResource(Res.string.dex_select_title)) },
         buttons = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val allPaths = dexFiles.map { it.absolutePath }
                 Checkbox(
-                    checked = selectedFiles.size == dexFiles.size,
+                    checked = selection.isAllSelected(allPaths),
                     onCheckedChange = {
-                        selectedFiles = if (selectedFiles.size == dexFiles.size) {
-                            emptySet()
-                        } else {
-                            dexFiles.map { it.absolutePath }.toSet()
-                        }
+                        selection = if (it) selection.selectAll(allPaths) else selection.clear()
                     },
                     enabled = !isValidating
                 )
@@ -104,7 +102,7 @@ fun DexFileSelectionDialog(
                 onClick = {
                     scope.launch {
                         isValidating = true
-                        val selected = selectedFiles.map { File(it) }
+                        val selected = selection.selectedKeys().map { File(it) }
                         val result = withContext(Dispatchers.IO) {
                             DexParser.validateDexFiles(selected)
                         }
@@ -116,7 +114,7 @@ fun DexFileSelectionDialog(
                         }
                     }
                 },
-                enabled = selectedFiles.isNotEmpty() && !isValidating
+                enabled = !selection.isEmpty() && !isValidating
             ) {
                 if (isValidating) {
                     CircularProgressIndicator(
@@ -138,17 +136,13 @@ fun DexFileSelectionDialog(
         Spacer(modifier = Modifier.height(12.dp))
         LazyColumn(modifier = Modifier.height(300.dp)) {
             items(dexFiles) { file ->
-                val isSelected = file.absolutePath in selectedFiles
+                val isSelected = selection.isSelected(file.absolutePath)
                 val fileSize = fileSizeMap[file.name] ?: file.length()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            selectedFiles = if (isSelected) {
-                                selectedFiles - file.absolutePath
-                            } else {
-                                selectedFiles + file.absolutePath
-                            }
+                            selection = selection.toggle(file.absolutePath)
                         }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -156,10 +150,10 @@ fun DexFileSelectionDialog(
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { checked ->
-                            selectedFiles = if (checked) {
-                                selectedFiles + file.absolutePath
+                            selection = if (checked) {
+                                selection.select(file.absolutePath)
                             } else {
-                                selectedFiles - file.absolutePath
+                                selection.deselect(file.absolutePath)
                             }
                         }
                     )
@@ -221,8 +215,8 @@ fun DexMergeDialog(
         DexParser.findDexFilesInDirectory(directoryPath)
     }
 
-    var selectedFiles by remember {
-        mutableStateOf(dexFiles.map { it.absolutePath }.toSet())
+    var selection by remember {
+        mutableStateOf(SelectionSet(dexFiles.map { it.absolutePath }))
     }
     var replaceSource by remember { mutableStateOf(false) }
     var outputName by remember { mutableStateOf("classes.dex") }
@@ -238,7 +232,7 @@ fun DexMergeDialog(
             DialogPrimaryButton(
                 label = stringResource(Res.string.dex_merge_title),
                 onClick = {
-                    val selected = selectedFiles.map { File(it) }
+                    val selected = selection.selectedKeys().map { File(it) }
                     if (selected.size < 2) {
                         errorMsg = noSelectionMsg
                         return@DialogPrimaryButton
@@ -246,7 +240,7 @@ fun DexMergeDialog(
                     val name = if (replaceSource) selected.first().name else outputName
                     onMerge(selected, replaceSource, name)
                 },
-                enabled = selectedFiles.size >= 2
+                enabled = selection.size >= 2
             )
         }
     ) {
@@ -266,16 +260,12 @@ fun DexMergeDialog(
         } else {
             LazyColumn(modifier = Modifier.height(200.dp)) {
                 items(dexFiles) { file ->
-                    val isSelected = file.absolutePath in selectedFiles
+                    val isSelected = selection.isSelected(file.absolutePath)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                selectedFiles = if (isSelected) {
-                                    selectedFiles - file.absolutePath
-                                } else {
-                                    selectedFiles + file.absolutePath
-                                }
+                                selection = selection.toggle(file.absolutePath)
                             }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -283,10 +273,10 @@ fun DexMergeDialog(
                         Checkbox(
                             checked = isSelected,
                             onCheckedChange = { checked ->
-                                selectedFiles = if (checked) {
-                                    selectedFiles + file.absolutePath
+                                selection = if (checked) {
+                                    selection.select(file.absolutePath)
                                 } else {
-                                    selectedFiles - file.absolutePath
+                                    selection.deselect(file.absolutePath)
                                 }
                             }
                         )

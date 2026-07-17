@@ -23,6 +23,7 @@ private const val MENU_ID_TRANSLATE = 0xF001
 private class NativeEditorSelectionTextToolbar(private val view: View) : TextToolbar {
     var translateLabel: String = "翻译"
     var onTranslateRequested: (() -> Unit)? = null
+    var showTranslate: Boolean = true
 
     private var actionMode: ActionMode? = null
     private var contentRect: Rect = Rect.Zero
@@ -77,7 +78,7 @@ private class NativeEditorSelectionTextToolbar(private val view: View) : TextToo
         addItem(android.R.id.cut, android.R.string.cut, onCutRequested)
         addItem(android.R.id.paste, android.R.string.paste, onPasteRequested)
         addItem(android.R.id.selectAll, android.R.string.selectAll, onSelectAllRequested)
-        if (onTranslateRequested != null) {
+        if (showTranslate && onTranslateRequested != null) {
             menu.add(Menu.NONE, MENU_ID_TRANSLATE, order, translateLabel)
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         }
@@ -166,12 +167,14 @@ private class NativeEditorSelectionTextToolbar(private val view: View) : TextToo
 @Composable
 internal actual fun rememberSelectionTextToolbar(
         translateLabel: String,
-        onTranslate: () -> Unit
+        onTranslate: () -> Unit,
+        showTranslate: Boolean,
 ): TextToolbar {
     val view = LocalView.current
     val latestTranslate by rememberUpdatedState(onTranslate)
     val toolbar = remember(view) { NativeEditorSelectionTextToolbar(view) }
     toolbar.translateLabel = translateLabel
     toolbar.onTranslateRequested = { latestTranslate() }
+    toolbar.showTranslate = showTranslate
     return toolbar
 }

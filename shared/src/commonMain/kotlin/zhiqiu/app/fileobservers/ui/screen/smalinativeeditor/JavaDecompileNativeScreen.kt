@@ -319,6 +319,9 @@ fun JavaDecompileNativeScreenContent(
                             onSelectLine = {
                                 nativeEditorViewModel.onEvent(NativeEditorEvent.SelectLine(it))
                             },
+                            onToggleFold = {
+                                nativeEditorViewModel.onEvent(NativeEditorEvent.ToggleFold(it))
+                            },
                             onTranslate = {
                                 val text = selectedText()
                                 if (text.isNotBlank()) startTranslate(text)

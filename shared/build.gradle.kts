@@ -65,6 +65,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.cameraXCore)
             implementation(libs.cameraXCamera2)
             implementation(libs.cameraXLifecycle)
@@ -100,6 +101,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.commons.compress)
             implementation(libs.zstd.jni)
+            implementation(libs.tukaani.xz)
             implementation(libs.zip4j)
             implementation(libs.dex2jar)
             implementation(libs.jadx.core)

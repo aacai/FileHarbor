@@ -21,6 +21,10 @@ class SettingsRepository {
         const val VALUE_UI_MOBILE = "mobile"
         const val VALUE_UI_DESKTOP = "desktop"
         const val VALUE_UI_FINDER = "finder"
+        /** 文件列表进/出文件夹动效：iOS 推入 / Material 3 Shared Axis Z */
+        const val KEY_LIST_MOTION_STYLE = "list_motion_style"
+        const val VALUE_LIST_MOTION_IOS = "ios"
+        const val VALUE_LIST_MOTION_M3 = "m3"
         const val VALUE_FOLLOW_SYSTEM = "follow_system"
         const val VALUE_LIGHT = "light"
         const val VALUE_DARK = "dark"
@@ -45,6 +49,15 @@ class SettingsRepository {
         const val KEY_APK_SIGN_V2 = "apk_sign_v2"
         const val KEY_APK_SIGN_V3 = "apk_sign_v3"
         const val KEY_APK_EXTRACT_DIR = "apk_extract_dir"
+        /** 查看 APK XML 时为资源引用追加注释，默认开启 */
+        const val KEY_XML_ANNOTATE_ENABLED = "xml_annotate_enabled"
+        /** 反编译导出时标注资源 ID / XML 引用，默认开启 */
+        const val KEY_APK_EXPORT_ANNOTATE = "apk_export_annotate"
+        /** XML 引用注释内容最大行数，默认 50，超出省略中间 */
+        const val KEY_XML_ANNOTATE_MAX_LINES = "xml_annotate_max_lines"
+        const val VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT = "50"
+        /** 是否展开 drawable/shape 等 XML 文件内容到注释，默认开启 */
+        const val KEY_XML_ANNOTATE_EXPAND_FILES = "xml_annotate_expand_files"
         // LAN Settings
         const val KEY_LAN_DEVICE_NAME = "lan_device_name"
         const val KEY_LAN_PIN_ENABLED = "lan_pin_enabled"
@@ -92,6 +105,10 @@ class SettingsRepository {
     val uiStyle: Flow<String> = _uiStyle.asStateFlow()
     val uiStyleFirst: String get() = _uiStyle.value
 
+    private val _listMotionStyle = MutableStateFlow(VALUE_LIST_MOTION_M3)
+    val listMotionStyle: Flow<String> = _listMotionStyle.asStateFlow()
+    val listMotionStyleFirst: String get() = _listMotionStyle.value
+
     private val _workDir = MutableStateFlow("")
     val workDir: Flow<String> = _workDir.asStateFlow()
     val workDirFirst: String get() = _workDir.value
@@ -115,6 +132,24 @@ class SettingsRepository {
     private val _apkExtractDir = MutableStateFlow(getDefaultWorkDirPath())
     val apkExtractDir: Flow<String> = _apkExtractDir.asStateFlow()
     val apkExtractDirFirst: String get() = _apkExtractDir.value
+
+    private val _xmlAnnotateEnabled = MutableStateFlow(VALUE_TRUE)
+    val xmlAnnotateEnabled: Flow<String> = _xmlAnnotateEnabled.asStateFlow()
+    val xmlAnnotateEnabledFirst: Boolean get() = _xmlAnnotateEnabled.value == VALUE_TRUE
+
+    private val _apkExportAnnotate = MutableStateFlow(VALUE_TRUE)
+    val apkExportAnnotate: Flow<String> = _apkExportAnnotate.asStateFlow()
+    val apkExportAnnotateFirst: Boolean get() = _apkExportAnnotate.value == VALUE_TRUE
+
+    private val _xmlAnnotateMaxLines = MutableStateFlow(VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT)
+    val xmlAnnotateMaxLines: Flow<String> = _xmlAnnotateMaxLines.asStateFlow()
+    val xmlAnnotateMaxLinesFirst: Int
+        get() = _xmlAnnotateMaxLines.value.toIntOrNull()?.coerceIn(1, 500)
+            ?: VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT.toInt()
+
+    private val _xmlAnnotateExpandFiles = MutableStateFlow(VALUE_TRUE)
+    val xmlAnnotateExpandFiles: Flow<String> = _xmlAnnotateExpandFiles.asStateFlow()
+    val xmlAnnotateExpandFilesFirst: Boolean get() = _xmlAnnotateExpandFiles.value == VALUE_TRUE
 
     // LAN Settings
     private val _lanDeviceName = MutableStateFlow("")
@@ -159,12 +194,18 @@ class SettingsRepository {
         _useDesktopUi.value = store[KEY_USE_DESKTOP_UI] ?: VALUE_FALSE
         // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
         _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
+        _listMotionStyle.value = store[KEY_LIST_MOTION_STYLE] ?: VALUE_LIST_MOTION_M3
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
         _autoLoadAllDex.value = store[KEY_AUTO_LOAD_ALL_DEX] ?: VALUE_TRUE
         _apkSignV1.value = store[KEY_APK_SIGN_V1] ?: VALUE_TRUE
         _apkSignV2.value = store[KEY_APK_SIGN_V2] ?: VALUE_TRUE
         _apkSignV3.value = store[KEY_APK_SIGN_V3] ?: VALUE_TRUE
         _apkExtractDir.value = store[KEY_APK_EXTRACT_DIR] ?: getDefaultWorkDirPath()
+        _xmlAnnotateEnabled.value = store[KEY_XML_ANNOTATE_ENABLED] ?: VALUE_TRUE
+        _apkExportAnnotate.value = store[KEY_APK_EXPORT_ANNOTATE] ?: VALUE_TRUE
+        _xmlAnnotateMaxLines.value =
+            store[KEY_XML_ANNOTATE_MAX_LINES] ?: VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT
+        _xmlAnnotateExpandFiles.value = store[KEY_XML_ANNOTATE_EXPAND_FILES] ?: VALUE_TRUE
 
         // Load LAN settings
         val lanStore = LanSettingsPersistence.load()
@@ -204,6 +245,11 @@ class SettingsRepository {
         // 同步旧的 useDesktopUi 标志，保持其他逻辑兼容
         _useDesktopUi.value = if (style == VALUE_UI_DESKTOP) VALUE_TRUE else VALUE_FALSE
         SettingsPersistence.save(KEY_USE_DESKTOP_UI, _useDesktopUi.value)
+    }
+
+    suspend fun setListMotionStyle(style: String) {
+        _listMotionStyle.value = style
+        SettingsPersistence.save(KEY_LIST_MOTION_STYLE, style)
     }
 
     suspend fun setDecompileType(type: String) {
@@ -263,6 +309,41 @@ class SettingsRepository {
     suspend fun setApkExtractDir(path: String) {
         _apkExtractDir.value = path
         SettingsPersistence.save(KEY_APK_EXTRACT_DIR, path)
+    }
+
+    suspend fun setXmlAnnotateEnabled(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _xmlAnnotateEnabled.value = value
+        SettingsPersistence.save(KEY_XML_ANNOTATE_ENABLED, value)
+    }
+
+    suspend fun setApkExportAnnotate(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _apkExportAnnotate.value = value
+        SettingsPersistence.save(KEY_APK_EXPORT_ANNOTATE, value)
+    }
+
+    suspend fun setXmlAnnotateMaxLines(lines: Int) {
+        val value = lines.coerceIn(1, 500).toString()
+        _xmlAnnotateMaxLines.value = value
+        SettingsPersistence.save(KEY_XML_ANNOTATE_MAX_LINES, value)
+    }
+
+    suspend fun setXmlAnnotateExpandFiles(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _xmlAnnotateExpandFiles.value = value
+        SettingsPersistence.save(KEY_XML_ANNOTATE_EXPAND_FILES, value)
+    }
+
+    /** 供 XML 查看 / 导出共用的标注选项 */
+    fun xmlAnnotateOptionsFirst(
+        enabledOverride: Boolean? = null,
+    ): zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator.Options {
+        return zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator.Options(
+            enabled = enabledOverride ?: xmlAnnotateEnabledFirst,
+            maxValueLines = xmlAnnotateMaxLinesFirst,
+            expandXmlFiles = xmlAnnotateExpandFilesFirst,
+        )
     }
 
     // LAN Settings methods

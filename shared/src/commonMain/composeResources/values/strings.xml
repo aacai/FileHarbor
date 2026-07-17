@@ -135,7 +135,7 @@
     <string name="error_read_failed">Failed to read: %1$s</string>
     <string name="error_file_not_found">File does not exist</string>
     <string name="error_unknown">Unknown error</string>
-    <string name="toast_apk_info_failed">Cannot read APK info</string>
+    <string name="toast_apk_info_failed_detail">Cannot read APK info: %1$s</string>
     <string name="toast_install_failed">Cannot install this APK</string>
     <string name="error_ftp_invalid_path">Invalid FTP path</string>
     <string name="error_ftp_mount_not_found">FTP mount does not exist</string>
@@ -163,7 +163,20 @@
     <string name="settings_ui_style_mobile">Mobile</string>
     <string name="settings_ui_style_desktop">Desktop (dual panel)</string>
     <string name="settings_ui_style_finder">Finder</string>
+    <string name="settings_list_motion">Folder animation</string>
+    <string name="settings_list_motion_m3">Material 3 (Shared Axis)</string>
+    <string name="settings_list_motion_ios">iOS (Push)</string>
     <string name="settings_decompiler">Decompiler</string>
+    <string name="settings_xml_annotate">XML resource comments</string>
+    <string name="settings_xml_annotate_enabled">Annotate XML references when viewing</string>
+    <string name="settings_xml_annotate_enabled_summary">Add XML comments for @string / @dimen / shape, etc. (default on)</string>
+    <string name="settings_apk_export_annotate">Annotate on APK decompile export</string>
+    <string name="settings_apk_export_annotate_summary">Also annotate Java IDs and XML references when exporting</string>
+    <string name="settings_xml_annotate_max_lines">Comment max lines</string>
+    <string name="settings_xml_annotate_max_lines_summary">Omit middle when longer (default 50). Current: %1$s</string>
+    <string name="settings_xml_annotate_max_lines_title">Max comment lines</string>
+    <string name="settings_xml_annotate_expand_files">Expand drawable/shape XML in comments</string>
+    <string name="settings_xml_annotate_expand_files_summary">Inline referenced XML file content (layout skipped)</string>
     <string name="settings_auto_load_all_dex">Auto-load all DEX files</string>
     <string name="settings_auto_load_all_dex_summary">When opening a DEX file, automatically load all DEX files in the same directory without showing the selection dialog</string>
     <string name="settings_apk">APK</string>
@@ -188,7 +201,7 @@
     <string name="apk_package">Package</string>
     <string name="apk_install_path">Install</string>
     <string name="apk_data_path">Data</string>
-    <string name="apk_features">Features</string>
+    <string name="apk_features">Functions</string>
     <string name="apk_view">View</string>
     <string name="apk_install">Install</string>
     <string name="apk_signature_status">Signature</string>
@@ -269,7 +282,6 @@
     <string name="editor_decompile_options">反编译选项</string>
     <string name="editor_ir_analysis">IR 分析</string>
     <string name="editor_copy_selection">复制选区</string>
-    <string name="editor_word_wrap">自动换行</string>
     <string name="editor_word_wrap_on">自动换行：开</string>
     <string name="editor_word_wrap_off">自动换行：关</string>
 
@@ -345,6 +357,18 @@
     <string name="dex_select_mode">Select</string>
     <string name="dex_delete">Delete</string>
     <string name="dex_selected_count">%1$d selected</string>
+    <string name="dex_tree_load_more">Load more (%1$d remaining)</string>
+    <string name="dex_delete_confirm_title">Delete classes</string>
+    <string name="dex_delete_confirm_message">Delete %1$d selected class(es)? This writes to the DEX file; save to persist into the archive.</string>
+    <string name="dex_delete_safe">Safe delete</string>
+    <string name="dex_delete_safe_hint">Scan other classes for references before deleting</string>
+    <string name="dex_delete_refs_scanning">Scanning references…</string>
+    <string name="dex_delete_refs_none">No references found</string>
+    <string name="dex_delete_refs_found">%1$d reference(s) found</string>
+    <string name="dex_delete_refs_more">…and %1$d more</string>
+    <string name="dex_delete_force">Delete anyway</string>
+    <string name="dex_delete_success">Classes deleted</string>
+    <string name="dex_delete_failed">Failed to delete classes</string>
     <string name="smali_unsaved_title">Unsaved Changes</string>
     <string name="smali_unsaved_message">Smali code has been modified. Save before exiting?</string>
     <string name="smali_save_exit">Save &amp; Exit</string>
@@ -529,24 +553,12 @@
     <string name="apk_decompile">Decompile</string>
     <string name="apk_decompile_desc">Decompile APK to Java and export all resources</string>
     <string name="apk_decompile_decompiling">Decompiling APK…</string>
-    <string name="apk_decompile_extracting_dex">Extracting dex files…</string>
-    <string name="apk_decompile_decompiling_java">Decompiling Java code…</string>
-    <string name="apk_decompile_exporting_resources">Exporting resource files…</string>
-    <string name="apk_decompile_annotating_ids">Annotating resource IDs…</string>
-    <string name="apk_decompile_success">Decompiled to: %1$s (%2$d classes, %3$d strings annotated)</string>
     <string name="apk_decompile_failed">Decompile failed: %1$s</string>
     <string name="apk_decompile_java_only">Resources decode failed, exported Java only</string>
 
     <!-- Quick Text Editor -->
     <string name="quick_text_editor_title">Text Editor</string>
     <string name="quick_text_editor_hint">Type anything here…</string>
-    <string name="quick_text_editor_save_as">Save as</string>
-    <string name="quick_text_editor_save_path">Save path</string>
-    <string name="quick_text_editor_file_name">File name</string>
-    <string name="quick_text_editor_save_success">Saved to: %1$s</string>
-    <string name="quick_text_editor_save_failed">Save failed: %1$s</string>
-    <string name="quick_text_editor_clear">Clear</string>
-    <string name="quick_text_editor_clear_confirm">Clear all content?</string>
 
     <!-- LAN -->
     <string name="lan_screen_title">LAN</string>

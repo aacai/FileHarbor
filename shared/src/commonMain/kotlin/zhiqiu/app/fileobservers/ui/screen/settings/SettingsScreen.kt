@@ -24,6 +24,16 @@ import fileobserverskm.shared.generated.resources.settings_clear_data_summary
 import fileobserverskm.shared.generated.resources.settings_data
 import fileobserverskm.shared.generated.resources.settings_decompiler
 import fileobserverskm.shared.generated.resources.settings_default_decompiler
+import fileobserverskm.shared.generated.resources.settings_xml_annotate
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_enabled
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_enabled_summary
+import fileobserverskm.shared.generated.resources.settings_apk_export_annotate
+import fileobserverskm.shared.generated.resources.settings_apk_export_annotate_summary
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_max_lines
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_max_lines_summary
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_max_lines_title
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_expand_files
+import fileobserverskm.shared.generated.resources.settings_xml_annotate_expand_files_summary
 import fileobserverskm.shared.generated.resources.settings_file_browser
 import fileobserverskm.shared.generated.resources.settings_language
 import fileobserverskm.shared.generated.resources.settings_language_chinese
@@ -37,6 +47,9 @@ import fileobserverskm.shared.generated.resources.settings_ui_style
 import fileobserverskm.shared.generated.resources.settings_ui_style_mobile
 import fileobserverskm.shared.generated.resources.settings_ui_style_desktop
 import fileobserverskm.shared.generated.resources.settings_ui_style_finder
+import fileobserverskm.shared.generated.resources.settings_list_motion
+import fileobserverskm.shared.generated.resources.settings_list_motion_ios
+import fileobserverskm.shared.generated.resources.settings_list_motion_m3
 import fileobserverskm.shared.generated.resources.settings_title
 import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.cancel
@@ -91,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Shield
 import fileobserverskm.shared.generated.resources.smali_goto_cancel
@@ -132,6 +146,9 @@ fun SettingsScreenContent(
     val language by settingsRepository.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
+    val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
+        initial = SettingsRepository.VALUE_LIST_MOTION_M3
+    )
     val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
     val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
@@ -139,6 +156,18 @@ fun SettingsScreenContent(
     val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV3 by settingsRepository.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkExtractDir by settingsRepository.apkExtractDir.collectAsState(initial = "")
+    val xmlAnnotateEnabled by settingsRepository.xmlAnnotateEnabled.collectAsState(
+        initial = SettingsRepository.VALUE_TRUE
+    )
+    val apkExportAnnotate by settingsRepository.apkExportAnnotate.collectAsState(
+        initial = SettingsRepository.VALUE_TRUE
+    )
+    val xmlAnnotateMaxLines by settingsRepository.xmlAnnotateMaxLines.collectAsState(
+        initial = SettingsRepository.VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT
+    )
+    val xmlAnnotateExpandFiles by settingsRepository.xmlAnnotateExpandFiles.collectAsState(
+        initial = SettingsRepository.VALUE_TRUE
+    )
     val apkSignSummary = remember(apkSignV1, apkSignV2, apkSignV3) {
         ApkSignSchemeConfig(
             v1Enabled = apkSignV1 == SettingsRepository.VALUE_TRUE,
@@ -155,7 +184,9 @@ fun SettingsScreenContent(
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
     var showUiStyleSheet by remember { mutableStateOf(false) }
+    var showListMotionSheet by remember { mutableStateOf(false) }
     var showApkExtractDirDialog by remember { mutableStateOf(false) }
+    var showXmlAnnotateMaxLinesDialog by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -333,6 +364,25 @@ fun SettingsScreenContent(
             }
 
             item {
+                SettingItem(
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Animation,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    title = stringResource(Res.string.settings_list_motion),
+                    summary = when (listMotionStyle) {
+                        SettingsRepository.VALUE_LIST_MOTION_IOS ->
+                            stringResource(Res.string.settings_list_motion_ios)
+                        else -> stringResource(Res.string.settings_list_motion_m3)
+                    },
+                    onClick = { showListMotionSheet = true }
+                )
+            }
+
+            item {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             }
 
@@ -433,6 +483,114 @@ fun SettingsScreenContent(
                     title = stringResource(Res.string.settings_default_decompiler),
                     summary = decompileSummary(decompileType, decompileJadxMode),
                     onClick = { showDecompileSheet = true }
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(Res.string.settings_xml_annotate),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.settings_xml_annotate_enabled),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_xml_annotate_enabled_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = xmlAnnotateEnabled == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = { enabled ->
+                            scope.launch { settingsRepository.setXmlAnnotateEnabled(enabled) }
+                        }
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.settings_apk_export_annotate),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_apk_export_annotate_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = apkExportAnnotate == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = { enabled ->
+                            scope.launch { settingsRepository.setApkExportAnnotate(enabled) }
+                        }
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.settings_xml_annotate_expand_files),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_xml_annotate_expand_files_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = xmlAnnotateExpandFiles == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = { enabled ->
+                            scope.launch { settingsRepository.setXmlAnnotateExpandFiles(enabled) }
+                        }
+                    )
+                }
+            }
+
+            item {
+                SettingItem(
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    title = stringResource(Res.string.settings_xml_annotate_max_lines),
+                    summary = stringResource(
+                        Res.string.settings_xml_annotate_max_lines_summary,
+                        xmlAnnotateMaxLines
+                    ),
+                    onClick = { showXmlAnnotateMaxLinesDialog = true }
                 )
             }
 
@@ -554,6 +712,17 @@ fun SettingsScreenContent(
         )
     }
 
+    if (showListMotionSheet) {
+        ListMotionBottomSheet(
+            currentStyle = listMotionStyle,
+            onSelect = { style ->
+                scope.launch { settingsRepository.setListMotionStyle(style) }
+                showListMotionSheet = false
+            },
+            onDismiss = { showListMotionSheet = false }
+        )
+    }
+
     if (showApkExtractDirDialog) {
         InputDialog(
             title = stringResource(Res.string.apk_extractor_select_dir),
@@ -564,6 +733,20 @@ fun SettingsScreenContent(
                 showApkExtractDirDialog = false
             },
             onDismiss = { showApkExtractDirDialog = false }
+        )
+    }
+
+    if (showXmlAnnotateMaxLinesDialog) {
+        InputDialog(
+            title = stringResource(Res.string.settings_xml_annotate_max_lines_title),
+            initialValue = xmlAnnotateMaxLines,
+            positiveLabel = stringResource(Res.string.confirm),
+            onConfirm = { value ->
+                val lines = value.trim().toIntOrNull()?.coerceIn(1, 500) ?: 50
+                scope.launch { settingsRepository.setXmlAnnotateMaxLines(lines) }
+                showXmlAnnotateMaxLinesDialog = false
+            },
+            onDismiss = { showXmlAnnotateMaxLinesDialog = false }
         )
     }
 
@@ -749,6 +932,37 @@ private fun UiStyleBottomSheet(
                     text = stringResource(Res.string.settings_ui_style_finder),
                     selected = currentStyle == SettingsRepository.VALUE_UI_FINDER,
                     onClick = { onSelect(SettingsRepository.VALUE_UI_FINDER) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ListMotionBottomSheet(
+    currentStyle: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.settings_list_motion)) },
+        text = {
+            Column {
+                LanguageDialogOption(
+                    text = stringResource(Res.string.settings_list_motion_m3),
+                    selected = currentStyle == SettingsRepository.VALUE_LIST_MOTION_M3,
+                    onClick = { onSelect(SettingsRepository.VALUE_LIST_MOTION_M3) }
+                )
+                LanguageDialogOption(
+                    text = stringResource(Res.string.settings_list_motion_ios),
+                    selected = currentStyle == SettingsRepository.VALUE_LIST_MOTION_IOS,
+                    onClick = { onSelect(SettingsRepository.VALUE_LIST_MOTION_IOS) }
                 )
             }
         },

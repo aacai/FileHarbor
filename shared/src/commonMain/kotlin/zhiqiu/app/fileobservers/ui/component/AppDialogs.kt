@@ -739,44 +739,58 @@ internal fun ApkInfoDialog(
             }
         }
 
-        CopyableItem(stringResource(Res.string.apk_package), apkInfo.packageName)
-        CopyableItem(stringResource(Res.string.apk_version), "${apkInfo.versionName} (${apkInfo.versionCode})")
         CopyableItem(stringResource(Res.string.apk_size), apkInfo.fileSize.formatFileSize())
-        CopyableItem(stringResource(Res.string.apk_target_sdk), "${apkInfo.targetSdkVersion}")
-        apkInfo.minSdkVersion?.let {
+        if (apkInfo.packageName.isNotBlank()) {
+            CopyableItem(stringResource(Res.string.apk_package), apkInfo.packageName)
+        }
+        if (apkInfo.versionName.isNotBlank() || apkInfo.versionCode > 0L) {
+            val versionText = when {
+                apkInfo.versionName.isNotBlank() && apkInfo.versionCode > 0L ->
+                    "${apkInfo.versionName} (${apkInfo.versionCode})"
+                apkInfo.versionName.isNotBlank() -> apkInfo.versionName
+                else -> apkInfo.versionCode.toString()
+            }
+            CopyableItem(stringResource(Res.string.apk_version), versionText)
+        }
+        if (apkInfo.targetSdkVersion > 0) {
+            CopyableItem(stringResource(Res.string.apk_target_sdk), "${apkInfo.targetSdkVersion}")
+        }
+        apkInfo.minSdkVersion?.takeIf { it > 0 }?.let {
             CopyableItem(stringResource(Res.string.apk_min_sdk), "$it")
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (apkInfo.isSigned) Modifier.clickable { showSignatureDetails = true }
-                    else Modifier
-                )
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(Res.string.apk_signature_status),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(72.dp)
-            )
-            Box(
+        if (apkInfo.signatureReadable) {
+            Row(
                 modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336),
-                        shape = CircleShape
+                    .fillMaxWidth()
+                    .then(
+                        if (apkInfo.isSigned) Modifier.clickable { showSignatureDetails = true }
+                        else Modifier
                     )
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = if (apkInfo.isSigned) stringResource(Res.string.apk_signature_signed)
-                       else stringResource(Res.string.apk_signature_unsigned),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336)
-            )
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(Res.string.apk_signature_status),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(72.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(
+                            if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336),
+                            shape = CircleShape
+                        )
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (apkInfo.isSigned) stringResource(Res.string.apk_signature_signed)
+                           else stringResource(Res.string.apk_signature_unsigned),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336)
+                )
+            }
         }
         apkInfo.installPath?.let {
             CopyableItem(stringResource(Res.string.apk_install_path), it)

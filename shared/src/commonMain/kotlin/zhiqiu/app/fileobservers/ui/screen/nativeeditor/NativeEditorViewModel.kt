@@ -24,6 +24,7 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.ApkXmlRecompiler
+import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
 
 /**
@@ -59,6 +60,9 @@ class NativeEditorViewModel(
 
     // 搜索任务：输入防抖 + 后台扫描，任何新的搜索都会先取消上一次
     private var searchJob: Job? = null
+
+    // 折叠区间重算（编辑后防抖）
+    private var foldJob: Job? = null
 
     // 待加载的文件路径（用于大文件警告确认后继续加载）
     private var pendingFilePath: String? = null
@@ -182,6 +186,14 @@ class NativeEditorViewModel(
                 handleSave()
             }
 
+            is NativeEditorEvent.RenameFile -> {
+                handleRenameFile(event.name)
+            }
+
+            is NativeEditorEvent.SaveAs -> {
+                handleSaveAs(event.path)
+            }
+
             is NativeEditorEvent.CutSelection -> {
                 handleCutSelection()
             }
@@ -220,6 +232,7 @@ class NativeEditorViewModel(
             is NativeEditorEvent.ReplaceAll -> handleReplaceAll()
             is NativeEditorEvent.SearchOptionToggled -> handleSearchOptionToggled(event.option)
             is NativeEditorEvent.GoToLine -> handleGoToLine(event.line)
+            is NativeEditorEvent.ToggleFold -> handleToggleFold(event.startLine)
         }
     }
 
@@ -259,9 +272,11 @@ class NativeEditorViewModel(
                 content = newContent,
                 isModified = true,
                 highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
+        scheduleFoldRefresh()
     }
 
     private fun handleLineContentChanged(
@@ -282,9 +297,18 @@ class NativeEditorViewModel(
             currentState.copy(
                 isModified = true,
                 highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
+        // 括号 / import 相关改动才重算折叠，避免每个字符都扫全文件
+        if (newLineText.any { it == '{' || it == '}' } ||
+            oldText.any { it == '{' || it == '}' } ||
+            newLineText.trimStart().startsWith("import") ||
+            oldText.trimStart().startsWith("import")
+        ) {
+            scheduleFoldRefresh()
+        }
     }
 
     private fun handleCursorMoved(
@@ -328,9 +352,11 @@ class NativeEditorViewModel(
                 cursorColumn = 0,
                 isModified = true,
                 highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
+        scheduleFoldRefresh()
     }
 
     private fun handleLanguageChanged(language: EditorLanguage) {
@@ -349,6 +375,7 @@ class NativeEditorViewModel(
                 canRedo = undoManager.canRedo,
             )
         startIncrementalHighlight(lines)
+        refreshFolds(lines)
     }
 
     private fun handleSearchQueryChanged(query: String) {
@@ -623,6 +650,7 @@ class NativeEditorViewModel(
                     currentState.copy(
                         isModified = isContentModified(currentState),
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex,
                         cursorColumn =
                             op.oldText.length.coerceAtMost(
@@ -649,6 +677,7 @@ class NativeEditorViewModel(
                     currentState.copy(
                         isModified = isContentModified(currentState),
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex,
                         cursorColumn =
                             op.oldText.length.coerceAtMost(
@@ -677,6 +706,7 @@ class NativeEditorViewModel(
                         // 用恢复后的 newContent 而非撤销前旧内容对比基线，避免撤销回原始内容仍残留「未保存」
                         isModified = newContent.getText() != currentState.originalText,
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = cursorLine,
                         cursorColumn = cursorColumn,
                         selection = null,
@@ -704,6 +734,7 @@ class NativeEditorViewModel(
                     currentState.copy(
                         isModified = true,
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex,
                         cursorColumn =
                             op.newText.length.coerceAtMost(
@@ -728,6 +759,7 @@ class NativeEditorViewModel(
                     currentState.copy(
                         isModified = true,
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex + 1,
                         cursorColumn =
                             op.right.length.coerceAtMost(
@@ -755,6 +787,7 @@ class NativeEditorViewModel(
                         content = newContent,
                         isModified = newContent.getText() != currentState.originalText,
                         highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                         cursorLine = cursorLine,
                         cursorColumn = cursorColumn,
                         selection = null,
@@ -858,6 +891,7 @@ class NativeEditorViewModel(
                 )
             undoManager.clear()
             startIncrementalHighlight(lines)
+            refreshFolds(lines)
         } catch (e: Exception) {
             _state.value = _state.value.copy(isLoading = false, error = "加载文件失败: ${e.message}")
         }
@@ -886,6 +920,63 @@ class NativeEditorViewModel(
         _state.value = _state.value.copy(showLargeFileWarning = null)
     }
 
+    private fun handleToggleFold(startLine: Int) {
+        val state = _state.value
+        if (!state.performanceMode.enableCodeFolding) return
+        val region = CodeFolding.regionStartingAt(state.foldRegions, startLine) ?: return
+        val collapsing = startLine !in state.collapsedFolds
+        val next = state.collapsedFolds.toMutableSet()
+        if (collapsing) next.add(startLine) else next.remove(startLine)
+
+        var cursorLine = state.cursorLine
+        var cursorColumn = state.cursorColumn
+        var selection = state.selection
+        if (collapsing) {
+            val hideRange = (startLine + 1)..region.endLine
+            if (cursorLine in hideRange) {
+                cursorLine = startLine
+                val lineLen = state.content.getLines().getOrNull(startLine)?.length ?: 0
+                cursorColumn = cursorColumn.coerceIn(0, lineLen)
+            }
+            selection?.normalize()?.let { sel ->
+                if (sel.startLine in hideRange || sel.endLine in hideRange) {
+                    selection = null
+                }
+            }
+        }
+        _state.value = state.copy(
+            collapsedFolds = next,
+            cursorLine = cursorLine,
+            cursorColumn = cursorColumn,
+            selection = selection,
+        )
+    }
+
+    private fun scheduleFoldRefresh() {
+        if (!_state.value.performanceMode.enableCodeFolding) return
+        foldJob?.cancel()
+        foldJob = viewModelScope.launch(GlobalCrashState.handler) {
+            delay(250)
+            refreshFolds(_state.value.content.getLines())
+        }
+    }
+
+    private fun refreshFolds(lines: List<String>) {
+        val state = _state.value
+        if (!state.performanceMode.enableCodeFolding) {
+            if (state.foldRegions.isNotEmpty() || state.collapsedFolds.isNotEmpty()) {
+                _state.value = state.copy(foldRegions = emptyList(), collapsedFolds = emptySet())
+            }
+            return
+        }
+        val regions = CodeFolding.detect(lines, state.language)
+        val validStarts = regions.mapTo(mutableSetOf()) { it.startLine }
+        val collapsed = state.collapsedFolds.filterTo(mutableSetOf()) { it in validStarts }
+        // 内容未变时不要 copy 新 List，避免编辑器无意义重组 / 打断输入
+        if (regions == state.foldRegions && collapsed == state.collapsedFolds) return
+        _state.value = state.copy(foldRegions = regions, collapsedFolds = collapsed)
+    }
+
     private fun handleFontSizeChanged(size: Int) {
         _state.value = _state.value.copy(fontSize = size)
     }
@@ -899,24 +990,42 @@ class NativeEditorViewModel(
         col: Int,
     ) {
         selectionGestureAnchor = line to col
+        // 仅记录锚点，不写入空选区（避免「选中 0 字符」仍显示选区菜单）
         _state.value =
-            _state.value.copy(selection = SelectionRange(line, col, line, col))
+            _state.value.copy(
+                selection = null,
+                cursorLine = line,
+                cursorColumn = col,
+            )
     }
 
     private fun handleSelectionUpdated(
         line: Int,
         col: Int,
     ) {
-        val current = _state.value.selection ?: return
-        // 锚点在手势开始时冻结；若尚未设置（菜单出现后再拖），用当前选区起点
+        // 锚点在手势开始时冻结；若尚未设置，用当前选区起点（若有）
         val anchor =
             selectionGestureAnchor
-                ?: current.normalize().let { it.startLine to it.startCol }.also {
+                ?: _state.value.selection?.normalize()?.let { it.startLine to it.startCol }?.also {
                     selectionGestureAnchor = it
                 }
+                ?: return
         val newSel = SelectionRange(anchor.first, anchor.second, line, col).normalize()
+        if (!newSel.isNotEmpty()) {
+            // 拖回锚点：清掉选区，不保留折叠空选区
+            if (_state.value.selection != null) {
+                _state.value =
+                    _state.value.copy(
+                        selection = null,
+                        cursorLine = line,
+                        cursorColumn = col,
+                    )
+            }
+            return
+        }
+        val current = _state.value.selection
         // 无变化则跳过状态拷贝，避免拖动时每帧冗余重组（优化卡顿）
-        if (newSel == current.normalize()) {
+        if (current != null && newSel == current.normalize()) {
             return
         }
         _state.value =
@@ -928,8 +1037,7 @@ class NativeEditorViewModel(
     }
 
     /**
-     * 长按选词：选中 [col] 处的完整单词并把光标置于词尾；
-     * 若该处不在任何单词内（空白/标点），则不创建选区，仅将光标定位到该处。
+     * 长按/双击选词：仅选中代码标识符；空白或标点处不创建选区，只定位光标。
      */
     private fun handleSelectWord(
         line: Int,
@@ -938,11 +1046,8 @@ class NativeEditorViewModel(
         val lines = _state.value.content.getLines()
         val text = lines.getOrNull(line) ?: return
         val range = WordBoundary.wordRangeAt(text, col)
-        // 空白/纯空白段不算「单词」：仅定位光标，不创建选区（与既定设计一致）
-        val isWhitespaceOnly =
-            range != null && text.substring(range.first, range.second).isBlank()
         _state.value =
-            if (range == null || isWhitespaceOnly) {
+            if (range == null) {
                 selectionGestureAnchor = null
                 _state.value.copy(
                     selection = null,
@@ -950,7 +1055,6 @@ class NativeEditorViewModel(
                     cursorColumn = col.coerceIn(0, text.length),
                 )
             } else {
-                // 锚点钉在词首，后续拖选只动另一端
                 selectionGestureAnchor = line to range.first
                 _state.value.copy(
                     selection = SelectionRange(line, range.first, line, range.second),
@@ -972,6 +1076,15 @@ class NativeEditorViewModel(
     ) {
         selectionGestureAnchor = anchorLine to anchorCol
         val sel = SelectionRange(anchorLine, anchorCol, dragLine, dragCol).normalize()
+        if (!sel.isNotEmpty()) {
+            // 拖动手柄过程中允许短暂为空（预览层处理）；提交态由 UI endDrag 清选区。
+            // 此处仍写入空选区会导致菜单在 isHandleDragging=false 的间隙闪一下，故直接清掉。
+            if (_state.value.selection != null) {
+                selectionGestureAnchor = null
+                _state.value = _state.value.copy(selection = null)
+            }
+            return
+        }
         val cur = _state.value.selection
         if (cur == sel) {
             return
@@ -1062,6 +1175,42 @@ class NativeEditorViewModel(
         viewModelScope.launch(GlobalCrashState.handler) { save() }
     }
 
+    private fun handleRenameFile(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _state.value = _state.value.copy(fileName = trimmed)
+    }
+
+    /**
+     * 另存为：把当前内容写入 [path]，并回写 filePath/fileName 与基线，使后续保存直接覆盖新路径。
+     * @return true 表示写入成功
+     */
+    suspend fun saveAs(path: String): Boolean {
+        val content = _state.value.content.getText()
+        val name = path.substringAfterLast('/').substringAfterLast('\\')
+        return try {
+            withContext(Dispatchers.IO) {
+                java.io.File(path).writeText(content, Charsets.UTF_8)
+            }
+            _state.value =
+                _state.value.copy(
+                    isModified = false,
+                    originalText = content,
+                    filePath = path,
+                    fileName = name,
+                )
+            _uiEvents.tryEmit("已保存至：$path")
+            true
+        } catch (e: Exception) {
+            _uiEvents.tryEmit("保存失败：${e.message}")
+            false
+        }
+    }
+
+    private fun handleSaveAs(path: String) {
+        viewModelScope.launch(GlobalCrashState.handler) { saveAs(path) }
+    }
+
     private fun handleRecompile() {
         val apkPath = sourceApkPath
         val entryName = sourceEntryName
@@ -1069,7 +1218,7 @@ class NativeEditorViewModel(
             _uiEvents.tryEmit("当前文件不是来自 APK 内的 XML，无法回编译")
             return
         }
-        val content = _state.value.content.getText()
+        val content = XmlResourceAnnotator.stripAnnotations(_state.value.content.getText())
         viewModelScope.launch(GlobalCrashState.handler) {
             _uiEvents.tryEmit("正在回编译并写回 APK...")
             ApkXmlRecompiler.recompile(apkPath, entryName, content)
@@ -1176,6 +1325,7 @@ class NativeEditorViewModel(
                 isModified = true,
                 selection = null,
                 highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
@@ -1262,6 +1412,7 @@ class NativeEditorViewModel(
                 )
             undoManager.clear()
             startIncrementalHighlight(lines)
+            refreshFolds(lines)
         }
     }
 

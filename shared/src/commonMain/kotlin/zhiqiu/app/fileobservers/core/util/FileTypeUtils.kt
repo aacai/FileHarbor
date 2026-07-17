@@ -27,10 +27,10 @@ object FileTypeUtils {
     )
 
     /** 可在应用内预览目录结构（含 apk/jar，供长按菜单「预览压缩包」） */
-    private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z", "apk", "jar", "aar", "tar")
+    private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z", "apk", "jar", "aar", "tar", "iso")
 
     /** 单击直接进入目录浏览的压缩包（不含 apk/jar/aar 等特殊容器） */
-    private val CLICK_ARCHIVE_PREVIEW_EXTENSIONS = setOf("zip", "7z", "tar")
+    private val CLICK_ARCHIVE_PREVIEW_EXTENSIONS = setOf("zip", "7z", "tar", "iso")
 
     /** zip4j 可追加写入的 zip 系容器 */
     private val ZIP_WRITABLE_EXTENSIONS = setOf(

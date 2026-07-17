@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -69,6 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.checkApkSignatureMatch
+import zhiqiu.app.fileobservers.core.util.ApkDecompileExporter
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.DexParser
@@ -94,6 +96,9 @@ import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.platform.OnAppResume
+import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
+import zhiqiu.app.fileobservers.ui.platform.rememberFinishApp
 import zhiqiu.app.fileobservers.ui.screen.AppDrawer
 import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
@@ -139,11 +144,25 @@ class FileListScreen : Screen {
                 settingsRepository.uiStyle.collectAsState(
                         initial = SettingsRepository.VALUE_UI_MOBILE
                 )
-        val ftpMountRepository = remember { FtpMountRepository() }
-        val viewModel = remember(ftpMountRepository) { FileManagerViewModel(ftpMountRepository) }
+        // Voyager 最佳实践：ScreenModel 随 Screen 在导航栈上存活，push/pop 子页不会重建
+        val viewModel = rememberScreenModel { FileManagerViewModel(settingsRepository = settingsRepository) }
+        val ftpMountRepository = viewModel.ftpMountRepository
 
-        // 与旧链路一致：进入文件列表时弹欢迎土司（Host 在 App 根，状态用全局 AppToast）
-        LaunchedEffect(Unit) { viewModel.toastState.show("欢迎使用 FileObservers") }
+        LaunchedEffect(Unit) {
+            if (viewModel.consumeWelcomeToast()) {
+                viewModel.toastState.show("欢迎使用 FileObservers")
+            }
+        }
+
+        // 从视频等外部页返回时 ON_RESUME 静默刷新；跳过首次进入，避免与初始加载叠加重扫
+        var skipFirstResume by remember { mutableStateOf(true) }
+        OnAppResume {
+            if (skipFirstResume) {
+                skipFirstResume = false
+            } else {
+                viewModel.refreshAllPanelsOnResume()
+            }
+        }
 
         val commonNav =
                 remember(navigator) {
@@ -212,7 +231,8 @@ class FileListScreen : Screen {
                 FinderScreenContent(
                         settingsRepository = settingsRepository,
                         navCallbacks = commonNav,
-                        ftpMountRepository = ftpMountRepository
+                        ftpMountRepository = ftpMountRepository,
+                        fileManagerViewModel = viewModel,
                 )
             } else {
                 FileListScreenContent(
@@ -231,8 +251,8 @@ class FileListScreen : Screen {
 fun FileListScreenContent(
         settingsRepository: SettingsRepository,
         navCallbacks: FileListNavCallbacks,
-        ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
-        viewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) }
+        ftpMountRepository: FtpMountRepository,
+        viewModel: FileManagerViewModel,
 ) {
     // Save and restore panel paths across navigation
     // Use file-based state manager because rememberSaveable doesn't work on Desktop
@@ -245,6 +265,7 @@ fun FileListScreenContent(
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     var lastBackPressedAt by remember { mutableStateOf(0L) }
+    val finishApp = rememberFinishApp()
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
     val archiveTaskState by viewModel.archiveTaskState.collectAsState()
     val showHiddenFiles by
@@ -476,6 +497,9 @@ fun FileListScreenContent(
                     }
                 }
             }
+            PanelStateManager.parseActivePanel(savedPanelState)?.let { savedActive ->
+                viewModel.setActivePanel(savedActive)
+            }
             // For any panel that was NOT restored from saved state, load initial path
             panels.forEachIndexed { index, panel ->
                 if (index !in restoredPanels) {
@@ -496,30 +520,25 @@ fun FileListScreenContent(
     }
 
     // Save panel state when it changes (skip FTP paths, they should not be remembered)
-    LaunchedEffect(panels.map { it.path }) {
-        val state =
-                panels
-                        .mapIndexed { index, panel ->
-                            // Skip FTP paths - they should not persist across restarts
-                            if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
-                            PanelStateManager.serializePanelState(
-                                    index,
-                                    panel.path,
-                                    panel.archivePreview
-                            )
-                        }
-                        .filter { it.isNotBlank() }
-                        .joinToString("\t")
+    LaunchedEffect(panels.map { it.path }, activePanel) {
+        val panelSegments =
+                panels.mapIndexed { index, panel ->
+                    if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
+                    PanelStateManager.serializePanelState(
+                            index,
+                            panel.path,
+                            panel.archivePreview
+                    )
+                }
+        val state = PanelStateManager.serializeFullState(panelSegments, activePanel)
         AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
-        // Only save non-empty state to avoid overwriting valid saved state
-        // when the screen is recreated and panels are still initializing
         if (state.isNotBlank()) {
             savedPanelState = state
             PanelStateManager.saveState(state)
         }
     }
 
-    // Lifecycle refresh handled by platform-specific code
+    // 前台刷新见 FileListScreen.Content 中 OnAppResume（silent，保留滚动）
 
     apkInfo?.let { info ->
         ApkInfoDialog(
@@ -620,7 +639,13 @@ fun FileListScreenContent(
                     // 反编译输出：{workDir}/FO/decompile/{apk文件名}/
                     val decompileDir = File(workDir, "FO/decompile").absolutePath
                     val apkFileName = File(info.filePath).nameWithoutExtension.ifBlank { info.appName }
-                    decompileVm.decompile(info.filePath, apkFileName, decompileDir)
+                    val exportOptions = ApkDecompileExporter.ExportOptions(
+                        annotateResources = settingsRepository.apkExportAnnotateFirst,
+                        xmlAnnotateOptions = settingsRepository.xmlAnnotateOptionsFirst(
+                            enabledOverride = settingsRepository.apkExportAnnotateFirst
+                        ),
+                    )
+                    decompileVm.decompile(info.filePath, apkFileName, decompileDir, exportOptions)
                 },
                 onDismiss = { viewModel.clearApkFeatures() }
         )
@@ -746,6 +771,31 @@ fun FileListScreenContent(
         )
     }
 
+    // Android 系统返回 / 手势返回：优先关抽屉 → 清选择 → 上一级 → 再按一次退出
+    PlatformBackHandler {
+        when {
+            drawerState.isOpen -> {
+                scope.launch { drawerState.close() }
+            }
+            activePanelState.selectedFiles.isNotEmpty() -> {
+                viewModel.clearSelection(activePanel)
+            }
+            activePanelState.archivePreview != null ||
+                FileUtils.hasParentPath(activePanelState.path) -> {
+                viewModel.navigateUp(activePanel)
+            }
+            else -> {
+                val now = currentTimeMillis()
+                if (now - lastBackPressedAt <= 2000L) {
+                    finishApp()
+                } else {
+                    lastBackPressedAt = now
+                    viewModel.toastState.show("再按一次返回键退出应用")
+                }
+            }
+        }
+    }
+
     ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
@@ -827,11 +877,9 @@ fun FileListScreenContent(
                     FileListTopBar(
                             panelState = activePanelState,
                             onMenuClick = { scope.launch { drawerState.open() } },
-                            onNavigateUp = { viewModel.navigateUp(activePanel) },
                             onSearchClick = { showFileSearchDialog = true },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
-                            onScanQrClick = navCallbacks.onNavigateToQrScanner
                     )
                 },
                 bottomBar = { FileListBottomBar(onSync = { viewModel.syncOtherPanelToActive() }) }
@@ -969,7 +1017,6 @@ fun FileListScreenContent(
                                         }
                                     }
             ) {
-                val activePanelState = panels[activePanel]
                 val canNavigateUp =
                         activePanelState.archivePreview != null ||
                                 FileUtils.hasParentPath(activePanelState.path)

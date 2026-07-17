@@ -106,6 +106,12 @@ sealed interface NativeEditorEvent {
 
     data object Save : NativeEditorEvent
 
+    /** 改名：仅更新显示用的文件名（便签态无 filePath 时只改标题） */
+    data class RenameFile(val name: String) : NativeEditorEvent
+
+    /** 另存为：将内容写入指定路径并回写 filePath/fileName */
+    data class SaveAs(val path: String) : NativeEditorEvent
+
     data object CutSelection : NativeEditorEvent
 
     data object CutCurrentLine : NativeEditorEvent
@@ -119,4 +125,7 @@ sealed interface NativeEditorEvent {
 
     /** 取消加载大文件 */
     data object CancelLoadLargeFile : NativeEditorEvent
+
+    /** 切换某一起始行的折叠状态（VS Code gutter chevron） */
+    data class ToggleFold(val startLine: Int) : NativeEditorEvent
 }

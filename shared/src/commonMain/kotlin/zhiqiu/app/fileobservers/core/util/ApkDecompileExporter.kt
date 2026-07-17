@@ -31,7 +31,10 @@ object ApkDecompileExporter {
         fun onProgress(currentOperation: String, processedFiles: Int, totalFiles: Int)
     }
 
-    data class ExportOptions(val annotateResources: Boolean = true)
+    data class ExportOptions(
+        val annotateResources: Boolean = true,
+        val xmlAnnotateOptions: XmlResourceAnnotator.Options = XmlResourceAnnotator.Options.DEFAULT,
+    )
 
     data class ApkExportResult(
             val success: Boolean,
@@ -146,7 +149,15 @@ object ApkDecompileExporter {
                             resourceFiles++
                             runCatching {
                                 val xml = file.readText()
-                                val annotated = XmlResourceAnnotator.annotate(xml, resMap)
+                                val xmlOpts = options.xmlAnnotateOptions.copy(
+                                    enabled = options.annotateResources && options.xmlAnnotateOptions.enabled
+                                )
+                                val annotated = XmlResourceAnnotator.annotate(
+                                    xml = xml,
+                                    resourceMap = resMap,
+                                    apkPath = apkPath,
+                                    options = xmlOpts,
+                                )
                                 if (annotated != xml) {
                                     file.writeText(annotated)
                                     annotatedXml += XmlResourceAnnotator.countAnnotations(annotated)

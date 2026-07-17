@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.iranalyzer.layout
 
 import zhiqiu.app.fileobservers.core.util.BasicBlock
 import zhiqiu.app.fileobservers.core.util.CfgEdge
+import zhiqiu.app.fileobservers.core.structure.DiGraph
 import zhiqiu.app.fileobservers.core.util.EdgeType
 import kotlin.math.max
 
@@ -65,10 +66,10 @@ object SugiyamaLayout {
 
     private fun assignLayers(blocks: List<BasicBlock>, edges: List<CfgEdge>): Map<Int, Int> {
         val layerMap = mutableMapOf<Int, Int>()
-        val adjacency = mutableMapOf<Int, List<Int>>()
-
-        for (block in blocks) {
-            adjacency[block.id] = edges.filter { it.from == block.id }.map { it.to }
+        // 用 DiGraph 邻接表替代 O(V*E) 的重复 filter，邻居查询 O(1)
+        val g = DiGraph<Int>().apply {
+            for (block in blocks) addNode(block.id)
+            for (e in edges) addEdge(e.from, e.to)
         }
 
         val rootId = blocks.first().id
@@ -81,7 +82,7 @@ object SugiyamaLayout {
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             val currentLayer = layerMap[current] ?: 0
-            val neighbors = adjacency[current] ?: emptyList()
+            val neighbors = g.neighborsValues(current)
 
             for (neighbor in neighbors) {
                 val newLayer = currentLayer + 1

@@ -581,7 +581,7 @@ data class ControlFlowObfuscateScreen(
                     ) {
                         flatItems.forEach { item ->
                             when (item) {
-                                is TreeNode.PackageNode -> PackageRow(
+                                is FlatTreeItem.PackageNode -> PackageRow(
                                     node = item.node,
                                     depth = item.depth,
                                     childCount = item.childCount,
@@ -604,7 +604,7 @@ data class ControlFlowObfuscateScreen(
                                         }
                                     }
                                 )
-                                is TreeNode.ClassNode -> ClassRow(
+                                is FlatTreeItem.ClassNode -> ClassRow(
                                     cls = item.info,
                                     depth = item.depth,
                                     isKept = item.info.fullName in keptClassNames,

@@ -135,7 +135,7 @@
     <string name="error_read_failed">读取失败：%1$s</string>
     <string name="error_file_not_found">文件不存在</string>
     <string name="error_unknown">未知错误</string>
-    <string name="toast_apk_info_failed">无法读取 APK 信息</string>
+    <string name="toast_apk_info_failed_detail">无法读取 APK 信息：%1$s</string>
     <string name="toast_install_failed">无法安装此 APK</string>
     <string name="error_ftp_invalid_path">无效的 FTP 路径</string>
     <string name="error_ftp_mount_not_found">FTP 挂载不存在</string>
@@ -163,7 +163,20 @@
     <string name="settings_ui_style_mobile">移动模式</string>
     <string name="settings_ui_style_desktop">桌面模式（双面板）</string>
     <string name="settings_ui_style_finder">访达模式</string>
+    <string name="settings_list_motion">文件夹动效</string>
+    <string name="settings_list_motion_m3">Material 3（层级缩放）</string>
+    <string name="settings_list_motion_ios">iOS（左右推入）</string>
     <string name="settings_decompiler">反编译器</string>
+    <string name="settings_xml_annotate">XML 资源注释</string>
+    <string name="settings_xml_annotate_enabled">查看 XML 时标注引用</string>
+    <string name="settings_xml_annotate_enabled_summary">为 @string / @dimen / shape 等追加 XML 注释（默认开启）</string>
+    <string name="settings_apk_export_annotate">反编译导出时标注资源</string>
+    <string name="settings_apk_export_annotate_summary">导出时同时标注 Java 资源 ID 与 XML 引用</string>
+    <string name="settings_xml_annotate_max_lines">注释内容最大行数</string>
+    <string name="settings_xml_annotate_max_lines_summary">超出则省略中间（默认 50）。当前：%1$s</string>
+    <string name="settings_xml_annotate_max_lines_title">注释最大行数</string>
+    <string name="settings_xml_annotate_expand_files">展开 drawable/shape 等 XML 内容</string>
+    <string name="settings_xml_annotate_expand_files_summary">把引用的 XML 文件内容写入注释（layout 始终跳过）</string>
     <string name="settings_auto_load_all_dex">自动加载所有 DEX 文件</string>
     <string name="settings_auto_load_all_dex_summary">打开 DEX 文件时，自动加载同目录下所有 DEX 文件，无需手动选择</string>
     <string name="settings_apk">APK</string>
@@ -186,7 +199,7 @@
     <string name="apk_package">包名</string>
     <string name="apk_install_path">安装路径</string>
     <string name="apk_data_path">数据路径</string>
-    <string name="apk_features">特性</string>
+    <string name="apk_features">功能</string>
     <string name="apk_view">查看</string>
     <string name="apk_install">安装</string>
     <string name="apk_signature_status">签名状态</string>
@@ -332,6 +345,18 @@
     <string name="dex_select_mode">选择</string>
     <string name="dex_delete">删除</string>
     <string name="dex_selected_count">已选择 %1$d 项</string>
+    <string name="dex_tree_load_more">加载更多（剩余 %1$d）</string>
+    <string name="dex_delete_confirm_title">删除类</string>
+    <string name="dex_delete_confirm_message">确定删除选中的 %1$d 个类？将写入 DEX 文件，需保存后才会写回压缩包。</string>
+    <string name="dex_delete_safe">安全删除</string>
+    <string name="dex_delete_safe_hint">删除前扫描其他类是否引用了选中类</string>
+    <string name="dex_delete_refs_scanning">正在扫描引用…</string>
+    <string name="dex_delete_refs_none">未发现引用</string>
+    <string name="dex_delete_refs_found">发现 %1$d 处引用</string>
+    <string name="dex_delete_refs_more">…还有 %1$d 处</string>
+    <string name="dex_delete_force">仍要删除</string>
+    <string name="dex_delete_success">类已删除</string>
+    <string name="dex_delete_failed">删除失败</string>
     <string name="smali_unsaved_title">未保存的更改</string>
     <string name="smali_unsaved_message">Smali 代码已修改，退出前是否保存？</string>
     <string name="smali_save_exit">保存并退出</string>
@@ -516,24 +541,12 @@
     <string name="apk_decompile">反编译</string>
     <string name="apk_decompile_desc">反编译 APK 为 Java 并导出全部资源</string>
     <string name="apk_decompile_decompiling">正在反编译 APK…</string>
-    <string name="apk_decompile_extracting_dex">正在抽取 dex 文件…</string>
-    <string name="apk_decompile_decompiling_java">正在反编译 Java 代码…</string>
-    <string name="apk_decompile_exporting_resources">正在导出资源文件…</string>
-    <string name="apk_decompile_annotating_ids">正在标注资源 ID…</string>
-    <string name="apk_decompile_success">已反编译至：%1$s（%2$d 个类，标注 %3$d 处字符串）</string>
     <string name="apk_decompile_failed">反编译失败：%1$s</string>
     <string name="apk_decompile_java_only">资源解码失败，仅导出 Java</string>
 
     <!-- Quick Text Editor -->
     <string name="quick_text_editor_title">文本编辑器</string>
     <string name="quick_text_editor_hint">在这里随便写点什么…</string>
-    <string name="quick_text_editor_save_as">另存为</string>
-    <string name="quick_text_editor_save_path">保存路径</string>
-    <string name="quick_text_editor_file_name">文件名</string>
-    <string name="quick_text_editor_save_success">已保存至：%1$s</string>
-    <string name="quick_text_editor_save_failed">保存失败：%1$s</string>
-    <string name="quick_text_editor_clear">清空</string>
-    <string name="quick_text_editor_clear_confirm">确定清空所有内容？</string>
 
     <!-- 局域网 -->
     <string name="lan_screen_title">局域网</string>

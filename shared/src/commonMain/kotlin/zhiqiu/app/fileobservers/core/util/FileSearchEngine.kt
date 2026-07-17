@@ -13,6 +13,7 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
+import zhiqiu.app.fileobservers.core.archive.Iso9660Archive
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.BufferedInputStream
 import java.io.File
@@ -96,6 +97,7 @@ object FileSearchEngine {
             lower.endsWith(".zip") || lower.endsWith(".apk") || lower.endsWith(".jar") ||
             lower.endsWith(".aar") -> searchZipEntries(file, password, matcher)
             lower.endsWith(".7z") -> searchSevenZEntries(file, password, matcher)
+            lower.endsWith(".iso") -> searchIsoEntries(file, matcher)
             lower.endsWith(".tar") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ||
             lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") ||
             lower.endsWith(".tar.xz") || lower.endsWith(".txz") ||
@@ -171,6 +173,25 @@ object FileSearchEngine {
                         ))
                     }
                 }
+            }
+        }
+    }
+
+    private fun ProducerScope<FileInfo>.searchIsoEntries(
+        archiveFile: File,
+        matcher: (String) -> Boolean
+    ) {
+        Iso9660Archive.listAllEntries(archiveFile).forEach { entry ->
+            if (!isActive) return
+            if (matcher(entry.name)) {
+                trySend(FileInfo(
+                    name = entry.name,
+                    path = entry.path,
+                    size = entry.size,
+                    lastModified = entry.lastModified,
+                    isDirectory = entry.isDirectory,
+                    mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(entry.name)
+                ))
             }
         }
     }

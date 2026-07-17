@@ -1,6 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer
 
-import androidx.collection.MutableScatterMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +13,7 @@ import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.DexBackupManager
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.core.util.name
 import zhiqiu.app.fileobservers.core.util.DexParseProgressInfo
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.currentTimeMillis
@@ -79,9 +79,16 @@ data class RecentClassEntry(
 
 enum class RecentSortOrder { TIME, NAME }
 
+data class DexClassReference(
+    val fromClassName: String,
+    val reason: String
+)
+
 data class DexViewerState(
     val dexFiles: List<String> = emptyList(),
     val selectedDexFiles: Set<String> = emptySet(),
+    /** 已展开的包路径集合，移入 VM 以便反复进入时恢复展开状态，避免从零重排。 */
+    val expandedPaths: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val parseProgress: DexParseProgress? = null,
     val packageTree: DexPackageNode? = null,
@@ -93,6 +100,9 @@ data class DexViewerState(
     val error: String? = null,
     val isSelectionMode: Boolean = false,
     val selectedClassNames: Set<String> = emptySet(),
+    val isDeleting: Boolean = false,
+    val isScanningReferences: Boolean = false,
+    val classReferences: List<DexClassReference> = emptyList(),
     val searchQuery: String = "",
     val searchResults: List<DexSearchResult> = emptyList(),
     val selectedSearchTypes: Set<DexSearchType> = DexSearchType.entries.toSet(),
@@ -109,11 +119,34 @@ enum class DexTab(val label: String) {
     SEARCH("Search");
 }
 
+enum class PackageSelectionState { NONE, PARTIAL, ALL }
+
 class DexViewerViewModel : ViewModel() {
 
     companion object {
-        /** 解析结果缓存：以 dex 文件集合为键，避免从 smali 编辑器返回时整树重新解析（reload）。 */
-        private val parseCache = MutableScatterMap<String, CachedParseResult>()
+        /** 解析结果缓存上限：超出按最近最少使用（LRU）淘汰，防止长会话常驻堆无限膨胀触发 GC。 */
+        private const val PARSE_CACHE_MAX = 4
+
+        /** ViewModel 复用缓存上限：相同 dex 集合复用同一实例，避免反复进入时重建 ViewModel 与重分配 Compose 树引发 GC 抖动。 */
+        private const val VM_CACHE_MAX = 4
+
+        /** 解析结果缓存：以 dex 文件集合为键，避免从 smali 编辑器返回时整树重新解析（reload）。LRU 有界。 */
+        private val parseCache = object : LinkedHashMap<String, CachedParseResult>(
+            8, 0.75f, true
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, CachedParseResult>
+            ): Boolean = size > PARSE_CACHE_MAX
+        }
+
+        /** ViewModel 复用缓存：相同 dex 集合复用同一实例。LRU 有界，超出的实例释放引用交由 GC 回收。 */
+        private val vmCache = object : LinkedHashMap<String, DexViewerViewModel>(
+            8, 0.75f, true
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, DexViewerViewModel>
+            ): Boolean = size > VM_CACHE_MAX
+        }
 
         private data class CachedParseResult(
             val classes: List<DexClassInfo>,
@@ -123,6 +156,20 @@ class DexViewerViewModel : ViewModel() {
         )
 
         private fun cacheKey(dexFiles: Set<String>): String = dexFiles.sorted().joinToString("|")
+
+        /** 以 dex 文件集合为键获取（或创建）ViewModel，复用以避免重复解析与 GC 抖动。 */
+        fun acquire(dexFiles: List<String>): DexViewerViewModel {
+            val key = cacheKey(dexFiles.toSet())
+            val existing = vmCache[key]
+            if (existing != null) {
+                vmCache.remove(key)
+                vmCache[key] = existing
+                return existing
+            }
+            val vm = DexViewerViewModel()
+            vmCache[key] = vm
+            return vm
+        }
     }
 
     private val _state = MutableStateFlow(DexViewerState())
@@ -173,6 +220,14 @@ class DexViewerViewModel : ViewModel() {
         _state.value = _state.value.copy(
             dexFiles = files,
             selectedDexFiles = files.toSet()
+        )
+    }
+
+    /** 切换包路径展开状态（跨进入保留在 VM 中）。 */
+    fun togglePath(path: String) {
+        val current = _state.value.expandedPaths
+        _state.value = _state.value.copy(
+            expandedPaths = if (path in current) current - path else current + path
         )
     }
 
@@ -325,7 +380,10 @@ class DexViewerViewModel : ViewModel() {
             }
             _state.value = _state.value.copy(
                 saveTask = null,
-                modifiedDexFiles = if (result.isSuccess) emptySet() else modified
+                modifiedDexFiles = if (result.isSuccess) emptySet() else modified,
+                packageTree = if (result.isSuccess) null else _state.value.packageTree,
+                classes = if (result.isSuccess) emptyList() else _state.value.classes,
+                selectedSearchPackages = if (result.isSuccess) emptySet() else _state.value.selectedSearchPackages
             )
             if (result.isSuccess) {
                 DexBackupManager.clear(modified)
@@ -357,7 +415,12 @@ class DexViewerViewModel : ViewModel() {
                 }
                 DexBackupManager.clear(modified)
             }
-            _state.value = _state.value.copy(modifiedDexFiles = emptySet())
+            _state.value = _state.value.copy(
+                modifiedDexFiles = emptySet(),
+                packageTree = null,
+                classes = emptyList(),
+                selectedSearchPackages = emptySet()
+            )
             parseCache.remove(cacheKey(_state.value.selectedDexFiles))
             onComplete()
         }
@@ -396,47 +459,200 @@ class DexViewerViewModel : ViewModel() {
     fun enterSelectionMode(initialClass: DexClassInfo) {
         _state.value = _state.value.copy(
             isSelectionMode = true,
-            selectedClassNames = setOf(initialClass.fullName)
+            selectedClassNames = setOf(classKey(initialClass)),
+            classReferences = emptyList(),
+            isScanningReferences = false
         )
     }
 
     fun exitSelectionMode() {
         _state.value = _state.value.copy(
             isSelectionMode = false,
-            selectedClassNames = emptySet()
+            selectedClassNames = emptySet(),
+            classReferences = emptyList(),
+            isScanningReferences = false
         )
     }
 
     fun toggleClassSelection(cls: DexClassInfo) {
+        val key = classKey(cls)
         val current = _state.value.selectedClassNames.toMutableSet()
-        if (current.contains(cls.fullName)) {
-            current.remove(cls.fullName)
+        if (current.contains(key)) {
+            current.remove(key)
         } else {
-            current.add(cls.fullName)
+            current.add(key)
         }
         if (current.isEmpty()) {
             _state.value = _state.value.copy(isSelectionMode = false, selectedClassNames = emptySet())
         } else {
-            _state.value = _state.value.copy(selectedClassNames = current)
+            _state.value = _state.value.copy(isSelectionMode = true, selectedClassNames = current)
         }
     }
 
-    fun deleteSelectedClasses() {
-        val selected = _state.value.selectedClassNames
-        if (selected.isEmpty()) return
-
-        val remainingClasses = _state.value.classes.filter { it.fullName !in selected }
-        val tree = if (remainingClasses.isNotEmpty()) {
-            DexParser.buildPackageTree(remainingClasses)
+    /** 选中包：勾选/取消给定类名集合（由 UI 从包节点收集，避免扫全表）。 */
+    fun togglePackageSelection(classNames: Set<String>) {
+        if (classNames.isEmpty()) return
+        val current = _state.value.selectedClassNames.toMutableSet()
+        val allSelected = classNames.all { it in current }
+        if (allSelected) {
+            current.removeAll(classNames)
         } else {
-            null
+            current.addAll(classNames)
         }
+        if (current.isEmpty()) {
+            _state.value = _state.value.copy(isSelectionMode = false, selectedClassNames = emptySet())
+        } else {
+            _state.value = _state.value.copy(isSelectionMode = true, selectedClassNames = current)
+        }
+    }
+
+    fun clearClassReferences() {
         _state.value = _state.value.copy(
-            classes = remainingClasses,
-            packageTree = tree,
-            isSelectionMode = false,
-            selectedClassNames = emptySet()
+            classReferences = emptyList(),
+            isScanningReferences = false
         )
+    }
+
+    /**
+     * 安全删除：扫描其他类对选中类的引用。
+     * 先查结构信息，再扫 smali 代码中的类型描述符。
+     */
+    fun scanSelectedClassReferences() {
+        val selected = _state.value.selectedClassNames
+        if (selected.isEmpty()) {
+            _state.value = _state.value.copy(classReferences = emptyList(), isScanningReferences = false)
+            return
+        }
+        _state.value = _state.value.copy(isScanningReferences = true, classReferences = emptyList())
+        viewModelScope.launch(Dispatchers.IO) {
+            val classes = _state.value.classes
+            val targetTypes = selected.map { toTypeDescriptor(it) }.toSet()
+            val targetInternal = targetTypes.map { it.removePrefix("L").removeSuffix(";") }.toSet()
+            val refs = mutableListOf<DexClassReference>()
+            val seen = mutableSetOf<String>()
+
+            for (cls in classes) {
+                if (classKey(cls) in selected) continue
+                val reasons = mutableListOf<String>()
+                val superDesc = cls.superClass?.let { toTypeDescriptor(it) }
+                if (superDesc != null && superDesc in targetTypes) {
+                    reasons.add("superclass")
+                }
+                for (iface in cls.interfaces) {
+                    if (toTypeDescriptor(iface) in targetTypes) {
+                        reasons.add("interface")
+                        break
+                    }
+                }
+                for (field in cls.fields) {
+                    if (typeContainsTarget(field.type, targetInternal)) {
+                        reasons.add("field: ${field.name}")
+                        break
+                    }
+                }
+                for (method in cls.methods) {
+                    if (typeContainsTarget(method.returnType, targetInternal) ||
+                        method.parameterTypes.any { typeContainsTarget(it, targetInternal) }
+                    ) {
+                        reasons.add("method: ${method.name}")
+                        break
+                    }
+                }
+                if (reasons.isEmpty() && cls.dexPath.isNotBlank()) {
+                    val smali = runCatching {
+                        DexParser.extractSmaliCode(File(cls.dexPath), cls.fullName.ifBlank { cls.name })
+                    }.getOrNull()
+                    if (smali != null) {
+                        for (internal in targetInternal) {
+                            if (smali.contains("L$internal;")) {
+                                reasons.add("code")
+                                break
+                            }
+                        }
+                    }
+                }
+                if (reasons.isNotEmpty()) {
+                    val key = cls.fullName
+                    if (seen.add(key)) {
+                        refs.add(
+                            DexClassReference(
+                                fromClassName = displayClassName(cls.fullName.ifBlank { cls.name }),
+                                reason = reasons.first()
+                            )
+                        )
+                    }
+                }
+            }
+            _state.value = _state.value.copy(
+                isScanningReferences = false,
+                classReferences = refs
+            )
+        }
+    }
+
+    fun deleteSelectedClasses(onComplete: (Boolean) -> Unit = {}) {
+        val selected = _state.value.selectedClassNames
+        if (selected.isEmpty()) {
+            onComplete(true)
+            return
+        }
+        val toDelete = _state.value.classes.filter { classKey(it) in selected }
+        if (toDelete.isEmpty()) {
+            onComplete(true)
+            return
+        }
+        _state.value = _state.value.copy(isDeleting = true)
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val byDex = toDelete.groupBy { it.dexPath.ifBlank { _state.value.dexFiles.firstOrNull().orEmpty() } }
+                    for ((dexPath, classes) in byDex) {
+                        if (dexPath.isBlank()) continue
+                        DexParser.removeClassesFromDex(
+                            File(dexPath),
+                            classes.map { classKey(it) }.toSet()
+                        )
+                    }
+                }
+            }
+            if (result.isSuccess) {
+                val modifiedPaths = toDelete.mapNotNull { cls ->
+                    cls.dexPath.ifBlank { null }
+                }.toSet().ifEmpty {
+                    _state.value.dexFiles.toSet()
+                }
+                val remainingClasses = _state.value.classes.filter { classKey(it) !in selected }
+                val tree = if (remainingClasses.isNotEmpty()) {
+                    DexParser.buildPackageTree(remainingClasses)
+                } else {
+                    null
+                }
+                val newModified = _state.value.modifiedDexFiles + modifiedPaths
+                _state.value = _state.value.copy(
+                    classes = remainingClasses,
+                    packageTree = tree,
+                    isSelectionMode = false,
+                    selectedClassNames = emptySet(),
+                    classReferences = emptyList(),
+                    isScanningReferences = false,
+                    isDeleting = false,
+                    modifiedDexFiles = newModified,
+                    searchResults = emptyList()
+                )
+                val key = cacheKey(_state.value.selectedDexFiles)
+                parseCache[key]?.let {
+                    parseCache[key] = it.copy(
+                        classes = remainingClasses,
+                        packageTree = tree,
+                        modifiedDexFiles = newModified
+                    )
+                }
+                onComplete(true)
+            } else {
+                _state.value = _state.value.copy(isDeleting = false)
+                onComplete(false)
+            }
+        }
     }
 
     fun setSearchQuery(query: String) {
@@ -560,6 +776,28 @@ private fun collectAllSearchPackagePaths(node: DexPackageNode, currentPath: Stri
         collectAllSearchPackagePaths(child, childPath, result)
     }
 }
+
+private fun classKey(cls: DexClassInfo): String = cls.fullName.ifBlank { cls.name }
+
+private fun toTypeDescriptor(className: String): String {
+    val normalized = className.trim()
+    return if (normalized.startsWith("L") && normalized.endsWith(";")) {
+        normalized
+    } else {
+        "L${normalized.replace('.', '/')};"
+    }
+}
+
+private fun typeContainsTarget(type: String, targetInternalNames: Set<String>): Boolean {
+    val cleaned = type.trim()
+    if (cleaned.isEmpty()) return false
+    // 数组类型如 [Lcom/foo/Bar;
+    val inner = cleaned.trimStart('[').removePrefix("L").removeSuffix(";")
+    return inner in targetInternalNames || targetInternalNames.any { cleaned.contains("L$it;") }
+}
+
+private fun displayClassName(fullName: String): String =
+    fullName.removePrefix("L").removeSuffix(";").replace('/', '.')
 
 private fun isClassInSelectedSearchPackages(packageName: String, selectedPackages: Set<String>): Boolean {
     if (packageName.isBlank()) return false

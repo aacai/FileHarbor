@@ -10,6 +10,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.XmlPrettyPrinter
 
 object AndroidResourceDecoder {
 
@@ -61,7 +62,8 @@ object AndroidResourceDecoder {
             val resMap = ResourceIdResolver.buildResourceMapFromTable(resourceTable)
             xml = resolveResourceReferences(xml, resMap)
         }
-        xml
+        // apk-parser 默认把属性挤在一行；格式化为缩进 + 多属性分行，便于阅读/编辑
+        XmlPrettyPrinter.format(xml)
     }.getOrElse { e ->
         "Failed to decode binary XML: ${e.message}"
     }

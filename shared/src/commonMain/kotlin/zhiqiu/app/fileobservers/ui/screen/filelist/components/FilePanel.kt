@@ -5,45 +5,73 @@ import fileobserverskm.shared.generated.resources.empty_dir
 import fileobserverskm.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import zhiqiu.app.fileobservers.domain.model.FileInfo
-import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.domain.model.FileInfo
+import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.ApkIconRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import java.io.File
+
+/** 用于文件夹切换动画的稳定渲染快照（Loading 时保留上一页，避免闪两下） */
+private data class FolderRenderTarget(
+    val path: String,
+    val listState: FileListState,
+)
+
+/** 按路径记住的列表滚动位置（进入压缩包/子目录再返回时恢复） */
+private data class SavedListScroll(
+    val index: Int,
+    val offset: Int,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,11 +89,38 @@ internal fun FilePanel(
     val strEmptyDir = stringResource(Res.string.empty_dir)
     var isRefreshing by remember { mutableStateOf(false) }
     var isDragOver by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    // LazyListState 必须在 AnimatedContent 页内创建：进出目录/APK 时若共用外层 state，
+    // 过渡后常出现「一片空白，滑几下才出来」。
+    // 同时按 path 缓存滚动，返回上一级时恢复，而不是总回到第一行。
+    val scrollByPath = remember { mutableMapOf<String, SavedListScroll>() }
     val apkIcons by ApkIconRepository.icons.collectAsState()
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
     val isDesktop = remember { !getPlatform().name.startsWith("Android") }
+    val settingsRepository = LocalSettingsRepository.current
+    val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
+        initial = SettingsRepository.VALUE_LIST_MOTION_M3
+    )
+    // 不透明页底，切换时旧列表文字不会透到新页上
+    val pageBackground = MaterialTheme.colorScheme.surfaceContainerLow
+
+    // Loading 时保留上一页，等 Success/Empty/Error 再切一次，避免「Loading + 结果」闪两下
+    var renderTarget by remember {
+        mutableStateOf(FolderRenderTarget(panelState.path, panelState.fileListState))
+    }
+    LaunchedEffect(panelState.path, panelState.fileListState) {
+        when (val next = panelState.fileListState) {
+            is FileListState.Loading -> {
+                // 首次进入仍是 Loading：同步路径；已有内容则继续展示旧页
+                if (renderTarget.listState is FileListState.Loading) {
+                    renderTarget = FolderRenderTarget(panelState.path, next)
+                }
+            }
+            else -> {
+                renderTarget = FolderRenderTarget(panelState.path, next)
+            }
+        }
+    }
 
     Surface(
         modifier = modifier
@@ -124,127 +179,227 @@ internal fun FilePanel(
                 onSwipeSelect = null
             )
 
-            when (val state = panelState.fileListState) {
-                is FileListState.Loading -> {
-                    if (isRefreshing) {
-                        isRefreshing = false
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clickable(onClick = onActivate),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(strLoading, style = MaterialTheme.typography.bodyMedium)
+            AnimatedContent(
+                targetState = renderTarget,
+                transitionSpec = {
+                    folderNavTransition(
+                        initialPath = initialState.path,
+                        targetPath = targetState.path,
+                        style = listMotionStyle,
+                    ).using(SizeTransform(clip = true))
+                },
+                contentKey = { it.path },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds(),
+                label = "folderNavigate",
+            ) { target ->
+                // 每页独立滚动状态；用该 path 上次离开时的位置初始化
+                val saved = scrollByPath[target.path]
+                val pageListState = remember(target.path) {
+                    LazyListState(
+                        firstVisibleItemIndex = saved?.index ?: 0,
+                        firstVisibleItemScrollOffset = saved?.offset ?: 0,
+                    )
+                }
+                // 滚动中持续写入；页销毁时再落一次，保证返回可恢复
+                LaunchedEffect(target.path, pageListState) {
+                    snapshotFlow {
+                        SavedListScroll(
+                            pageListState.firstVisibleItemIndex,
+                            pageListState.firstVisibleItemScrollOffset,
+                        )
+                    }.collect { scrollByPath[target.path] = it }
+                }
+                DisposableEffect(target.path) {
+                    onDispose {
+                        scrollByPath[target.path] = SavedListScroll(
+                            pageListState.firstVisibleItemIndex,
+                            pageListState.firstVisibleItemScrollOffset,
+                        )
                     }
                 }
-                is FileListState.Empty -> {
-                    if (isRefreshing) {
-                        isRefreshing = false
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clickable(onClick = onActivate),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(strEmptyDir, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                is FileListState.Error -> {
-                    if (isRefreshing) {
-                        isRefreshing = false
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clickable(onClick = onActivate),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(state.message, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                is FileListState.Success -> {
-                    if (isRefreshing) {
-                        isRefreshing = false
-                    }
-                    LazyColumnScrollbar(
-                        listState = listState,
-                        autoHide = true,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = {
-                                isRefreshing = true
-                                dispatcher.onRefresh()
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            val selectedFiles = panelState.selectedFiles
-                            val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                state = listState
+                // 每页自带不透明底 + 裁剪，避免切换时旧文字叠在新 item 上
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(pageBackground)
+                ) {
+                    when (val state = target.listState) {
+                        is FileListState.Loading -> {
+                            if (isRefreshing) {
+                                isRefreshing = false
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clickable(onClick = onActivate),
+                                contentAlignment = Alignment.Center
                             ) {
-                                items(
-                                    items = state.files,
-                                    key = { file -> file.path }
-                                ) { file ->
-                                    val isSelected = file.path in selectedFiles
-                                    val dragPaths = remember(file.path, selectedFilesList) {
-                                        if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
-                                    }
-                                    val isArchiveDropTarget = dragDropEnabled &&
-                                        !file.isDirectory &&
-                                        FileTypeUtils.isZipWritableArchive(file.path)
-                                    val onFileClick = remember(file.path, isSelectionMode) {
-                                        {
-                                            onActivate()
-                                            if (isSelectionMode) {
-                                                dispatcher.onSelectionToggle(file.path)
-                                            } else {
-                                                dispatcher.onFileClick(file)
+                                Text(strLoading, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        is FileListState.Empty -> {
+                            if (isRefreshing) {
+                                isRefreshing = false
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clickable(onClick = onActivate),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(strEmptyDir, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        is FileListState.Error -> {
+                            if (isRefreshing) {
+                                isRefreshing = false
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clickable(onClick = onActivate),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(state.message, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        is FileListState.Success -> {
+                            if (isRefreshing) {
+                                isRefreshing = false
+                            }
+                            LazyColumnScrollbar(
+                                listState = pageListState,
+                                autoHide = true,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                PullToRefreshBox(
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = {
+                                        isRefreshing = true
+                                        dispatcher.onRefresh()
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    val selectedFiles = panelState.selectedFiles
+                                    val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        state = pageListState
+                                    ) {
+                                        items(
+                                            items = state.files,
+                                            key = { file -> file.path }
+                                        ) { file ->
+                                            val isSelected = file.path in selectedFiles
+                                            val dragPaths = remember(file.path, selectedFilesList) {
+                                                if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
                                             }
+                                            val isArchiveDropTarget = dragDropEnabled &&
+                                                !file.isDirectory &&
+                                                FileTypeUtils.isZipWritableArchive(file.path)
+                                            val onFileClick = remember(file.path, isSelectionMode) {
+                                                {
+                                                    onActivate()
+                                                    if (isSelectionMode) {
+                                                        dispatcher.onSelectionToggle(file.path)
+                                                    } else {
+                                                        dispatcher.onFileClick(file)
+                                                    }
+                                                }
+                                            }
+                                            val onFileLongClick = remember(file.path) {
+                                                {
+                                                    onActivate()
+                                                    dispatcher.actionFile = file
+                                                }
+                                            }
+                                            val onSwipeSelect = remember(file.path) {
+                                                { dispatcher.onSwipeSelect(file.path) }
+                                            }
+                                            val onDropOntoArchive = remember(file.path) {
+                                                { paths: List<String>, sourcePanel: Int? ->
+                                                    dispatcher.onDropFilesOntoArchive(file.path, paths, sourcePanel)
+                                                }
+                                            }
+                                            val onExternalMoveCompleted = remember(dispatcher) {
+                                                { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
+                                            }
+                                            FileItem(
+                                                fileInfo = file,
+                                                isSelected = isSelected,
+                                                onClick = onFileClick,
+                                                onLongClick = onFileLongClick,
+                                                onSwipeSelect = onSwipeSelect,
+                                                modifier = Modifier.animateItem(
+                                                    fadeInSpec = null,
+                                                    fadeOutSpec = null,
+                                                    placementSpec = tween(280, easing = FastOutSlowInEasing),
+                                                ),
+                                                dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
+                                                dragPaths = dragPaths,
+                                                sourcePanelIndex = panelIndex,
+                                                onExternalMoveCompleted = onExternalMoveCompleted,
+                                                archiveDropEnabled = isArchiveDropTarget,
+                                                onDropOntoArchive = onDropOntoArchive,
+                                                thumbnail = apkIcons[file.path],
+                                            )
                                         }
                                     }
-                                    val onFileLongClick = remember(file.path) {
-                                        {
-                                            onActivate()
-                                            dispatcher.actionFile = file
-                                        }
-                                    }
-                                    val onSwipeSelect = remember(file.path) {
-                                        { dispatcher.onSwipeSelect(file.path) }
-                                    }
-                                    val onDropOntoArchive = remember(file.path) {
-                                        { paths: List<String>, sourcePanel: Int? ->
-                                            dispatcher.onDropFilesOntoArchive(file.path, paths, sourcePanel)
-                                        }
-                                    }
-                                    val onExternalMoveCompleted = remember(dispatcher) {
-                                        { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
-                                    }
-                                    FileItem(
-                                        fileInfo = file,
-                                        isSelected = isSelected,
-                                        onClick = onFileClick,
-                                        onLongClick = onFileLongClick,
-                                        onSwipeSelect = onSwipeSelect,
-                                        modifier = Modifier.animateItem(),
-                                        dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
-                                        dragPaths = dragPaths,
-                                        sourcePanelIndex = panelIndex,
-                                        onExternalMoveCompleted = onExternalMoveCompleted,
-                                        archiveDropEnabled = isArchiveDropTarget,
-                                        onDropOntoArchive = onDropOntoArchive,
-                                        thumbnail = apkIcons[file.path],
-                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 进/出文件夹过渡：
+ * - iOS：整页左右推入（进出都全宽，配合 clip + 不透明底，旧文字不会叠上来）
+ * - M3：Shared Axis Z（单次缩放，淡入淡出更短更轻）
+ */
+private fun folderNavTransition(
+    initialPath: String,
+    targetPath: String,
+    style: String,
+): ContentTransform {
+    val goingDeeper = targetPath.length > initialPath.length &&
+        (targetPath.startsWith(initialPath.trimEnd('/')) || initialPath.isBlank())
+
+    return when (style) {
+        SettingsRepository.VALUE_LIST_MOTION_IOS -> {
+            val duration = 300
+            // 进出都走全宽，旧页完全滑出，不会露出旧 item 文本
+            if (goingDeeper) {
+                slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { it } togetherWith
+                    slideOutHorizontally(tween(duration, easing = FastOutSlowInEasing)) { -it }
+            } else {
+                slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { -it } togetherWith
+                    slideOutHorizontally(tween(duration, easing = FastOutSlowInEasing)) { it }
+            }
+        }
+        else -> {
+            val duration = 240
+            if (goingDeeper) {
+                (fadeIn(tween(duration)) + scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                )) togetherWith (fadeOut(tween(duration / 2)) + scaleOut(
+                    targetScale = 1.02f,
+                    animationSpec = tween(duration / 2),
+                ))
+            } else {
+                (fadeIn(tween(duration)) + scaleIn(
+                    initialScale = 1.02f,
+                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                )) togetherWith (fadeOut(tween(duration / 2)) + scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(duration / 2),
+                ))
             }
         }
     }

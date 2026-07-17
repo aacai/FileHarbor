@@ -6,6 +6,8 @@ import fileobserverskm.shared.generated.resources.dex_parsing
 import fileobserverskm.shared.generated.resources.dex_parse_stage_building
 import fileobserverskm.shared.generated.resources.dex_parse_stage_loading
 import fileobserverskm.shared.generated.resources.dex_parse_stage_parsing
+import fileobserverskm.shared.generated.resources.dex_delete_failed
+import fileobserverskm.shared.generated.resources.dex_delete_success
 import fileobserverskm.shared.generated.resources.dex_save_failed
 import fileobserverskm.shared.generated.resources.dex_save_signing_apk
 import fileobserverskm.shared.generated.resources.dex_save_success
@@ -15,9 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,8 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +47,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.dp
-import java.io.File
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -55,8 +54,8 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexRecentContent
-import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexParseProgress
 import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexDeleteConfirmDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSearchContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActionBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
@@ -81,7 +80,6 @@ data class DexViewerScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val settingsRepository = LocalSettingsRepository.current
         DexViewerScreenContent(
             dexFiles = dexFiles,
             archiveContext = archiveContext,
@@ -99,7 +97,7 @@ fun DexViewerScreenContent(
     archiveContext: DexArchiveContext? = null,
     onBack: () -> Unit,
     onOpenSmaliCode: (dexPath: String, className: String) -> Unit = { _, _ -> },
-    viewModel: DexViewerViewModel = remember { DexViewerViewModel() }
+    viewModel: DexViewerViewModel = remember(dexFiles) { DexViewerViewModel.acquire(dexFiles) }
 ) {
     val state by viewModel.state.collectAsState()
     val settingsRepository = LocalSettingsRepository.current
@@ -118,8 +116,12 @@ fun DexViewerScreenContent(
     val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
     var showUnsavedDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var safeDelete by remember { mutableStateOf(true) }
     val saveSuccessMsg = stringResource(Res.string.dex_save_success)
     val saveFailedMsg = stringResource(Res.string.dex_save_failed)
+    val deleteSuccessMsg = stringResource(Res.string.dex_delete_success)
+    val deleteFailedMsg = stringResource(Res.string.dex_delete_failed)
     val updatingDexTitle = stringResource(Res.string.dex_save_updating_dex)
     val signingApkTitle = stringResource(Res.string.dex_save_signing_apk)
 
@@ -139,12 +141,15 @@ fun DexViewerScreenContent(
         }
     }
 
-    val expandedPaths = rememberSaveable(
-        stateSaver = listSaver<Set<String>, String>(
-            save = { it.toList() },
-            restore = { it.toSet() }
-        )
-    ) { mutableStateOf(setOf<String>()) }
+    fun openDeleteDialog() {
+        if (state.selectedClassNames.isEmpty()) return
+        showDeleteDialog = true
+    }
+
+    fun requestDeleteClass(cls: DexClassInfo) {
+        viewModel.enterSelectionMode(cls)
+        showDeleteDialog = true
+    }
 
     val focusRequester = remember { FocusRequester() }
     val recentClassEntries by RecentClassEntry.entriesFlow.collectAsState()
@@ -156,9 +161,38 @@ fun DexViewerScreenContent(
         )
     ) { mutableStateOf(DexTab.BROWSE) }
 
-    val handleOpenSmaliCode: (String, String) -> Unit = { dexPath, className ->
-        RecentClassEntry.addEntry(className, dexPath)
-        onOpenSmaliCode(dexPath, className)
+    // 缓存 state 的最新引用，供稳定化后的回调按需读取，避免回调本身随 state 重建
+    val latestState by rememberUpdatedState(state)
+
+    val handleOpenSmaliCode = remember(onOpenSmaliCode) {
+        { dexPath: String, className: String ->
+            RecentClassEntry.addEntry(className, dexPath)
+            onOpenSmaliCode(dexPath, className)
+        }
+    }
+
+    // 传给 PackageTreeView 的回调稳定化：避免无关 state 变化时整棵包树重组
+    val onBrowseTogglePath = remember(viewModel) {
+        { path: String -> viewModel.togglePath(path) }
+    }
+    val onBrowseClassSelected = remember(handleOpenSmaliCode) {
+        { cls: DexClassInfo ->
+            val dexPath = cls.dexPath.ifBlank { latestState.dexFiles.firstOrNull().orEmpty() }
+            val className = cls.fullName.ifBlank { cls.name }
+            handleOpenSmaliCode(dexPath, className)
+        }
+    }
+    val onBrowseClassLongClicked = remember(viewModel) {
+        { cls: DexClassInfo -> viewModel.enterSelectionMode(cls) }
+    }
+    val onBrowseClassSelectionToggled = remember(viewModel) {
+        { cls: DexClassInfo -> viewModel.toggleClassSelection(cls) }
+    }
+    val onBrowsePackageSelectionToggled = remember(viewModel) {
+        { classNames: Set<String> -> viewModel.togglePackageSelection(classNames) }
+    }
+    val onBrowseRequestDeleteClass = remember(viewModel) {
+        { cls: DexClassInfo -> requestDeleteClass(cls) }
     }
 
     LaunchedEffect(dexFiles, archiveContext) {
@@ -206,117 +240,133 @@ fun DexViewerScreenContent(
         )
     }
 
-    if (state.isSelectionMode) {    }
+    if (showDeleteDialog && state.selectedClassNames.isNotEmpty()) {
+        DexDeleteConfirmDialog(
+            selectedCount = state.selectedClassNames.size,
+            safeDelete = safeDelete,
+            onSafeDeleteChanged = { safeDelete = it },
+            isScanning = state.isScanningReferences,
+            references = state.classReferences,
+            isDeleting = state.isDeleting,
+            onScanReferences = { viewModel.scanSelectedClassReferences() },
+            onClearReferences = { viewModel.clearClassReferences() },
+            onConfirm = {
+                viewModel.deleteSelectedClasses { success ->
+                    scope.launch {
+                        toastState.show(if (success) deleteSuccessMsg else deleteFailedMsg)
+                    }
+                    if (success) {
+                        showDeleteDialog = false
+                        safeDelete = true
+                    }
+                }
+            },
+            onDismiss = {
+                if (!state.isDeleting) {
+                    showDeleteDialog = false
+                    viewModel.clearClassReferences()
+                }
+            }
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
-            DexTopBar(
-                onBack = handleBack,
-                onSave = { runSave() },
-                saveEnabled = viewModel.hasModifications() && state.saveTask == null
-            )
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .focusRequester(focusRequester)
-                .focusable()
-                .onPreviewKeyEvent { keyEvent ->
-                    if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    val isMeta = keyEvent.isMetaPressed || keyEvent.isCtrlPressed
-                    if (isMeta && keyEvent.key == Key.F) {
-                        currentTab = DexTab.SEARCH
-                        true
-                    } else {
-                        false
+                DexTopBar(
+                    onBack = handleBack,
+                    onSave = { runSave() },
+                    saveEnabled = viewModel.hasModifications() && state.saveTask == null
+                )
+            }
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val isMeta = keyEvent.isMetaPressed || keyEvent.isCtrlPressed
+                        if (isMeta && keyEvent.key == Key.F) {
+                            currentTab = DexTab.SEARCH
+                            true
+                        } else {
+                            false
+                        }
+                    }
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    DexTabBar(
+                        currentTab = currentTab,
+                        onTabSelected = { currentTab = it }
+                    )
+
+                    when (currentTab) {
+                        DexTab.BROWSE -> DexBrowseContent(
+                            isLoading = state.isLoading,
+                            parseProgress = state.parseProgress,
+                            error = state.error,
+                            packageTree = state.packageTree,
+                            isSelectionMode = state.isSelectionMode,
+                            selectedClassNames = state.selectedClassNames,
+                            expandedPaths = state.expandedPaths,
+                            onTogglePath = onBrowseTogglePath,
+                            onClassSelected = onBrowseClassSelected,
+                            onClassLongClicked = onBrowseClassLongClicked,
+                            onClassSelectionToggled = onBrowseClassSelectionToggled,
+                            onPackageSelectionToggled = onBrowsePackageSelectionToggled,
+                            onRequestDeleteClass = onBrowseRequestDeleteClass
+                        )
+                        DexTab.RECENT -> DexRecentContent(
+                            recentClasses = recentClassEntries,
+                            sortOrder = recentSortOrder,
+                            onSortOrderChanged = { recentSortOrder = it },
+                            onClearAll = { RecentClassEntry.clearEntries() },
+                            onClassSelected = { dexPath, className ->
+                                handleOpenSmaliCode(dexPath, className)
+                            }
+                        )
+                        DexTab.SEARCH -> DexSearchContent(
+                            searchQuery = state.searchQuery,
+                            searchResults = state.searchResults,
+                            selectedSearchTypes = state.selectedSearchTypes,
+                            packageTree = state.packageTree,
+                            selectedSearchPackages = state.selectedSearchPackages,
+                            searchHistory = state.searchHistory,
+                            isCaseSensitive = state.isCaseSensitive,
+                            isUseRegex = state.isUseRegex,
+                            onQueryChanged = { viewModel.setSearchQuery(it) },
+                            onSearch = { query, types, caseSensitive, useRegex ->
+                                viewModel.setCaseSensitive(caseSensitive)
+                                viewModel.setUseRegex(useRegex)
+                                viewModel.setSelectedSearchTypes(types)
+                                viewModel.performSearch(query, types, caseSensitive, useRegex)
+                            },
+                            onSearchPackagesChanged = { viewModel.setSelectedSearchPackages(it) },
+                            onAddSearchHistory = { viewModel.addSearchHistory(it) },
+                            onClassSelected = { cls ->
+                                val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
+                                val className = cls.fullName.ifBlank { cls.name }
+                                handleOpenSmaliCode(dexPath, className)
+                            }
+                        )
                     }
                 }
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                DexTabBar(
-                    currentTab = currentTab,
-                    onTabSelected = { currentTab = it }
-                )
 
-                when (currentTab) {
-                    DexTab.BROWSE ->                 DexBrowseContent(
-                        isLoading = state.isLoading,
-                        parseProgress = state.parseProgress,
-                        error = state.error,
-                        packageTree = state.packageTree,
-                        isSelectionMode = state.isSelectionMode,
-                        selectedClassNames = state.selectedClassNames,
-                        expandedPaths = expandedPaths.value,
-                        onTogglePath = { path ->
-                            expandedPaths.value = if (path in expandedPaths.value) {
-                                expandedPaths.value - path
-                            } else {
-                                expandedPaths.value + path
-                            }
-                        },
-                        onClassSelected = { cls ->
-                            val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
-                            val className = cls.fullName.ifBlank { cls.name }
-                            handleOpenSmaliCode(dexPath, className)
-                        },
-                        onClassLongClicked = { cls ->
-                            viewModel.enterSelectionMode(cls)
-                        },
-                        onClassSelectionToggled = { cls ->
-                            viewModel.toggleClassSelection(cls)
-                        }
-                    )
-                    DexTab.RECENT -> DexRecentContent(
-                        recentClasses = recentClassEntries,
-                        sortOrder = recentSortOrder,
-                        onSortOrderChanged = { recentSortOrder = it },
-                        onClearAll = { RecentClassEntry.clearEntries() },
-                        onClassSelected = { dexPath, className ->
-                            handleOpenSmaliCode(dexPath, className)
-                        }
-                    )
-                    DexTab.SEARCH -> DexSearchContent(
-                        searchQuery = state.searchQuery,
-                        searchResults = state.searchResults,
-                        selectedSearchTypes = state.selectedSearchTypes,
-                        packageTree = state.packageTree,
-                        selectedSearchPackages = state.selectedSearchPackages,
-                        searchHistory = state.searchHistory,
-                        isCaseSensitive = state.isCaseSensitive,
-                        isUseRegex = state.isUseRegex,
-                        onQueryChanged = { viewModel.setSearchQuery(it) },
-                        onSearch = { query, types, caseSensitive, useRegex ->
-                            viewModel.setCaseSensitive(caseSensitive)
-                            viewModel.setUseRegex(useRegex)
-                            viewModel.setSelectedSearchTypes(types)
-                            viewModel.performSearch(query, types, caseSensitive, useRegex)
-                        },
-                        onSearchPackagesChanged = { viewModel.setSelectedSearchPackages(it) },
-                        onAddSearchHistory = { viewModel.addSearchHistory(it) },
-                        onClassSelected = { cls ->
-                            val dexPath = cls.dexPath.ifBlank { state.dexFiles.firstOrNull().orEmpty() }
-                            val className = cls.fullName.ifBlank { cls.name }
-                            handleOpenSmaliCode(dexPath, className)
-                        }
+                if (state.isSelectionMode) {
+                    DexSelectionActionBar(
+                        selectedCount = state.selectedClassNames.size,
+                        onClose = { viewModel.exitSelectionMode() },
+                        onDelete = { openDeleteDialog() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
                     )
                 }
             }
-
-            if (state.isSelectionMode) {
-                DexSelectionActionBar(
-                    selectedCount = state.selectedClassNames.size,
-                    onClose = { viewModel.exitSelectionMode() },
-                    onDelete = { viewModel.deleteSelectedClasses() },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
-                )
-            }
         }
-    }
     }
 }
 
@@ -332,7 +382,9 @@ private fun DexBrowseContent(
     onTogglePath: (String) -> Unit = {},
     onClassSelected: (DexClassInfo) -> Unit,
     onClassLongClicked: (DexClassInfo) -> Unit,
-    onClassSelectionToggled: (DexClassInfo) -> Unit
+    onClassSelectionToggled: (DexClassInfo) -> Unit,
+    onPackageSelectionToggled: (Set<String>) -> Unit = {},
+    onRequestDeleteClass: (DexClassInfo) -> Unit = {}
 ) {
     when {
         isLoading && parseProgress != null -> {
@@ -367,6 +419,8 @@ private fun DexBrowseContent(
                 onClassSelected = onClassSelected,
                 onClassLongClicked = onClassLongClicked,
                 onClassSelectionToggled = onClassSelectionToggled,
+                onPackageSelectionToggled = onPackageSelectionToggled,
+                onRequestDeleteClass = onRequestDeleteClass,
                 expandedPaths = expandedPaths,
                 onTogglePath = onTogglePath
             )

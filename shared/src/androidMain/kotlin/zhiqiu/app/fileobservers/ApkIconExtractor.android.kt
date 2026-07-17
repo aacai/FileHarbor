@@ -9,18 +9,44 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
 
 internal actual fun extractApkIconPlatform(apkPath: String): ImageBitmap? {
+    return loadApkArchiveBasicInfo(apkPath)?.icon
+}
+
+actual fun loadApkArchiveBasicInfo(apkPath: String): ApkArchiveBasicInfo? {
     val context = getApplicationContext() ?: return null
     return runCatching {
         val pm = context.packageManager
         val pkgInfo = pm.getPackageArchiveInfo(apkPath, 0) ?: return null
         val appInfo = pkgInfo.applicationInfo ?: return null
-        // 未安装 APK 必须手动指定 sourceDir，否则 loadIcon 拿不到资源
+        // 未安装 APK 必须手动指定 sourceDir，否则 loadIcon / label 拿不到资源
         appInfo.sourceDir = apkPath
         appInfo.publicSourceDir = apkPath
-        val drawable = appInfo.loadIcon(pm) ?: return null
-        drawableToImageBitmap(drawable)
+        val label = runCatching { appInfo.loadLabel(pm)?.toString() }.getOrNull().orEmpty()
+        val icon = runCatching {
+            appInfo.loadIcon(pm)?.let { drawableToImageBitmap(it) }
+        }.getOrNull()
+        @Suppress("DEPRECATION")
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo.longVersionCode
+        } else {
+            pkgInfo.versionCode.toLong()
+        }
+        ApkArchiveBasicInfo(
+            appName = label.ifBlank { File(apkPath).name },
+            packageName = pkgInfo.packageName.orEmpty(),
+            versionName = pkgInfo.versionName.orEmpty(),
+            versionCode = versionCode,
+            targetSdkVersion = appInfo.targetSdkVersion,
+            minSdkVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                appInfo.minSdkVersion
+            } else {
+                null
+            },
+            icon = icon
+        )
     }.getOrNull()
 }
 

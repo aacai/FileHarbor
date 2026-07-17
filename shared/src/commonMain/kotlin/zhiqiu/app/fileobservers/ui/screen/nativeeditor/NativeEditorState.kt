@@ -54,6 +54,15 @@ data class NativeEditorState(
     val performanceMode: PerformanceMode = PerformanceMode.FULL,
     // 大文件警告对话框状态
     val showLargeFileWarning: LargeFileWarning? = null,
+    /** 可折叠区间（逻辑行） */
+    val foldRegions: List<FoldRegion> = emptyList(),
+    /** 已折叠区间的起始行集合 */
+    val collapsedFolds: Set<Int> = emptySet(),
+    /**
+     * 文本内容修订号：仅在插入/删除/改行等真实编辑时递增。
+     * UI 用它刷新行快照；与 [highlightVersion] 分离，避免渐进高亮每次 +1 触发全量 getLines/测宽。
+     */
+    val contentRevision: Int = 0,
 )
 
 /**

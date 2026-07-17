@@ -68,6 +68,8 @@ import fileobserverskm.shared.generated.resources.cfg_obfuscate_kept
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.core.util.classes
+import zhiqiu.app.fileobservers.core.util.name
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.ObfuscateConfig
 import zhiqiu.app.fileobservers.core.util.ObfuscateDepth
@@ -83,7 +85,7 @@ import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import java.io.File
 
 @Stable
-internal sealed interface TreeNode {
+internal sealed interface FlatTreeItem {
     val depth: Int
 
     data class PackageNode(
@@ -92,12 +94,12 @@ internal sealed interface TreeNode {
         val childCount: Int,
         val path: String,
         val displayName: String
-    ) : TreeNode
+    ) : FlatTreeItem
 
     data class ClassNode(
         val info: DexClassInfo,
         override val depth: Int
-    ) : TreeNode
+    ) : FlatTreeItem
 }
 
 internal fun DexPackageNode.isSingleChildBridge(): Boolean =
@@ -235,8 +237,8 @@ internal fun buildFlatList(
     root: DexPackageNode,
     expandedPaths: Set<String>,
     searchQuery: String
-): List<TreeNode> {
-    val result = mutableListOf<TreeNode>()
+): List<FlatTreeItem> {
+    val result = mutableListOf<FlatTreeItem>()
 
     fun visit(node: DexPackageNode, depth: Int, path: String, displayName: String) {
         val (resolved, resolvedName) = node.skipBridge(displayName)
@@ -246,14 +248,14 @@ internal fun buildFlatList(
             append(resolvedName)
         }
         val childCount = resolved.children.size + resolved.classes.size
-        result.add(TreeNode.PackageNode(resolved, depth, childCount, resolvedPath, resolvedName))
+        result.add(FlatTreeItem.PackageNode(resolved, depth, childCount, resolvedPath, resolvedName))
         if (resolvedPath in expandedPaths) {
             for (child in resolved.children) {
                 val childPath = if (resolvedPath.isNotEmpty()) "$resolvedPath.${child.name}" else child.name
                 visit(child, depth + 1, childPath, child.name)
             }
             for (cls in resolved.classes) {
-                result.add(TreeNode.ClassNode(cls, depth + 1))
+                result.add(FlatTreeItem.ClassNode(cls, depth + 1))
             }
         }
     }
@@ -263,7 +265,7 @@ internal fun buildFlatList(
             visit(child, 0, child.name, child.name)
         }
         for (cls in root.classes) {
-            result.add(TreeNode.ClassNode(cls, 0))
+            result.add(FlatTreeItem.ClassNode(cls, 0))
         }
     } else {
         val query = searchQuery.lowercase()
@@ -277,13 +279,13 @@ internal fun searchClasses(
     node: DexPackageNode,
     currentPath: String,
     query: String,
-    result: MutableList<TreeNode>
+    result: MutableList<FlatTreeItem>
 ) {
     for (cls in node.classes) {
         val fullName = cls.fullName.removePrefix("L").removeSuffix(";").replace('/', '.')
         if (fullName.lowercase().contains(query) || cls.name.lowercase().contains(query)) {
             val depth = if (currentPath.isEmpty()) 0 else currentPath.split('.').size
-            result.add(TreeNode.ClassNode(cls, depth))
+            result.add(FlatTreeItem.ClassNode(cls, depth))
         }
     }
     for (child in node.children) {

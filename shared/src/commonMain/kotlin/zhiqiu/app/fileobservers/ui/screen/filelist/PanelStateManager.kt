@@ -13,6 +13,8 @@ internal data class ParsedPanelState(
 )
 
 object PanelStateManager {
+    private const val ACTIVE_PREFIX = "@active="
+
     internal fun serializePanelState(index: Int, path: String, archivePreview: ArchivePreviewState?): String {
         if (path.isBlank() && archivePreview == null) return ""
         return if (archivePreview != null) {
@@ -26,8 +28,14 @@ object PanelStateManager {
         }
     }
 
+    internal fun serializeFullState(panelSegments: List<String>, activePanel: Int): String {
+        val panelsPart = panelSegments.filter { it.isNotBlank() }.joinToString("\t")
+        if (panelsPart.isBlank()) return ""
+        return "$panelsPart\t$ACTIVE_PREFIX$activePanel"
+    }
+
     internal fun parsePanelStateSegment(part: String): ParsedPanelState? {
-        if (part.isBlank()) return null
+        if (part.isBlank() || part.startsWith(ACTIVE_PREFIX)) return null
         val segments = part.split("|", limit = 6)
         if (segments.size < 2) return null
         val index = segments[0].toIntOrNull() ?: return null
@@ -37,6 +45,13 @@ object PanelStateManager {
         val innerPath = segments.getOrNull(3) ?: ""
         val originPath = segments.getOrNull(4) ?: ""
         return ParsedPanelState(index, path, archivePath, innerPath, originPath)
+    }
+
+    internal fun parseActivePanel(state: String): Int? {
+        return state.split("\t")
+            .firstOrNull { it.startsWith(ACTIVE_PREFIX) }
+            ?.removePrefix(ACTIVE_PREFIX)
+            ?.toIntOrNull()
     }
 
     private val stateFile: File by lazy {

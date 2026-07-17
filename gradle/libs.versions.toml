@@ -28,6 +28,7 @@ materialIconsExtended = "1.7.3"
 voyager = "2.2.21-1.10.3"
 commonsCompress = "1.28.0"
 zstdJni = "1.5.7-11"
+tukaaniXz = "1.12"
 zip4j = "2.11.6"
 dex2jar = "2.4.35"
 jadx = "1.5.5"
@@ -85,6 +86,7 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstdJni" }
+tukaani-xz = { module = "org.tukaani:xz", version.ref = "tukaaniXz" }
 zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
 dex2jar = { module = "de.femtopedia.dex2jar:dex2jar", version.ref = "dex2jar" }
 jadx-core = { module = "io.github.skylot:jadx-core", version.ref = "jadx" }

@@ -63,7 +63,7 @@ data class EditorTheme(
                 findCurrentBackground = Color(0xFFA6800C),
                 keyword = Color(0xFF569CD6), // 浅蓝色
                 string = Color(0xFFCE9178), // 浅橙色
-                comment = Color(0xFF6A9955), // 浅绿色
+                comment = Color(0xFF9E9E9E), // 灰色
                 number = Color(0xFFB5CEA8), // 浅绿色
                 type = Color(0xFF4EC9B0), // 青绿色
                 function = Color(0xFFDCDCAA), // 浅黄色

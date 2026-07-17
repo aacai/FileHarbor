@@ -200,7 +200,10 @@ class NativeCodeEditorTest {
             )
         }
         awaitIdle()
-        onNodeWithText("gamma line two").performTouchInput { longClick() }
+        // 点在首词上，避免落在空格走粘贴菜单路径
+        onNodeWithText("gamma line two").performTouchInput {
+            longClick(percentOffset(0.1f, 0.5f))
+        }
         mainClock.advanceTimeBy(600)
         awaitIdle()
         assertTrue(selectWordInvoked, "长按应触发 onSelectWord")
@@ -233,7 +236,9 @@ class NativeCodeEditorTest {
             )
         }
         // 长按选中 "gamma line two" 生成选区与两个手柄
-        onNodeWithText("gamma line two").performTouchInput { longClick() }
+        onNodeWithText("gamma line two").performTouchInput {
+            longClick(percentOffset(0.1f, 0.5f))
+        }
         mainClock.advanceTimeBy(600)
         awaitIdle()
         assertTrue(state.value.selection != null, "长按应创建选区")
@@ -279,7 +284,9 @@ class NativeCodeEditorTest {
                     theme = EditorTheme.dark()
             )
         }
-        onNodeWithText("gamma line two").performTouchInput { longClick() }
+        onNodeWithText("gamma line two").performTouchInput {
+            longClick(percentOffset(0.1f, 0.5f))
+        }
         mainClock.advanceTimeBy(600)
         awaitIdle()
         val selBefore = state.value.selection ?: error("长按应创建选区")

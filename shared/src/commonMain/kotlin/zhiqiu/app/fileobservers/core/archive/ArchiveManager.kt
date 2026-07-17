@@ -121,6 +121,7 @@ data class ArchiveEntryInfo(
         "tar" to "application/x-tar",
         "7z" to "application/x-7z-compressed",
         "rar" to "application/x-rar-compressed",
+        "iso" to "application/x-iso9660-image",
         "jar" to "application/java-archive",
         "apk" to "application/vnd.android.package-archive",
         "dex" to "application/x-dex",
@@ -195,7 +196,7 @@ data class ArchiveEntryInfo(
     }
 
     private enum class ArchiveKind {
-        ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_BZ2, TAR_XZ, TAR_ZST
+        ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_BZ2, TAR_XZ, TAR_ZST, ISO
     }
 
     private fun detectArchiveKind(name: String): ArchiveKind {
@@ -207,6 +208,7 @@ data class ArchiveEntryInfo(
         }
         return when {
             normalized.endsWith(".7z") -> ArchiveKind.SEVEN_Z
+            normalized.endsWith(".iso") -> ArchiveKind.ISO
             normalized.endsWith(".tar.gz") || normalized.endsWith(".tgz") -> ArchiveKind.TAR_GZ
             normalized.endsWith(".tar.bz2") || normalized.endsWith(".tbz2") -> ArchiveKind.TAR_BZ2
             normalized.endsWith(".tar.xz") || normalized.endsWith(".txz") -> ArchiveKind.TAR_XZ
@@ -275,6 +277,7 @@ data class ArchiveEntryInfo(
         val resolved = resolvePreviewArchiveFile(archiveFile)
         when (detectArchiveKind(resolved.name)) {
             ArchiveKind.SEVEN_Z -> listSevenZEntries(resolved, innerPath, password)
+            ArchiveKind.ISO -> listIsoEntries(resolved, innerPath)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> listTarEntries(resolved, innerPath)
             ArchiveKind.ZIP -> listZip4jEntries(resolved, innerPath, password)
@@ -407,6 +410,19 @@ data class ArchiveEntryInfo(
         }
 
         return children.values.map { entry ->
+            FileInfo(
+                name = entry.name,
+                path = entry.path,
+                size = entry.size,
+                lastModified = entry.lastModified,
+                isDirectory = entry.isDirectory,
+                mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
+            )
+        }
+    }
+
+    private fun listIsoEntries(archiveFile: File, innerPath: String): List<FileInfo> {
+        return Iso9660Archive.listChildren(archiveFile, innerPath).map { entry ->
             FileInfo(
                 name = entry.name,
                 path = entry.path,
@@ -591,6 +607,10 @@ data class ArchiveEntryInfo(
         val resolved = resolvePreviewArchiveFile(archiveFile)
         when (detectArchiveKind(resolved.name)) {
             ArchiveKind.SEVEN_Z -> extractSevenZ(resolved, outputDirectory, password, onProgress, shouldCancel)
+            ArchiveKind.ISO -> {
+                val emit = makeProgressEmitter(onProgress)
+                Iso9660Archive.extractAll(resolved, outputDirectory, emit, shouldCancel)
+            }
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTar(resolved, outputDirectory, onProgress, shouldCancel)
             ArchiveKind.ZIP -> extractZip4j(resolved, outputDirectory, password, onProgress, shouldCancel)
@@ -713,6 +733,7 @@ data class ArchiveEntryInfo(
         val resolved = resolvePreviewArchiveFile(archiveFile)
         when (detectArchiveKind(resolved.name)) {
             ArchiveKind.SEVEN_Z -> extractSevenZSingleEntry(resolved, normalizedEntry, outputFile, password)
+            ArchiveKind.ISO -> Iso9660Archive.extractSingle(resolved, normalizedEntry, outputFile)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTarSingleEntry(resolved, normalizedEntry, outputFile)
             ArchiveKind.ZIP -> extractZip4jSingleEntry(resolved, normalizedEntry, outputFile, password)

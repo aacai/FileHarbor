@@ -65,15 +65,20 @@ data class ImagePreviewScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val sortedPaths = remember(imagePaths) {
-            imagePaths
-                .filter { isImageFileByPath(it) }
-                .sortedBy { File(it).name.lowercase() }
+        val initialPath = imagePaths.getOrNull(initialIndex)
+        // 保持传入顺序（列表已按用户排序）；扩展名过滤失败时回退原列表，避免空白页像「点了没反应」
+        val displayPaths = remember(imagePaths) {
+            val filtered = imagePaths.filter { isImageFileByPath(it) }
+            filtered.ifEmpty { imagePaths }
         }
-        if (sortedPaths.isNotEmpty()) {
+        val startIndex = remember(displayPaths, initialPath, initialIndex) {
+            initialPath?.let { displayPaths.indexOf(it) }?.takeIf { it >= 0 }
+                ?: initialIndex.coerceIn(0, (displayPaths.size - 1).coerceAtLeast(0))
+        }
+        if (displayPaths.isNotEmpty()) {
             ImagePreviewContent(
-                imagePaths = sortedPaths,
-                initialIndex = initialIndex.coerceIn(0, sortedPaths.size - 1),
+                imagePaths = displayPaths,
+                initialIndex = startIndex,
                 onBack = { navigator.pop() }
             )
         }

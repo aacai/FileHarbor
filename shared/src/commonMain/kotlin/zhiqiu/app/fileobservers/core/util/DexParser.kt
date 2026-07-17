@@ -11,6 +11,8 @@ import org.jf.dexlib2.writer.io.FileDataStore
 import org.jf.dexlib2.writer.pool.DexPool
 import org.jf.smali.Smali
 import org.jf.smali.SmaliOptions
+import zhiqiu.app.fileobservers.core.structure.Tree
+import zhiqiu.app.fileobservers.core.structure.TreeNode
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.getTempDir
 import java.io.File
@@ -43,11 +45,24 @@ data class DexMethodInfo(
     val access: Int
 )
 
-data class DexPackageNode(
-    val name: String,
-    val children: MutableList<DexPackageNode> = mutableListOf(),
-    val classes: MutableList<DexClassInfo> = mutableListOf()
+/**
+ * dex 包树节点负载：该包下的类列表，以及整棵子树预计算出的类名集合与数量。
+ * 预计算避免每次重组时对子树做递归遍历。
+ */
+data class PackagePayload(
+    val classes: MutableList<DexClassInfo> = mutableListOf(),
+    var subtreeClassNames: Set<String> = emptySet(),
+    var subtreeClassCount: Int = 0
 )
+
+/** dex 包树节点：基于通用树枝结构 [zhiqiu.app.fileobservers.core.structure.TreeNode]，键为包名分段，负载为 [PackagePayload]。 */
+typealias DexPackageNode = TreeNode<String, PackagePayload>
+
+/** 包节点显示名（即键）。 */
+val DexPackageNode.name: String get() = key
+
+/** 该包直接持有的类列表（不含子包）。 */
+val DexPackageNode.classes: List<DexClassInfo> get() = value?.classes ?: emptyList()
 
 /**
  * DEX 解析进度信息。phase 取值：loading / parsing / building。
@@ -159,7 +174,8 @@ object DexParser {
     }.getOrElse { emptyList() }
 
     fun buildPackageTree(classes: List<DexClassInfo>): DexPackageNode {
-        val root = DexPackageNode(name = "")
+        val tree = Tree<String, PackagePayload>(TreeNode(""))
+        if (tree.root.value == null) tree.root.value = PackagePayload()
         for (cls in classes) {
             val className = cls.name
                 .removePrefix("L")
@@ -168,37 +184,43 @@ object DexParser {
 
             val lastDot = className.lastIndexOf('.')
             if (lastDot == -1) {
-                // Default package class like "a"
-                root.classes.add(cls.copy(name = className, fullName = cls.name))
+                // Default package class like "a"：直接挂到根，避免冗余拷贝
+                tree.root.value!!.classes.add(cls)
                 continue
             }
 
-            val packageName = className.substring(0, lastDot)
-            val simpleName = className.substring(lastDot + 1)
-
-            val parts = packageName.split('.')
-            var current = root
-            for (part in parts) {
-                val existing = current.children.find { it.name == part }
-                if (existing != null) {
-                    current = existing
-                } else {
-                    val newNode = DexPackageNode(name = part)
-                    current.children.add(newNode)
-                    current = newNode
-                }
-            }
-            current.classes.add(cls.copy(name = simpleName, fullName = cls.name))
+            val parts = className.substring(0, lastDot).split('.')
+            val node = tree.getOrCreate(parts)
+            if (node.value == null) node.value = PackagePayload()
+            // 直接持有原始类，显示名在 UI 层由类型串派生（见 PackageTreeView.simpleClassName）
+            node.value!!.classes.add(cls)
         }
-        sortPackageNode(root)
-        return root
+        computeSubtreeStats(tree.root)
+        sortPackageTree(tree.root)
+        return tree.root
     }
 
-    private fun sortPackageNode(node: DexPackageNode) {
-        node.children.sortBy { it.name }
-        node.classes.sortBy { it.name }
+    /** 后序遍历，预计算每棵子树的类名集合与数量，供选择态/批量操作 O(1) 取值。 */
+    private fun computeSubtreeStats(node: DexPackageNode) {
+        for (child in node.children) computeSubtreeStats(child)
+        val names = LinkedHashSet<String>()
+        node.value?.classes?.let { list ->
+            for (c in list) {
+                val name = c.fullName.ifBlank { c.name }
+                if (name.isNotBlank()) names.add(name)
+            }
+        }
         for (child in node.children) {
-            sortPackageNode(child)
+            child.value?.subtreeClassNames?.let { names.addAll(it) }
+        }
+        node.value?.subtreeClassNames = names
+        node.value?.subtreeClassCount = names.size
+    }
+
+    private fun sortPackageTree(node: DexPackageNode) {
+        node.children.sortBy { it.key }
+        for (child in node.children) {
+            sortPackageTree(child)
         }
     }
 
@@ -357,6 +379,44 @@ object DexParser {
         }
 
         // 用临时文件替换原文件
+        dexFile.delete()
+        tempOutput.copyTo(dexFile)
+        tempDir.deleteRecursively()
+    }
+
+    /**
+     * 从 DEX 中删除指定类并写回文件。
+     * @param dexFile DEX 文件
+     * @param classNames 类全名集合（支持 `Lcom/foo/Bar;` 或 `com.foo.Bar`）
+     */
+    fun removeClassesFromDex(dexFile: File, classNames: Set<String>) {
+        if (classNames.isEmpty()) return
+        DexBackupManager.ensureBackup(dexFile)
+        val targets = classNames.map { toDexType(it).removePrefix("L").removeSuffix(";") }.toSet()
+        val originalDex = DexFileFactory.loadDexFile(dexFile, null)
+        val tempDir = File(getTempDir(), "dex_remove_${currentTimeMillis()}")
+        tempDir.mkdirs()
+        val tempOutput = File(tempDir, "result.dex")
+        val dexPool = DexPool(originalDex.opcodes)
+        var removed = 0
+        for (classDef in originalDex.classes) {
+            val currentName = classDef.type.removePrefix("L").removeSuffix(";")
+            if (currentName in targets) {
+                removed++
+            } else {
+                dexPool.internClass(classDef)
+            }
+        }
+        if (removed == 0) {
+            tempDir.deleteRecursively()
+            return
+        }
+        val dataStore = FileDataStore(tempOutput)
+        try {
+            dexPool.writeTo(dataStore)
+        } finally {
+            dataStore.close()
+        }
         dexFile.delete()
         tempOutput.copyTo(dexFile)
         tempDir.deleteRecursively()

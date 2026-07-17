@@ -77,8 +77,8 @@ private const val STATUS_BAR_HEIGHT = 24
 internal fun FinderScreenContent(
     settingsRepository: SettingsRepository,
     navCallbacks: FileListNavCallbacks,
-    ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
-    fileManagerViewModel: FileManagerViewModel = remember { FileManagerViewModel(ftpMountRepository) },
+    ftpMountRepository: FtpMountRepository,
+    fileManagerViewModel: FileManagerViewModel,
     finderViewModel: FinderViewModel = remember { FinderViewModel() }
 ) {
     val panels by fileManagerViewModel.panels.collectAsState()
@@ -101,6 +101,8 @@ internal fun FinderScreenContent(
     var dexMergeDirectory by remember { mutableStateOf("") }
     var isMergingDex by remember { mutableStateOf(false) }
     var dexMergeResult by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { ftpMountRepository.load() }
 
     LaunchedEffect(Unit) {
         fileManagerViewModel.openAndroidXmlEvent.collect { event ->
@@ -145,12 +147,15 @@ internal fun FinderScreenContent(
         focusRequester.requestFocus()
     }
 
-    // 恢复持久化的面板路径，避免 ViewModel 重建后回到主目录
+    // 恢复持久化的面板路径，避免 ScreenModel 重建后回到主目录
     LaunchedEffect(Unit) {
         if (panelState.path.isBlank()) {
             val saved = PanelStateManager.loadState()
             if (saved.isNotBlank()) {
-                PanelStateManager.parsePanelStateSegment(saved.split("\t").firstOrNull().orEmpty())?.let { parsed ->
+                val parsed = saved.split("\t")
+                    .mapNotNull { PanelStateManager.parsePanelStateSegment(it) }
+                    .firstOrNull { it.index == PANEL_INDEX }
+                if (parsed != null) {
                     if (FileManagerViewModel.isReturningFromArchiveFile && parsed.archivePath != null) {
                         FileManagerViewModel.isReturningFromArchiveFile = false
                         fileManagerViewModel.previewArchive(PANEL_INDEX, parsed.archivePath, parsed.innerPath, parsed.originPath)
@@ -164,10 +169,11 @@ internal fun FinderScreenContent(
         }
     }
 
-    // 路径变化时持久化（仅在 panel 0，与双面板模式共享同一份持久化）
+    // 路径变化时持久化（panel 0；格式与双面板模式一致，含 @active=）
     LaunchedEffect(panelState.path, panelState.archivePreview) {
         if (panelState.path.isBlank()) return@LaunchedEffect
-        val state = PanelStateManager.serializePanelState(PANEL_INDEX, panelState.path, panelState.archivePreview)
+        val segment = PanelStateManager.serializePanelState(PANEL_INDEX, panelState.path, panelState.archivePreview)
+        val state = PanelStateManager.serializeFullState(listOf(segment), PANEL_INDEX)
         if (state.isNotBlank()) {
             PanelStateManager.saveState(state)
         }

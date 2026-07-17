@@ -33,6 +33,7 @@ class ApkDecompileViewModel : ViewModel() {
             apkPath: String,
             appName: String,
             baseDir: String,
+            options: ApkDecompileExporter.ExportOptions = ApkDecompileExporter.ExportOptions(),
             onDone: (ApkExportResult) -> Unit = {}
     ) {
         if (_state.value.isDecompiling) return
@@ -65,6 +66,7 @@ class ApkDecompileViewModel : ViewModel() {
                                             apkPath,
                                             appName,
                                             baseDir,
+                                            options = options,
                                             progressCallback = progressCallback
                                     )
                                 }

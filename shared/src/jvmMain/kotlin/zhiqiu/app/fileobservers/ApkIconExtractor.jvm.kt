@@ -11,3 +11,5 @@ internal actual fun decodeApkIconBytes(bytes: ByteArray): ImageBitmap? {
         SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
     }.getOrNull()
 }
+
+actual fun loadApkArchiveBasicInfo(apkPath: String): ApkArchiveBasicInfo? = null

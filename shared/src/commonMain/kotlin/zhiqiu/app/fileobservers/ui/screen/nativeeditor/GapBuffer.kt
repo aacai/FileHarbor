@@ -52,7 +52,9 @@ internal class GapBuffer(
 
         if (index < gapStart) {
             val moveCount = gapStart - index
-            for (i in 0 until moveCount) {
+            // 源区间 [index, gapStart) 与目标 [gapEnd-moveCount, gapEnd) 在 gap 较小时会重叠；
+            // 正向拷贝会把尚未搬移的源写成已搬移数据/null（回车插行后 getLine NPE 的根因）。
+            for (i in moveCount - 1 downTo 0) {
                 buffer[gapEnd - moveCount + i] = buffer[index + i]
                 buffer[index + i] = null
             }
@@ -120,13 +122,8 @@ internal class GapBuffer(
 
     fun getLines(): List<String> {
         val result = ArrayList<String>(_size)
-        for (i in 0 until gapStart) {
-            buffer[i]?.let { result.add(it) }
-        }
-        var i = gapEnd
-        while (result.size < _size && i < buffer.size) {
-            buffer[i]?.let { result.add(it) }
-            i++
+        for (i in 0 until _size) {
+            result.add(getLine(i))
         }
         return result
     }

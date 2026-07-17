@@ -196,9 +196,18 @@ internal class ArchiveTaskManager(
         resolvedFile: FileInfo,
         onReady: (imagePaths: List<String>, initialIndex: Int) -> Unit
     ) {
-        val preview = provider.getPanel(panelIndex).archivePreview ?: return
+        val fallback = listOf(resolvedFile.path)
+        val preview = provider.getPanel(panelIndex).archivePreview
+        if (preview == null) {
+            onReady(fallback, 0)
+            return
+        }
         scope.launch(Dispatchers.IO) {
-            val tempDir = File(resolvedFile.path).parentFile ?: return@launch
+            val tempDir = File(resolvedFile.path).parentFile
+            if (tempDir == null) {
+                withContext(Dispatchers.Main) { onReady(fallback, 0) }
+                return@launch
+            }
             val panel = provider.getPanel(panelIndex)
             val files = when (panel.fileListState) {
                 is FileListState.Success -> panel.fileListState.files
@@ -213,8 +222,16 @@ internal class ArchiveTaskManager(
                     }
                 }
             }
-            val imagePaths = imageFiles.map { File(tempDir, it.name).absolutePath }
-            val imageIndex = imageFiles.indexOfFirst { it.path == selectedEntry.path }.coerceAtLeast(0)
+            val imagePaths = imageFiles
+                .map { File(tempDir, it.name).absolutePath }
+                .filter { path -> File(path).let { it.exists() && it.length() > 0L } }
+                .ifEmpty { fallback }
+                .let { paths ->
+                    if (resolvedFile.path in paths) paths else fallback + paths
+                }
+            val imageIndex = imagePaths.indexOf(resolvedFile.path).takeIf { it >= 0 }
+                ?: imageFiles.indexOfFirst { it.path == selectedEntry.path }.coerceAtLeast(0)
+                    .coerceIn(0, (imagePaths.size - 1).coerceAtLeast(0))
             withContext(Dispatchers.Main) {
                 onReady(imagePaths, imageIndex)
             }

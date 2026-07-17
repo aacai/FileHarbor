@@ -86,7 +86,7 @@ import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexSearchResult
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexSearchType
 import zhiqiu.app.fileobservers.ui.screen.filelist.PackageRow
-import zhiqiu.app.fileobservers.ui.screen.filelist.TreeNode
+import zhiqiu.app.fileobservers.ui.screen.filelist.FlatTreeItem
 import zhiqiu.app.fileobservers.ui.screen.filelist.buildFlatList
 import zhiqiu.app.fileobservers.ui.screen.filelist.collectAllPackagePaths
 
@@ -500,7 +500,7 @@ private fun SearchPackagePathDialog(
                 .verticalScroll(rememberScrollState())
         ) {
             flatItems.forEach { item ->
-                if (item is TreeNode.PackageNode) {
+                if (item is FlatTreeItem.PackageNode) {
                     PackageRow(
                         node = item.node,
                         depth = item.depth,

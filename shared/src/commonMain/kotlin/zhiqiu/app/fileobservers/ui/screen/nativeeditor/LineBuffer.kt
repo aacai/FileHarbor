@@ -5,7 +5,6 @@ class LineBuffer(
 ) : ILineBuffer {
     private val lines = GapBuffer()
     private var cachedList: List<String>? = null
-    private val cacheClearThreshold = 1000
 
     init {
         replaceAll(text)
@@ -27,14 +26,6 @@ class LineBuffer(
         cachedList = null
     }
 
-    private fun smartClearCache() {
-        cachedList?.let { list ->
-            if (list.size > cacheClearThreshold) {
-                cachedList = null
-            }
-        }
-    }
-
     override fun estimateMemoryUsage(): Long {
         var total = 0L
         cachedList?.let { list ->
@@ -50,7 +41,7 @@ class LineBuffer(
         line: String,
     ) {
         lines.insertLine(index, line)
-        smartClearCache()
+        clearCache()
     }
 
     override fun deleteLine(index: Int) {
@@ -59,7 +50,7 @@ class LineBuffer(
         } else {
             lines.setLine(0, "")
         }
-        smartClearCache()
+        clearCache()
     }
 
     override fun setLine(
@@ -68,7 +59,7 @@ class LineBuffer(
     ) {
         if (index in 0 until lines.size) {
             lines.setLine(index, text)
-            smartClearCache()
+            clearCache()
         }
     }
 

@@ -1,6 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,14 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,9 +51,11 @@ import fileobserverskm.shared.generated.resources.editor_pasted
 import fileobserverskm.shared.generated.resources.editor_save_exit
 import fileobserverskm.shared.generated.resources.editor_unsaved_changes
 import fileobserverskm.shared.generated.resources.editor_unsaved_message
+import fileobserverskm.shared.generated.resources.quick_text_editor_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
@@ -201,11 +196,6 @@ fun TextEditorScreenContent(
         } else {
             val ctrl = event.isCtrlPressed || event.isMetaPressed
             when {
-                ctrl && event.key == Key.S -> {
-                    viewModel.onEvent(NativeEditorEvent.Save)
-                    true
-                }
-
                 ctrl && event.key == Key.Z -> {
                     if (event.isShiftPressed) {
                         viewModel.onEvent(NativeEditorEvent.Redo)
@@ -274,8 +264,9 @@ fun TextEditorScreenContent(
 
     LaunchedEffect(initialFilePath, sourceApkPath, sourceEntryName) {
         viewModel.setSourceContext(sourceApkPath, sourceEntryName)
-        if (state.content.lineCount <= 1 && !state.isLoading) {
-            viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath ?: "TextView.java"))
+        // 仅当显式传入文件路径时才加载；无路径（便签态）保持空白，不加载任何文件、不报错
+        if (initialFilePath != null && state.content.lineCount <= 1 && !state.isLoading) {
+            viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath))
         }
     }
 
@@ -388,7 +379,17 @@ fun TextEditorScreenContent(
                     onBackClick = {
                         if (state.isModified) showExitDialog = true else onBack()
                     },
-                    onSaveClick = { viewModel.onEvent(NativeEditorEvent.Save) },
+                    onSaveClick = {
+                        val s = viewModel.state.value
+                        if (s.filePath.isBlank()) {
+                            // 便签态无路径：直接落到默认工作目录，文件名取当前名或「未命名.txt」
+                            val name = s.fileName.ifBlank { "未命名.txt" }
+                            val path = "${getDefaultWorkDirPath().trimEnd('/')}/$name"
+                            viewModel.onEvent(NativeEditorEvent.SaveAs(path))
+                        } else {
+                            viewModel.onEvent(NativeEditorEvent.Save)
+                        }
+                    },
                     onOpenSearch = { viewModel.onEvent(NativeEditorEvent.OpenSearch) },
                     onGoToLine = { showGotoLine = true },
                 )
@@ -402,37 +403,6 @@ fun TextEditorScreenContent(
                     }
                 if (state.isLoading) {
                     MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
-                }
-
-                state.error?.let { error ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.errorContainer)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = error,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(max = 160.dp)
-                                    .verticalScroll(rememberScrollState()),
-                        )
-                        IconButton(
-                            onClick = { viewModel.onEvent(NativeEditorEvent.DismissError) },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "关闭错误提示",
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                    }
                 }
 
                 Box(
@@ -505,6 +475,9 @@ fun TextEditorScreenContent(
                         onSelectLine = {
                             viewModel.onEvent(NativeEditorEvent.SelectLine(it))
                         },
+                        onToggleFold = {
+                            viewModel.onEvent(NativeEditorEvent.ToggleFold(it))
+                        },
                         onTranslate = {
                             val text = selectedText()
                             if (text.isNotBlank()) startTranslate(text)
@@ -515,6 +488,16 @@ fun TextEditorScreenContent(
                         theme = editorTheme,
                         modifier = Modifier.fillMaxSize(),
                     )
+
+                    // 便签空态提示：纯文本不拦截指针事件，点击仍落到编辑器
+                    if (!state.isLoading && state.content.getText().isBlank()) {
+                        Text(
+                            text = stringResource(Res.string.quick_text_editor_hint),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
 
                 NativeSearchReplacePanel(

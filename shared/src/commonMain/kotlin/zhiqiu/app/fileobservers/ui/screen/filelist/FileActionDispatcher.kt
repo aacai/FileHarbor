@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.viewModelScope
 import fileobserverskm.shared.generated.resources.Res
 import org.jetbrains.compose.resources.getString
 import fileobserverskm.shared.generated.resources.archive_compress
@@ -197,7 +196,7 @@ class FileActionDispatcher(
     }
 
     private fun resolveAndOpenFtpFile(file: FileInfo, archiveEntry: FileInfo?) {
-        viewModel.viewModelScope.launch {
+        viewModel.scope.launch {
             val downloading = getString(Res.string.editor_back)
             val ftpFailed = getString(Res.string.ftp_download_failed)
             val speedMb = getString(Res.string.speed_mb)
@@ -250,7 +249,7 @@ class FileActionDispatcher(
             isDexFile(file) -> onOpenDexFile(file)
             isSoFile(file.name) -> navigator.openSoFile(file.path)
             isEditableTextFile(file.mimeType, file.name) -> navigator.openTextFile(file.path)
-            archiveEntry != null -> viewModel.viewModelScope.launch {
+            archiveEntry != null -> viewModel.scope.launch {
                 toastState.show(getString(Res.string.unsupported_preview_type))
             }
             else -> regularFile = file
@@ -258,21 +257,32 @@ class FileActionDispatcher(
     }
 
     private fun openImageFile(file: FileInfo, archiveEntry: FileInfo?) {
-        if (archiveEntry != null) {
-            viewModel.prepareArchiveImagePreview(panelIndex, archiveEntry, file) { imagePaths, initialIndex ->
-                navigator.openImageFile(imagePaths, initialIndex)
-            }
-            return
-        }
+        // 统一入口：走到这里时 file.path 已是可打开的本地路径（压缩包则为解压临时文件）
         val originalPath = FtpFileResolver.getOriginalFtpPath(file.path)
         if (originalPath != null && FtpPathUtils.isFtpPath(originalPath)) {
             navigator.openImageFile(listOf(file.path), 0)
             return
         }
+        if (archiveEntry != null) {
+            // 与视频一致：直接打开已解压文件，不再阻塞等待同目录全量解压
+            val tempDir = File(file.path).parentFile
+            val siblingTemps = if (tempDir != null) {
+                viewModel.getImageFilesInDirectory(panelIndex, tempDir.absolutePath)
+                    .map { File(tempDir, it.name).absolutePath }
+                    .filter { path -> File(path).let { it.exists() && it.length() > 0L } }
+            } else {
+                emptyList()
+            }
+            val paths = (listOf(file.path) + siblingTemps).distinct()
+            val index = paths.indexOf(file.path).coerceAtLeast(0)
+            navigator.openImageFile(paths, index)
+            return
+        }
         val directoryPath = file.path.substringBeforeLast('/')
         val imageFiles = viewModel.getImageFilesInDirectory(panelIndex, directoryPath)
-        val initialIndex = imageFiles.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
-        navigator.openImageFile(imageFiles.map { it.path }, initialIndex)
+        val paths = imageFiles.map { it.path }.ifEmpty { listOf(file.path) }
+        val initialIndex = paths.indexOf(file.path).coerceAtLeast(0)
+        navigator.openImageFile(paths, initialIndex)
     }
 
     private fun onOpenDexFile(file: FileInfo) {

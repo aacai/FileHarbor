@@ -12,10 +12,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
@@ -143,7 +143,8 @@ internal fun FileItem(
         label = "fileItemSwipe"
     )
     val contentColor = MaterialTheme.colorScheme.onSurface
-    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
+    // 副信息（时间/大小）用更淡的 outline，与文件名拉开层次，减轻紧凑感
+    val metaColor = MaterialTheme.colorScheme.outline
 
     FileItemContent(
         fileInfo = fileInfo,
@@ -282,50 +283,71 @@ private fun FileItemContent(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FileThumbnail(
-                fileInfo = fileInfo,
-                thumbnail = thumbnail,
-                modifier = Modifier.size(24.dp),
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = fileInfo.name,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-                    color = contentColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+            if (fileInfo.name == "..") {
+                ParentDirectoryRow(contentColor = contentColor)
+            } else {
+                FileThumbnail(
+                    fileInfo = fileInfo,
+                    thumbnail = thumbnail,
+                    modifier = Modifier.size(24.dp),
                 )
-                if (fileInfo.name != "..") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = fileInfo.lastModified.formatDateTime(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = metaColor
-                        )
-                        if (!fileInfo.isDirectory) {
-                            Text(
-                                text = fileInfo.size.formatFileSize(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = metaColor
-                            )
-                        }
-                    }
-                } else {
-                    // ".." 返回上一级项：显示简洁的提示文本
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "返回上一级",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = metaColor
+                        text = fileInfo.name,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+                        color = contentColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = buildString {
+                            append(fileInfo.lastModified.formatDateTime())
+                            if (!fileInfo.isDirectory) {
+                                append("  ")
+                                append(fileInfo.size.formatFileSize())
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        color = metaColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.ParentDirectoryRow(
+    contentColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+    Spacer(modifier = Modifier.width(14.dp))
+    Text(
+        text = "返回上一级",
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+        color = contentColor.copy(alpha = 0.78f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+    )
 }
 
 // 图片/视频缩略图内存缓存（APK 走 ApkIconRepository）
@@ -381,7 +403,7 @@ internal fun FileThumbnail(
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
-            imageVector = if (fileInfo.name == "..") Icons.Default.KeyboardArrowUp else getFileIcon(fileInfo),
+            imageVector = if (fileInfo.name == "..") Icons.AutoMirrored.Filled.ArrowBack else getFileIcon(fileInfo),
             contentDescription = null,
             tint = if (fileInfo.isDirectory) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,

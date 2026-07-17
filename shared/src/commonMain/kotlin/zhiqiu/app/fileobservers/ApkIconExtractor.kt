@@ -45,3 +45,16 @@ private fun isRasterImageBytes(bytes: ByteArray): Boolean {
 internal expect fun extractApkIconPlatform(apkPath: String): ImageBitmap?
 
 internal expect fun decodeApkIconBytes(bytes: ByteArray): ImageBitmap?
+
+/** PackageManager / 平台侧可读的基础 APK 信息（apk-parser 失败时的回退） */
+data class ApkArchiveBasicInfo(
+    val appName: String,
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val targetSdkVersion: Int,
+    val minSdkVersion: Int?,
+    val icon: ImageBitmap? = null,
+)
+
+expect fun loadApkArchiveBasicInfo(apkPath: String): ApkArchiveBasicInfo?

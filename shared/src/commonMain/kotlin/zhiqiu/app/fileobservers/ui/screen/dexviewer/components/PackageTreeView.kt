@@ -3,9 +3,12 @@ package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_delete
 import fileobserverskm.shared.generated.resources.dex_select_mode
+import fileobserverskm.shared.generated.resources.dex_tree_load_more
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -17,51 +20,43 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
+import zhiqiu.app.fileobservers.core.util.classes
+import zhiqiu.app.fileobservers.core.util.name
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.PackageSelectionState
 
-@Stable
-private sealed interface TreeNode {
-    val depth: Int
-
-    data class Package(
-        val node: DexPackageNode,
-        override val depth: Int,
-        val childCount: Int,
-        val path: String,
-        val displayName: String
-    ) : TreeNode
-
-    data class Class(
-        val info: DexClassInfo,
-        override val depth: Int
-    ) : TreeNode
-}
+/** 大包展开时每页追加的类数量，避免一次插入上万 item 卡死主线程。 */
+private const val CLASS_PAGE_SIZE = 200
 
 private fun DexPackageNode.isSingleChildBridge(): Boolean =
     children.size == 1 && classes.isEmpty()
@@ -77,6 +72,24 @@ private fun DexPackageNode.skipBridge(displayName: String = this.name): Pair<Dex
     return current to name
 }
 
+private fun collectClassNamesFromNode(node: DexPackageNode): Set<String> =
+    node.value?.subtreeClassNames ?: emptySet()
+
+private fun selectionStateForNode(
+    node: DexPackageNode,
+    selectedClassNames: Set<String>
+): PackageSelectionState {
+    val total = node.value?.subtreeClassCount ?: 0
+    if (total == 0) return PackageSelectionState.NONE
+    val subtreeNames = node.value?.subtreeClassNames ?: emptySet()
+    val selected = subtreeNames.count { it in selectedClassNames }
+    return when {
+        selected == 0 -> PackageSelectionState.NONE
+        selected == total -> PackageSelectionState.ALL
+        else -> PackageSelectionState.PARTIAL
+    }
+}
+
 @Composable
 fun PackageTreeView(
     node: DexPackageNode,
@@ -85,95 +98,311 @@ fun PackageTreeView(
     onClassSelected: (DexClassInfo) -> Unit,
     onClassLongClicked: (DexClassInfo) -> Unit = {},
     onClassSelectionToggled: (DexClassInfo) -> Unit = {},
+    onPackageSelectionToggled: (classNames: Set<String>) -> Unit = {},
+    onRequestDeleteClass: (DexClassInfo) -> Unit = {},
     expandedPaths: Set<String> = emptySet(),
     onTogglePath: (String) -> Unit = {}
 ) {
+    // path -> 已展示的类数量上限；折叠时由外部 expandedPaths 变化清掉
+    var classRevealLimits by remember { mutableStateOf(emptyMap<String, Int>()) }
 
-    val flatItems = remember(node, expandedPaths) {
-        buildFlatList(node, expandedPaths)
+    // 折叠的 path 释放 limit，避免状态泄漏
+    val activeLimits = remember(expandedPaths, classRevealLimits) {
+        if (classRevealLimits.isEmpty()) classRevealLimits
+        else classRevealLimits.filterKeys { it in expandedPaths }
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(flatItems, key = { item ->
-            when (item) {
-                is TreeNode.Package -> "pkg_${item.path}"
-                is TreeNode.Class -> "cls_${item.info.fullName}"
-            }
-        }) { item ->
-            when (item) {
-                is TreeNode.Package -> PackageRow(
-                    node = item.node,
-                    depth = item.depth,
-                    childCount = item.childCount,
-                    expanded = item.path in expandedPaths,
-                    displayName = item.displayName,
-                    onToggle = { onTogglePath(item.path) }
-                )
-                is TreeNode.Class -> ClassRow(
-                    cls = item.info,
-                    depth = item.depth,
-                    isSelectionMode = isSelectionMode,
-                    isSelected = item.info.fullName in selectedClassNames,
-                    onClick = {
-                        if (isSelectionMode) {
-                            onClassSelectionToggled(item.info)
-                        } else {
-                            onClassSelected(item.info)
-                        }
-                    },
-                    onLongClick = { onClassLongClicked(item.info) },
-                    onSelectionToggled = { onClassSelectionToggled(item.info) }
-                )
-            }
+        // 默认包下的类
+        if (node.classes.isNotEmpty()) {
+            emitClassPage(
+                path = "",
+                classes = node.classes,
+                depth = 0,
+                revealLimit = activeLimits[""] ?: CLASS_PAGE_SIZE,
+                isSelectionMode = isSelectionMode,
+                selectedClassNames = selectedClassNames,
+                onClassSelected = onClassSelected,
+                onClassLongClicked = onClassLongClicked,
+                onClassSelectionToggled = onClassSelectionToggled,
+                onRequestDeleteClass = onRequestDeleteClass,
+                onLoadMore = {
+                    classRevealLimits = activeLimits + ("" to ((activeLimits[""] ?: CLASS_PAGE_SIZE) + CLASS_PAGE_SIZE))
+                }
+            )
+        }
+        for (child in node.children) {
+            emitPackageBranch(
+                rawNode = child,
+                depth = 0,
+                parentPath = "",
+                displayName = child.name,
+                isSelectionMode = isSelectionMode,
+                selectedClassNames = selectedClassNames,
+                expandedPaths = expandedPaths,
+                classRevealLimits = activeLimits,
+                onTogglePath = onTogglePath,
+                onClassSelected = onClassSelected,
+                onClassLongClicked = onClassLongClicked,
+                onClassSelectionToggled = onClassSelectionToggled,
+                onPackageSelectionToggled = onPackageSelectionToggled,
+                onRequestDeleteClass = onRequestDeleteClass,
+                onLoadMore = { path ->
+                    val current = activeLimits[path] ?: CLASS_PAGE_SIZE
+                    classRevealLimits = activeLimits + (path to current + CLASS_PAGE_SIZE)
+                }
+            )
         }
     }
 }
 
-private fun buildFlatList(root: DexPackageNode, expandedPaths: Set<String>): List<TreeNode> {
-    val result = mutableListOf<TreeNode>()
-    fun visit(node: DexPackageNode, depth: Int, parentPath: String, displayName: String) {
-        // 折叠单子节点桥接包：a.b.c 显示为单个节点
-        val (resolved, mergedName) = node.skipBridge(displayName)
-        val path = if (parentPath.isEmpty()) mergedName else "$parentPath.$mergedName"
-        val childCount = resolved.children.size + resolved.classes.size
-        result.add(TreeNode.Package(resolved, depth, childCount, path, mergedName))
-        if (path in expandedPaths) {
-            for (child in resolved.children) {
-                visit(child, depth + 1, path, child.name)
+private fun LazyListScope.emitPackageBranch(
+    rawNode: DexPackageNode,
+    depth: Int,
+    parentPath: String,
+    displayName: String,
+    isSelectionMode: Boolean,
+    selectedClassNames: Set<String>,
+    expandedPaths: Set<String>,
+    classRevealLimits: Map<String, Int>,
+    onTogglePath: (String) -> Unit,
+    onClassSelected: (DexClassInfo) -> Unit,
+    onClassLongClicked: (DexClassInfo) -> Unit,
+    onClassSelectionToggled: (DexClassInfo) -> Unit,
+    onPackageSelectionToggled: (Set<String>) -> Unit,
+    onRequestDeleteClass: (DexClassInfo) -> Unit,
+    onLoadMore: (path: String) -> Unit
+) {
+    val (resolved, mergedName) = rawNode.skipBridge(displayName)
+    val path = if (parentPath.isEmpty()) mergedName else "$parentPath.$mergedName"
+    val childCount = resolved.children.size + resolved.classes.size
+    val expanded = path in expandedPaths
+    item(key = "pkg_$path") {
+        val selectionState = if (isSelectionMode) {
+            remember(resolved, selectedClassNames) {
+                selectionStateForNode(resolved, selectedClassNames)
             }
-            for (cls in resolved.classes) {
-                result.add(TreeNode.Class(cls, depth + 1))
-            }
+        } else {
+            PackageSelectionState.NONE
         }
+        PackageRow(
+            depth = depth,
+            childCount = childCount,
+            expanded = expanded,
+            displayName = mergedName,
+            isSelectionMode = isSelectionMode,
+            selectionState = selectionState,
+            onToggle = { onTogglePath(path) },
+            onSelectionToggle = {
+                onPackageSelectionToggled(collectClassNamesFromNode(resolved))
+            },
+            onLongPressSelect = {
+                onPackageSelectionToggled(collectClassNamesFromNode(resolved))
+            }
+        )
     }
-    root.children.forEach { visit(it, 0, "", it.name) }
-    root.classes.forEach { result.add(TreeNode.Class(it, 0)) }
-    return result
+
+    if (!expanded) return
+
+    for (child in resolved.children) {
+        emitPackageBranch(
+            rawNode = child,
+            depth = depth + 1,
+            parentPath = path,
+            displayName = child.name,
+            isSelectionMode = isSelectionMode,
+            selectedClassNames = selectedClassNames,
+            expandedPaths = expandedPaths,
+            classRevealLimits = classRevealLimits,
+            onTogglePath = onTogglePath,
+            onClassSelected = onClassSelected,
+            onClassLongClicked = onClassLongClicked,
+            onClassSelectionToggled = onClassSelectionToggled,
+            onPackageSelectionToggled = onPackageSelectionToggled,
+            onRequestDeleteClass = onRequestDeleteClass,
+            onLoadMore = onLoadMore
+        )
+    }
+
+    emitClassPage(
+        path = path,
+        classes = resolved.classes,
+        depth = depth + 1,
+        revealLimit = classRevealLimits[path] ?: CLASS_PAGE_SIZE,
+        isSelectionMode = isSelectionMode,
+        selectedClassNames = selectedClassNames,
+        onClassSelected = onClassSelected,
+        onClassLongClicked = onClassLongClicked,
+        onClassSelectionToggled = onClassSelectionToggled,
+        onRequestDeleteClass = onRequestDeleteClass,
+        onLoadMore = { onLoadMore(path) }
+    )
 }
 
-private fun indentStart(depth: Int) = (depth * 16 + 12).dp
+private fun LazyListScope.emitClassPage(
+    path: String,
+    classes: List<DexClassInfo>,
+    depth: Int,
+    revealLimit: Int,
+    isSelectionMode: Boolean,
+    selectedClassNames: Set<String>,
+    onClassSelected: (DexClassInfo) -> Unit,
+    onClassLongClicked: (DexClassInfo) -> Unit,
+    onClassSelectionToggled: (DexClassInfo) -> Unit,
+    onRequestDeleteClass: (DexClassInfo) -> Unit,
+    onLoadMore: () -> Unit
+) {
+    if (classes.isEmpty()) return
+    val visibleCount = minOf(revealLimit, classes.size)
+    // items(count) 只登记区间，不在展开瞬间分配上万个包装对象
+    items(
+        count = visibleCount,
+        key = { index -> "cls_${classes[index].fullName.ifBlank { classes[index].name }}" }
+    ) { index ->
+        val cls = classes[index]
+        ClassRow(
+            cls = cls,
+            depth = depth,
+            isSelectionMode = isSelectionMode,
+            isSelected = cls.fullName in selectedClassNames,
+            onClick = {
+                if (isSelectionMode) {
+                    onClassSelectionToggled(cls)
+                } else {
+                    onClassSelected(cls)
+                }
+            },
+            onEnterSelection = { onClassLongClicked(cls) },
+            onRequestDelete = { onRequestDeleteClass(cls) },
+            onSelectionToggled = { onClassSelectionToggled(cls) }
+        )
+    }
+    if (visibleCount < classes.size) {
+        item(key = "more_$path") {
+            LoadMoreRow(
+                depth = depth,
+                remaining = classes.size - visibleCount,
+                onClick = onLoadMore
+            )
+        }
+    }
+}
+
+private fun indentStart(depth: Int) = (depth * 12 + 8).dp
+
+/** 由类型串（如 Lcom/example/Foo;）派生简单类名（Foo）。 */
+private fun simpleClassName(type: String): String {
+    if (type.isBlank()) return type
+    val inner = type.removePrefix("L").removeSuffix(";").replace('/', '.')
+    return inner.substringAfterLast('.', inner)
+}
 
 @Composable
-private fun PackageRow(
-    node: DexPackageNode,
+private fun CompactCheck(
+    checked: Boolean,
+    indeterminate: Boolean = false,
+    onClick: () -> Unit
+) {
+    val borderColor = when {
+        checked || indeterminate -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outline
+    }
+    val fillColor = when {
+        checked || indeterminate -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surface
+    }
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .border(1.5.dp, borderColor, CircleShape)
+            .background(fillColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            indeterminate -> Icon(
+                imageVector = Icons.Default.Remove,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(12.dp)
+            )
+            checked -> Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreRow(
     depth: Int,
-    childCount: Int,
-    expanded: Boolean,
-    displayName: String,
-    onToggle: () -> Unit
+    remaining: Int,
+    onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .padding(start = indentStart(depth), end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onClick) {
+            Text(stringResource(Res.string.dex_tree_load_more, remaining))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PackageRow(
+    depth: Int,
+    childCount: Int,
+    expanded: Boolean,
+    displayName: String,
+    isSelectionMode: Boolean,
+    selectionState: PackageSelectionState,
+    onToggle: () -> Unit,
+    onSelectionToggle: () -> Unit,
+    onLongPressSelect: () -> Unit
+) {
+    val selectedBg = if (isSelectionMode && selectionState != PackageSelectionState.NONE) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(selectedBg)
+            .combinedClickable(
+                onClick = {
+                    if (isSelectionMode) onSelectionToggle() else onToggle()
+                },
+                onLongClick = {
+                    if (!isSelectionMode) onLongPressSelect()
+                }
+            )
             .padding(start = indentStart(depth), top = 10.dp, bottom = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (isSelectionMode) {
+            CompactCheck(
+                checked = selectionState == PackageSelectionState.ALL,
+                indeterminate = selectionState == PackageSelectionState.PARTIAL,
+                onClick = onSelectionToggle
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Icon(
             imageVector = if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .size(20.dp)
+                .clickable(onClick = onToggle)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -184,15 +413,18 @@ private fun PackageRow(
         )
         Text(
             text = "$childCount",
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = if (expanded) 90f else 0f }
+                .clickable(onClick = onToggle)
         )
     }
 }
@@ -205,15 +437,22 @@ private fun ClassRow(
     isSelectionMode: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onEnterSelection: () -> Unit,
+    onRequestDelete: () -> Unit,
     onSelectionToggled: () -> Unit
 ) {
     var showDropdown by remember { mutableStateOf(false) }
+    val selectedBg = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(selectedBg)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = {
@@ -226,11 +465,11 @@ private fun ClassRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSelectionMode) {
-                Checkbox(
+                CompactCheck(
                     checked = isSelected,
-                    onCheckedChange = { onSelectionToggled() }
+                    onClick = onSelectionToggled
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(8.dp))
             }
             Icon(
                 imageVector = Icons.Default.Description,
@@ -240,7 +479,7 @@ private fun ClassRow(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "${cls.name}.class",
+                text = "${simpleClassName(cls.name)}.class",
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace
             )
@@ -254,7 +493,7 @@ private fun ClassRow(
                 text = { Text(stringResource(Res.string.dex_select_mode)) },
                 onClick = {
                     showDropdown = false
-                    onLongClick()
+                    onEnterSelection()
                 },
                 leadingIcon = {
                     Icon(
@@ -268,8 +507,7 @@ private fun ClassRow(
                 text = { Text(stringResource(Res.string.dex_delete)) },
                 onClick = {
                     showDropdown = false
-                    onLongClick()
-                    onSelectionToggled()
+                    onRequestDelete()
                 },
                 leadingIcon = {
                     Icon(
