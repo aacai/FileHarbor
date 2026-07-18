@@ -20,7 +20,8 @@ import androidx.compose.runtime.Composable
 @Composable
 fun ArscTopBar(
     onBack: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    saveEnabled: Boolean = false
 ) {
     TopAppBar(
         title = { Text(stringResource(Res.string.arsc_viewer_title)) },
@@ -30,8 +31,13 @@ fun ArscTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onSave) {
-                Icon(Icons.Default.SaveAlt, contentDescription = "Save")
+            IconButton(onClick = onSave, enabled = saveEnabled) {
+                Icon(
+                    Icons.Default.SaveAlt,
+                    contentDescription = "Save",
+                    tint = if (saveEnabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

@@ -18,6 +18,12 @@ import fileobserverskm.shared.generated.resources.search_files
 import fileobserverskm.shared.generated.resources.search_no_results
 import fileobserverskm.shared.generated.resources.search_reached_limit
 import fileobserverskm.shared.generated.resources.search_results_count
+import fileobserverskm.shared.generated.resources.search_advanced
+import fileobserverskm.shared.generated.resources.search_content_contains
+import fileobserverskm.shared.generated.resources.search_content_unsupported
+import fileobserverskm.shared.generated.resources.search_only_text_files
+import fileobserverskm.shared.generated.resources.search_scan_progress
+import fileobserverskm.shared.generated.resources.search_scope
 import fileobserverskm.shared.generated.resources.search_searching_progress
 import fileobserverskm.shared.generated.resources.search_stop
 import fileobserverskm.shared.generated.resources.sort
@@ -60,6 +66,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -84,6 +91,7 @@ import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.filelist.DeepSearchState
+import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,8 +170,11 @@ fun FileSearchDialog(
     isUseRegex: Boolean = false,
     searchResults: List<FileInfo> = emptyList(),
     searchState: DeepSearchState = DeepSearchState.IDLE,
+    searchProgress: DeepSearchProgress? = null,
+    searchScopeLabel: String = "",
+    isFtpScope: Boolean = false,
     onDismiss: () -> Unit,
-    onStartSearch: (query: String, caseSensitive: Boolean, useRegex: Boolean) -> Unit,
+    onStartSearch: (query: String, caseSensitive: Boolean, useRegex: Boolean, content: String, onlyTextFiles: Boolean) -> Unit,
     onCancelSearch: () -> Unit,
     onResultClick: (FileInfo) -> Unit,
     onClear: () -> Unit
@@ -173,12 +184,20 @@ fun FileSearchDialog(
     var useRegex by remember { mutableStateOf(isUseRegex) }
     var showHistory by remember { mutableStateOf(false) }
     var regexError by remember { mutableStateOf<String?>(null) }
+    var contentQuery by remember { mutableStateOf("") }
+    var onlyTextFiles by remember { mutableStateOf(true) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
     val matchCaseLabel = stringResource(Res.string.editor_match_case)
     val regexLabel = stringResource(Res.string.editor_regex)
     val regexInvalid = stringResource(Res.string.editor_regex_invalid)
     val noHistory = stringResource(Res.string.dex_search_history_empty)
-    val searching = stringResource(Res.string.search_searching_progress)
+    val strAdvanced = stringResource(Res.string.search_advanced)
+    val strContentContains = stringResource(Res.string.search_content_contains)
+    val strOnlyTextFiles = stringResource(Res.string.search_only_text_files)
+    val strScope = stringResource(Res.string.search_scope)
+    val strScanProgress = stringResource(Res.string.search_scan_progress)
+    val strContentUnsupported = stringResource(Res.string.search_content_unsupported)
     val foundCount = stringResource(Res.string.search_results_count)
     val noResults = stringResource(Res.string.search_no_results)
     val reachedLimit = stringResource(Res.string.search_reached_limit)
@@ -210,16 +229,16 @@ fun FileSearchDialog(
                             try {
                                 Regex(query)
                                 regexError = null
-                                onStartSearch(query, caseSensitive, useRegex)
+                                onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
                             } catch (_: Exception) {
                                 regexError = regexInvalid
                             }
                         } else {
                             regexError = null
-                            onStartSearch(query, caseSensitive, useRegex)
+                            onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
                         }
                     },
-                    enabled = query.isNotBlank()
+                    enabled = query.isNotBlank() || contentQuery.isNotBlank()
                 )
             }
         }
@@ -340,7 +359,7 @@ fun FileSearchDialog(
 
                 // 状态文本（与输入同行，节省纵向空间）
                 when {
-                    searchState == DeepSearchState.SEARCHING -> {
+                    searchState ==                     DeepSearchState.SEARCHING -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -349,8 +368,16 @@ fun FileSearchDialog(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp
                             )
+                            val scanned = searchProgress?.scanned ?: 0
                             Text(
-                                text = searching.format(searchResults.size),
+                                text = strScanProgress.format(scanned, searchResults.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (searchProgress?.contentUnsupported == true) {
+                            Text(
+                                text = strContentUnsupported,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -361,6 +388,62 @@ fun FileSearchDialog(
                             text = if (searchResults.isEmpty()) noResults
                             else foundCount.format(searchResults.size) +
                                 if (searchResults.size >= 500) reachedLimit else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // 搜索范围指示器（只读）
+            if (searchScopeLabel.isNotBlank()) {
+                Text(
+                    text = "$strScope：$searchScopeLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // 高级搜索（默认折叠）
+            TextButton(
+                onClick = { showAdvanced = !showAdvanced },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = (if (showAdvanced) "▾ " else "▸ ") + strAdvanced,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (showAdvanced) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = contentQuery,
+                        onValueChange = { contentQuery = it },
+                        placeholder = { Text(strContentContains) },
+                        singleLine = true,
+                        enabled = !isFtpScope,
+                        modifier = Modifier.fillMaxWidth(),
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = onlyTextFiles, onCheckedChange = { onlyTextFiles = it }, enabled = !isFtpScope)
+                        Text(strOnlyTextFiles, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (isFtpScope) {
+                        Text(
+                            text = strContentUnsupported,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

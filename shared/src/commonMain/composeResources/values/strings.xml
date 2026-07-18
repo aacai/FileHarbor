@@ -30,6 +30,12 @@
     <string name="search_results_count">Found %1$d item(s)</string>
     <string name="search_no_results">No matching files</string>
     <string name="search_reached_limit"> (limit reached)</string>
+    <string name="search_advanced">Advanced</string>
+    <string name="search_content_contains">Content contains</string>
+    <string name="search_only_text_files">Text files only</string>
+    <string name="search_scope">Search scope</string>
+    <string name="search_scan_progress">Scanned %1$d / Found %2$d</string>
+    <string name="search_content_unsupported">Content search is not supported in this scope; matching by file name only</string>
 
     <!-- Toolbar actions -->
     <string name="action_undo">Undo</string>
@@ -637,13 +643,17 @@
     <string name="so_tab_sections">Sections</string>
     <string name="so_tab_deps">Deps</string>
     <string name="so_unsaved_title">Unsaved Changes</string>
-    <string name="so_unsaved_message">You have unsaved modifications. Discard them?</string>
+    <string name="so_unsaved_message">%1$d byte change(s) not saved. Leave without saving?</string>
     <string name="so_save_title">Save Changes</string>
-    <string name="so_save_message">Write %1$s to file? This cannot be undone.</string>
+    <string name="so_save_message">Write %1$d patched byte(s) into %2$s?\nThis overwrites the file and cannot be undone.</string>
     <string name="so_modifications">modifications</string>
     <string name="so_nothing">nothing</string>
     <string name="so_discard">Discard</string>
     <string name="so_save">Save</string>
+    <string name="so_save_exit">Save &amp; Exit</string>
+    <string name="so_viewer_title">SO Viewer</string>
+    <string name="so_patches_badge">%1$d</string>
+    <string name="so_saving">Saving…</string>
     <string name="so_ok">OK</string>
     <string name="so_go_to_addr">Go to addr (hex)</string>
     <string name="so_go">Go</string>
@@ -660,6 +670,10 @@
     <string name="arsc_discard">Discard</string>
     <string name="arsc_save">Save</string>
     <string name="arsc_search_placeholder">Search resource name, value, or ID...</string>
+    <string name="arsc_edit_xml">Edit XML</string>
+    <string name="arsc_apply">Apply</string>
+    <string name="arsc_xml_edit_hint">Edit then tap Apply: values are matched back to each entry by name.</string>
+    <string name="arsc_xml_editor_title">XML Editor</string>
 
     <!-- Large File Warning -->
 </resources>

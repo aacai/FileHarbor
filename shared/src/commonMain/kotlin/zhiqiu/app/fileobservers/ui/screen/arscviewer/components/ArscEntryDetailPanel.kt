@@ -51,6 +51,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.arsc_edit_xml
+import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscDetailSubTab
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscEntry
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscType
@@ -77,7 +80,8 @@ fun ArscDetailPanel(
     previewContent: String?,
     previewFilePath: String?,
     previewLoading: Boolean,
-    onDismissPreview: () -> Unit
+    onDismissPreview: () -> Unit,
+    onEditXml: () -> Unit = {}
 ) {
     if (previewContent != null || previewLoading) {
         FilePreviewDialog(
@@ -94,7 +98,11 @@ fun ArscDetailPanel(
                 TypeDetailHeader(
                     type = selectedType,
                     pkgId = selectedTypePkgId,
-                    onBack = onBack
+                    isModified = isModified,
+                    canEditXml = detailSubTab == ArscDetailSubTab.TYPE_CONTENT,
+                    onBack = onBack,
+                    onEditXml = onEditXml,
+                    onUndo = onUndo
                 )
 
                 Row(
@@ -155,7 +163,11 @@ fun ArscDetailPanel(
 private fun TypeDetailHeader(
     type: ArscType,
     pkgId: Int,
-    onBack: () -> Unit
+    isModified: Boolean,
+    canEditXml: Boolean,
+    onBack: () -> Unit,
+    onEditXml: () -> Unit,
+    onUndo: () -> Unit
 ) {
     Surface(
         tonalElevation = 2.dp,
@@ -183,6 +195,36 @@ private fun TypeDetailHeader(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (canEditXml) {
+                if (isModified) {
+                    FilledTonalIconButton(
+                        onClick = onUndo,
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "Undo",
+                            modifier = Modifier.height(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                FilledTonalButton(
+                    onClick = onEditXml,
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        modifier = Modifier.height(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        stringResource(Res.string.arsc_edit_xml),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }

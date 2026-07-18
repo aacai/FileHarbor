@@ -122,6 +122,15 @@ internal fun FilePanel(
         }
     }
 
+    // 列表状态不再是 Loading 时关闭下拉刷新指示器。
+    // 原先在组合体内直接写 isRefreshing，会在每次重组时触发额外重组，
+    // 这里改为用 LaunchedEffect 在状态切换后再写，避免组合期写状态。
+    LaunchedEffect(renderTarget.listState) {
+        if (renderTarget.listState !is FileListState.Loading) {
+            isRefreshing = false
+        }
+    }
+
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -163,8 +172,8 @@ internal fun FilePanel(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 移除顶部路径显示 section，直接显示文件列表
-            FileItem(
-                fileInfo = FileInfo(
+            val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
+                FileInfo(
                     name = "..",
                     path = panelState.archivePreview?.archivePath
                         ?: computeParentPath(panelState.path),
@@ -172,7 +181,10 @@ internal fun FilePanel(
                     lastModified = 0L,
                     isDirectory = true,
                     mimeType = ""
-                ),
+                )
+            }
+            FileItem(
+                fileInfo = parentFileInfo,
                 isSelected = false,
                 onClick = { onActivate(); dispatcher.onNavigateUp() },
                 onLongClick = {},
@@ -227,9 +239,6 @@ internal fun FilePanel(
                 ) {
                     when (val state = target.listState) {
                         is FileListState.Loading -> {
-                            if (isRefreshing) {
-                                isRefreshing = false
-                            }
                             Box(
                                 Modifier
                                     .fillMaxSize()
@@ -240,9 +249,6 @@ internal fun FilePanel(
                             }
                         }
                         is FileListState.Empty -> {
-                            if (isRefreshing) {
-                                isRefreshing = false
-                            }
                             Box(
                                 Modifier
                                     .fillMaxSize()
@@ -253,9 +259,6 @@ internal fun FilePanel(
                             }
                         }
                         is FileListState.Error -> {
-                            if (isRefreshing) {
-                                isRefreshing = false
-                            }
                             Box(
                                 Modifier
                                     .fillMaxSize()
@@ -266,9 +269,6 @@ internal fun FilePanel(
                             }
                         }
                         is FileListState.Success -> {
-                            if (isRefreshing) {
-                                isRefreshing = false
-                            }
                             LazyColumnScrollbar(
                                 listState = pageListState,
                                 autoHide = true,

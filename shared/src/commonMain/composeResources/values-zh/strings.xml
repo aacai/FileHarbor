@@ -30,6 +30,12 @@
     <string name="search_results_count">共找到 %1$d 项</string>
     <string name="search_no_results">未找到匹配文件</string>
     <string name="search_reached_limit">（已达上限）</string>
+    <string name="search_advanced">高级</string>
+    <string name="search_content_contains">内容包含</string>
+    <string name="search_only_text_files">仅文本类文件</string>
+    <string name="search_scope">搜索范围</string>
+    <string name="search_scan_progress">已扫描 %1$d / 已找到 %2$d</string>
+    <string name="search_content_unsupported">当前范围不支持内容搜索，仅按文件名匹配</string>
 
     <!-- Toolbar actions -->
     <string name="action_undo">撤销</string>
@@ -625,13 +631,17 @@
     <string name="so_tab_sections">区块</string>
     <string name="so_tab_deps">依赖</string>
     <string name="so_unsaved_title">未保存的修改</string>
-    <string name="so_unsaved_message">你有未保存的修改，是否丢弃？</string>
+    <string name="so_unsaved_message">还有 %1$d 处字节未保存，确定不保存就离开？</string>
     <string name="so_save_title">保存修改</string>
-    <string name="so_save_message">将 %1$s 写入文件？此操作不可撤销。</string>
+    <string name="so_save_message">将把 %1$d 处字节补丁写入 %2$s。\n会覆盖原文件，且不可撤销。</string>
     <string name="so_modifications">修改</string>
     <string name="so_nothing">无内容</string>
     <string name="so_discard">丢弃</string>
     <string name="so_save">保存</string>
+    <string name="so_save_exit">保存并离开</string>
+    <string name="so_viewer_title">SO 查看器</string>
+    <string name="so_patches_badge">%1$d</string>
+    <string name="so_saving">正在保存…</string>
     <string name="so_ok">确定</string>
     <string name="so_go_to_addr">跳转地址（十六进制）</string>
     <string name="so_go">跳转</string>
@@ -648,6 +658,10 @@
     <string name="arsc_discard">丢弃</string>
     <string name="arsc_save">保存</string>
     <string name="arsc_search_placeholder">搜索资源名、值或 ID…</string>
+    <string name="arsc_edit_xml">编辑 XML</string>
+    <string name="arsc_apply">应用</string>
+    <string name="arsc_xml_edit_hint">编辑后点「应用」：按 name 匹配回写各条目的值。</string>
+    <string name="arsc_xml_editor_title">XML 编辑器</string>
 
     <!-- 大文件警告 -->
 </resources>

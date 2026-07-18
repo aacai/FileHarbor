@@ -75,9 +75,11 @@ object SmaliCodeHelper {
             ?.let { countMethodParams(it) }
 
         val lines = javaCode.lines()
+        // 方法名正则只需按本次调用编译一次，避免在逐行循环中重复编译。
+        val namePattern = if (javaName.isBlank()) null else Regex("""\b${Regex.escape(javaName)}\s*\(""")
         for (index in lines.indices) {
             val line = lines[index]
-            if (!looksLikeMethodLine(line, javaName)) continue
+            if (!looksLikeMethodLine(line, javaName, namePattern)) continue
             if (paramCount != null && countJavaParams(line) != paramCount) continue
             return readJavaBlock(lines, index)
         }
@@ -131,11 +133,12 @@ object SmaliCodeHelper {
         }
     }
 
-    private fun looksLikeMethodLine(line: String, javaName: String): Boolean {
+    private fun looksLikeMethodLine(line: String, javaName: String, namePattern: Regex?): Boolean {
         val trimmed = line.trim()
         if (!trimmed.contains("(") || trimmed.startsWith("//")) return false
         if (javaName.isBlank()) return trimmed.contains("(") && !trimmed.contains("=")
-        return Regex("""\b${Regex.escape(javaName)}\s*\(""").containsMatchIn(trimmed)
+        val pattern = namePattern ?: Regex("""\b${Regex.escape(javaName)}\s*\(""")
+        return pattern.containsMatchIn(trimmed)
     }
 
     private fun countJavaParams(line: String): Int? {

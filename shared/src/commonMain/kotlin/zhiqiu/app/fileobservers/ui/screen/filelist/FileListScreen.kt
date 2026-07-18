@@ -2,7 +2,6 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -520,7 +519,11 @@ fun FileListScreenContent(
     }
 
     // Save panel state when it changes (skip FTP paths, they should not be remembered)
-    LaunchedEffect(panels.map { it.path }, activePanel) {
+    // 仅在 panels 变化时计算一次路径列表，避免每次重组都重新分配 List
+    val panelPaths = remember(panels) { panels.map { it.path } }
+    // 记忆上一次已写入的状态，状态未变化时跳过写盘，减少 IO
+    var lastSavedState by remember { mutableStateOf("") }
+    LaunchedEffect(panelPaths, activePanel) {
         val panelSegments =
                 panels.mapIndexed { index, panel ->
                     if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
@@ -531,8 +534,9 @@ fun FileListScreenContent(
                     )
                 }
         val state = PanelStateManager.serializeFullState(panelSegments, activePanel)
-        AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
-        if (state.isNotBlank()) {
+        if (state.isNotBlank() && state != lastSavedState) {
+            AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
+            lastSavedState = state
             savedPanelState = state
             PanelStateManager.saveState(state)
         }
@@ -886,7 +890,9 @@ fun FileListScreenContent(
         ) { innerPadding ->
             LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 
-            BoxWithConstraints(
+            // 该容器只需占满剩余空间，未使用 BoxWithConstraints 的约束信息，
+            // 用普通 Box 避免额外的一次测量/重组测量流程，降低整棵子树的重组开销
+            Box(
                     modifier =
                             Modifier.fillMaxSize()
                                     .padding(innerPadding)
@@ -1046,6 +1052,18 @@ fun FileListScreenContent(
             val fileSearchUseRegex by viewModel.fileSearchUseRegex.collectAsState()
             val deepSearchResults by viewModel.deepSearchResults.collectAsState()
             val deepSearchState by viewModel.deepSearchState.collectAsState()
+            val deepSearchProgress by viewModel.deepSearchProgress.collectAsState()
+            val isFtpScope = FtpPathUtils.isFtpPath(activePanelState.path)
+            val scopeLabel = run {
+                val ap = activePanelState.archivePreview
+                if (ap != null) {
+                    val name = ap.archivePath.substringAfterLast('/').substringAfterLast('\\')
+                    val inner = ap.innerPath.takeIf { it.isNotBlank() } ?: ""
+                    "压缩包：$name" + if (inner.isNotBlank()) " › $inner" else ""
+                } else {
+                    activePanelState.path
+                }
+            }
             FileSearchDialog(
                     initialQuery = activePanelState.searchQuery,
                     searchHistory = fileSearchHistory,
@@ -1053,15 +1071,18 @@ fun FileListScreenContent(
                     isUseRegex = fileSearchUseRegex,
                     searchResults = deepSearchResults,
                     searchState = deepSearchState,
+                    searchProgress = deepSearchProgress,
+                    searchScopeLabel = scopeLabel,
+                    isFtpScope = isFtpScope,
                     onDismiss = {
                         viewModel.clearDeepSearch()
                         showFileSearchDialog = false
                     },
-                    onStartSearch = { query, caseSensitive, useRegex ->
+                    onStartSearch = { query, caseSensitive, useRegex, content, onlyTextFiles ->
                         if (query.isNotBlank()) {
                             viewModel.addFileSearchHistory(query)
                         }
-                        viewModel.startDeepSearch(query, caseSensitive, useRegex)
+                        viewModel.startDeepSearch(query, caseSensitive, useRegex, content, onlyTextFiles)
                     },
                     onCancelSearch = { viewModel.cancelDeepSearch() },
                     onResultClick = { file ->

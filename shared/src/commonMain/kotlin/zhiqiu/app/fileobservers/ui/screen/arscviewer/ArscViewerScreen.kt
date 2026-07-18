@@ -40,8 +40,9 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscDetailPanel
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscEditActionBar
+import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscXmlEditorScreen
+import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscType
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscResourceTreeView
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscSearchResultView
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscTabBar
@@ -56,9 +57,14 @@ data class ArscViewerScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val viewModel = remember(arscPath) { ArscViewerViewModel() }
         ArscViewerScreenContent(
             arscPath = arscPath,
-            onBack = { navigator.pop() }
+            viewModel = viewModel,
+            onBack = { navigator.pop() },
+            onOpenXmlEditor = { type, pkgId ->
+                navigator.push(ArscXmlEditorScreen(viewModel = viewModel, type = type, pkgId = pkgId))
+            }
         )
     }
 }
@@ -67,7 +73,8 @@ data class ArscViewerScreen(
 fun ArscViewerScreenContent(
     arscPath: String,
     onBack: () -> Unit,
-    viewModel: ArscViewerViewModel = remember { ArscViewerViewModel() }
+    viewModel: ArscViewerViewModel = remember(arscPath) { ArscViewerViewModel() },
+    onOpenXmlEditor: (ArscType, Int) -> Unit = { _, _ -> }
 ) {
     val state by viewModel.state.collectAsState()
     val toastState = rememberCustomToastState()
@@ -129,7 +136,8 @@ fun ArscViewerScreenContent(
             topBar = {
                 ArscTopBar(
                     onBack = { handleBack() },
-                    onSave = { showSaveDialog = true }
+                    onSave = { showSaveDialog = true },
+                    saveEnabled = state.isModified
                 )
             }
         ) { innerPadding ->
@@ -179,8 +187,9 @@ fun ArscViewerScreenContent(
                                     expandedTypes = state.expandedTypes,
                                     onTogglePackage = { viewModel.togglePackage(it) },
                                     onToggleType = { viewModel.toggleType(it) },
-                                    onTypeSubItemClicked = { type, pkgId, subTab ->
-                                        viewModel.selectType(type, pkgId, subTab)
+                                    onTypeSubItemClicked = { type, pkgId, _ ->
+                                        viewModel.selectTypeForEdit(type, pkgId)
+                                        onOpenXmlEditor(type, pkgId)
                                     }
                                 )
                             }
@@ -188,35 +197,15 @@ fun ArscViewerScreenContent(
                                 ArscSearchTab(
                                     state = state,
                                     onSearchQueryChange = { viewModel.setSearchQuery(it) },
-                                    onEntrySelected = { viewModel.selectEntry(it) },
+                                    onEntrySelected = { entry ->
+                                        viewModel.findTypeContainingEntry(entry)?.let { (type, pkgId) ->
+                                            viewModel.selectTypeForEdit(type, pkgId)
+                                            onOpenXmlEditor(type, pkgId)
+                                        }
+                                    },
                                     onEntryLongClicked = { viewModel.enterSelectionMode(it) },
                                     onEntrySelectionToggled = { viewModel.toggleEntrySelection(it) },
                                     getFilteredEntries = { viewModel.getFilteredEntries() }
-                                )
-                            }
-                            ArscTab.DETAIL -> {
-                                ArscDetailPanel(
-                                    selectedType = state.selectedType,
-                                    selectedTypePkgId = state.selectedTypePkgId,
-                                    selectedEntry = state.selectedEntry,
-                                    isEditing = state.isEditing,
-                                    editingValue = state.editingValue,
-                                    isModified = state.isModified,
-                                    detailSubTab = state.detailSubTab,
-                                    typeInfoXml = viewModel.generateTypeInfoXml(),
-                                    typeContentXml = viewModel.generateTypeContentXml(),
-                                    onBack = { viewModel.setActiveTab(ArscTab.BROWSE) },
-                                    onEdit = { viewModel.startEditing() },
-                                    onEditValueChange = { viewModel.updateEditingValue(it) },
-                                    onCommitEdit = { viewModel.commitEdit() },
-                                    onCancelEdit = { viewModel.cancelEdit() },
-                                    onUndo = { viewModel.undoLastEdit() },
-                                    onDetailSubTabChanged = { viewModel.setDetailSubTab(it) },
-                                    onPreviewFile = { viewModel.loadPreviewFile(it) },
-                                    previewContent = state.previewContent,
-                                    previewFilePath = state.previewFilePath,
-                                    previewLoading = state.previewLoading,
-                                    onDismissPreview = { viewModel.clearPreview() }
                                 )
                             }
                         }
@@ -224,7 +213,13 @@ fun ArscViewerScreenContent(
                         ArscEditActionBar(
                             selectedCount = state.selectedEntryIds.size,
                             onClose = { viewModel.exitSelectionMode() },
-                            onEdit = { viewModel.editSelectedEntries() },
+                            onEdit = {
+                                viewModel.findTypeForSelectedEntries()?.let { (type, pkgId) ->
+                                    viewModel.selectTypeForEdit(type, pkgId)
+                                    viewModel.exitSelectionMode()
+                                    onOpenXmlEditor(type, pkgId)
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.BottomCenter)

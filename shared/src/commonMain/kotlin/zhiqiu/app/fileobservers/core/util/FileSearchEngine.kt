@@ -1,10 +1,8 @@
 package zhiqiu.app.fileobservers.core.util
 
 import kotlinx.coroutines.channels.ProducerScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import net.lingala.zip4j.ZipFile
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -16,9 +14,13 @@ import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStre
 import zhiqiu.app.fileobservers.core.archive.Iso9660Archive
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
+import java.io.SequenceInputStream
 import java.nio.channels.SeekableByteChannel
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -28,128 +30,228 @@ import java.nio.file.attribute.BasicFileAttributes
 
 object FileSearchEngine {
 
-    fun searchLocal(
-        rootDir: String,
-        query: String,
-        caseSensitive: Boolean,
-        useRegex: Boolean
+    /** 统一搜索入口：按 [SearchRequest.scope] 分流，支持文件名 + 内容组合，并上报进度。 */
+    fun search(
+        request: SearchRequest,
+        onProgress: (DeepSearchProgress) -> Unit
     ): Flow<FileInfo> = channelFlow {
-        val matcher = buildMatcher(query, caseSensitive, useRegex) ?: return@channelFlow
+        val sendFile: (FileInfo) -> Unit = { trySend(it) }
+        val nameMatcher = buildNameMatcher(request)
+        val contentMatcher = buildContentMatcher(request)
+
+        var scanned = 0
+        var found = 0
+        val onScan: (String) -> Unit = { path -> onProgress(DeepSearchProgress(++scanned, found, path)) }
+        val emit: (FileInfo) -> Unit = { file ->
+            sendFile(file)
+            found++
+            onProgress(DeepSearchProgress(scanned, found))
+        }
+
+        when (val scope = request.scope) {
+            is SearchScope.Local -> searchLocalContent(
+                rootDir = scope.rootDir,
+                request = request,
+                nameMatcher = nameMatcher,
+                contentMatcher = contentMatcher,
+                onScan = onScan,
+                emit = emit
+            )
+            is SearchScope.Archive -> searchArchiveContent(
+                archivePath = scope.archivePath,
+                password = scope.password,
+                request = request,
+                nameMatcher = nameMatcher,
+                contentMatcher = contentMatcher,
+                onScan = onScan,
+                onContentUnsupported = { onProgress(DeepSearchProgress(scanned, found, null, contentUnsupported = true)) },
+                emit = emit
+            )
+            is SearchScope.FtpCached -> searchCachedContent(
+                cachedFiles = scope.cachedFiles,
+                nameMatcher = nameMatcher,
+                contentMatcher = contentMatcher,
+                onScan = onScan,
+                emit = emit
+            )
+        }
+    }
+
+    // ---------- 文件名匹配器 ----------
+
+    private fun buildNameMatcher(request: SearchRequest): ((String) -> Boolean)? {
+        val q = request.nameQuery
+        if (q.isBlank()) return null
+        if (request.useRegex) {
+            val options = if (request.caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+            val regex = try {
+                Regex(q, options)
+            } catch (_: Exception) {
+                return null
+            }
+            return { name -> regex.containsMatchIn(name) }
+        }
+        val m = SubstringMatcher(q, ignoreCase = !request.caseSensitive)
+        return { name -> m.matches(name) }
+    }
+
+    private fun buildContentMatcher(request: SearchRequest): ByteSubstringMatcher? {
+        val q = request.contentQuery
+        if (q.isNullOrBlank()) return null
+        return ByteSubstringMatcher(q.toByteArray(Charsets.UTF_8), ignoreCase = !request.caseSensitive)
+    }
+
+    // ---------- 本地目录（文件名 + 内容） ----------
+
+    private fun ProducerScope<FileInfo>.searchLocalContent(
+        rootDir: String,
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
+    ) {
         val root = Path.of(rootDir)
-        if (!Files.isDirectory(root)) return@channelFlow
+        if (!Files.isDirectory(root)) return
 
         Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (!isActive) return FileVisitResult.TERMINATE
-                val name = file.fileName?.toString() ?: return FileVisitResult.CONTINUE
-                if (matcher(name)) {
-                    val f = file.toFile()
-                    trySend(FileInfo(
-                        name = name,
-                        path = f.absolutePath,
-                        size = attrs.size(),
-                        lastModified = attrs.lastModifiedTime().toMillis(),
-                        isDirectory = false,
-                        mimeType = guessMimeType(name)
-                    ))
-                }
-                return FileVisitResult.CONTINUE
-            }
-
             override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
                 if (!isActive) return FileVisitResult.TERMINATE
-                if (dir != root) {
-                    val name = dir.fileName?.toString() ?: return FileVisitResult.CONTINUE
-                    if (matcher(name)) {
-                        val f = dir.toFile()
-                        trySend(FileInfo(
-                            name = name,
+                if (dir == root) return FileVisitResult.CONTINUE
+                // 内容搜索下目录无内容，跳过
+                if (contentMatcher != null) return FileVisitResult.CONTINUE
+                val dname = dir.fileName?.toString() ?: return FileVisitResult.CONTINUE
+                if (nameMatcher == null || nameMatcher(dname)) {
+                    onScan(dir.toString())
+                    val f = dir.toFile()
+                    emit(
+                        FileInfo(
+                            name = dname,
                             path = f.absolutePath,
                             size = 0L,
                             lastModified = attrs.lastModifiedTime().toMillis(),
                             isDirectory = true,
                             mimeType = "inode/directory"
-                        ))
-                    }
+                        )
+                    )
                 }
                 return FileVisitResult.CONTINUE
             }
 
-            override fun visitFileFailed(file: Path, exc: java.io.IOException?): FileVisitResult {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                if (!isActive) return FileVisitResult.TERMINATE
+                val fname = file.fileName?.toString() ?: return FileVisitResult.CONTINUE
+                onScan(file.toString())
+                if (nameMatcher != null && !nameMatcher(fname)) return FileVisitResult.CONTINUE
+                if (contentMatcher != null) {
+                    if (attrs.size() > request.maxFileSizeBytes) return FileVisitResult.CONTINUE
+                    val matched = try {
+                        FileInputStream(file.toFile()).buffered().use {
+                            matchContent(it, fname, contentMatcher, request.onlyTextFiles, request.maxFileSizeBytes)
+                        }
+                    } catch (_: IOException) {
+                        false
+                    }
+                    if (!matched) return FileVisitResult.CONTINUE
+                }
+                val f = file.toFile()
+                emit(
+                    FileInfo(
+                        name = fname,
+                        path = f.absolutePath,
+                        size = attrs.size(),
+                        lastModified = attrs.lastModifiedTime().toMillis(),
+                        isDirectory = false,
+                        mimeType = guessMimeType(fname)
+                    )
+                )
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(file: Path, exc: IOException?): FileVisitResult {
                 return FileVisitResult.CONTINUE
             }
         })
     }
 
-    fun searchArchive(
+    // ---------- 压缩包（文件名 + 内容） ----------
+
+    private fun ProducerScope<FileInfo>.searchArchiveContent(
         archivePath: String,
         password: String?,
-        query: String,
-        caseSensitive: Boolean,
-        useRegex: Boolean
-    ): Flow<FileInfo> = channelFlow {
-        val matcher = buildMatcher(query, caseSensitive, useRegex) ?: return@channelFlow
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        onContentUnsupported: () -> Unit,
+        emit: (FileInfo) -> Unit
+    ) {
         val file = File(archivePath)
-        if (!file.isFile) return@channelFlow
-
+        if (!file.isFile) return
         val lower = file.name.lowercase()
         when {
-            lower.endsWith(".zip") || lower.endsWith(".apk") || lower.endsWith(".jar") ||
-            lower.endsWith(".aar") -> searchZipEntries(file, password, matcher)
-            lower.endsWith(".7z") -> searchSevenZEntries(file, password, matcher)
-            lower.endsWith(".iso") -> searchIsoEntries(file, matcher)
-            lower.endsWith(".tar") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ||
-            lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") ||
-            lower.endsWith(".tar.xz") || lower.endsWith(".txz") ||
-            lower.endsWith(".tar.zst") -> searchTarEntries(file, matcher)
-        }
-    }
-
-    fun searchCachedFiles(
-        cachedFiles: List<FileInfo>,
-        query: String,
-        caseSensitive: Boolean,
-        useRegex: Boolean
-    ): Flow<FileInfo> = flow {
-        val matcher = buildMatcher(query, caseSensitive, useRegex) ?: return@flow
-        for (file in cachedFiles) {
-            if (!currentCoroutineContext().isActive) break
-            if (matcher(file.name)) {
-                emit(file)
+            isZipLike(lower) -> searchZipEntriesContent(file, password, request, nameMatcher, contentMatcher, onScan, emit)
+            lower.endsWith(".7z") -> searchSevenZEntriesContent(file, password, request, nameMatcher, contentMatcher, onScan, emit)
+            lower.endsWith(".iso") -> {
+                if (contentMatcher != null) onContentUnsupported()
+                searchIsoEntriesNameOnly(file, nameMatcher, onScan, emit)
             }
+            isTarLike(lower) -> searchTarEntriesContent(file, request, nameMatcher, contentMatcher, onScan, emit)
         }
     }
 
-    private fun ProducerScope<FileInfo>.searchZipEntries(
+    private fun ProducerScope<FileInfo>.searchZipEntriesContent(
         archiveFile: File,
         password: String?,
-        matcher: (String) -> Boolean
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
     ) {
-        val zipFile = if (password.isNullOrBlank()) ZipFile(archiveFile)
-        else ZipFile(archiveFile, password.toCharArray())
+        val zipFile = if (password.isNullOrBlank()) ZipFile(archiveFile) else ZipFile(archiveFile, password.toCharArray())
         zipFile.use { zf ->
             zf.fileHeaders.forEach { header ->
                 if (!isActive) return
                 val entryName = header.fileName.trimEnd('/')
                 val name = entryName.substringAfterLast('/')
-                if (name.isNotBlank() && matcher(name)) {
-                    trySend(FileInfo(
+                if (name.isBlank()) return@forEach
+                onScan(entryName)
+                if (nameMatcher != null && !nameMatcher(name)) return@forEach
+                if (contentMatcher != null) {
+                    if (header.isDirectory) return@forEach
+                    if (header.uncompressedSize > request.maxFileSizeBytes) return@forEach
+                    val matched = try {
+                        zf.getInputStream(header).buffered().use {
+                            matchContent(it, name, contentMatcher, request.onlyTextFiles, request.maxFileSizeBytes)
+                        }
+                    } catch (_: IOException) {
+                        false
+                    }
+                    if (!matched) return@forEach
+                }
+                emit(
+                    FileInfo(
                         name = name,
                         path = entryName,
                         size = if (header.isDirectory) 0L else header.uncompressedSize,
                         lastModified = header.lastModifiedTimeEpoch,
                         isDirectory = header.isDirectory,
                         mimeType = if (header.isDirectory) "inode/directory" else guessMimeType(name)
-                    ))
-                }
+                    )
+                )
             }
         }
     }
 
-    private fun ProducerScope<FileInfo>.searchSevenZEntries(
+    private fun ProducerScope<FileInfo>.searchSevenZEntriesContent(
         archiveFile: File,
         password: String?,
-        matcher: (String) -> Boolean
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
     ) {
         val channel: SeekableByteChannel = RandomAccessFile(archiveFile, "r").channel
         channel.use { ch ->
@@ -162,43 +264,43 @@ object FileSearchEngine {
                     if (!isActive) return
                     val entryName = entry.name.trimEnd('/')
                     val name = entryName.substringAfterLast('/')
-                    if (name.isNotBlank() && matcher(name)) {
-                        trySend(FileInfo(
+                    if (name.isBlank()) return@forEach
+                    onScan(entryName)
+                    if (nameMatcher != null && !nameMatcher(name)) return@forEach
+                    if (contentMatcher != null) {
+                        if (entry.isDirectory) return@forEach
+                        if (entry.size > request.maxFileSizeBytes) return@forEach
+                        val matched = try {
+                            sf.getInputStream(entry).buffered().use {
+                                matchContent(it, name, contentMatcher, request.onlyTextFiles, request.maxFileSizeBytes)
+                            }
+                        } catch (_: IOException) {
+                            false
+                        }
+                        if (!matched) return@forEach
+                    }
+                    emit(
+                        FileInfo(
                             name = name,
                             path = entryName,
                             size = if (entry.isDirectory) 0L else entry.size,
                             lastModified = entry.lastModifiedDate?.time ?: 0L,
                             isDirectory = entry.isDirectory,
                             mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(name)
-                        ))
-                    }
+                        )
+                    )
                 }
             }
         }
     }
 
-    private fun ProducerScope<FileInfo>.searchIsoEntries(
+    private fun ProducerScope<FileInfo>.searchTarEntriesContent(
         archiveFile: File,
-        matcher: (String) -> Boolean
-    ) {
-        Iso9660Archive.listAllEntries(archiveFile).forEach { entry ->
-            if (!isActive) return
-            if (matcher(entry.name)) {
-                trySend(FileInfo(
-                    name = entry.name,
-                    path = entry.path,
-                    size = entry.size,
-                    lastModified = entry.lastModified,
-                    isDirectory = entry.isDirectory,
-                    mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(entry.name)
-                ))
-            }
-        }
-    }
-
-    private fun ProducerScope<FileInfo>.searchTarEntries(
-        archiveFile: File,
-        matcher: (String) -> Boolean
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
     ) {
         openTarInputStream(archiveFile).use { tarIn ->
             var entry = tarIn.nextEntry
@@ -206,20 +308,118 @@ object FileSearchEngine {
                 if (!isActive) return
                 val entryName = entry.name.trimEnd('/')
                 val name = entryName.substringAfterLast('/')
-                if (name.isNotBlank() && matcher(name)) {
-                    trySend(FileInfo(
-                        name = name,
-                        path = entryName,
-                        size = if (entry.isDirectory) 0L else entry.size,
-                        lastModified = entry.lastModifiedDate?.time ?: 0L,
-                        isDirectory = entry.isDirectory,
-                        mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(name)
-                    ))
+                if (name.isNotBlank()) {
+                    onScan(entryName)
+                    if (nameMatcher == null || nameMatcher(name)) {
+                        if (contentMatcher != null) {
+                            if (entry.isDirectory) {
+                                entry = tarIn.nextEntry
+                                continue
+                            }
+                            if (entry.size > request.maxFileSizeBytes) {
+                                entry = tarIn.nextEntry
+                                continue
+                            }
+                            val matched = try {
+                                // tar 条目必须被完整消费以保持流对齐；用条目大小作为上限
+                                matchContent(tarIn, name, contentMatcher, request.onlyTextFiles, entry.size.coerceAtLeast(0))
+                            } catch (_: IOException) {
+                                false
+                            }
+                            if (!matched) {
+                                entry = tarIn.nextEntry
+                                continue
+                            }
+                        }
+                        emit(
+                            FileInfo(
+                                name = name,
+                                path = entryName,
+                                size = if (entry.isDirectory) 0L else entry.size,
+                                lastModified = entry.lastModifiedDate?.time ?: 0L,
+                                isDirectory = entry.isDirectory,
+                                mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(name)
+                            )
+                        )
+                    }
                 }
                 entry = tarIn.nextEntry
             }
         }
     }
+
+    private fun ProducerScope<FileInfo>.searchIsoEntriesNameOnly(
+        archiveFile: File,
+        nameMatcher: ((String) -> Boolean)?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
+    ) {
+        Iso9660Archive.listAllEntries(archiveFile).forEach { entry ->
+            if (!isActive) return
+            if (nameMatcher != null && !nameMatcher(entry.name)) return@forEach
+            onScan(entry.path)
+            emit(
+                FileInfo(
+                    name = entry.name,
+                    path = entry.path,
+                    size = entry.size,
+                    lastModified = entry.lastModified,
+                    isDirectory = entry.isDirectory,
+                    mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(entry.name)
+                )
+            )
+        }
+    }
+
+    // ---------- FTP（仅缓存文件名） ----------
+
+    private fun ProducerScope<FileInfo>.searchCachedContent(
+        cachedFiles: List<FileInfo>,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
+    ) {
+        // FTP 不支持内容搜索：contentMatcher 被忽略（UI 已灰显内容框）
+        for (file in cachedFiles) {
+            if (!isActive) return
+            onScan(file.path)
+            if (nameMatcher == null || nameMatcher(file.name)) {
+                emit(file)
+            }
+        }
+    }
+
+    // ---------- 内容匹配（流式，跨缓冲边界） ----------
+
+    private fun matchContent(
+        input: InputStream,
+        fileName: String,
+        matcher: ByteSubstringMatcher,
+        onlyText: Boolean,
+        maxBytes: Long
+    ): Boolean {
+        if (onlyText) {
+            val probe = ByteArray(8192)
+            val n = input.read(probe)
+            if (n <= 0) return false
+            if (!isLikelyTextFile(fileName, probe, n)) return false
+            val combined = SequenceInputStream(ByteArrayInputStream(probe, 0, n), input)
+            return combined.streamContains(matcher, maxBytes = maxBytes)
+        }
+        return input.streamContains(matcher, maxBytes = maxBytes)
+    }
+
+    // ---------- 工具 ----------
+
+    private fun isZipLike(lower: String): Boolean =
+        lower.endsWith(".zip") || lower.endsWith(".apk") || lower.endsWith(".jar") || lower.endsWith(".aar")
+
+    private fun isTarLike(lower: String): Boolean =
+        lower.endsWith(".tar") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ||
+            lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") ||
+            lower.endsWith(".tar.xz") || lower.endsWith(".txz") ||
+            lower.endsWith(".tar.zst")
 
     private fun openTarInputStream(archiveFile: File): TarArchiveInputStream {
         val buffered = BufferedInputStream(FileInputStream(archiveFile))
@@ -236,17 +436,6 @@ object FileSearchEngine {
             else -> buffered
         }
         return TarArchiveInputStream(compressed)
-    }
-
-    private fun buildMatcher(query: String, caseSensitive: Boolean, useRegex: Boolean): ((String) -> Boolean)? {
-        if (query.isBlank()) return null
-        return if (useRegex) {
-            val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
-            val regex = try { Regex(query, options) } catch (_: Exception) { return null }
-            { name -> regex.containsMatchIn(name) }
-        } else {
-            { name -> name.contains(query, ignoreCase = !caseSensitive) }
-        }
     }
 
     private fun guessMimeType(name: String): String {

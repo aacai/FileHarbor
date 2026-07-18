@@ -110,6 +110,16 @@ fun ApkExtractorScreenContent(
     val failedTemplate = stringResource(Res.string.apk_extractor_extract_failed)
     val extractingText = stringResource(Res.string.apk_extractor_extracting)
 
+    // 排序指示文本与排序无关的重组合无关，记忆避免每次重组重新计算
+    val nameSortIndicator = remember(state.sortField, state.sortOrder) {
+        if (state.sortField == ApkSortField.NAME)
+            (if (state.sortOrder == ApkSortOrder.ASCENDING) "A→Z" else "Z→A") else null
+    }
+    val timeSortIndicator = remember(state.sortField, state.sortOrder) {
+        if (state.sortField == ApkSortField.TIME)
+            (if (state.sortOrder == ApkSortOrder.DESCENDING) "新→旧" else "旧→新") else null
+    }
+
     fun onAppClick(app: InstalledAppInfo) {
         val quickInfo = ApkInfo(
             appName = app.appName,
@@ -161,9 +171,9 @@ fun ApkExtractorScreenContent(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(stringResource(Res.string.apk_extractor_sort_by_name))
-                                        if (state.sortField == ApkSortField.NAME) {
+                                        nameSortIndicator?.let {
                                             Text(
-                                                text = if (state.sortOrder == ApkSortOrder.ASCENDING) "A→Z" else "Z→A",
+                                                text = it,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -189,9 +199,9 @@ fun ApkExtractorScreenContent(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(stringResource(Res.string.apk_extractor_sort_by_time))
-                                        if (state.sortField == ApkSortField.TIME) {
+                                        timeSortIndicator?.let {
                                             Text(
-                                                text = if (state.sortOrder == ApkSortOrder.DESCENDING) "新→旧" else "旧→新",
+                                                text = it,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )

@@ -6,7 +6,15 @@ import java.util.Date
 import java.util.Locale
 
 private val units = arrayOf("B", "KB", "MB", "GB", "TB")
-private val formatter = DecimalFormat("#.##")
+private val fileSizeFormatter = ThreadLocal.withInitial { DecimalFormat("#.##") }
+
+// SimpleDateFormat / DecimalFormat 非线程安全，按线程缓存实例，避免文件列表渲染等高频路径每次重建（重建开销很大）。
+private val dateTimeFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
+}
+private val dateTimeWithSecondsFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())
+}
 
 fun Long.formatFileSize(): String {
     if (this <= 0) return "0 B"
@@ -16,7 +24,7 @@ fun Long.formatFileSize(): String {
         size /= 1024.0
         unitIndex++
     }
-    return "${formatter.format(size)} ${units[unitIndex]}"
+    return "${fileSizeFormatter.get().format(size)} ${units[unitIndex]}"
 }
 
 /** 传输速度，字节/秒 -> 人类可读（如 "3.2 MB/s"），为 0 时返回空串 */
@@ -35,13 +43,11 @@ fun Long.formatDuration(): String {
 }
 
 fun Long.formatDateTime(): String {
-    val sdf = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
-    return sdf.format(Date(this))
+    return dateTimeFormatter.get().format(Date(this))
 }
 
 fun Long.formatDateTimeWithSeconds(): String {
-    val sdf = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())
-    return sdf.format(Date(this))
+    return dateTimeWithSecondsFormatter.get().format(Date(this))
 }
 
 /** 时:分，如 "14:32" */

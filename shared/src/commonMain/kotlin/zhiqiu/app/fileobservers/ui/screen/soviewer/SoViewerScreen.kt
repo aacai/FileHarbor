@@ -1,6 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,58 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Undo
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.cancel
-import fileobserverskm.shared.generated.resources.so_discard
-import fileobserverskm.shared.generated.resources.so_go
-import fileobserverskm.shared.generated.resources.so_go_to_addr
-import fileobserverskm.shared.generated.resources.so_no_dynamic
-import fileobserverskm.shared.generated.resources.so_no_sections
-import fileobserverskm.shared.generated.resources.so_no_symbols
-import fileobserverskm.shared.generated.resources.so_ok
-import fileobserverskm.shared.generated.resources.so_save
-import fileobserverskm.shared.generated.resources.so_save_message
-import fileobserverskm.shared.generated.resources.so_save_title
-import fileobserverskm.shared.generated.resources.so_search_symbols
-import fileobserverskm.shared.generated.resources.so_tab_deps
-import fileobserverskm.shared.generated.resources.so_tab_hex
-import fileobserverskm.shared.generated.resources.so_tab_overview
-import fileobserverskm.shared.generated.resources.so_tab_sections
-import fileobserverskm.shared.generated.resources.so_tab_symbols
-import fileobserverskm.shared.generated.resources.so_unsaved_message
-import fileobserverskm.shared.generated.resources.so_unsaved_title
-import fileobserverskm.shared.generated.resources.so_modifications
-import fileobserverskm.shared.generated.resources.so_nothing
-import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,31 +32,44 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.so_discard
+import fileobserverskm.shared.generated.resources.so_no_dynamic
+import fileobserverskm.shared.generated.resources.so_no_sections
+import fileobserverskm.shared.generated.resources.so_no_symbols
+import fileobserverskm.shared.generated.resources.so_save
+import fileobserverskm.shared.generated.resources.so_save_exit
+import fileobserverskm.shared.generated.resources.so_save_message
+import fileobserverskm.shared.generated.resources.so_save_title
+import fileobserverskm.shared.generated.resources.so_saving
+import fileobserverskm.shared.generated.resources.so_search_symbols
+import fileobserverskm.shared.generated.resources.so_unsaved_message
+import fileobserverskm.shared.generated.resources.so_unsaved_title
+import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.ElfProgram
 import zhiqiu.app.fileobservers.core.util.ElfSection
 import zhiqiu.app.fileobservers.core.util.ElfSymbol
 import zhiqiu.app.fileobservers.core.util.formatFileSize
-import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
+import zhiqiu.app.fileobservers.ui.component.AppDialog
+import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.DialogTextButton
+import zhiqiu.app.fileobservers.ui.component.DialogTitle
+import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.screen.soviewer.components.HexEditorPanel
+import zhiqiu.app.fileobservers.ui.screen.soviewer.components.SoTabBar
+import zhiqiu.app.fileobservers.ui.screen.soviewer.components.SoTopBar
 
 data class SoViewerScreen(
     val soPath: String
@@ -122,12 +92,13 @@ data class SoViewerScreen(
 fun SoViewerScreenContent(
     soPath: String,
     onBack: () -> Unit,
-    viewModel: SoViewerViewModel = remember { SoViewerViewModel() }
+    viewModel: SoViewerViewModel = remember { SoViewerViewModel() },
 ) {
     val state by viewModel.state.collectAsState()
     val toastState = rememberCustomToastState()
     var showSaveDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
+    var exitAfterSave by remember { mutableStateOf(false) }
 
     val handleBack = {
         if (state.isModified) {
@@ -146,413 +117,162 @@ fun SoViewerScreenContent(
             when (event) {
                 is SoViewerViewModel.SoEvent.SaveResult -> {
                     toastState.show(event.message)
+                    if (exitAfterSave && !state.isModified) {
+                        exitAfterSave = false
+                        onBack()
+                    } else {
+                        exitAfterSave = false
+                    }
                 }
             }
         }
     }
 
+    // 保存成功后若仍标记 modified 可能是时序问题：再监听 patch 清空
+    LaunchedEffect(state.isModified, exitAfterSave, state.isSaving) {
+        if (exitAfterSave && !state.isModified && !state.isSaving) {
+            exitAfterSave = false
+            onBack()
+        }
+    }
+
     if (showUnsavedDialog) {
-        AlertDialog(
-            onDismissRequest = { showUnsavedDialog = false },
-            title = { Text(stringResource(Res.string.so_unsaved_title)) },
-            text = { Text(stringResource(Res.string.so_unsaved_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showUnsavedDialog = false
-                    onBack()
-                }) { Text(stringResource(Res.string.so_discard)) }
+        AppDialog(
+            onDismiss = { showUnsavedDialog = false },
+            title = { DialogTitle(stringResource(Res.string.so_unsaved_title)) },
+            buttons = {
+                DialogTextButton(
+                    label = stringResource(Res.string.cancel),
+                    onClick = { showUnsavedDialog = false },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                DialogTextButton(
+                    label = stringResource(Res.string.so_discard),
+                    onClick = {
+                        showUnsavedDialog = false
+                        onBack()
+                    },
+                    isDestructive = true,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                DialogTextButton(
+                    label = stringResource(Res.string.so_save_exit),
+                    onClick = {
+                        showUnsavedDialog = false
+                        exitAfterSave = true
+                        viewModel.savePatches()
+                    },
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { showUnsavedDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            }
-        )
+        ) {
+            Text(
+                text = stringResource(Res.string.so_unsaved_message, state.patchCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     if (showSaveDialog) {
-        AlertDialog(
-            onDismissRequest = { showSaveDialog = false },
-            title = { Text(stringResource(Res.string.so_save_title)) },
-            text = { Text(stringResource(Res.string.so_save_message, if (state.isModified) stringResource(Res.string.so_modifications) else stringResource(Res.string.so_nothing))) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSaveDialog = false
-                    viewModel.savePatches()
-                }) { Text(stringResource(Res.string.so_save)) }
+        ConfirmDialog(
+            title = stringResource(Res.string.so_save_title),
+            message =
+                stringResource(
+                    Res.string.so_save_message,
+                    state.patchCount,
+                    state.fileName.ifBlank { soPath.substringAfterLast('/') },
+                ),
+            confirmLabel = stringResource(Res.string.so_save),
+            onConfirm = {
+                showSaveDialog = false
+                viewModel.savePatches()
             },
-            dismissButton = {
-                TextButton(onClick = { showSaveDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            }
+            onDismiss = { showSaveDialog = false },
+            isDestructive = true,
         )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = state.fileName,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontSize = 14.sp
-                        )
-                        if (state.isModified) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "●",
-                                color = MaterialTheme.colorScheme.error,
-                                fontSize = 10.sp
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { handleBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (state.isModified) {
-                        IconButton(onClick = { viewModel.undoLastPatch() }) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
-                        }
-                        IconButton(onClick = { showSaveDialog = true }) {
-                            Icon(Icons.Default.Save, contentDescription = "Save")
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                SoTopBar(
+                    fileName = state.fileName,
+                    patchCount = state.patchCount,
+                    isSaving = state.isSaving,
+                    onBack = { handleBack() },
+                    onUndo = { viewModel.undoLastPatch() },
+                    onSave = { showSaveDialog = true },
                 )
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (state.isLoading) {
-                MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
-            }
-
-            state.error?.let { error ->
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SelectionContainer {
-                        Text(error, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            } ?: run {
-                val elf = state.elfFile
-                if (elf != null) {
-                    PrimaryScrollableTabRow(
-                        selectedTabIndex = state.activeTab.ordinal,
-                        edgePadding = 8.dp,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        SoTab.entries.forEach { tab ->
-                            Tab(
-                                selected = state.activeTab == tab,
-                                onClick = { viewModel.setActiveTab(tab) },
-                                text = {
-                                    Text(
-                                        when (tab) {
-                                            SoTab.OVERVIEW -> stringResource(Res.string.so_tab_overview)
-                                            SoTab.HEX -> stringResource(Res.string.so_tab_hex)
-                                            SoTab.SYMBOLS -> stringResource(Res.string.so_tab_symbols)
-                                            SoTab.SECTIONS -> stringResource(Res.string.so_tab_sections)
-                                            SoTab.DEPENDENCIES -> stringResource(Res.string.so_tab_deps)
-                                        },
-                                        fontSize = 13.sp,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            )
-                        }
-                    }
-
-                    when (state.activeTab) {
-                        SoTab.OVERVIEW -> OverviewTab(state, viewModel)
-                        SoTab.HEX -> HexTab(state, viewModel)
-                        SoTab.SYMBOLS -> SymbolsTab(state, viewModel)
-                        SoTab.SECTIONS -> SectionsTab(state, viewModel)
-                        SoTab.DEPENDENCIES -> DependenciesTab(state)
-                    }
-                } else {
-                    HexTab(state, viewModel)
-                }
-            }
-        }
-    }
-    }
-}
-
-@Composable
-private fun HexTab(state: SoViewerState, viewModel: SoViewerViewModel) {
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(state.hexScrollTo) {
-        state.hexScrollTo?.let { targetAddr ->
-            val rowIndex = state.hexRows.indexOfFirst { it.address >= targetAddr }
-            if (rowIndex >= 0) {
-                listState.animateScrollToItem(rowIndex)
-            }
-            viewModel.clearHexScrollTo()
-        }
-    }
-
-    LaunchedEffect(state.hasMoreHex) {
-        if (!state.hasMoreHex) return@LaunchedEffect
-        snapshotFlow {
-            val layoutInfo = listState.layoutInfo
-            val total = layoutInfo.totalItemsCount
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            if (total == 0) -1 else total - lastVisible
-        }
-            .distinctUntilChanged()
-            .filter { remaining -> remaining in 0..8 }
-            .collect { viewModel.loadMoreHex() }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            var jumpAddr by remember { mutableStateOf("") }
-            OutlinedTextField(
-                value = jumpAddr,
-                onValueChange = { jumpAddr = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' } },
-                label = { Text(stringResource(Res.string.so_go_to_addr), fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.width(160.dp),
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = {
-                    val addr = jumpAddr.trim().toLongOrNull(16)
-                    if (addr != null) {
-                        viewModel.navigateToAddress(addr)
-                    }
-                })
-            )
-            TextButton(onClick = {
-                val addr = jumpAddr.trim().toLongOrNull(16)
-                if (addr != null) {
-                    viewModel.navigateToAddress(addr)
-                }
-            }) {
-                Text(stringResource(Res.string.so_go), fontSize = 12.sp)
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            if (state.hexRows.isNotEmpty()) {
-                val first = state.hexRows.first().address
-                val last = state.hexRows.last().address + state.hexRows.last().bytes.size
-                Text(
-                    "0x${first.toString(16)} - 0x${last.toString(16)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        LazyColumnScrollbar(
-                listState = listState,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    items(state.hexRows, key = { it.address }) { row ->
-                        HexRowView(
-                            row = row,
-                            editingIndex = if (row.address == state.editingRowAddress) state.editingByteIndex else -1,
-                            editingValue = state.editingByteValue,
-                            onByteClick = { byteIndex -> viewModel.startEditByte(row.address, byteIndex) }
-                        )
-                    }
-
-                    if (state.isLoadingMoreHex) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                MacProgressIndicator(
-                                    progress = null,
-                                    modifier = Modifier.width(120.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (state.editingRowAddress >= 0 && state.editingByteIndex >= 0) {
-                val addr = state.editingRowAddress + state.editingByteIndex
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 2.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "0x${addr.toString(16).uppercase()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedTextField(
-                            value = state.editingByteValue,
-                            onValueChange = { newValue ->
-                                viewModel.updateEditingValue(newValue)
-                                if (newValue.count() == 2) {
-                                    viewModel.commitEditByte(state.editingRowAddress, state.editingByteIndex, newValue)
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.width(72.dp),
-                            textStyle = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace
-                            ),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    viewModel.commitEditByte(
-                                        state.editingRowAddress,
-                                        state.editingByteIndex,
-                                        state.editingByteValue
-                                    )
-                                }
-                            )
-                        )
-                        TextButton(onClick = {
-                            viewModel.commitEditByte(
-                                state.editingRowAddress,
-                                state.editingByteIndex,
-                                state.editingByteValue
-                            )
-                        }) {
-                            Text(stringResource(Res.string.so_ok), fontSize = 12.sp)
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.cancelEditByte() }) {
-                            Text(stringResource(Res.string.cancel), fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-    }
-}
-
-@Composable
-private fun HexRowView(
-    row: HexRow,
-    editingIndex: Int,
-    editingValue: String,
-    onByteClick: (Int) -> Unit
-) {
-    val addrColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val byteColor = MaterialTheme.colorScheme.onSurface
-    val modifiedColor = MaterialTheme.colorScheme.error
-    val asciiColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 0.5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(0.dp)
-    ) {
-        Text(
-            text = String.format("%08X", row.address),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = addrColor,
-            modifier = Modifier.width(64.dp)
-        )
-
-        Spacer(modifier = Modifier.width(4.dp))
-
-        for (i in row.bytes.indices) {
-            val isModified = row.modified.getOrElse(i) { false }
-            val isEditing = i == editingIndex
-
-            Box(
-                modifier = Modifier
-                    .width(20.dp)
-                    .clickable(enabled = !isEditing) { onByteClick(i) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (isEditing) editingValue else String.format("%02X", row.bytes[i]),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (isEditing) MaterialTheme.colorScheme.primary
-                    else if (isModified) modifiedColor else byteColor,
-                    fontSize = 10.sp,
-                    maxLines = 1
-                )
-                if (isEditing) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                shape = MaterialTheme.shapes.extraSmall
-                            )
-                    )
-                }
-            }
-
-            if (i == 7) {
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Text(
-            text = buildAnnotatedString {
-                for (i in row.bytes.indices) {
-                    val b = row.bytes[i]
-                    val isModified = row.modified.getOrElse(i) { false }
-                    val c = if (b in 0x20..0x7e) b.toInt().toChar() else '.'
-                    withStyle(
-                        SpanStyle(
-                            color = if (isModified) modifiedColor else asciiColor,
-                            background = if (isModified) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f) else Color.Transparent
-                        )
-                    ) { append(c) }
-                }
             },
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp
-        )
+        ) { innerPadding ->
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+            ) {
+                if (state.isLoading) {
+                    MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
+                }
+
+                state.error?.let { error ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SelectionContainer {
+                            Text(error, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                } ?: run {
+                    val elf = state.elfFile
+                    if (elf != null) {
+                        SoTabBar(
+                            currentTab = state.activeTab,
+                            onTabSelected = { viewModel.setActiveTab(it) },
+                        )
+                        when (state.activeTab) {
+                            SoTab.OVERVIEW -> OverviewTab(state, viewModel)
+                            SoTab.HEX -> HexEditorPanel(state, viewModel)
+                            SoTab.SYMBOLS -> SymbolsTab(state, viewModel)
+                            SoTab.SECTIONS -> SectionsTab(state, viewModel)
+                            SoTab.DEPENDENCIES -> DependenciesTab(state)
+                        }
+                    } else {
+                        HexEditorPanel(state, viewModel)
+                    }
+                }
+            }
+        }
+
+        if (state.isSaving) {
+            Surface(
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        tonalElevation = 6.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            MacProgressIndicator(
+                                progress = null,
+                                modifier = Modifier.width(160.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.so_saving),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

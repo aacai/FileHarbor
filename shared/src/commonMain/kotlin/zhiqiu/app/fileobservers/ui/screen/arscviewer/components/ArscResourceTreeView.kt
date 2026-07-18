@@ -138,15 +138,7 @@ private fun buildFlatList(
                     )
                 )
                 if (typePath in expandedTypes) {
-                    result.add(
-                        ArscTreeNode.TypeSubItemNode(
-                            type = type,
-                            pkgId = pkg.id,
-                            subTab = ArscDetailSubTab.TYPE_INFO,
-                            depth = 2,
-                            path = "${typePath}_sub_typeinfo"
-                        )
-                    )
+                    // 只保留可编辑的 content 子项；点即进 XML 编辑，不再经 Detail
                     result.add(
                         ArscTreeNode.TypeSubItemNode(
                             type = type,

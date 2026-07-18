@@ -39,7 +39,10 @@ import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
+import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
 import zhiqiu.app.fileobservers.core.util.FileSearchEngine
+import zhiqiu.app.fileobservers.core.util.SearchRequest
+import zhiqiu.app.fileobservers.core.util.SearchScope
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
@@ -213,6 +216,9 @@ class FileManagerViewModel(
 
     private val _deepSearchState = MutableStateFlow(DeepSearchState.IDLE)
     val deepSearchState: StateFlow<DeepSearchState> = _deepSearchState.asStateFlow()
+
+    private val _deepSearchProgress = MutableStateFlow(DeepSearchProgress())
+    val deepSearchProgress: StateFlow<DeepSearchProgress> = _deepSearchProgress.asStateFlow()
 
     private var _deepSearchJob: Job? = null
 
@@ -589,45 +595,84 @@ class FileManagerViewModel(
         }
     }
 
-    fun startDeepSearch(query: String, caseSensitive: Boolean, useRegex: Boolean) {
+    fun startDeepSearch(
+        query: String,
+        caseSensitive: Boolean,
+        useRegex: Boolean,
+        contentQuery: String? = null,
+        onlyTextFiles: Boolean = true
+    ) {
         cancelDeepSearch()
         _deepSearchResults.value = emptyList()
+        _deepSearchProgress.value = DeepSearchProgress()
         _deepSearchState.value = DeepSearchState.SEARCHING
 
         val panel = _panels.value[_activePanel.value]
         val maxResults = 500
+        val request = buildSearchRequest(panel, query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
 
         _deepSearchJob = screenModelScope.launch(Dispatchers.IO) {
-            val flow = when {
-                panel.archivePreview != null -> {
-                    FileSearchEngine.searchArchive(
-                        archivePath = panel.archivePreview.archivePath,
-                        password = panel.archivePreview.password,
-                        query = query,
-                        caseSensitive = caseSensitive,
-                        useRegex = useRegex
-                    )
-                }
-                FtpPathUtils.isFtpPath(panel.path) -> {
-                    val cached = fileOpManager.cache[panel.path] ?: emptyList()
-                    FileSearchEngine.searchCachedFiles(cached, query, caseSensitive, useRegex)
-                }
-                else -> {
-                    FileSearchEngine.searchLocal(panel.path, query, caseSensitive, useRegex)
-                }
-            }
+            val batch = mutableListOf<FileInfo>()
+            var lastFlush = 0L
+            var lastProgressEmit = 0L
+            var contentUnsupportedSticky = false
+            var foundCount = 0
 
-            val results = mutableListOf<FileInfo>()
-            flow.collect { file ->
-                if (results.size >= maxResults) {
+            FileSearchEngine.search(request) { p ->
+                contentUnsupportedSticky = contentUnsupportedSticky || p.contentUnsupported
+                val now = currentTimeMillis()
+                if (now - lastProgressEmit > 100) {
+                    _deepSearchProgress.value = p.copy(found = foundCount, contentUnsupported = contentUnsupportedSticky)
+                    lastProgressEmit = now
+                }
+            }.collect { file ->
+                if (foundCount >= maxResults) {
                     _deepSearchJob?.cancel()
                     return@collect
                 }
-                results.add(file)
-                _deepSearchResults.value = results.toList()
+                batch.add(file)
+                foundCount++
+                val now = currentTimeMillis()
+                if (batch.size >= 64 || now - lastFlush > 100) {
+                    _deepSearchResults.value = _deepSearchResults.value + batch
+                    batch.clear()
+                    lastFlush = now
+                }
             }
-            _deepSearchState.value = DeepSearchState.DONE
+
+            if (batch.isNotEmpty()) {
+                _deepSearchResults.value = _deepSearchResults.value + batch
+            }
+            if (_deepSearchState.value == DeepSearchState.SEARCHING) {
+                _deepSearchState.value = DeepSearchState.DONE
+            }
         }
+    }
+
+    private fun buildSearchRequest(
+        panel: PanelState,
+        name: String,
+        caseSensitive: Boolean,
+        useRegex: Boolean,
+        contentQuery: String?,
+        onlyTextFiles: Boolean
+    ): SearchRequest {
+        val scope = when {
+            panel.archivePreview != null ->
+                SearchScope.Archive(panel.archivePreview.archivePath, panel.archivePreview.password)
+            FtpPathUtils.isFtpPath(panel.path) ->
+                SearchScope.FtpCached(fileOpManager.cache[panel.path] ?: emptyList())
+            else ->
+                SearchScope.Local(panel.path)
+        }
+        return SearchRequest(
+            scope = scope,
+            nameQuery = name,
+            caseSensitive = caseSensitive,
+            useRegex = useRegex,
+            contentQuery = contentQuery?.takeIf { it.isNotBlank() },
+            onlyTextFiles = onlyTextFiles
+        )
     }
 
     fun cancelDeepSearch() {
@@ -641,6 +686,7 @@ class FileManagerViewModel(
     fun clearDeepSearch() {
         cancelDeepSearch()
         _deepSearchResults.value = emptyList()
+        _deepSearchProgress.value = DeepSearchProgress()
         _deepSearchState.value = DeepSearchState.IDLE
     }
 

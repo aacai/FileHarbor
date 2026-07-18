@@ -20,7 +20,7 @@ import java.io.RandomAccessFile
 data class HexRow(
     val address: Long,
     val bytes: ByteArray,
-    val modified: BooleanArray
+    val modified: BooleanArray,
 ) {
     override fun equals(other: Any?): Boolean = this === other
     override fun hashCode(): Int = System.identityHashCode(this)
@@ -40,11 +40,14 @@ data class SoViewerState(
     val hexScrollTo: Long? = null,
     val hasMoreHex: Boolean = true,
     val isLoadingMoreHex: Boolean = false,
-    val editingRowAddress: Long = -1,
-    val editingByteIndex: Int = -1,
-    val editingByteValue: String = "",
+    /** 当前选中的绝对文件偏移；-1 表示未选中 */
+    val selectedAddress: Long = -1L,
+    /** 已输入的高半字节；null 表示尚未开始改当前字节 */
+    val pendingNibble: Char? = null,
     val isModified: Boolean = false,
-    val isSaving: Boolean = false
+    /** 待写入的字节 patch 数量（用于顶栏/保存文案） */
+    val patchCount: Int = 0,
+    val isSaving: Boolean = false,
 )
 
 enum class SoTab {
@@ -52,7 +55,7 @@ enum class SoTab {
     HEX,
     SYMBOLS,
     SECTIONS,
-    DEPENDENCIES
+    DEPENDENCIES,
 }
 
 enum class SymbolFilter {
@@ -60,13 +63,13 @@ enum class SymbolFilter {
     EXPORTED,
     IMPORTED,
     FUNCTIONS,
-    OBJECTS
+    OBJECTS,
 }
 
 class SoViewerViewModel : ViewModel() {
 
     companion object {
-        private const val HEX_ROW_BYTES = 16
+        const val HEX_ROW_BYTES = 16
         private const val HEX_PAGE_ROWS = 256
     }
 
@@ -95,19 +98,24 @@ class SoViewerViewModel : ViewModel() {
             }
             result.onSuccess { (name, size, elf) ->
                 loadedFilePath = path
+                patches.clear()
                 _state.value = _state.value.copy(
                     isLoading = false,
                     elfFile = elf,
                     filePath = path,
                     fileName = name,
                     fileSize = size,
-                    activeTab = if (elf == null) SoTab.HEX else _state.value.activeTab
+                    activeTab = if (elf == null) SoTab.HEX else _state.value.activeTab,
+                    selectedAddress = -1L,
+                    pendingNibble = null,
+                    isModified = false,
+                    patchCount = 0,
                 )
                 loadHexPage(0)
             }.onFailure { e ->
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Unknown error"
+                    error = e.message ?: "Unknown error",
                 )
             }
         }
@@ -128,11 +136,14 @@ class SoViewerViewModel : ViewModel() {
     fun navigateToAddress(address: Long) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                loadHexPage(address)
+                loadHexPageSync(address)
             }
+            val clamped = address.coerceIn(0L, (_state.value.fileSize - 1).coerceAtLeast(0L))
             _state.value = _state.value.copy(
                 activeTab = SoTab.HEX,
-                hexScrollTo = address
+                hexScrollTo = clamped,
+                selectedAddress = if (_state.value.fileSize > 0) clamped else -1L,
+                pendingNibble = null,
             )
         }
     }
@@ -140,15 +151,19 @@ class SoViewerViewModel : ViewModel() {
     fun loadHexPage(startAddress: Long) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                val alignedStart = (startAddress / HEX_ROW_BYTES) * HEX_ROW_BYTES
-                val (rows, hasMore) = readHexRows(alignedStart)
-                _state.value = _state.value.copy(
-                    hexRows = rows,
-                    hasMoreHex = hasMore,
-                    isLoadingMoreHex = false
-                )
+                loadHexPageSync(startAddress)
             }
         }
+    }
+
+    private fun loadHexPageSync(startAddress: Long) {
+        val alignedStart = (startAddress / HEX_ROW_BYTES) * HEX_ROW_BYTES
+        val (rows, hasMore) = readHexRows(alignedStart)
+        _state.value = _state.value.copy(
+            hexRows = rows,
+            hasMoreHex = hasMore,
+            isLoadingMoreHex = false,
+        )
     }
 
     fun loadMoreHex() {
@@ -166,7 +181,7 @@ class SoViewerViewModel : ViewModel() {
                     _state.value.copy(
                         hexRows = _state.value.hexRows + newRows,
                         hasMoreHex = hasMore,
-                        isLoadingMoreHex = false
+                        isLoadingMoreHex = false,
                     )
                 }
             }
@@ -188,9 +203,7 @@ class SoViewerViewModel : ViewModel() {
                     val bytes = ByteArray(rowLen)
                     raf.seek(rowAddr)
                     raf.readFully(bytes)
-                    val modified = BooleanArray(rowLen) { j ->
-                        patches.containsKey(rowAddr + j)
-                    }
+                    val modified = BooleanArray(rowLen)
                     for ((offset, value) in patches) {
                         val idx = (offset - rowAddr).toInt()
                         if (idx in 0 until rowLen) {
@@ -205,71 +218,166 @@ class SoViewerViewModel : ViewModel() {
         return rows to hasMore
     }
 
-    fun startEditByte(rowAddress: Long, byteIndex: Int) {
-        val row = _state.value.hexRows.find { it.address == rowAddress } ?: return
-        if (byteIndex !in row.bytes.indices) return
-        val currentVal = row.bytes[byteIndex]
+    fun selectAddress(addr: Long) {
+        val size = _state.value.fileSize
+        if (size <= 0L || addr < 0L || addr >= size) return
         _state.value = _state.value.copy(
-            editingRowAddress = rowAddress,
-            editingByteIndex = byteIndex,
-            editingByteValue = String.format("%02X", currentVal)
+            selectedAddress = addr,
+            pendingNibble = null,
         )
     }
 
-    fun commitEditByte(rowAddress: Long, byteIndex: Int, hexValue: String) {
-        val value = hexValue.trim().uppercase()
-        if (value.length != 2 || !value.all { it in '0'..'9' || it in 'A'..'F' }) {
-            cancelEditByte()
+    fun clearSelection() {
+        _state.value = _state.value.copy(
+            selectedAddress = -1L,
+            pendingNibble = null,
+        )
+    }
+
+    fun moveSelection(delta: Int) {
+        val size = _state.value.fileSize
+        if (size <= 0L) return
+        val cur = _state.value.selectedAddress
+        if (cur < 0L) {
+            selectAddress(0L)
             return
         }
-        val newByte = ((value[0].digitToInt(16) shl 4) or value[1].digitToInt(16)).toByte()
-        val row = _state.value.hexRows.find { it.address == rowAddress } ?: return
-        if (byteIndex !in row.bytes.indices) return
+        val next = (cur + delta).coerceIn(0L, size - 1L)
+        _state.value = _state.value.copy(
+            selectedAddress = next,
+            pendingNibble = null,
+            hexScrollTo = if (!isAddressLoaded(next)) next else _state.value.hexScrollTo,
+        )
+        if (!isAddressLoaded(next)) {
+            loadHexPage(next)
+        }
+    }
 
-        val originalByte = runCatching {
+    fun typeHexDigit(c: Char) {
+        val ch = c.uppercaseChar()
+        if (ch !in '0'..'9' && ch !in 'A'..'F') return
+        val size = _state.value.fileSize
+        var addr = _state.value.selectedAddress
+        if (addr < 0L) {
+            if (size <= 0L) return
+            addr = 0L
+            _state.value = _state.value.copy(selectedAddress = addr)
+        }
+        if (addr >= size) return
+
+        val pending = _state.value.pendingNibble
+        if (pending == null) {
+            _state.value = _state.value.copy(pendingNibble = ch)
+            return
+        }
+        val newByte = ((pending.digitToInt(16) shl 4) or ch.digitToInt(16)).toByte()
+        applyPatchAt(addr, newByte)
+        val next = (addr + 1).coerceAtMost(size - 1L)
+        _state.value = _state.value.copy(
+            selectedAddress = next,
+            pendingNibble = null,
+            hexScrollTo = if (!isAddressLoaded(next)) next else null,
+        )
+        if (!isAddressLoaded(next)) {
+            loadHexPage(next)
+        }
+    }
+
+    fun backspaceNibble() {
+        if (_state.value.pendingNibble != null) {
+            _state.value = _state.value.copy(pendingNibble = null)
+            return
+        }
+        moveSelection(-1)
+    }
+
+    /** 选中字节在格子里显示的文本：输入中为 `A_`，否则 `XX` */
+    fun displayHexForAddress(addr: Long): String {
+        val current = currentByteAt(addr) ?: return "??"
+        val pending = _state.value.pendingNibble
+        return if (addr == _state.value.selectedAddress && pending != null) {
+            "${pending}_"
+        } else {
+            String.format("%02X", current.toInt() and 0xFF)
+        }
+    }
+
+    fun originalByteAt(addr: Long): Byte? = readOriginalByte(addr)
+
+    fun currentByteAt(addr: Long): Byte? {
+        patches[addr]?.let { return it }
+        val rowAddr = (addr / HEX_ROW_BYTES) * HEX_ROW_BYTES
+        val idx = (addr - rowAddr).toInt()
+        val row = _state.value.hexRows.find { it.address == rowAddr }
+        if (row != null && idx in row.bytes.indices) return row.bytes[idx]
+        return readOriginalByte(addr)
+    }
+
+    private fun applyPatchAt(addr: Long, newByte: Byte) {
+        val original = readOriginalByte(addr) ?: newByte
+        if (newByte == original) {
+            patches.remove(addr)
+        } else {
+            patches[addr] = newByte
+        }
+        refreshRowContaining(addr)
+        syncPatchFlags()
+    }
+
+    private fun syncPatchFlags() {
+        _state.value = _state.value.copy(
+            isModified = patches.isNotEmpty(),
+            patchCount = patches.size,
+        )
+    }
+
+    private fun refreshRowContaining(addr: Long) {
+        val rowAddr = (addr / HEX_ROW_BYTES) * HEX_ROW_BYTES
+        val rows = _state.value.hexRows
+        val rowIndex = rows.indexOfFirst { it.address == rowAddr }
+        if (rowIndex < 0) return
+        val old = rows[rowIndex]
+        val newBytes = old.bytes.copyOf()
+        val newMod = BooleanArray(old.bytes.size)
+        for (i in newBytes.indices) {
+            val a = rowAddr + i
+            val patched = patches[a]
+            if (patched != null) {
+                newBytes[i] = patched
+                newMod[i] = true
+            } else {
+                val orig = readOriginalByte(a)
+                if (orig != null) newBytes[i] = orig
+                newMod[i] = false
+            }
+        }
+        val next = rows.toMutableList()
+        next[rowIndex] = HexRow(rowAddr, newBytes, newMod)
+        _state.value = _state.value.copy(hexRows = next)
+    }
+
+    private fun isAddressLoaded(addr: Long): Boolean {
+        val rowAddr = (addr / HEX_ROW_BYTES) * HEX_ROW_BYTES
+        return _state.value.hexRows.any { it.address == rowAddr }
+    }
+
+    private fun readOriginalByte(addr: Long): Byte? {
+        if (loadedFilePath.isBlank()) return null
+        return runCatching {
             RandomAccessFile(File(loadedFilePath), "r").use { raf ->
-                raf.seek(rowAddress + byteIndex)
+                if (addr < 0L || addr >= raf.length()) return@use null
+                raf.seek(addr)
                 raf.readByte()
             }
-        }.getOrDefault(newByte)
-
-        if (newByte == originalByte) {
-            patches.remove(rowAddress + byteIndex)
-        } else {
-            patches[rowAddress + byteIndex] = newByte
-        }
-
-        _state.value = _state.value.copy(
-            editingRowAddress = -1,
-            editingByteIndex = -1,
-            editingByteValue = "",
-            isModified = patches.isNotEmpty()
-        )
-        loadHexPage(rowAddress)
-    }
-
-    fun cancelEditByte() {
-        _state.value = _state.value.copy(
-            editingRowAddress = -1,
-            editingByteIndex = -1,
-            editingByteValue = ""
-        )
-    }
-
-    fun updateEditingValue(value: String) {
-        val filtered = value.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }.take(2)
-        _state.value = _state.value.copy(editingByteValue = filtered)
+        }.getOrNull()
     }
 
     fun undoLastPatch() {
-        if (patches.isNotEmpty()) {
-            patches.remove(patches.keys.last())
-            _state.value = _state.value.copy(
-                isModified = patches.isNotEmpty()
-            )
-            val currentStart = _state.value.hexRows.firstOrNull()?.address ?: 0L
-            loadHexPage(currentStart)
-        }
+        if (patches.isEmpty()) return
+        val addr = patches.keys.last()
+        patches.remove(addr)
+        refreshRowContaining(addr)
+        syncPatchFlags()
     }
 
     fun savePatches() {
@@ -293,7 +401,9 @@ class SoViewerViewModel : ViewModel() {
                 patches.clear()
                 _state.value = _state.value.copy(
                     isSaving = false,
-                    isModified = false
+                    isModified = false,
+                    patchCount = 0,
+                    pendingNibble = null,
                 )
                 val message = if (uploaded) "已保存并上传到 FTP" else "Saved"
                 _events.tryEmit(SoEvent.SaveResult(message))

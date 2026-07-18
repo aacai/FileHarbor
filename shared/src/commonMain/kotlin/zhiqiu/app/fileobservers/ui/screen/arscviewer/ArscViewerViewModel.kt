@@ -68,7 +68,7 @@ data class ArscViewerState(
     val detailSubTab: ArscDetailSubTab = ArscDetailSubTab.TYPE_INFO,
     val previewContent: String? = null,
     val previewFilePath: String? = null,
-    val previewLoading: Boolean = false
+    val previewLoading: Boolean = false,
 )
 
 enum class ArscDetailSubTab(val label: String) {
@@ -76,10 +76,10 @@ enum class ArscDetailSubTab(val label: String) {
     TYPE_CONTENT("content")
 }
 
+/** 浏览 / 搜索；Detail 已去掉，点 content 直接进 XML 编辑页。 */
 enum class ArscTab(val label: String) {
     BROWSE("Browse"),
     SEARCH("Search"),
-    DETAIL("Detail")
 }
 
 class ArscViewerViewModel : ViewModel() {
@@ -183,25 +183,29 @@ class ArscViewerViewModel : ViewModel() {
     fun selectEntry(entry: ArscEntry) {
         _state.value = _state.value.copy(
             selectedEntry = entry,
-            selectedType = null,
-            selectedTypePkgId = -1,
             isEditing = false,
             editingValue = "",
-            activeTab = ArscTab.DETAIL,
-            detailSubTab = ArscDetailSubTab.TYPE_INFO
         )
     }
 
-    fun selectType(type: ArscType, pkgId: Int, subTab: ArscDetailSubTab = ArscDetailSubTab.TYPE_INFO) {
+    /**
+     * 记下当前编辑的 type（供 generate/refresh），不切换 Tab。
+     * 真正编辑走 [ArscXmlEditorScreen]，不再进 Detail。
+     */
+    fun selectTypeForEdit(type: ArscType, pkgId: Int) {
         _state.value = _state.value.copy(
             selectedType = type,
             selectedTypePkgId = pkgId,
             selectedEntry = null,
             isEditing = false,
             editingValue = "",
-            activeTab = ArscTab.DETAIL,
-            detailSubTab = subTab
+            detailSubTab = ArscDetailSubTab.TYPE_CONTENT,
         )
+    }
+
+    fun selectType(type: ArscType, pkgId: Int, subTab: ArscDetailSubTab = ArscDetailSubTab.TYPE_INFO) {
+        selectTypeForEdit(type, pkgId)
+        _state.value = _state.value.copy(detailSubTab = subTab)
     }
 
     fun setDetailSubTab(tab: ArscDetailSubTab) {
@@ -220,8 +224,8 @@ class ArscViewerViewModel : ViewModel() {
         return sb.toString()
     }
 
-    fun generateTypeContentXml(): String {
-        val type = _state.value.selectedType ?: return ""
+    fun generateTypeContentXml(forType: ArscType? = null): String {
+        val type = forType ?: _state.value.selectedType ?: return ""
         val sb = StringBuilder()
         sb.appendLine("<?xml version='1.0' encoding='utf-8' ?>")
         sb.appendLine("<resources>")
@@ -241,6 +245,35 @@ class ArscViewerViewModel : ViewModel() {
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
             .replace("'", "&apos;")
+    }
+
+    private val CONTENT_XML_ENTRY_REGEX = Regex(
+        """<([\w.-]+)\s+name\s*=\s*"([^"]*)"\s*>(.*?)</\1>""",
+        RegexOption.DOT_MATCHES_ALL
+    )
+
+    /**
+     * 从 type 内容 XML（形如 <tag name="x">value</tag>）中提取 name -> 值 映射。
+     * 仅匹配完整成对的标签，残缺/乱码片段不会被匹配，解析天然安全。
+     */
+    private fun parseContentXmlValues(xml: String): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        CONTENT_XML_ENTRY_REGEX.findAll(xml).forEach { match ->
+            val name = match.groupValues[2]
+            val rawValue = match.groupValues[3]
+            result[name] = unescapeXml(rawValue.trim())
+        }
+        return result
+    }
+
+    private fun unescapeXml(input: String): String {
+        // 注意 &amp; 必须最后替换，否则其它实体中的 & 会被二次转义
+        return input
+            .replace("&apos;", "'")
+            .replace("&quot;", "\"")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
     }
 
     fun startEditing() {
@@ -281,6 +314,50 @@ class ArscViewerViewModel : ViewModel() {
             editingValue = ""
         )
     }
+
+    // region XML 整段编辑（样式可编辑）
+    // 复用既有 edits 表与 saveEdits()/writeEditsToFile()，不新增二进制写逻辑。
+
+    /**
+     * 由独立编辑页（ArscXmlEditorScreen）调用：把用户编辑后的 content XML 解析为
+     * name -> 值 映射，按 name 匹配回写各条目，更新 edits 表并刷新包列表与当前选中 type。
+     */
+    fun applyContentXmlEdit(type: ArscType, xml: String) {
+        val parsed = parseContentXmlValues(xml)
+        val nextEdits = edits.toMutableMap()
+        for (entry in type.entries) {
+            val newVal = parsed[entry.name]
+            if (newVal != null && newVal != entry.value) {
+                nextEdits[entry.resourceId] = ArscEdit(
+                    resourceId = entry.resourceId,
+                    originalValue = entry.value,
+                    newValue = newVal
+                )
+            } else {
+                // 应用后等于当前值（或未被解析到）→ 移除既有 edit，即支持回退
+                nextEdits.remove(entry.resourceId)
+            }
+        }
+        edits.clear()
+        edits.putAll(nextEdits)
+        _state.value = _state.value.copy(isModified = edits.isNotEmpty())
+        refreshPackages()
+    }
+
+    /**
+     * 编辑页返回后，用最新的包数据刷新当前选中的 type/entry，使详情页展示回写后的值。
+     */
+    fun refreshSelected() {
+        val currentType = _state.value.selectedType ?: return
+        val currentPkgId = _state.value.selectedTypePkgId
+        val updatedType = _state.value.packages
+            .firstOrNull { it.id == currentPkgId }
+            ?.types?.firstOrNull { it.id == currentType.id }
+        if (updatedType != null) {
+            _state.value = _state.value.copy(selectedType = updatedType)
+        }
+    }
+    // endregion
 
     fun undoLastEdit() {
         if (edits.isNotEmpty()) {
@@ -491,6 +568,28 @@ class ArscViewerViewModel : ViewModel() {
         }
     }
 
+    /** 搜索结果 / 多选：定位 entry 所属 type，用于直接打开 XML 编辑。 */
+    fun findTypeContainingEntry(entry: ArscEntry): Pair<ArscType, Int>? {
+        for (pkg in _state.value.packages) {
+            for (type in pkg.types) {
+                if (type.entries.any { it.resourceId == entry.resourceId }) {
+                    return type to pkg.id
+                }
+            }
+        }
+        return null
+    }
+
+    fun findTypeForSelectedEntries(): Pair<ArscType, Int>? {
+        val selectedIds = _state.value.selectedEntryIds
+        if (selectedIds.isEmpty()) return null
+        val first = _state.value.packages
+            .flatMap { pkg -> pkg.types.flatMap { type -> type.entries.map { Triple(pkg.id, type, it) } } }
+            .firstOrNull { it.third.resourceId in selectedIds }
+            ?: return null
+        return first.second to first.first
+    }
+
     fun enterSelectionMode(entry: ArscEntry) {
         _state.value = _state.value.copy(
             isSelectionMode = true,
@@ -516,22 +615,11 @@ class ArscViewerViewModel : ViewModel() {
         )
     }
 
+    @Deprecated("Detail 已移除；请用 findTypeForSelectedEntries + 打开 XML 编辑页")
     fun editSelectedEntries() {
-        val selectedIds = _state.value.selectedEntryIds
-        if (selectedIds.isEmpty()) return
-        val firstEntry = _state.value.packages
-            .flatMap { it.types }
-            .flatMap { it.entries }
-            .firstOrNull { it.resourceId in selectedIds }
-        if (firstEntry != null) {
-            _state.value = _state.value.copy(
-                selectedEntry = firstEntry,
-                isEditing = true,
-                editingValue = firstEntry.value,
-                isSelectionMode = false,
-                selectedEntryIds = emptySet(),
-                activeTab = ArscTab.DETAIL
-            )
+        findTypeForSelectedEntries()?.let { (type, pkgId) ->
+            selectTypeForEdit(type, pkgId)
+            exitSelectionMode()
         }
     }
 

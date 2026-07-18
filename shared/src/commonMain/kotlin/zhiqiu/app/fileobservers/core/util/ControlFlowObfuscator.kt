@@ -17,6 +17,8 @@ import java.io.File
 import java.io.PrintStream
 import java.io.StringWriter
 import java.io.Serializable
+import java.util.Collections
+import java.util.LinkedHashMap
 
 data class ObfuscateConfig(
     val depth: ObfuscateDepth = ObfuscateDepth.MEDIUM,
@@ -1933,7 +1935,19 @@ object ProGuardRulesParser {
         )
     }
 
+    // 模式转正则的结果做有限缓存（LRU，上限 512），避免大 DEX 混淆时对每个类重复编译同一规则的
+    // 通配符正则（targetClasses / targetPackages / keep 规则等命中后会随类数放大）。
+    private val patternRegexCache = Collections.synchronizedMap(
+        object : LinkedHashMap<String, Regex>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>): Boolean = size > 512
+        }
+    )
+
     fun patternToRegex(pattern: String): Regex {
+        return patternRegexCache.getOrPut(pattern) { compilePatternToRegex(pattern) }
+    }
+
+    private fun compilePatternToRegex(pattern: String): Regex {
         val sb = StringBuilder()
         var i = 0
         while (i < pattern.length) {
