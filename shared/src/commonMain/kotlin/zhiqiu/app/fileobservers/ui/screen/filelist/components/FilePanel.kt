@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +55,8 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
+import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.ApkIconRepository
@@ -97,6 +101,8 @@ internal fun FilePanel(
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
     val isDesktop = remember { !getPlatform().name.startsWith("Android") }
+    val windowSizeClass = rememberWindowSizeClass()
+    val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED
     val settingsRepository = LocalSettingsRepository.current
     val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
@@ -285,7 +291,65 @@ internal fun FilePanel(
                                     val selectedFiles = panelState.selectedFiles
                                     val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
                                     LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .pointerInput(isWideLayout, pageListState, dispatcher) {
+                                                if (!isWideLayout) return@pointerInput
+                                                val files =
+                                                    (panelState.fileListState as? FileListState.Success)?.files
+                                                        ?: return@pointerInput
+                                                val gutterPx =
+                                                    with(density) { (SelectionGutterWidth + 8.dp).toPx() }
+                                                val indexAtY: (Float) -> Int? = { y ->
+                                                    pageListState.layoutInfo.visibleItemsInfo
+                                                        .firstOrNull { y >= it.offset && y < it.offset + it.size }
+                                                        ?.index?.takeIf { it in files.indices }
+                                                }
+                                                awaitEachGesture {
+                                                    val down =
+                                                        awaitFirstDown(pass = PointerEventPass.Initial)
+                                                    if (down.position.x >= gutterPx) return@awaitEachGesture
+                                                    down.consume()
+                                                    val startIndex =
+                                                        indexAtY(down.position.y) ?: return@awaitEachGesture
+                                                    val selectRange: (Int, Int) -> Unit = { from, to ->
+                                                        val a = from.coerceIn(files.indices)
+                                                        val b = to.coerceIn(files.indices)
+                                                        val (lo, hi) = if (a <= b) a to b else b to a
+                                                        dispatcher.onRangeSelect(
+                                                            files[lo].path,
+                                                            files[hi].path,
+                                                        )
+                                                    }
+                                                    selectRange(startIndex, startIndex)
+                                                    var lastIndex = startIndex
+                                                    while (true) {
+                                                        val event =
+                                                            awaitPointerEvent(PointerEventPass.Initial)
+                                                        val change =
+                                                            event.changes.firstOrNull { it.pressed }
+                                                                ?: break
+                                                        val edge = with(density) { 48.dp.toPx() }
+                                                        val bottom = size.height.toFloat() - edge
+                                                        val speed = with(density) { 16.dp.toPx() }
+                                                        val delta = when {
+                                                            change.position.y < edge ->
+                                                                -((edge - change.position.y) / edge) * speed
+                                                            change.position.y > bottom ->
+                                                                ((change.position.y - bottom) / edge) * speed
+                                                            else -> 0f
+                                                        }
+                                                        if (delta != 0f) pageListState.dispatchRawDelta(delta)
+                                                        val idx =
+                                                            indexAtY(change.position.y) ?: lastIndex
+                                                        if (idx != lastIndex) {
+                                                            lastIndex = idx
+                                                            selectRange(startIndex, idx)
+                                                        }
+                                                        if (event.changes.all { !it.pressed }) break
+                                                    }
+                                                }
+                                            },
                                         state = pageListState
                                     ) {
                                         items(

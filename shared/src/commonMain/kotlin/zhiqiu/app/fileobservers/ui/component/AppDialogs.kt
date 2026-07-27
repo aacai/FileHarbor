@@ -330,29 +330,6 @@ fun ConfirmDialog(
 }
 
 @Composable
-fun InputDialog(
-    title: String,
-    initialValue: String,
-    positiveLabel: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var value by remember { mutableStateOf(initialValue) }
-
-    AppDialog(
-        onDismiss = onDismiss,
-        title = { DialogTitle(title) },
-        buttons = {
-            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
-            Spacer(modifier = Modifier.width(8.dp))
-            DialogTextButton(label = positiveLabel, onClick = { onConfirm(value) }, enabled = value.isNotBlank())
-        }
-    ) {
-        DialogInputField(value = value, onValueChange = { value = it }, label = "")
-    }
-}
-
-@Composable
 fun BatchRenameDialog(
     fileNames: List<String>,
     onConfirm: (String) -> Unit,

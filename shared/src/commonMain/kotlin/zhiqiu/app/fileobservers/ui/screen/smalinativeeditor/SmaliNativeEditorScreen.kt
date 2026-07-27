@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import zhiqiu.app.fileobservers.core.util.DexParser
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,7 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
@@ -62,8 +65,7 @@ import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupD
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SavingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliAiSidePanel
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDialog
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
-import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.GotoLineDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 
@@ -129,7 +131,6 @@ fun SmaliNativeEditorScreenContent(
 
     var showDecompileDialog by remember { mutableStateOf(false) }
     var showMembersDialog by remember { mutableStateOf(false) }
-    var showUnsavedDialog by remember { mutableStateOf(false) }
     var showAiSidePanel by remember { mutableStateOf(false) }
     var showGotoLineDialog by remember { mutableStateOf(false) }
     var showResourceLookup by remember { mutableStateOf(false) }
@@ -222,6 +223,12 @@ fun SmaliNativeEditorScreenContent(
 
     LaunchedEffect(dexPath, className) { viewModel.loadSmaliFromDex(dexPath, className) }
 
+    // 退出编辑器时确定性释放 dex 编辑会话缓存（大 ClassDef map 与临时目录），
+    // 不依赖 ViewModel.onCleared（在 Voyager 导航中不一定触发），避免内存泄漏。
+    DisposableEffect(dexPath) {
+        onDispose { DexParser.clearDexEditContext(dexPath) }
+    }
+
     LaunchedEffect(Unit) { nativeEditorViewModel.uiEvents.collect { toastState.show(it) } }
 
     LaunchedEffect(Unit) { viewModel.toastEvents.collect { toastState.show(it) } }
@@ -229,7 +236,18 @@ fun SmaliNativeEditorScreenContent(
     // 编辑态与注释互斥（FR-006）：一旦用户编辑，关闭并禁用注释开关，保留缓冲内容
     LaunchedEffect(state.isModified) { if (state.isModified) viewModel.onEditStarted() }
 
-    val handleBack = { if (state.isModified) showUnsavedDialog = true else onBack() }
+    val handleBack = rememberUnsavedExitHandler(
+        isModified = state.isModified,
+        onBack = { onBack(); false },
+        onSaveAndExit = {
+            isSavingAndExit = true
+            viewModel.saveSmaliToDex { success ->
+                isSavingAndExit = false
+                if (success) onBack()
+            }
+        },
+        onDiscardAndExit = { onBack() }
+    )
 
     val appendSmaliContext = { title: String, content: String ->
         aiViewModel.appendToInput("### $title\n```smali\n$content\n```")
@@ -313,24 +331,6 @@ fun SmaliNativeEditorScreenContent(
                     content
             )
         }
-    }
-
-    if (showUnsavedDialog) {
-        UnsavedChangesDialog(
-                onDismiss = { showUnsavedDialog = false },
-                onSaveAndExit = {
-                    showUnsavedDialog = false
-                    isSavingAndExit = true
-                    viewModel.saveSmaliToDex { success ->
-                        isSavingAndExit = false
-                        if (success) onBack()
-                    }
-                },
-                onDiscardAndExit = {
-                    showUnsavedDialog = false
-                    onBack()
-                }
-        )
     }
 
     if (isSavingAndExit) {
@@ -552,13 +552,12 @@ fun SmaliNativeEditorScreenContent(
             )
         }
         if (showGotoLineDialog) {
-            GotoLineDialog(
-                    currentLine = state.cursorLine,
-                    totalLines = state.content.lineCount,
+            NativeGoToLineDialog(
+                    lineCount = state.content.lineCount,
                     onDismiss = { showGotoLineDialog = false },
                     onConfirm = { line ->
                         showGotoLineDialog = false
-                        viewModel.goToLine(line)
+                        viewModel.goToLine(line - 1)
                     }
             )
         }

@@ -61,8 +61,9 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSelectionActio
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTabBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexTopBar
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSaveProgressDialog
-import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexUnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
+import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.SmaliNativeEditorScreen
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -208,30 +209,21 @@ fun DexViewerScreenContent(
         onDispose { DexEditSession.onDexModified = null }
     }
 
-    val handleBack = {
-        if (state.isSelectionMode) {
-            viewModel.exitSelectionMode()
-        } else if (viewModel.hasModifications()) {
-            showUnsavedDialog = true
-        } else {
-            onBack()
-        }
-    }
-
-    if (showUnsavedDialog) {
-        DexUnsavedChangesDialog(
-            modifiedDexPaths = state.modifiedDexFiles,
-            onDismiss = { showUnsavedDialog = false },
-            onSaveAndExit = {
-                showUnsavedDialog = false
-                runSave(onSuccess = onBack)
-            },
-            onDiscardAndExit = {
-                showUnsavedDialog = false
-                viewModel.discardModifications { onBack() }
+    val handleBack = rememberUnsavedExitHandler(
+        isModified = viewModel.hasModifications(),
+        onBack = {
+            if (state.isSelectionMode) {
+                viewModel.exitSelectionMode()
+                false
+            } else {
+                true
             }
-        )
-    }
+        },
+        onSaveAndExit = { runSave(onSuccess = onBack) },
+        onDiscardAndExit = { viewModel.discardModifications { onBack() } },
+        modifiedItems = state.modifiedDexFiles.map { it.substringAfterLast('/') },
+        enabled = state.saveTask == null
+    )
 
     if (state.saveTask != null) {
         DexSaveProgressDialog(

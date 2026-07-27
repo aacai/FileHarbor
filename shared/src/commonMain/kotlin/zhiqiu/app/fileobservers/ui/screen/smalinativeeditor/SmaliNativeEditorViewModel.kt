@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.util.DexParser.beginDexEdit
+import zhiqiu.app.fileobservers.core.util.DexParser.clearDexEditContext
 import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.ResourceInfo
 import zhiqiu.app.fileobservers.core.util.SmaliCodeHelper
@@ -57,6 +59,8 @@ class SmaliNativeEditorViewModel(
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val content = DexParser.extractSmaliCode(File(dexPath), className)
+                    // 预加载 dex 类映射缓存，使后续保存无需全量重读/重排整包 dex
+                    beginDexEdit(File(dexPath))
                     val apk = ResourceIdResolver.findApkForDex(dexPath)
                     val map = apk?.let { ResourceIdResolver.resolveFromApk(it) } ?: emptyMap()
                     Triple(content, apk, map)
@@ -159,5 +163,12 @@ class SmaliNativeEditorViewModel(
     /** 将光标定位到指定行（0-based），原生编辑器会自动滚动到该行。 */
     fun goToLine(line: Int) {
         nativeViewModel.onEvent(NativeEditorEvent.CursorMoved(line, 0))
+    }
+
+    /** ViewModel 销毁时释放 dex 编辑会话缓存（内存与临时目录）。 */
+    override fun onCleared() {
+        val dexPath = _state.value.dexPath
+        if (dexPath.isNotBlank()) clearDexEditContext(dexPath)
+        super.onCleared()
     }
 }

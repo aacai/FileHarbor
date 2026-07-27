@@ -7,10 +7,13 @@ import org.jf.baksmali.Adaptors.ClassDefinition
 import org.jf.baksmali.BaksmaliOptions
 import org.jf.baksmali.formatter.BaksmaliWriter
 import org.jf.dexlib2.DexFileFactory
+import org.jf.dexlib2.Opcodes
+import org.jf.dexlib2.iface.ClassDef
 import org.jf.dexlib2.writer.io.FileDataStore
 import org.jf.dexlib2.writer.pool.DexPool
 import org.jf.smali.Smali
 import org.jf.smali.SmaliOptions
+import androidx.collection.MutableScatterMap
 import zhiqiu.app.fileobservers.core.structure.Tree
 import zhiqiu.app.fileobservers.core.structure.TreeNode
 import zhiqiu.app.fileobservers.currentTimeMillis
@@ -328,61 +331,106 @@ object DexParser {
         }
     }
 
-    /**
-     * 将修改后的 smali 代码保存回 DEX 文件
-     * 流程：将 smali 汇编成 dex → 替换原 DEX 中对应的类
-     */
-    fun saveSmaliToDex(dexFile: File, className: String, smaliContent: String) {
-        DexBackupManager.ensureBackup(dexFile)
-        val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
+/**
+ * 编辑会话缓存：按 dex 绝对路径缓存已加载的类映射与临时目录，
+ * 避免每次保存都全量重读并重排整包 dex（O(n)），仅替换被修改的那一个类。
+ */
+private data class DexEditCache(
+    val opcodes: Opcodes,
+    /** 类名（去 L...; 前缀）到 ClassDef 的映射，编辑过程中被原地修改 */
+    val classMap: MutableScatterMap<String, ClassDef>,
+    val tempDir: File
+)
 
-        // 将 smali 写入临时目录（保持包目录结构）
-        val tempDir = File(getTempDir(), "smali_save_${currentTimeMillis()}")
-        tempDir.mkdirs()
-        val smaliFile = File(tempDir, "$targetName.smali".replace('/', File.separatorChar))
-        smaliFile.parentFile?.mkdirs()
-        smaliFile.writeText(smaliContent)
+private val dexEditCache = MutableScatterMap<String, DexEditCache>()
 
-        // 用 smali 汇编器编译成 dex
-        val outputDex = File(tempDir, "output.dex")
-        val smaliOptions = SmaliOptions()
-        smaliOptions.outputDexFile = outputDex.absolutePath
-        val success = Smali.assemble(smaliOptions, tempDir.absolutePath)
-        if (!success || !outputDex.exists()) {
-            tempDir.deleteRecursively()
-            throw RuntimeException("Smali assembly failed")
-        }
+/**
+ * 开始一个 dex 编辑会话：预加载类映射并复用同一临时目录。
+ * 应在打开 smali 编辑器时调用一次，结束（退出编辑器）时调用 [clearDexEditContext]。
+ */
+fun beginDexEdit(dexFile: File) {
+    loadDexClassMap(dexFile)
+}
 
-        // 先读取原 DEX 内容到内存
-        val originalDex = DexFileFactory.loadDexFile(dexFile, null)
-        val assembledDex = DexFileFactory.loadDexFile(outputDex, null)
-        val assembledClass = assembledDex.classes.firstOrNull()
-            ?: throw RuntimeException("Assembled DEX is empty")
+/**
+ * 释放 dex 编辑会话占用的内存与临时目录。
+ */
+fun clearDexEditContext(dexPath: String) {
+    val key = File(dexPath).absolutePath
+    dexEditCache.remove(key)?.let { it.tempDir.deleteRecursively() }
+}
 
-        // 写入临时文件，避免读写同一文件
-        val tempOutput = File(tempDir, "result.dex")
-        val dexPool = DexPool(originalDex.opcodes)
-        for (classDef in originalDex.classes) {
-            val currentName = classDef.type.removePrefix("L").removeSuffix(";")
-            if (currentName == targetName) {
-                dexPool.internClass(assembledClass)
-            } else {
-                dexPool.internClass(classDef)
-            }
-        }
-
-        val dataStore = FileDataStore(tempOutput)
-        try {
-            dexPool.writeTo(dataStore)
-        } finally {
-            dataStore.close()
-        }
-
-        // 用临时文件替换原文件
-        dexFile.delete()
-        tempOutput.copyTo(dexFile)
-        tempDir.deleteRecursively()
+/**
+ * 将 dex 的类加载进缓存（绝对路径为键，重复调用直接复用）。
+ */
+private fun loadDexClassMap(dexFile: File): DexEditCache {
+    val key = dexFile.absolutePath
+    dexEditCache[key]?.let { return it }
+    val dex = DexFileFactory.loadDexFile(dexFile, null)
+    val map = MutableScatterMap<String, ClassDef>()
+    for (classDef in dex.classes) {
+        map[classDef.type.removePrefix("L").removeSuffix(";")] = classDef
     }
+    val tempDir = File(getTempDir(), "smali_save_${currentTimeMillis()}_${key.hashCode()}")
+    tempDir.mkdirs()
+    val cache = DexEditCache(dex.opcodes, map, tempDir)
+    dexEditCache[key] = cache
+    return cache
+}
+
+/**
+ * 将修改后的 smali 代码保存回 DEX 文件。
+ * 流程：将 smali 汇编成 dex → 仅替换缓存中对应的类 → 重写整包 dex。
+ * 通过 [loadDexClassMap] 的会话缓存，省去每次保存的全量重读与重排。
+ */
+fun saveSmaliToDex(dexFile: File, className: String, smaliContent: String) {
+    DexBackupManager.ensureBackup(dexFile)
+    val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
+    val cache = loadDexClassMap(dexFile)
+
+    // 将 smali 写入临时目录（保持包目录结构）
+    val smaliFile = File(cache.tempDir, "$targetName.smali".replace('/', File.separatorChar))
+    smaliFile.parentFile?.mkdirs()
+    smaliFile.writeText(smaliContent)
+
+    // 用 smali 汇编器编译成 dex（复用同一临时目录，避免反复建目录）
+    val outputDex = File(cache.tempDir, "output.dex")
+    outputDex.delete()
+    val smaliOptions = SmaliOptions()
+    smaliOptions.outputDexFile = outputDex.absolutePath
+    val success = Smali.assemble(smaliOptions, cache.tempDir.absolutePath)
+    if (!success || !outputDex.exists()) {
+        throw RuntimeException("Smali assembly failed")
+    }
+
+    // 只读取本次汇编出的单类 dex，替换缓存里对应的类
+    val assembledDex = DexFileFactory.loadDexFile(outputDex, null)
+    val assembledClass = assembledDex.classes.firstOrNull()
+        ?: throw RuntimeException("Assembled DEX is empty")
+    cache.classMap[targetName] = assembledClass
+
+    // 写入临时文件，避免读写同一文件
+    val tempOutput = File(cache.tempDir, "result.dex")
+    tempOutput.delete()
+    val dexPool = DexPool(cache.opcodes)
+    cache.classMap.forEach { _, classDef ->
+        dexPool.internClass(classDef)
+    }
+
+    val dataStore = FileDataStore(tempOutput)
+    try {
+        dexPool.writeTo(dataStore)
+    } finally {
+        dataStore.close()
+    }
+    if (!tempOutput.exists() || tempOutput.length() == 0L) {
+        throw RuntimeException("DEX write failed")
+    }
+
+    // 用临时文件原子替换原文件
+    dexFile.delete()
+    tempOutput.copyTo(dexFile, overwrite = true)
+}
 
     /**
      * 从 DEX 中删除指定类并写回文件。

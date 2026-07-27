@@ -9,6 +9,10 @@ import fileobserverskm.shared.generated.resources.apk_extractor_sort_ascending
 import fileobserverskm.shared.generated.resources.apk_extractor_sort_by_name
 import fileobserverskm.shared.generated.resources.apk_extractor_sort_by_time
 import fileobserverskm.shared.generated.resources.apk_extractor_sort_descending
+import fileobserverskm.shared.generated.resources.apk_extractor_sort_newest_first
+import fileobserverskm.shared.generated.resources.apk_extractor_sort_oldest_first
+import fileobserverskm.shared.generated.resources.apk_extractor_tab_system
+import fileobserverskm.shared.generated.resources.apk_extractor_tab_user
 import fileobserverskm.shared.generated.resources.apk_extractor_title
 import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.parent_dir
@@ -63,6 +67,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.InstalledAppInfo
 import zhiqiu.app.fileobservers.core.util.ApkInfo
+import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -92,7 +97,7 @@ class ApkExtractorScreen : Screen {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ApkExtractorScreenContent(
-    settingsRepository: zhiqiu.app.fileobservers.data.SettingsRepository,
+    settingsRepository: SettingsRepository,
     onBack: () -> Unit,
     onViewApkAsArchive: (String) -> Unit,
     onLocateFile: (String) -> Unit
@@ -115,9 +120,11 @@ fun ApkExtractorScreenContent(
         if (state.sortField == ApkSortField.NAME)
             (if (state.sortOrder == ApkSortOrder.ASCENDING) "A→Z" else "Z→A") else null
     }
-    val timeSortIndicator = remember(state.sortField, state.sortOrder) {
+    val newestFirstText = stringResource(Res.string.apk_extractor_sort_newest_first)
+    val oldestFirstText = stringResource(Res.string.apk_extractor_sort_oldest_first)
+    val timeSortIndicator = remember(state.sortField, state.sortOrder, newestFirstText, oldestFirstText) {
         if (state.sortField == ApkSortField.TIME)
-            (if (state.sortOrder == ApkSortOrder.DESCENDING) "新→旧" else "旧→新") else null
+            (if (state.sortOrder == ApkSortOrder.DESCENDING) newestFirstText else oldestFirstText) else null
     }
 
     fun onAppClick(app: InstalledAppInfo) {
@@ -282,16 +289,16 @@ fun ApkExtractorScreenContent(
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = state.selectedTab == AppTab.USER,
-                                onClick = { viewModel.setTab(AppTab.USER) },
-                                label = { Text("用户应用") }
-                            )
-                            FilterChip(
-                                selected = state.selectedTab == AppTab.SYSTEM,
-                                onClick = { viewModel.setTab(AppTab.SYSTEM) },
-                                label = { Text("系统应用") }
-                            )
+                            listOf(
+                                AppTab.USER to Res.string.apk_extractor_tab_user,
+                                AppTab.SYSTEM to Res.string.apk_extractor_tab_system
+                            ).forEach { (tab, labelRes) ->
+                                FilterChip(
+                                    selected = state.selectedTab == tab,
+                                    onClick = { viewModel.setTab(tab) },
+                                    label = { Text(stringResource(labelRes)) }
+                                )
+                            }
                         }
 
                         LazyColumn(

@@ -79,6 +79,8 @@ import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
+import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.installApk
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
 import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
@@ -802,6 +804,7 @@ fun FileListScreenContent(
 
     ModalNavigationDrawer(
             drawerState = drawerState,
+            gesturesEnabled = rememberWindowSizeClass() != WindowSizeClass.EXPANDED,
             drawerContent = {
                 ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.65f).widthIn(500.dp)) {
                     AppDrawer(

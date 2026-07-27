@@ -27,7 +27,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.input_name_invalid
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +68,20 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextAlign
+import fileobserverskm.shared.generated.resources.directory_picker_empty
+import fileobserverskm.shared.generated.resources.directory_picker_go_up
+import fileobserverskm.shared.generated.resources.directory_picker_select_current
+import fileobserverskm.shared.generated.resources.directory_picker_title
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun AppDialog(
@@ -256,6 +276,76 @@ fun DialogButtonRow(
         content = content
     )
 }
+
+/**
+ * 文件名合法性校验：非空且不包含 / \ : * ? " < > |。
+ * 返回 true 表示合法。
+ */
+fun filenameValidator(name: String): Boolean {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return false
+    return !trimmed.any { it == '/' || it == '\\' || it == ':' || it == '*' || it == '?' ||
+                it == '"' || it == '<' || it == '>' || it == '|' }
+}
+
+/**
+ * 通用输入对话框（重命名、目录名、配置项等复用）。
+ * - 使用 OutlinedTextField + 图标，样式统一美观
+ * - 通过 [validate] 校验（默认仅非空），非法时禁用确认并展示错误提示
+ *
+ * @param leadingIcon 可选的前置图标，默认用 Edit 图标
+ * @param validate (trimmed 后的输入) -> 错误文案；返回 null 表示合法
+ * @param positiveLabel 确认按钮文案
+ */
+@Composable
+fun InputDialog(
+    title: String,
+    initialValue: String,
+    positiveLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    negativeLabel: String? = null,
+    leadingIcon: @Composable (() -> Unit)? = { Icon(Icons.Default.Edit, contentDescription = null) },
+    validate: @Composable (String) -> String? = { if (it.isBlank()) stringResource(Res.string.input_name_invalid) else null }
+) {
+    var value by remember { mutableStateOf(initialValue) }
+    val error = validate(value.trim())
+
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(title) },
+        buttons = {
+            if (negativeLabel != null) {
+                DialogTextButton(label = negativeLabel, onClick = onDismiss)
+                Spacer(modifier = Modifier.width(8.dp))
+            } else {
+                DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            DialogTextButton(
+                label = positiveLabel,
+                onClick = { if (error == null) onConfirm(value.trim()) },
+                enabled = error == null
+            )
+        }
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            singleLine = true,
+            isError = error != null,
+            leadingIcon = leadingIcon,
+            trailingIcon = if (error != null) {
+                { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+            } else null,
+            supportingText = if (error != null) {
+                { Text(text = error, color = MaterialTheme.colorScheme.error) }
+            } else null,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
 
 @Composable
 internal fun AnimatedDialog(
@@ -491,6 +581,136 @@ fun MessageDialog(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun DirectoryPickerDialog(
+    initialPath: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var currentPath by remember { mutableStateOf(initialPath) }
+    var directories by remember { mutableStateOf<List<File>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentPath) {
+        isLoading = true
+        directories = withContext(Dispatchers.IO) {
+            File(currentPath)
+                .listFiles()
+                ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                ?.sortedBy { it.name.lowercase() }
+                ?: emptyList()
+        }
+        isLoading = false
+    }
+
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(stringResource(Res.string.directory_picker_title)) },
+        buttons = {
+            DialogTextButton(
+                label = stringResource(Res.string.cancel),
+                onClick = onDismiss
+            )
+            DialogTextButton(
+                label = stringResource(Res.string.directory_picker_select_current),
+                onClick = { onConfirm(currentPath) }
+            )
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                tonalElevation = 2.dp,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = currentPath,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(12.dp).fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(8.dp))
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(vertical = 24.dp)
+                        .align(Alignment.CenterHorizontally)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                ) {
+                    val parent = File(currentPath).parentFile
+                    if (parent != null) {
+                        item(key = "..") {
+                            DirectoryRow(
+                                name = stringResource(Res.string.directory_picker_go_up),
+                                isParent = true,
+                                onClick = { currentPath = parent.absolutePath }
+                            )
+                        }
+                    }
+                    if (directories.isEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                text = stringResource(Res.string.directory_picker_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp)
+                            )
+                        }
+                    } else {
+                        items(directories, key = { it.absolutePath }) { dir ->
+                            DirectoryRow(
+                                name = dir.name,
+                                onClick = { currentPath = dir.absolutePath }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryRow(
+    name: String,
+    isParent: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 12.dp)
+    ) {
+        Icon(
+            imageVector = if (isParent) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.Folder,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
         )
     }
 }

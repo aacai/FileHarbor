@@ -72,6 +72,7 @@
     <string name="delete_success_single">删除成功</string>
 
     <string name="rename_title">重命名</string>
+    <string name="input_name_invalid">名称不能为空，且不能包含 / \\ : * ? \" &lt;&gt; |</string>
     <string name="file_detail_path">路径：%1$s</string>
     <string name="file_detail_type">类型：%1$s</string>
     <string name="file_detail_size">大小：%1$s</string>
@@ -367,10 +368,6 @@
     <string name="smali_unsaved_message">Smali 代码已修改，退出前是否保存？</string>
     <string name="smali_save_exit">保存并退出</string>
     <string name="smali_discard_exit">放弃</string>
-    <string name="smali_goto_line">跳转行</string>
-    <string name="smali_goto_line_hint">输入行号（1-%1$d）</string>
-    <string name="smali_goto_confirm">跳转</string>
-    <string name="smali_goto_cancel">取消</string>
 
     <!-- Translate -->
     <string name="translate_title">翻译</string>
@@ -535,6 +532,10 @@
     <string name="apk_extractor_sort_by_time">更新时间</string>
     <string name="apk_extractor_sort_ascending">A → Z</string>
     <string name="apk_extractor_sort_descending">Z → A</string>
+    <string name="apk_extractor_sort_newest_first">新→旧</string>
+    <string name="apk_extractor_sort_oldest_first">旧→新</string>
+    <string name="apk_extractor_tab_user">用户应用</string>
+    <string name="apk_extractor_tab_system">系统应用</string>
     <string name="apk_extractor_empty">暂无已安装应用</string>
     <string name="apk_extractor_permission_required">需要「查询所有应用」权限才能列出已安装应用，请更新应用后重试。</string>
     <string name="apk_extractor_extracting">提取中…</string>
@@ -664,4 +665,13 @@
     <string name="arsc_xml_editor_title">XML 编辑器</string>
 
     <!-- 大文件警告 -->
+
+    <!-- 应用抽屉 -->
+    <string name="drawer_main_func">主功能</string>
+    <string name="drawer_tools">工具</string>
+    <string name="drawer_ftp_mounts">FTP 挂载</string>
+    <string name="drawer_ai_chat">AI 对话</string>
+    <string name="drawer_lan">局域网</string>
+    <string name="drawer_no_ftp_mounts">暂无挂载，点击下方按钮添加</string>
+    <string name="drawer_add_ftp_mount">添加 FTP 挂载</string>
 </resources>

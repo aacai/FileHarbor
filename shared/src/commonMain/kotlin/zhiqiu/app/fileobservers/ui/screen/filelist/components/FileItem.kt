@@ -72,6 +72,8 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractImageThumbnail
 import zhiqiu.app.fileobservers.extractVideoThumbnail
 import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
+import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
 
@@ -97,6 +99,8 @@ internal fun getFileIcon(fileInfo: FileInfo): ImageVector {
         else -> Icons.Default.Description
     }
 }
+
+internal val SelectionGutterWidth = 18.dp
 
 @Composable
 internal fun FileItem(
@@ -197,23 +201,27 @@ private fun FileItemContent(
             .graphicsLayer { translationX = animatedSwipeOffset }
             .background(rowBackground)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (archiveDropEnabled) {
-                        Modifier.fileArchiveDropTarget(
-                            enabled = true,
-                            archivePath = fileInfo.path,
-                            panelIndex = sourcePanelIndex,
-                            onDrop = onDropOntoArchive,
-                            onDragHighlightChange = onArchiveDragOverChange,
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .pointerInput(currentOnSwipeSelect, isAndroid) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            if (rememberWindowSizeClass() == WindowSizeClass.EXPANDED) {
+                Spacer(Modifier.width(SelectionGutterWidth))
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (archiveDropEnabled) {
+                            Modifier.fileArchiveDropTarget(
+                                enabled = true,
+                                archivePath = fileInfo.path,
+                                panelIndex = sourcePanelIndex,
+                                onDrop = onDropOntoArchive,
+                                onDragHighlightChange = onArchiveDragOverChange,
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .pointerInput(currentOnSwipeSelect, isAndroid) {
                     val swipeCallback = currentOnSwipeSelect ?: return@pointerInput
                     val directionThreshold = SWIPE_DIRECTION_THRESHOLD_DP.dp.toPx()
                     val triggerThreshold = SWIPE_TRIGGER_THRESHOLD_DP.dp.toPx()
@@ -317,6 +325,7 @@ private fun FileItemContent(
                     )
                 }
             }
+        }
         }
     }
 }

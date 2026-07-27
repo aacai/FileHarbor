@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.WrapText
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +44,7 @@ import fileobserverskm.shared.generated.resources.editor_cut_done
 import fileobserverskm.shared.generated.resources.editor_go_to_line
 import fileobserverskm.shared.generated.resources.editor_pasted
 import fileobserverskm.shared.generated.resources.editor_resource_lookup
+import fileobserverskm.shared.generated.resources.editor_search_hint
 import fileobserverskm.shared.generated.resources.editor_word_wrap_off
 import fileobserverskm.shared.generated.resources.editor_word_wrap_on
 import kotlinx.coroutines.launch
@@ -53,10 +54,11 @@ import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.component.ResponsiveTopBarActions
+import zhiqiu.app.fileobservers.ui.component.TopBarItem
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
@@ -67,10 +69,7 @@ import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.autoTargetLang
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.detectSourceLang
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.JavaDecompileMenuDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
-import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
-import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 
 /**
  * 原生编辑器版「Java 反编译结果查看」（对应 [zhiqiu.app.fileobservers.ui.screen.smalieditor.JavaDecompileScreen]）。
@@ -121,10 +120,8 @@ fun JavaDecompileNativeScreenContent(
     val clipboardManager = LocalClipboardManager.current
     val isDesktop = !getPlatform().name.startsWith("Android")
     val settingsRepository = LocalSettingsRepository.current
-    val windowSizeClass = rememberWindowSizeClass()
 
     var showResourceLookup by remember { mutableStateOf(false) }
-    var showMenuDialog by remember { mutableStateOf(false) }
     var showGotoLine by remember { mutableStateOf(false) }
 
     val apkPath = remember(dexPath) { ResourceIdResolver.findApkForDex(dexPath) }
@@ -214,7 +211,7 @@ fun JavaDecompileNativeScreenContent(
         Scaffold(
                 topBar = {
                     JavaDecompileNativeTopBar(
-                            editorState = state,
+                            isWordWrap = state.isWordWrap,
                             fileName = decompileState.fileName,
                             actionsEnabled = actionsEnabled,
                             annotateResources = decompileState.annotateResources,
@@ -230,9 +227,7 @@ fun JavaDecompileNativeScreenContent(
                             onToggleAnnotate = {
                                 viewModel.setAnnotateResources(!decompileState.annotateResources)
                             },
-                            onResourceLookup = { showResourceLookup = true },
-                            onMenuClick = { showMenuDialog = true },
-                            windowSizeClass = windowSizeClass
+                            onResourceLookup = { showResourceLookup = true }
                     )
                 },
                 bottomBar = { NativeEditorStatusBar(state = state) }
@@ -349,24 +344,6 @@ fun JavaDecompileNativeScreenContent(
             )
         }
 
-        if (isDesktop && showMenuDialog) {
-            JavaDecompileMenuDialog(
-                    annotateResources = decompileState.annotateResources,
-                    hasApkResources = apkPath != null,
-                    isWordWrap = state.isWordWrap,
-                    onDismiss = { showMenuDialog = false },
-                    onToggleAnnotate = {
-                        viewModel.setAnnotateResources(!decompileState.annotateResources)
-                    },
-                    onResourceLookup = { showResourceLookup = true },
-                    onSearch = { nativeEditorViewModel.onEvent(NativeEditorEvent.OpenSearch) },
-                    onJumpToLine = { showGotoLine = true },
-                    onToggleWordWrap = {
-                        nativeEditorViewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
-                    }
-            )
-        }
-
         decompileState.error?.let { error ->
             DecompileErrorDialog(
                     error = error,
@@ -421,7 +398,7 @@ fun JavaDecompileNativeScreenContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JavaDecompileNativeTopBar(
-        editorState: NativeEditorState,
+        isWordWrap: Boolean,
         fileName: String,
         actionsEnabled: Boolean,
         annotateResources: Boolean,
@@ -432,18 +409,34 @@ private fun JavaDecompileNativeTopBar(
         onToggleWordWrap: () -> Unit,
         onToggleAnnotate: () -> Unit,
         onResourceLookup: () -> Unit,
-        onMenuClick: () -> Unit,
-        windowSizeClass: WindowSizeClass = WindowSizeClass.COMPACT
 ) {
-    var showMoreMenu by remember { mutableStateOf(false) }
-    val isDesktop = !getPlatform().name.startsWith("Android")
-
     // 获取 i18n 字符串
+    val searchText = stringResource(Res.string.editor_search_hint)
     val annotateText = stringResource(Res.string.editor_annotate_resources)
     val lookupText = stringResource(Res.string.editor_resource_lookup)
     val goToLineText = stringResource(Res.string.editor_go_to_line)
-    val wordWrapOnText = stringResource(Res.string.editor_word_wrap_on)
-    val wordWrapOffText = stringResource(Res.string.editor_word_wrap_off)
+    val wordWrapText = stringResource(
+        if (isWordWrap) Res.string.editor_word_wrap_on else Res.string.editor_word_wrap_off
+    )
+
+    val items = buildList {
+        add(TopBarItem("search", Icons.Filled.Search, searchText, onOpenSearch, actionsEnabled))
+        if (hasApkResources) {
+            add(
+                TopBarItem(
+                    key = "annotate",
+                    icon = Icons.Filled.Comment,
+                    label = annotateText,
+                    onClick = onToggleAnnotate,
+                    enabled = actionsEnabled,
+                    tint = if (annotateResources) MaterialTheme.colorScheme.primary else null,
+                )
+            )
+            add(TopBarItem("lookup", Icons.Filled.AutoStories, lookupText, onResourceLookup, actionsEnabled))
+        }
+        add(TopBarItem("goto", Icons.AutoMirrored.Filled.KeyboardArrowRight, goToLineText, onGoToLine, actionsEnabled))
+        add(TopBarItem("wrap", Icons.Filled.WrapText, wordWrapText, onToggleWordWrap))
+    }
 
     TopAppBar(
             title = {
@@ -460,126 +453,7 @@ private fun JavaDecompileNativeTopBar(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
-            actions = {
-                if (isDesktop) {
-                    // Desktop 布局保持原有逻辑
-                    IconButton(onClick = onOpenSearch, enabled = actionsEnabled) {
-                        Icon(
-                                Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint =
-                                        if (actionsEnabled) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                        )
-                    }
-                    IconButton(onClick = onMenuClick, enabled = actionsEnabled) {
-                        Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = "Menu",
-                                tint =
-                                        if (actionsEnabled) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                        )
-                    }
-                } else {
-                    // Mobile 响应式布局
-                    // 搜索按钮始终显示
-                    IconButton(onClick = onOpenSearch, enabled = actionsEnabled) {
-                        Icon(
-                                Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint =
-                                        if (actionsEnabled) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                        )
-                    }
-
-                    // 根据 Window size class 显示资源 ID 注释按钮
-                    if (hasApkResources && windowSizeClass != WindowSizeClass.COMPACT) {
-                        IconButton(onClick = onToggleAnnotate, enabled = actionsEnabled) {
-                            Icon(
-                                    Icons.Default.Comment,
-                                    contentDescription = annotateText,
-                                    tint =
-                                            when {
-                                                !actionsEnabled ->
-                                                        MaterialTheme.colorScheme.onSurface.copy(
-                                                                0.38f
-                                                        )
-                                                annotateResources ->
-                                                        MaterialTheme.colorScheme.primary
-                                                else -> MaterialTheme.colorScheme.onSurface
-                                            }
-                            )
-                        }
-                    }
-
-                    // More 菜单
-                    Box {
-                        IconButton(onClick = { showMoreMenu = true }, enabled = actionsEnabled) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More")
-                        }
-                        DropdownMenu(
-                                expanded = showMoreMenu,
-                                onDismissRequest = { showMoreMenu = false }
-                        ) {
-                            // COMPACT: 显示资源 ID 注释、资源查找
-                            if (windowSizeClass == WindowSizeClass.COMPACT && hasApkResources) {
-                                DropdownMenuItem(
-                                        text = { Text(annotateText) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onToggleAnnotate()
-                                        }
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                        text = { Text(lookupText) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onResourceLookup()
-                                        }
-                                )
-                                HorizontalDivider()
-                            }
-
-                            // 所有尺寸都有跳转行和自动换行
-                            DropdownMenuItem(
-                                    text = { Text(goToLineText) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        onGoToLine()
-                                    }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                                if (editorState.isWordWrap) wordWrapOnText
-                                                else wordWrapOffText
-                                        )
-                                    },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        onToggleWordWrap()
-                                    }
-                            )
-
-                            // MEDIUM 和 EXPANDED: 显示资源查找
-                            if (windowSizeClass != WindowSizeClass.COMPACT && hasApkResources) {
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                        text = { Text(lookupText) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onResourceLookup()
-                                        }
-                                )
-                            }
-                        }
-                    }
-                }
-            },
+            actions = { ResponsiveTopBarActions(items = items) },
             colors =
                     TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer

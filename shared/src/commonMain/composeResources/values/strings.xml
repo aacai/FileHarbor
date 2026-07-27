@@ -72,6 +72,7 @@
     <string name="delete_success_single">Deleted successfully</string>
 
     <string name="rename_title">Rename</string>
+    <string name="input_name_invalid">Name cannot be empty and must not contain / \\ : * ? \" &lt;&gt; |</string>
     <string name="file_detail_path">Path: %1$s</string>
     <string name="file_detail_type">Type: %1$s</string>
     <string name="file_detail_size">Size: %1$s</string>
@@ -379,10 +380,6 @@
     <string name="smali_unsaved_message">Smali code has been modified. Save before exiting?</string>
     <string name="smali_save_exit">Save &amp; Exit</string>
     <string name="smali_discard_exit">Discard</string>
-    <string name="smali_goto_line">Go to Line</string>
-    <string name="smali_goto_line_hint">Enter line number (1-%1$d)</string>
-    <string name="smali_goto_confirm">Go</string>
-    <string name="smali_goto_cancel">Cancel</string>
 
     <!-- Translate -->
     <string name="translate_title">Translate</string>
@@ -547,6 +544,10 @@
     <string name="apk_extractor_sort_by_time">Update time</string>
     <string name="apk_extractor_sort_ascending">A → Z</string>
     <string name="apk_extractor_sort_descending">Z → A</string>
+    <string name="apk_extractor_sort_newest_first">New → Old</string>
+    <string name="apk_extractor_sort_oldest_first">Old → New</string>
+    <string name="apk_extractor_tab_user">User apps</string>
+    <string name="apk_extractor_tab_system">System apps</string>
     <string name="apk_extractor_empty">No installed apps</string>
     <string name="apk_extractor_permission_required">Query all packages permission is required to list installed apps. Please update the app and try again.</string>
     <string name="apk_extractor_extracting">Extracting…</string>
@@ -676,4 +677,13 @@
     <string name="arsc_xml_editor_title">XML Editor</string>
 
     <!-- Large File Warning -->
+
+    <!-- App Drawer -->
+    <string name="drawer_main_func">Main</string>
+    <string name="drawer_tools">Tools</string>
+    <string name="drawer_ftp_mounts">FTP Mounts</string>
+    <string name="drawer_ai_chat">AI Chat</string>
+    <string name="drawer_lan">LAN</string>
+    <string name="drawer_no_ftp_mounts">No mounts yet. Tap the button below to add one.</string>
+    <string name="drawer_add_ftp_mount">Add FTP Mount</string>
 </resources>

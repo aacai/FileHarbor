@@ -14,6 +14,7 @@ import org.jf.dexlib2.iface.instruction.ThreeRegisterInstruction
 import org.jf.dexlib2.iface.instruction.TwoRegisterInstruction
 import org.jf.dexlib2.iface.instruction.formats.Instruction31t
 import java.io.File
+import androidx.collection.MutableScatterMap
 
 data class IrMethodData(
     val methodName: String,
@@ -121,8 +122,8 @@ object IrAnalyzer {
      * Build a map of instruction offset -> Instruction by accumulating codeUnits.
      * Instruction.codeOffset doesn't exist in dexlib2; we must track offsets manually.
      */
-    private fun buildOffsetMap(instructions: List<Instruction>): Map<Int, Instruction> {
-        val map = mutableMapOf<Int, Instruction>()
+    private fun buildOffsetMap(instructions: List<Instruction>): MutableScatterMap<Int, Instruction> {
+        val map = MutableScatterMap<Int, Instruction>()
         var offset = 0
         for (inst in instructions) {
             map[offset] = inst
@@ -136,16 +137,16 @@ object IrAnalyzer {
      * In dexlib2, packed-switch/sparse-switch are Instruction31t (OffsetInstruction)
      * pointing to their payload. We need to resolve the payload to get switch targets.
      */
-    private fun buildSwitchPayloadMap(instructions: List<Instruction>): Map<Int, SwitchPayload> {
+    private fun buildSwitchPayloadMap(instructions: List<Instruction>): MutableScatterMap<Int, SwitchPayload> {
         // Build offset -> instruction map first
-        val offsetMap = mutableMapOf<Int, Instruction>()
+        val offsetMap = MutableScatterMap<Int, Instruction>()
         var o = 0
         for (inst in instructions) {
             offsetMap[o] = inst
             o += inst.codeUnits * 2
         }
 
-        val map = mutableMapOf<Int, SwitchPayload>()
+        val map = MutableScatterMap<Int, SwitchPayload>()
         var offset = 0
         for (inst in instructions) {
             if (inst is Instruction31t && (inst.opcode.name == "packed-switch" || inst.opcode.name == "sparse-switch")) {
@@ -233,7 +234,7 @@ object IrAnalyzer {
 
         val sortedLeaders = leaders.sorted()
         val basicBlocks = mutableListOf<BasicBlock>()
-        val blockIndexMap = mutableMapOf<Int, Int>() // startOffset -> block index
+        val blockIndexMap = MutableScatterMap<Int, Int>() // startOffset -> block index
 
         for (i in sortedLeaders.indices) {
             val startOffset = sortedLeaders[i]
@@ -338,7 +339,7 @@ object IrAnalyzer {
         }
 
         // Instruction statistics
-        val stats = mutableMapOf<String, Int>()
+        val stats = MutableScatterMap<String, Int>()
         for (inst in allInstructions) {
             val category = categorizeOpcode(inst.opcode.name)
             stats[category] = (stats[category] ?: 0) + 1
@@ -349,7 +350,7 @@ object IrAnalyzer {
             methodSignature = methodSignature,
             basicBlocks = basicBlocks,
             edges = edges,
-            instructionStats = stats.toSortedMap(),
+            instructionStats = stats.asMap().toSortedMap(),
             totalInstructions = allInstructions.size,
             registerCount = impl.registerCount
         )
@@ -385,7 +386,7 @@ object IrAnalyzer {
     private fun extractExtra(
         inst: Instruction,
         currentOffset: Int,
-        switchPayloadMap: Map<Int, SwitchPayload>
+        switchPayloadMap: MutableScatterMap<Int, SwitchPayload>
     ): String {
         return when {
             inst is OffsetInstruction && !isSwitchInstruction(inst) -> {

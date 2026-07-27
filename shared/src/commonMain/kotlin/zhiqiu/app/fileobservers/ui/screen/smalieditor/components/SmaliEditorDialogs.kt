@@ -51,11 +51,16 @@ import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
 
+/**
+ * 通用的"未保存修改"确认对话框。
+ * @param modifiedItems 可选，展示被修改的文件名列表（如多 dex 修改）。为空则不展示列表。
+ */
 @Composable
 fun UnsavedChangesDialog(
     onDismiss: () -> Unit,
     onSaveAndExit: () -> Unit,
-    onDiscardAndExit: () -> Unit
+    onDiscardAndExit: () -> Unit,
+    modifiedItems: List<String> = emptyList()
 ) {
     AppDialog(
         onDismiss = onDismiss,
@@ -67,6 +72,13 @@ fun UnsavedChangesDialog(
         }
     ) {
         Text(stringResource(Res.string.smali_unsaved_message))
+        modifiedItems.forEach { name ->
+            Text(
+                text = "• $name",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
     }
 }
 
@@ -81,85 +93,6 @@ fun SavingDialog() {
             Spacer(modifier = Modifier.width(16.dp))
             Text(stringResource(Res.string.editor_saved))
         }
-    }
-}
-
-@Composable
-fun JavaDecompileMenuDialog(
-    annotateResources: Boolean,
-    hasApkResources: Boolean,
-    onDismiss: () -> Unit,
-    onToggleAnnotate: () -> Unit,
-    onResourceLookup: () -> Unit,
-    onSearch: () -> Unit,
-    onJumpToLine: () -> Unit,
-    onToggleWordWrap: () -> Unit,
-    isWordWrap: Boolean
-) {
-    AppDialog(
-        onDismiss = onDismiss,
-        title = { DialogTitle("Java") },
-        buttons = {
-            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
-        }
-    ) {
-        if (hasApkResources) {
-            Text(
-                text = if (annotateResources) "关闭资源 ID 注释" else "开启资源 ID 注释",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onToggleAnnotate()
-                        onDismiss()
-                    }
-                    .padding(vertical = 10.dp)
-            )
-            Text(
-                text = "资源 ID 查询",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onResourceLookup()
-                        onDismiss()
-                    }
-                    .padding(vertical = 10.dp)
-            )
-        }
-        Text(
-            text = "搜索",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    onSearch()
-                    onDismiss()
-                }
-                .padding(vertical = 10.dp)
-        )
-        Text(
-            text = "跳转行",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    onJumpToLine()
-                    onDismiss()
-                }
-                .padding(vertical = 10.dp)
-        )
-        Text(
-            text = if (isWordWrap) "关闭自动换行" else "开启自动换行",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    onToggleWordWrap()
-                    onDismiss()
-                }
-                .padding(vertical = 10.dp)
-        )
     }
 }
 

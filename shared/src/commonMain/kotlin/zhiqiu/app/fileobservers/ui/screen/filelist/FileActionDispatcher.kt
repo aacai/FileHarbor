@@ -55,6 +55,7 @@ import fileobserverskm.shared.generated.resources.open_as_text
 import fileobserverskm.shared.generated.resources.rename
 import fileobserverskm.shared.generated.resources.rename_title
 import fileobserverskm.shared.generated.resources.selected_count
+import fileobserverskm.shared.generated.resources.input_name_invalid
 import fileobserverskm.shared.generated.resources.speed_b
 import fileobserverskm.shared.generated.resources.speed_kb
 import fileobserverskm.shared.generated.resources.speed_mb
@@ -87,6 +88,7 @@ import zhiqiu.app.fileobservers.ui.component.BatchRenameDialog
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
+import zhiqiu.app.fileobservers.ui.component.filenameValidator
 import zhiqiu.app.fileobservers.ui.component.JksImportDialog
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
@@ -328,6 +330,7 @@ class FileActionDispatcher(
     fun onSelectionToggle(path: String) = viewModel.toggleFileSelection(panelIndex, path)
     fun onNavigateUp() = viewModel.navigateUp(panelIndex)
     fun onSwipeSelect(path: String) = viewModel.toggleFileSelectionBySwipe(panelIndex, path)
+    fun onRangeSelect(fromPath: String, toPath: String) = viewModel.selectRangeFiles(panelIndex, fromPath, toPath)
     fun onDeleteFile(path: String) = viewModel.deleteFile(panelIndex, path)
     fun onRenameFile(path: String, newName: String) = viewModel.renameFile(panelIndex, path, newName)
     fun onCopyFile(path: String) {
@@ -554,6 +557,7 @@ class FileActionDispatcher(
                     title = stringResource(Res.string.rename_title),
                     initialValue = dialog.file.name,
                     positiveLabel = stringResource(Res.string.confirm),
+                    validate = { if (filenameValidator(it)) null else stringResource(Res.string.input_name_invalid) },
                     onConfirm = { newName ->
                         onRenameFile(dialog.file.path, newName)
                         fileDialog = FileDialog.None

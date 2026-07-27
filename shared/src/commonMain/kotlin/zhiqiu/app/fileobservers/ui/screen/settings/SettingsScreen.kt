@@ -96,10 +96,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -107,19 +108,13 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Shield
-import fileobserverskm.shared.generated.resources.smali_goto_cancel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
-import zhiqiu.app.fileobservers.data.AppDataCleaner
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
-import zhiqiu.app.fileobservers.util.setLanguage
 
 class SettingsScreen : Screen {
 
@@ -142,30 +137,31 @@ fun SettingsScreenContent(
     onBack: () -> Unit,
     onRecreate: () -> Unit = {}
 ) {
-    val darkMode by settingsRepository.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
-    val language by settingsRepository.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
-    val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val uiStyle by settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
-    val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
+    val viewModel = remember(settingsRepository) { SettingsViewModel(settingsRepository) }
+    val darkMode by viewModel.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
+    val language by viewModel.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
+    val showHiddenFiles by viewModel.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val uiStyle by viewModel.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
+    val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
-    val decompileType by settingsRepository.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
-    val decompileJadxMode by settingsRepository.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
-    val autoLoadAllDex by settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val apkSignV1 by settingsRepository.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val apkSignV2 by settingsRepository.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val apkSignV3 by settingsRepository.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val apkExtractDir by settingsRepository.apkExtractDir.collectAsState(initial = "")
-    val xmlAnnotateEnabled by settingsRepository.xmlAnnotateEnabled.collectAsState(
+    val decompileType by viewModel.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
+    val decompileJadxMode by viewModel.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
+    val autoLoadAllDex by viewModel.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV1 by viewModel.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV2 by viewModel.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkSignV3 by viewModel.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkExtractDir by viewModel.apkExtractDir.collectAsState(initial = "")
+    val xmlAnnotateEnabled by viewModel.xmlAnnotateEnabled.collectAsState(
         initial = SettingsRepository.VALUE_TRUE
     )
-    val apkExportAnnotate by settingsRepository.apkExportAnnotate.collectAsState(
+    val apkExportAnnotate by viewModel.apkExportAnnotate.collectAsState(
         initial = SettingsRepository.VALUE_TRUE
     )
-    val xmlAnnotateMaxLines by settingsRepository.xmlAnnotateMaxLines.collectAsState(
+    val xmlAnnotateMaxLines by viewModel.xmlAnnotateMaxLines.collectAsState(
         initial = SettingsRepository.VALUE_XML_ANNOTATE_MAX_LINES_DEFAULT
     )
-    val xmlAnnotateExpandFiles by settingsRepository.xmlAnnotateExpandFiles.collectAsState(
+    val xmlAnnotateExpandFiles by viewModel.xmlAnnotateExpandFiles.collectAsState(
         initial = SettingsRepository.VALUE_TRUE
     )
     val apkSignSummary = remember(apkSignV1, apkSignV2, apkSignV3) {
@@ -176,10 +172,8 @@ fun SettingsScreenContent(
         ).summaryLabel()
     }
     var showClearDataConfirm by remember { mutableStateOf(false) }
-    var isClearingData by remember { mutableStateOf(false) }
     val toastState = rememberCustomToastState()
     val clearDataSuccessMessage = stringResource(Res.string.settings_clear_data_success)
-    val scope = rememberCoroutineScope()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
@@ -211,12 +205,7 @@ fun SettingsScreenContent(
                 .padding(innerPadding)
         ) {
             item {
-                Text(
-                    text = stringResource(Res.string.settings_appearance),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
+                SettingsSectionLabel(stringResource(Res.string.settings_appearance))
             }
 
             item {
@@ -266,78 +255,27 @@ fun SettingsScreenContent(
             }
 
             item {
-                Text(
-                    text = stringResource(Res.string.settings_file_browser),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                SettingsSectionLabel(stringResource(Res.string.settings_file_browser))
+            }
+
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Default.Visibility,
+                    title = stringResource(Res.string.settings_show_hidden_files),
+                    summary = stringResource(Res.string.settings_show_hidden_files_summary),
+                    checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = viewModel::setShowHiddenFiles
                 )
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Visibility,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.settings_show_hidden_files),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_show_hidden_files_summary),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
-                        onCheckedChange = { show ->
-                            scope.launch { settingsRepository.setShowHiddenFiles(show) }
-                        }
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Code,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.settings_auto_load_all_dex),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_auto_load_all_dex_summary),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
-                        onCheckedChange = { auto ->
-                            scope.launch { settingsRepository.setAutoLoadAllDex(auto) }
-                        }
-                    )
-                }
+                SettingsSwitchRow(
+                    icon = Icons.Default.Code,
+                    title = stringResource(Res.string.settings_auto_load_all_dex),
+                    summary = stringResource(Res.string.settings_auto_load_all_dex_summary),
+                    checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = viewModel::setAutoLoadAllDex
+                )
             }
 
             item {
@@ -387,12 +325,7 @@ fun SettingsScreenContent(
             }
 
             item {
-                Text(
-                    text = stringResource(Res.string.settings_apk),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
+                SettingsSectionLabel(stringResource(Res.string.settings_apk))
             }
 
             item {
@@ -408,9 +341,7 @@ fun SettingsScreenContent(
                 ApkSignSchemeSwitch(
                     label = stringResource(Res.string.apk_sign_v1),
                     checked = apkSignV1 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = { enabled ->
-                        scope.launch { settingsRepository.setApkSignV1(enabled) }
-                    }
+                    onCheckedChange = viewModel::setApkSignV1
                 )
             }
 
@@ -418,9 +349,7 @@ fun SettingsScreenContent(
                 ApkSignSchemeSwitch(
                     label = stringResource(Res.string.apk_sign_v2),
                     checked = apkSignV2 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = { enabled ->
-                        scope.launch { settingsRepository.setApkSignV2(enabled) }
-                    }
+                    onCheckedChange = viewModel::setApkSignV2
                 )
             }
 
@@ -428,9 +357,7 @@ fun SettingsScreenContent(
                 ApkSignSchemeSwitch(
                     label = stringResource(Res.string.apk_sign_v3),
                     checked = apkSignV3 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = { enabled ->
-                        scope.launch { settingsRepository.setApkSignV3(enabled) }
-                    }
+                    onCheckedChange = viewModel::setApkSignV3
                 )
             }
 
@@ -463,12 +390,7 @@ fun SettingsScreenContent(
             }
 
             item {
-                Text(
-                    text = stringResource(Res.string.settings_decompiler),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
+                SettingsSectionLabel(stringResource(Res.string.settings_decompiler))
             }
 
             item {
@@ -487,93 +409,37 @@ fun SettingsScreenContent(
             }
 
             item {
-                Text(
-                    text = stringResource(Res.string.settings_xml_annotate),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                SettingsSectionLabel(stringResource(Res.string.settings_xml_annotate))
+            }
+
+            item {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_xml_annotate_enabled),
+                    summary = stringResource(Res.string.settings_xml_annotate_enabled_summary),
+                    checked = xmlAnnotateEnabled == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = viewModel::setXmlAnnotateEnabled,
+                    verticalPadding = 8.dp
                 )
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.settings_xml_annotate_enabled),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_xml_annotate_enabled_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = xmlAnnotateEnabled == SettingsRepository.VALUE_TRUE,
-                        onCheckedChange = { enabled ->
-                            scope.launch { settingsRepository.setXmlAnnotateEnabled(enabled) }
-                        }
-                    )
-                }
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_apk_export_annotate),
+                    summary = stringResource(Res.string.settings_apk_export_annotate_summary),
+                    checked = apkExportAnnotate == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = viewModel::setApkExportAnnotate,
+                    verticalPadding = 8.dp
+                )
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.settings_apk_export_annotate),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_apk_export_annotate_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = apkExportAnnotate == SettingsRepository.VALUE_TRUE,
-                        onCheckedChange = { enabled ->
-                            scope.launch { settingsRepository.setApkExportAnnotate(enabled) }
-                        }
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.settings_xml_annotate_expand_files),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_xml_annotate_expand_files_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = xmlAnnotateExpandFiles == SettingsRepository.VALUE_TRUE,
-                        onCheckedChange = { enabled ->
-                            scope.launch { settingsRepository.setXmlAnnotateExpandFiles(enabled) }
-                        }
-                    )
-                }
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_xml_annotate_expand_files),
+                    summary = stringResource(Res.string.settings_xml_annotate_expand_files_summary),
+                    checked = xmlAnnotateExpandFiles == SettingsRepository.VALUE_TRUE,
+                    onCheckedChange = viewModel::setXmlAnnotateExpandFiles,
+                    verticalPadding = 8.dp
+                )
             }
 
             item {
@@ -599,12 +465,7 @@ fun SettingsScreenContent(
             }
 
             item {
-                Text(
-                    text = stringResource(Res.string.settings_data),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
+                SettingsSectionLabel(stringResource(Res.string.settings_data))
             }
 
             item {
@@ -636,16 +497,7 @@ fun SettingsScreenContent(
             isDestructive = true,
             onConfirm = {
                 showClearDataConfirm = false
-                if (isClearingData) return@ConfirmDialog
-                scope.launch {
-                    isClearingData = true
-                    runCatching {
-                        withContext(Dispatchers.IO) { AppDataCleaner.clearCachedData() }
-                    }.onSuccess {
-                        toastState.show(clearDataSuccessMessage)
-                    }
-                    isClearingData = false
-                }
+                viewModel.clearCachedData { toastState.show(clearDataSuccessMessage) }
             },
             onDismiss = { showClearDataConfirm = false }
         )
@@ -655,7 +507,7 @@ fun SettingsScreenContent(
         DarkModeBottomSheet(
             currentMode = darkMode,
             onSelect = { mode ->
-                scope.launch { settingsRepository.setDarkMode(mode) }
+                viewModel.setDarkMode(mode)
                 showDarkModeSheet = false
             },
             onDismiss = { showDarkModeSheet = false }
@@ -666,20 +518,7 @@ fun SettingsScreenContent(
         LanguageSelectionDialog(
             currentLang = language,
             onSelect = { lang ->
-                scope.launch {
-                    settingsRepository.setLanguage(lang)
-                    val needsRecreate = setLanguage(
-                        when (lang) {
-                            SettingsRepository.VALUE_LANG_ZH_CN -> "zh-CN"
-                            SettingsRepository.VALUE_LANG_EN -> "en"
-                            SettingsRepository.VALUE_FOLLOW_SYSTEM -> null
-                            else -> lang
-                        }
-                    )
-                    if (needsRecreate) {
-                        onRecreate()
-                    }
-                }
+                viewModel.selectLanguage(lang, onRecreate)
                 showLanguageSheet = false
             },
             onDismiss = { showLanguageSheet = false }
@@ -691,10 +530,7 @@ fun SettingsScreenContent(
             currentType = decompileType,
             currentJadxMode = decompileJadxMode,
             onSelect = { type, jadxMode ->
-                scope.launch {
-                    settingsRepository.setDecompileType(type)
-                    settingsRepository.setDecompileJadxMode(jadxMode)
-                }
+                viewModel.setDecompile(type, jadxMode)
                 showDecompileSheet = false
             },
             onDismiss = { showDecompileSheet = false }
@@ -705,7 +541,7 @@ fun SettingsScreenContent(
         UiStyleBottomSheet(
             currentStyle = uiStyle,
             onSelect = { style ->
-                scope.launch { settingsRepository.setUiStyle(style) }
+                viewModel.setUiStyle(style)
                 showUiStyleSheet = false
             },
             onDismiss = { showUiStyleSheet = false }
@@ -716,7 +552,7 @@ fun SettingsScreenContent(
         ListMotionBottomSheet(
             currentStyle = listMotionStyle,
             onSelect = { style ->
-                scope.launch { settingsRepository.setListMotionStyle(style) }
+                viewModel.setListMotionStyle(style)
                 showListMotionSheet = false
             },
             onDismiss = { showListMotionSheet = false }
@@ -729,7 +565,7 @@ fun SettingsScreenContent(
             initialValue = apkExtractDir,
             positiveLabel = stringResource(Res.string.confirm),
             onConfirm = { path ->
-                scope.launch { settingsRepository.setApkExtractDir(path.trim()) }
+                viewModel.setApkExtractDir(path)
                 showApkExtractDirDialog = false
             },
             onDismiss = { showApkExtractDirDialog = false }
@@ -742,8 +578,7 @@ fun SettingsScreenContent(
             initialValue = xmlAnnotateMaxLines,
             positiveLabel = stringResource(Res.string.confirm),
             onConfirm = { value ->
-                val lines = value.trim().toIntOrNull()?.coerceIn(1, 500) ?: 50
-                scope.launch { settingsRepository.setXmlAnnotateMaxLines(lines) }
+                viewModel.setXmlAnnotateMaxLines(value)
                 showXmlAnnotateMaxLinesDialog = false
             },
             onDismiss = { showXmlAnnotateMaxLinesDialog = false }
@@ -759,25 +594,13 @@ private fun ApkSignSchemeSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Default.Shield,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+    SettingsSwitchRow(
+        icon = Icons.Default.Shield,
+        title = label,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        verticalPadding = 10.dp
+    )
 }
 
 @Composable
@@ -807,6 +630,54 @@ private fun SettingItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+    )
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    summary: String = "",
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = null,
+    verticalPadding: Dp = 14.dp,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            if (summary.isNotEmpty()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

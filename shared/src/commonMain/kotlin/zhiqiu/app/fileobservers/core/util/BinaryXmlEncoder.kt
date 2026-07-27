@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.xml.parsers.DocumentBuilderFactory
 import org.xml.sax.InputSource
+import androidx.collection.MutableScatterMap
 
 /**
  * 纯 Kotlin 实现的 Android 二进制 XML 编码器。
@@ -54,7 +55,7 @@ object BinaryXmlEncoder {
         val resourceIds = LinkedHashSet<Int>()
 
         val namespaces = LinkedHashSet<Pair<String, String>>()
-        val prefixToUri = mutableMapOf<String, String>()
+        val prefixToUri = MutableScatterMap<String, String>()
         collectNamespaces(root, namespaces, prefixToUri)
 
         val nsStartChunks = namespaces.map { (prefix, uri) ->
@@ -85,7 +86,7 @@ object BinaryXmlEncoder {
     private fun collectNamespaces(
         el: Element,
         out: LinkedHashSet<Pair<String, String>>,
-        prefixToUri: MutableMap<String, String>,
+        prefixToUri: MutableScatterMap<String, String>,
     ) {
         val attrs = el.attributes
         for (i in 0 until attrs.length) {
@@ -118,7 +119,7 @@ object BinaryXmlEncoder {
         el: Element,
         pool: StringPool,
         resourceIds: LinkedHashSet<Int>,
-        prefixToUri: Map<String, String>,
+        prefixToUri: MutableScatterMap<String, String>,
         apkPath: String?,
     ): List<ByteArray> {
         val nameIdx = pool.add(el.tagName)
@@ -176,7 +177,7 @@ object BinaryXmlEncoder {
         a: Attr,
         pool: StringPool,
         resourceIds: LinkedHashSet<Int>,
-        prefixToUri: Map<String, String>,
+        prefixToUri: MutableScatterMap<String, String>,
         apkPath: String?,
     ): ByteArray {
         val q = a.name
@@ -264,9 +265,16 @@ object BinaryXmlEncoder {
 
     private class StringPool {
         val list = mutableListOf<String>()
-        private val index = mutableMapOf<String, Int>()
+        private val index = MutableScatterMap<String, Int>()
 
-        fun add(s: String): Int = index.getOrPut(s) { list.add(s); list.lastIndex }
+        fun add(s: String): Int {
+            val existing = index[s]
+            if (existing != null) return existing
+            list.add(s)
+            val idx = list.lastIndex
+            index[s] = idx
+            return idx
+        }
     }
 
     private fun makeStringPool(pool: StringPool): ByteArray {

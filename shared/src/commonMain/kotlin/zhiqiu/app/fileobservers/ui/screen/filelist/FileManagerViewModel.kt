@@ -762,6 +762,23 @@ class FileManagerViewModel(
         }
     }
 
+    fun selectRangeFiles(panelIndex: Int, fromPath: String, toPath: String) {
+        updatePanel(panelIndex) { panel ->
+            val files = when (panel.fileListState) {
+                is FileListState.Success -> panel.fileListState.files
+                else -> return@updatePanel panel
+            }
+            val from = files.indexOfFirst { it.path == fromPath }
+            val to = files.indexOfFirst { it.path == toPath }
+            if (from == -1 || to == -1) return@updatePanel panel
+            val range = if (from <= to) from..to else to..from
+            panel.copy(
+                selectedFiles = files.slice(range).map { it.path }.toSet(),
+                isMultiSelectMode = true,
+            )
+        }
+    }
+
     fun selectAllFiles(panelIndex: Int) {
         updatePanel(panelIndex) { panel ->
             val files = when (panel.fileListState) {
