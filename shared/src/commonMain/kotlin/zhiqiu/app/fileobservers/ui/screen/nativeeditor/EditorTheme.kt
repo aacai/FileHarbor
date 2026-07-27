@@ -28,6 +28,14 @@ data class EditorTheme(
     val operator: Color,
     val punctuation: Color,
     val annotation: Color,
+    /** 括号对竖条（对齐 editorBracketPairGuide.background） */
+    val bracketGuide: Color,
+    /** 活动括号对竖条（对齐 editorBracketPairGuide.activeBackground） */
+    val bracketGuideActive: Color,
+    /** 配对括号背景（对齐 editorBracketMatch.background） */
+    val bracketMatchBackground: Color,
+    /** 配对括号边框（对齐 editorBracketMatch.border） */
+    val bracketMatchBorder: Color,
 ) {
     companion object {
         fun light(): EditorTheme =
@@ -49,6 +57,10 @@ data class EditorTheme(
                 operator = Color(0xFF424242), // 深灰色
                 punctuation = Color(0xFF616161), // 灰色
                 annotation = Color(0xFF5C6BC0), // 靛蓝（注解）
+                bracketGuide = Color(0xFFD0D0D0),
+                bracketGuideActive = Color(0xFF7A7A7A),
+                bracketMatchBackground = Color(0x33000000),
+                bracketMatchBorder = Color(0xFFB9B9B9),
             )
 
         fun dark(): EditorTheme =
@@ -70,6 +82,10 @@ data class EditorTheme(
                 operator = Color(0xFFD4D4D4), // 浅灰色
                 punctuation = Color(0xFFD4D4D4), // 浅灰色
                 annotation = Color(0xFF9CDCFE), // 浅蓝色（注解）
+                bracketGuide = Color(0xFF404040),
+                bracketGuideActive = Color(0xFF707070),
+                bracketMatchBackground = Color(0x33000000),
+                bracketMatchBorder = Color(0xFF888888),
             )
     }
 }

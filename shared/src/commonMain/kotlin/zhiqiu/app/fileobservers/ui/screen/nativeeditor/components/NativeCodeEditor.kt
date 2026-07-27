@@ -350,6 +350,42 @@ fun NativeCodeEditor(
         )
     val rightGutter = state.rightGutterDp.dp
 
+    // 括号对竖条 + 配对括号高亮（MINIMAL 模式关闭以保性能）
+    val guidesEnabled = state.performanceMode != PerformanceMode.MINIMAL
+    val bracketGuides =
+        remember(state.content, state.highlightVersion, guidesEnabled) {
+            if (!guidesEnabled) {
+                emptyList()
+            } else {
+                BracketPairGuides.compute(lines) { highlightCache.getTokens(it) }
+            }
+        }
+    val activeBracketGuide =
+        remember(bracketGuides, state.cursorLine, state.cursorColumn) {
+            if (bracketGuides.isEmpty()) {
+                null
+            } else {
+                BracketPairGuides.findActive(
+                    bracketGuides,
+                    state.cursorLine,
+                    state.cursorColumn,
+                )
+            }
+        }
+    val bracketMatch =
+        remember(state.content, state.highlightVersion, state.cursorLine, state.cursorColumn, guidesEnabled) {
+            if (!guidesEnabled) {
+                null
+            } else {
+                BracketMatcher.findMatchingBracketNear(
+                    lines = lines,
+                    line = state.cursorLine,
+                    col = state.cursorColumn,
+                    tokensByLine = { highlightCache.getTokens(it) },
+                )
+            }
+        }
+
     // 有真实选区时收起空白粘贴菜单
     LaunchedEffect(state.selection) {
         if (state.selection?.isNotEmpty() == true) pasteMenuCaret = null
@@ -957,6 +993,22 @@ fun NativeCodeEditor(
                                 val logicalIndex = foldViewport.logicalAt(visIndex)
                                 val line = lines.getOrNull(logicalIndex) ?: ""
                                 val isCollapsedFold = logicalIndex in state.collapsedFolds
+                                val guideColumns =
+                                    remember(bracketGuides, activeBracketGuide, logicalIndex) {
+                                        BracketPairGuides.columnsOnLine(
+                                            bracketGuides,
+                                            logicalIndex,
+                                            activeBracketGuide,
+                                        )
+                                    }
+                                val bracketHighlightCols =
+                                    remember(bracketMatch, logicalIndex) {
+                                        buildList {
+                                            val m = bracketMatch ?: return@buildList
+                                            if (m.startLine == logicalIndex) add(m.startCol)
+                                            if (m.endLine == logicalIndex) add(m.endCol)
+                                        }
+                                    }
                                 val stableOnLayout =
                                     remember(logicalIndex, lineLayouts, density) {
                                         { lr: TextLayoutResult ->
@@ -1033,6 +1085,8 @@ fun NativeCodeEditor(
                                         lineLayouts = lineLayouts,
                                         searchMatches = state.searchMatches,
                                         searchCurrentIndex = state.searchCurrentIndex,
+                                        guideColumns = guideColumns,
+                                        bracketHighlightCols = bracketHighlightCols,
                                     )
                                     if (isCollapsedFold) {
                                         FoldEllipsisBadge(
@@ -1285,6 +1339,8 @@ private fun ReadOnlyLine(
     onLayout: (TextLayoutResult) -> Unit,
     searchMatches: List<SearchMatch> = emptyList(),
     searchCurrentIndex: Int = 0,
+    guideColumns: List<Pair<Int, Boolean>> = emptyList(),
+    bracketHighlightCols: List<Int> = emptyList(),
 ) {
     // base 高亮不依赖 selection：拖动选区时未选中行不会重建整行高亮
     // MINIMAL 模式禁用高亮，改用纯文本显示
@@ -1373,7 +1429,63 @@ private fun ReadOnlyLine(
         overflow = TextOverflow.Clip,
         onTextLayout = onLayout,
         modifier =
-            Modifier.fillMaxWidth().pointerInput(lineIndex, selection != null) {
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val layoutResult = lineLayouts[lineIndex]
+                    // 配对括号高亮（editorBracketMatch）
+                    if (bracketHighlightCols.isNotEmpty() && layoutResult != null) {
+                        for (col in bracketHighlightCols) {
+                            if (col !in line.indices) continue
+                            val box = layoutResult.getBoundingBox(col)
+                            val rect =
+                                androidx.compose.ui.geometry.Rect(
+                                    left = box.left,
+                                    top = 0f,
+                                    right = box.right,
+                                    bottom = size.height,
+                                )
+                            drawRect(
+                                color = theme.bracketMatchBackground,
+                                topLeft = rect.topLeft,
+                                size = rect.size,
+                            )
+                            drawRect(
+                                color = theme.bracketMatchBorder,
+                                topLeft = rect.topLeft,
+                                size = rect.size,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
+                            )
+                        }
+                    }
+                    // 括号对竖条（editor.guides.bracketPairs）；活动竖条跨整块行刷新
+                    if (guideColumns.isNotEmpty()) {
+                        val fallbackCharWidth =
+                            if (layoutResult != null && layoutResult.layoutInput.text.isNotEmpty()) {
+                                val lr = layoutResult
+                                (lr.getLineRight(0) - lr.getLineLeft(0)) /
+                                    lr.layoutInput.text.length.coerceAtLeast(1)
+                            } else {
+                                size.height * 0.45f
+                            }
+                        for ((col, isActive) in guideColumns) {
+                            val x =
+                                if (layoutResult != null && col <= layoutResult.layoutInput.text.length) {
+                                    layoutResult.getCursorRect(col).left
+                                } else {
+                                    col * fallbackCharWidth
+                                }
+                            drawLine(
+                                color = if (isActive) theme.bracketGuideActive else theme.bracketGuide,
+                                start = Offset(x, 0f),
+                                end = Offset(x, size.height),
+                                strokeWidth = if (isActive) 2f else 1f,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                }
+                .pointerInput(lineIndex, selection != null) {
                 detectTapGestures(
                     onLongPress = { offset ->
                         val lr = lineLayouts[lineIndex]
