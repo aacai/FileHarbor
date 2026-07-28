@@ -24,8 +24,7 @@ fun NativeEditorPreviewDark() {
 fun NativeEditorPreviewContent(theme: EditorTheme) {
     val stableTheme = remember(theme) { theme }
     var docLines by remember { mutableStateOf(buildSampleLines(500)) }
-    var cursorLine by remember { mutableStateOf(0) }
-    var cursorColumn by remember { mutableStateOf(0) }
+    val cursor = remember { EditorCursorState() }
 
     val highlighter =
         remember {
@@ -40,11 +39,9 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
     }
 
     val state =
-        remember(docLines, cursorLine, cursorColumn) {
+        remember(docLines) {
             NativeEditorState(
                 content = LineBuffer(docLines.joinToString("\n")),
-                cursorLine = cursorLine,
-                cursorColumn = cursorColumn,
                 language = EditorLanguage.Kotlin,
                 fontSize = 13,
             )
@@ -52,6 +49,7 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
 
     NativeCodeEditor(
         state = state,
+        cursor = cursor,
         onLineContentChange = { lineIndex, newLineText ->
             val next = docLines.toMutableList()
             if (lineIndex in next.indices) {
@@ -61,8 +59,8 @@ fun NativeEditorPreviewContent(theme: EditorTheme) {
             }
         },
         onCursorChange = { line, col ->
-            cursorLine = line
-            cursorColumn = col
+            cursor.line = line
+            cursor.column = col
         },
         onSelectionStarted = { _, _ -> },
         onSelectionUpdated = { _, _ -> },

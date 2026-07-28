@@ -55,12 +55,16 @@ class NativeCodeEditorTest {
     @Test
     fun editMode_clickingShowsKeyboard() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -84,12 +88,16 @@ class NativeCodeEditorTest {
     @Test
     fun readOnlyMode_doesNotShowKeyboard() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = true))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -108,12 +116,16 @@ class NativeCodeEditorTest {
     @Test
     fun tappingLine_movesCursorAndShowsKeyboard() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -133,12 +145,16 @@ class NativeCodeEditorTest {
     @Test
     fun twoFingerPinch_doesNotChangeCursorOrSelection() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -174,13 +190,17 @@ class NativeCodeEditorTest {
     @Test
     fun longPressLine_triggersSelectWord() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         var selectWordInvoked = false
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -212,12 +232,16 @@ class NativeCodeEditorTest {
     @Test
     fun tappingHandle_doesNotMoveCaretOrClearSelection() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -258,12 +282,16 @@ class NativeCodeEditorTest {
     @Test
     fun draggingHandle_extendsSelectionToTargetLine() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -324,10 +352,12 @@ class NativeCodeEditorTest {
     @Test
     fun keyboardTyping_updatesContentWithoutCrash() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { line, text ->
                         val content = state.value.content
                         content.setLine(line, text)
@@ -335,6 +365,8 @@ class NativeCodeEditorTest {
                         cache.updateLine(line, content.getLines())
                     },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -365,10 +397,12 @@ class NativeCodeEditorTest {
     @Test
     fun rapidKeyboardInput_doesNotCrash() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { line, text ->
                         val content = state.value.content
                         content.setLine(line, text)
@@ -376,6 +410,8 @@ class NativeCodeEditorTest {
                         cache.updateLine(line, content.getLines())
                     },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -420,6 +456,11 @@ class NativeCodeEditorTest {
                         language = EditorLanguage.Java
                 )
         val state = mutableStateOf(initialState)
+        val cursor =
+                EditorCursorState().apply {
+                    line = initialState.cursorLine
+                    column = initialState.cursorColumn
+                }
         val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Java))
         val cache = HighlightCache(highlighter)
         cache.rebuild(content.getLines())
@@ -427,6 +468,7 @@ class NativeCodeEditorTest {
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { line, text ->
                         val c = state.value.content
                         c.setLine(line, text)
@@ -434,6 +476,8 @@ class NativeCodeEditorTest {
                         cache.updateLine(line, c.getLines())
                     },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -479,6 +523,11 @@ class NativeCodeEditorTest {
                                 highlightVersion = 1
                         )
                 )
+        val cursor =
+                EditorCursorState().apply {
+                    line = 0
+                    column = original.length
+                }
         val highlighter = RegexSyntaxHighlighter(HighlightRules.forLanguage(EditorLanguage.Java))
         val cache = HighlightCache(highlighter)
         cache.rebuild(content.getLines())
@@ -486,6 +535,7 @@ class NativeCodeEditorTest {
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { line, text ->
                         val c = state.value.content
                         c.setLine(line, text)
@@ -497,6 +547,8 @@ class NativeCodeEditorTest {
                         cache.updateLine(line, c.getLines())
                     },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -514,6 +566,7 @@ class NativeCodeEditorTest {
         val longer = original + "99999"
         content.setLine(0, longer)
         cache.updateLine(0, content.getLines())
+        cursor.column = longer.length
         state.value =
                 state.value.copy(
                         cursorColumn = longer.length,
@@ -542,12 +595,20 @@ class NativeCodeEditorTest {
                         language = EditorLanguage.PlainText
                 )
         val state = mutableStateOf(initialState)
+        val cursor =
+                EditorCursorState().apply {
+                    line = initialState.cursorLine
+                    column = initialState.cursorColumn
+                }
         val cache = buildHighlightCache(state.value)
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { line, col ->
+                        cursor.line = line
+                        cursor.column = col
                         state.value = state.value.copy(cursorLine = line, cursorColumn = col)
                     },
                     onSelectionStarted = { _, _ -> },
@@ -565,11 +626,13 @@ class NativeCodeEditorTest {
     @Test
     fun clickingLineNumberTriggersSelectLine() = runComposeUiTest {
         val state = mutableStateOf(buildState(isReadOnly = false))
+        val cursor = EditorCursorState()
         val cache = buildHighlightCache(state.value)
         var selectedLine = -1
         setContent {
             NativeCodeEditor(
                     state = state.value,
+                    cursor = cursor,
                     onLineContentChange = { _, _ -> },
                     onCursorChange = { _, _ -> },
                     onSelectionStarted = { _, _ -> },

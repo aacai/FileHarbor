@@ -380,6 +380,7 @@ fun ArscXmlEditorScreenContent(
             ) {
                 NativeCodeEditor(
                     state = state,
+                    cursor = editorViewModel.cursor,
                     onLineContentChange = { lineIndex, newLineText ->
                         editorViewModel.onEvent(
                             NativeEditorEvent.LineContentChanged(lineIndex, newLineText),

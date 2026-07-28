@@ -27,6 +27,9 @@ import zhiqiu.app.fileobservers.core.util.ApkXmlRecompiler
 import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
 
+// 光标镜像去抖窗口（ms）：热路径连续移动光标时合并为最后一次同步进 StateFlow
+private const val CURSOR_MIRROR_SYNC_DELAY_MS = 100L
+
 /**
  * 编辑器核心视图模型，承载文本编辑、光标、选区、语法高亮、搜索、撤销/重做与文件读写等全部逻辑。
  *
@@ -40,6 +43,16 @@ class NativeEditorViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(NativeEditorState(content = LineBuffer()))
     val state: StateFlow<NativeEditorState> = _state.asStateFlow()
+
+    /**
+     * 光标位置热路径状态：点击/拖拽移动光标只写这里（snapshot state），
+     * 不复制整个 [NativeEditorState]。StateFlow 中的 cursorLine/cursorColumn
+     * 为其去抖镜像（见 [scheduleCursorMirrorSync]）。
+     */
+    val cursor = EditorCursorState()
+
+    // 光标镜像去抖同步任务（热路径专用；结构性变更会取消它并随 copy 立即同步）
+    private var cursorSyncJob: Job? = null
 
     // 轻量 UI 事件（保存结果等提示），由界面收集后展示 Toast
     private val _uiEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -320,11 +333,40 @@ class NativeEditorViewModel(
         } else {
             0
         }
-        _state.value =
-            _state.value.copy(
-                cursorLine = line.coerceIn(0, (_state.value.content.lineCount - 1).coerceAtLeast(0)),
-                cursorColumn = column.coerceIn(0, maxCol),
-            )
+        val newLine = line.coerceIn(0, (_state.value.content.lineCount - 1).coerceAtLeast(0))
+        val newCol = column.coerceIn(0, maxCol)
+        // 热路径：只写 snapshot state，不 copy 整个 NativeEditorState；镜像去抖同步
+        cursor.line = newLine
+        cursor.column = newCol
+        scheduleCursorMirrorSync()
+    }
+
+    /** 热路径镜像去抖：连续移动光标时合并为最后一次同步进 StateFlow。 */
+    private fun scheduleCursorMirrorSync() {
+        cursorSyncJob?.cancel()
+        cursorSyncJob = viewModelScope.launch {
+            delay(CURSOR_MIRROR_SYNC_DELAY_MS)
+            _state.value = _state.value.copy(cursorLine = cursor.line, cursorColumn = cursor.column)
+        }
+    }
+
+    /**
+     * 结构性变更（回车/撤销/粘贴/选区/跳转等）：holder 立即写入；
+     * 镜像由调用方随本次 `copy(cursorLine=…, cursorColumn=…)` 写入，故取消挂起的去抖任务。
+     */
+    private fun syncCursorNow(
+        line: Int,
+        column: Int,
+    ) {
+        cursorSyncJob?.cancel()
+        cursorSyncJob = null
+        cursor.line = line
+        cursor.column = column
+    }
+
+    /** 结构性变更通用收口：把刚写入 StateFlow 的镜像光标同步回 holder。 */
+    private fun syncCursorFromState() {
+        syncCursorNow(_state.value.cursorLine, _state.value.cursorColumn)
     }
 
     /**
@@ -346,6 +388,7 @@ class NativeEditorViewModel(
         val newLines = currentState.content.getLines()
         highlightCache.rebuild(newLines)
         undoManager.push(EditOp.Enter(line, current, left, right))
+        syncCursorNow(line + 1, 0)
         _state.value =
             currentState.copy(
                 cursorLine = line + 1,
@@ -525,6 +568,7 @@ class NativeEditorViewModel(
                 cursorColumn = m.startCol,
                 selection = null,
             )
+        syncCursorFromState()
     }
 
     private fun handleOpenSearch() {
@@ -627,6 +671,7 @@ class NativeEditorViewModel(
                 cursorColumn = 0,
                 selection = null,
             )
+        syncCursorFromState()
     }
 
     private fun handleToggleWordWrap() {
@@ -694,9 +739,9 @@ class NativeEditorViewModel(
                 val lines = newContent.getLines()
                 highlightCache.rebuild(lines)
                 val lastLine = lines.lastIndex.coerceAtLeast(0)
-                val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
+                val cursorLine = cursor.line.coerceIn(0, lastLine)
                 val cursorColumn =
-                    currentState.cursorColumn.coerceIn(
+                    cursor.column.coerceIn(
                         0,
                         lines.getOrNull(cursorLine)?.length ?: 0,
                     )
@@ -715,6 +760,7 @@ class NativeEditorViewModel(
                     )
             }
         }
+        syncCursorFromState()
     }
 
     private fun handleRedo() {
@@ -776,9 +822,9 @@ class NativeEditorViewModel(
                 val lines = newContent.getLines()
                 highlightCache.rebuild(lines)
                 val lastLine = lines.lastIndex.coerceAtLeast(0)
-                val cursorLine = currentState.cursorLine.coerceIn(0, lastLine)
+                val cursorLine = cursor.line.coerceIn(0, lastLine)
                 val cursorColumn =
-                    currentState.cursorColumn.coerceIn(
+                    cursor.column.coerceIn(
                         0,
                         lines.getOrNull(cursorLine)?.length ?: 0,
                     )
@@ -796,6 +842,7 @@ class NativeEditorViewModel(
                     )
             }
         }
+        syncCursorFromState()
     }
 
     private fun handleLoadFile(path: String) {
@@ -877,6 +924,7 @@ class NativeEditorViewModel(
             highlightCache = HighlightCache(highlighter, lineCount)
             val lines = newContent.getLines()
             highlightCache.prefill(lines)
+            syncCursorNow(0, 0)
             _state.value =
                 NativeEditorState(
                     content = newContent,
@@ -928,8 +976,8 @@ class NativeEditorViewModel(
         val next = state.collapsedFolds.toMutableSet()
         if (collapsing) next.add(startLine) else next.remove(startLine)
 
-        var cursorLine = state.cursorLine
-        var cursorColumn = state.cursorColumn
+        var cursorLine = cursor.line
+        var cursorColumn = cursor.column
         var selection = state.selection
         if (collapsing) {
             val hideRange = (startLine + 1)..region.endLine
@@ -950,6 +998,7 @@ class NativeEditorViewModel(
             cursorColumn = cursorColumn,
             selection = selection,
         )
+        syncCursorFromState()
     }
 
     private fun scheduleFoldRefresh() {
@@ -990,6 +1039,7 @@ class NativeEditorViewModel(
         col: Int,
     ) {
         selectionGestureAnchor = line to col
+        syncCursorNow(line, col)
         // 仅记录锚点，不写入空选区（避免「选中 0 字符」仍显示选区菜单）
         _state.value =
             _state.value.copy(
@@ -1014,6 +1064,7 @@ class NativeEditorViewModel(
         if (!newSel.isNotEmpty()) {
             // 拖回锚点：清掉选区，不保留折叠空选区
             if (_state.value.selection != null) {
+                syncCursorNow(line, col)
                 _state.value =
                     _state.value.copy(
                         selection = null,
@@ -1028,6 +1079,7 @@ class NativeEditorViewModel(
         if (current != null && newSel == current.normalize()) {
             return
         }
+        syncCursorNow(line, col)
         _state.value =
             _state.value.copy(
                 selection = newSel,
@@ -1062,6 +1114,7 @@ class NativeEditorViewModel(
                     cursorColumn = range.second,
                 )
             }
+        syncCursorFromState()
     }
 
     /**
@@ -1109,6 +1162,7 @@ class NativeEditorViewModel(
                 cursorLine = last,
                 cursorColumn = endCol,
             )
+        syncCursorFromState()
     }
 
     /**
@@ -1136,6 +1190,7 @@ class NativeEditorViewModel(
                     cursorColumn = 0,
                 )
         }
+        syncCursorFromState()
     }
 
     private fun handleToggleReadOnly() {
@@ -1236,7 +1291,7 @@ class NativeEditorViewModel(
         // 删除当前行（实际写入剪贴板由界面层完成）
         val currentState = _state.value
         val lines = currentState.content.getLines()
-        val currentLine = currentState.cursorLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+        val currentLine = cursor.line.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
 
         // 如果只有一行，清空该行
         if (lines.size == 1) {
@@ -1276,8 +1331,8 @@ class NativeEditorViewModel(
         val endLine: Int
         val endCol: Int
         if (n == null) {
-            val cl = currentState.cursorLine.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-            val cc = currentState.cursorColumn.coerceIn(0, lines.getOrNull(cl)?.length ?: 0)
+            val cl = cursor.line.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+            val cc = cursor.column.coerceIn(0, lines.getOrNull(cl)?.length ?: 0)
             startLine = cl
             startCol = cc
             endLine = cl
@@ -1329,6 +1384,7 @@ class NativeEditorViewModel(
                 canUndo = undoManager.canUndo,
                 canRedo = undoManager.canRedo,
             )
+        syncCursorFromState()
     }
 
     /**
@@ -1397,6 +1453,7 @@ class NativeEditorViewModel(
             highlightCache = HighlightCache(highlighter, lineCount)
             val lines = newContent.getLines()
             highlightCache.prefill(lines)
+            syncCursorNow(0, 0)
             _state.value =
                 NativeEditorState(
                     content = newContent,

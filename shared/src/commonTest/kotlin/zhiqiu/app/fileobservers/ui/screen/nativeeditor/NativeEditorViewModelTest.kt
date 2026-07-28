@@ -63,6 +63,12 @@ class NativeEditorViewModelTest {
             viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2\nline3\nline4\nline5\nline6"))
             viewModel.onEvent(NativeEditorEvent.CursorMoved(5, 4))
 
+            // 热路径：holder 立即生效
+            assertEquals(5, viewModel.cursor.line)
+            assertEquals(4, viewModel.cursor.column)
+
+            // 镜像去抖后同步进 StateFlow
+            advanceUntilIdle()
             val state = viewModel.state.value
             assertEquals(5, state.cursorLine)
             assertEquals(4, state.cursorColumn)
@@ -498,6 +504,7 @@ class NativeEditorViewModelTest {
             viewModel.onEvent(NativeEditorEvent.LineContentChanged(6, edited))
             viewModel.onEvent(NativeEditorEvent.CursorMoved(6, edited.length))
 
+            advanceUntilIdle() // 等待光标镜像去抖同步
             val state = viewModel.state.value
             assertEquals(edited, state.content.getLine(6))
             assertEquals(6, state.cursorLine)
@@ -521,6 +528,7 @@ class NativeEditorViewModelTest {
             viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "public class Test {abc}"))
             viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 22))
 
+            advanceUntilIdle() // 等待光标镜像去抖同步
             val state = viewModel.state.value
             assertEquals("public class Test {abc}", state.content.getLine(0))
             assertEquals(22, state.cursorColumn)
@@ -548,11 +556,16 @@ class NativeEditorViewModelTest {
             // cursorColumn 超出行长度应被钳制
             viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
             viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 999))
-            assertEquals(3, viewModel.state.value.cursorColumn, "cursorColumn 应被钳制到行长度")
+            assertEquals(3, viewModel.cursor.column, "cursorColumn 应被钳制到行长度")
 
             // cursorLine 超出应被钳制
             viewModel.onEvent(NativeEditorEvent.CursorMoved(100, 0))
-            assertEquals(0, viewModel.state.value.cursorLine, "cursorLine 应被钳制到有效范围")
+            assertEquals(0, viewModel.cursor.line, "cursorLine 应被钳制到有效范围")
+
+            // 镜像去抖后与 holder 一致（最后一次移动为 (0,0)）
+            advanceUntilIdle()
+            assertEquals(viewModel.cursor.column, viewModel.state.value.cursorColumn)
+            assertEquals(viewModel.cursor.line, viewModel.state.value.cursorLine)
         }
 
     @Test

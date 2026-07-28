@@ -416,6 +416,7 @@ fun TextEditorScreenContent(
                 ) {
                     NativeCodeEditor(
                         state = state,
+                        cursor = viewModel.cursor,
                         onLineContentChange = { lineIndex, newLineText ->
                             viewModel.onEvent(
                                 NativeEditorEvent.LineContentChanged(lineIndex, newLineText),

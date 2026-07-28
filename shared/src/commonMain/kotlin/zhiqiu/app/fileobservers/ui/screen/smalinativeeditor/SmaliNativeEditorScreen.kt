@@ -392,6 +392,7 @@ fun SmaliNativeEditorScreenContent(
                                             }
                                     NativeCodeEditor(
                                             state = state,
+                                            cursor = nativeEditorViewModel.cursor,
                                             onLineContentChange = { lineIndex, newLineText ->
                                                 nativeEditorViewModel.onEvent(
                                                         NativeEditorEvent.LineContentChanged(

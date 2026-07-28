@@ -242,6 +242,7 @@ fun JavaDecompileNativeScreenContent(
                 Box(modifier = Modifier.weight(1f)) {
                     NativeCodeEditor(
                             state = state,
+                            cursor = nativeEditorViewModel.cursor,
                             onLineContentChange = { lineIndex, newLineText ->
                                 nativeEditorViewModel.onEvent(
                                         NativeEditorEvent.LineContentChanged(lineIndex, newLineText)

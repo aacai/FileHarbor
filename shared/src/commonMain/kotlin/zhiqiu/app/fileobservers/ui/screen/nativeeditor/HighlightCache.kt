@@ -27,6 +27,16 @@ class HighlightCache(
         }
     }
 
+    // 已构建的 AnnotatedString 缓存：滚动进入视口时避免重复 buildAnnotatedString。
+    // 失效条件（任一满足即重算）：主题切换 / 高亮代数变化 / 该行 tokens 实例被替换（编辑或惰性 tokenize）。
+    private val annotatedCache = mutableMapOf<Int, CachedAnnotated>()
+    private data class CachedAnnotated(
+        val themeRef: EditorTheme,
+        val gen: Int,
+        val tokens: List<Token>,
+        val value: AnnotatedString,
+    )
+
     private val sortedLineTokens: MutableList<List<Token>> = mutableListOf()
     private val lineStates: MutableList<HighlightState?> = mutableListOf()
 
@@ -302,8 +312,16 @@ class HighlightCache(
         theme: EditorTheme,
     ): AnnotatedString {
         val tokens = getTokensInternal(index)
+        val cached = annotatedCache[index]
+        if (cached != null &&
+            cached.themeRef === theme &&
+            cached.gen == gen &&
+            cached.tokens === tokens
+        ) {
+            return cached.value
+        }
         val len = line.length
-        return try {
+        val value = try {
             buildAnnotatedString {
                 var pos = 0
                 for (token in tokens) {
@@ -330,6 +348,9 @@ class HighlightCache(
         } catch (t: Throwable) {
             AnnotatedString(line)
         }
+        annotatedCache[index] = CachedAnnotated(theme, gen, tokens, value)
+        if (annotatedCache.size > maxCacheSize) annotatedCache.clear()
+        return value
     }
 
     val size: Int

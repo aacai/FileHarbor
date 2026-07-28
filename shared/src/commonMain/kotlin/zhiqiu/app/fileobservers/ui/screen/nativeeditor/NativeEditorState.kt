@@ -1,5 +1,27 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
 
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * 光标位置的细粒度快照状态（热路径）。
+ *
+ * 点击/拖拽移动光标只写本对象（Compose snapshot state），不复制整个
+ * [NativeEditorState]，从而把失效范围收敛到真正读取光标的绘制/布局点。
+ * [NativeEditorState.cursorLine]/[NativeEditorState.cursorColumn] 是本对象的
+ * 去抖镜像，仅供低频消费方（状态栏、持久化等）读取。
+ * 实例由 [NativeEditorViewModel] 持有，引用终身不变。
+ */
+@Stable
+class EditorCursorState {
+    var line by mutableIntStateOf(0)
+        internal set
+    var column by mutableIntStateOf(0)
+        internal set
+}
+
 /**
  * 大文件警告信息
  */
@@ -17,7 +39,9 @@ data class LargeFileWarning(
  */
 data class NativeEditorState(
     val content: ILineBuffer,
+    /** [EditorCursorState.line] 的去抖镜像；UI 热路径（绘制/布局）勿读，请读 holder。 */
     val cursorLine: Int = 0,
+    /** [EditorCursorState.column] 的去抖镜像；UI 热路径（绘制/布局）勿读，请读 holder。 */
     val cursorColumn: Int = 0,
     val language: EditorLanguage = EditorLanguage.PlainText,
     val isModified: Boolean = false,
