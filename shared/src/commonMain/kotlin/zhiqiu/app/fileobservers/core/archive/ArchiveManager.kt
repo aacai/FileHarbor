@@ -67,6 +67,13 @@ enum class CompressionLevel(val displayName: String) {
     ULTRA("Ultra")
 }
 
+/** 分卷模式：不分卷 / 按每卷大小 / 按卷数 */
+enum class SplitMode(val displayName: String) {
+    NONE("None"),
+    BY_SIZE("By Size"),
+    BY_COUNT("By Count")
+}
+
 data class ArchiveCreateOptions(
     val outputName: String,
     val format: ArchiveFormat = ArchiveFormat.ZIP,
@@ -75,7 +82,9 @@ data class ArchiveCreateOptions(
     val compressionLevel: CompressionLevel = CompressionLevel.NORMAL,
     val password: String? = null,
     val splitArchive: Boolean = false,
-    val splitSizeBytes: Long = ArchiveManager.DEFAULT_SPLIT_SIZE_BYTES
+    val splitSizeBytes: Long = ArchiveManager.DEFAULT_SPLIT_SIZE_BYTES,
+    val splitMode: SplitMode = SplitMode.BY_SIZE,
+    val splitCount: Int = 0
 )
 
 data class ArchiveEntryInfo(
@@ -88,6 +97,7 @@ data class ArchiveEntryInfo(
 
     object ArchiveManager {
     private const val IO_BUFFER_SIZE = 64 * 1024
+    private val IO_BUFFER = ByteArray(IO_BUFFER_SIZE)
 
     /**
      * 进度上报节流：避免逐文件/逐 entry 频繁更新 StateFlow 触发 UI 重组风暴。
@@ -105,7 +115,8 @@ data class ArchiveEntryInfo(
     }
 
     const val DEFAULT_SPLIT_SIZE_BYTES = 100L * 1024L * 1024L
-    private const val MIN_SPLIT_SIZE_BYTES = 64L * 1024L
+    const val MIN_SPLIT_SIZE_BYTES = 64L * 1024L
+    const val MAX_SPLIT_COUNT = 999
 
     private val MIME_TYPE_MAP = mapOf(
         "txt" to "text/plain",
@@ -176,6 +187,19 @@ data class ArchiveEntryInfo(
         val lower = file.name.lowercase()
         val parent = file.parentFile ?: return file
 
+        // 数字分卷（name.zip.001 / name.7z.001）：合并所有分片为完整文件后再读取（FR-052）
+        if (lower.matches(Regex(""".*\.\d{3}$"""))) {
+            val baseName = file.nameWithoutExtension
+            val bl = baseName.lowercase()
+            if (bl.endsWith(".zip") || bl.endsWith(".7z")) {
+                val lastExt = bl.substringAfterLast('.')
+                val baseNoExt = baseName.substringBeforeLast('.')
+                val merged = File(parent, ".$baseNoExt.merged.$lastExt")
+                if (mergeNumericSplitParts(parent, baseName, merged)) return merged
+            }
+            return file
+        }
+
         if (lower.matches(Regex(""".*\.z\d{2,}$"""))) {
             val mainZip = File(parent, "${file.nameWithoutExtension}.zip")
             if (mainZip.isFile) return mainZip
@@ -193,6 +217,36 @@ data class ArchiveEntryInfo(
         }
 
         return file
+    }
+
+    /**
+     * 将同一目录下 `baseName.001`/`.002`/… 数字分卷按序号顺序合并为 [merged]。
+     * 若 [merged] 已存在且大小等于各分片之和，则直接复用（避免重复合并）。
+     * 返回 true 表示 [merged] 可用。
+     */
+    private fun mergeNumericSplitParts(parent: File, baseName: String, merged: File): Boolean {
+        val escaped = baseName.replace(".", "\\.")
+        val pattern = Regex("$escaped\\.(\\d{3})$", RegexOption.IGNORE_CASE)
+        val parts = parent.listFiles { _, name -> pattern.matches(name) }
+            ?.sortedBy { it.name.takeLast(3).toInt() }
+            ?: return false
+        if (parts.isEmpty()) return false
+
+        val totalSize = parts.sumOf { it.length() }
+        if (merged.isFile && merged.length() == totalSize) return true
+
+        merged.delete()
+        FileOutputStream(merged).buffered().use { out ->
+            for (part in parts) {
+                FileInputStream(part).buffered().use { `in` ->
+                    var n: Int
+                    while (`in`.read(IO_BUFFER).also { n = it } != -1) {
+                        out.write(IO_BUFFER, 0, n)
+                    }
+                }
+            }
+        }
+        return merged.isFile
     }
 
     private enum class ArchiveKind {
@@ -385,10 +439,7 @@ data class ArchiveEntryInfo(
         val children = linkedMapOf<String, ArchiveEntryInfo>()
 
         openSeekableChannel(archiveFile, readOnly = true).use { channel ->
-            SevenZFile.Builder().apply {
-                setSeekableByteChannel(channel)
-                password?.let { setPassword(it.toCharArray()) }
-            }.get().use { szFile ->
+            buildSevenZ(channel, password).use { szFile ->
                 szFile.entries.forEach { entry ->
                     val entryName = entry.name.trimStart('/')
                     if (!entryName.startsWith(normalizedInnerPath) || entryName == normalizedInnerPath) return@forEach
@@ -444,6 +495,12 @@ data class ArchiveEntryInfo(
         require(sources.isNotEmpty()) { "没有可压缩的文件" }
         outputDirectory.mkdirs()
 
+        if (options.splitArchive &&
+            (options.format == ArchiveFormat.ZIP || options.format == ArchiveFormat.SEVEN_Z)
+        ) {
+            return@withContext createSplitArchive(sources, outputDirectory, options, onProgress, shouldCancel)
+        }
+
         when (options.format) {
             ArchiveFormat.ZIP -> createZipArchive(sources, outputDirectory, options, onProgress, shouldCancel)
             ArchiveFormat.SEVEN_Z -> createSevenZArchive(sources, outputDirectory, options, onProgress, shouldCancel)
@@ -455,29 +512,19 @@ data class ArchiveEntryInfo(
         }
     }
 
-    private fun createZipArchive(
+    private fun createZipArchiveToFile(
         sources: List<File>,
-        outputDirectory: File,
+        outputFile: File,
         options: ArchiveCreateOptions,
         onProgress: (Int) -> Unit,
         shouldCancel: () -> Boolean
     ): File {
-        val outputFile = File(outputDirectory, options.outputName.ensureExtension("zip"))
         if (outputFile.exists()) outputFile.delete()
 
         val zipFile = if (options.password.isNullOrBlank()) {
             ZipFile(outputFile)
         } else {
             ZipFile(outputFile, options.password.toCharArray())
-        }
-        if (options.splitArchive) {
-            zipFile.createSplitZipFile(
-                sources,
-                buildZipParameters(options),
-                true,
-                options.splitSizeBytes.coerceAtLeast(MIN_SPLIT_SIZE_BYTES)
-            )
-            return outputFile
         }
 
         sources.forEachIndexed { index, source ->
@@ -494,14 +541,24 @@ data class ArchiveEntryInfo(
         return outputFile
     }
 
-    private fun createSevenZArchive(
+    private fun createZipArchive(
         sources: List<File>,
         outputDirectory: File,
         options: ArchiveCreateOptions,
         onProgress: (Int) -> Unit,
         shouldCancel: () -> Boolean
     ): File {
-        val outputFile = File(outputDirectory, options.outputName.ensureExtension("7z"))
+        val outputFile = File(outputDirectory, options.outputName.ensureExtension("zip"))
+        return createZipArchiveToFile(sources, outputFile, options, onProgress, shouldCancel)
+    }
+
+    private fun createSevenZArchiveToFile(
+        sources: List<File>,
+        outputFile: File,
+        options: ArchiveCreateOptions,
+        onProgress: (Int) -> Unit,
+        shouldCancel: () -> Boolean
+    ): File {
         if (outputFile.exists()) outputFile.delete()
 
         val allFiles = sources.flatMap { collectFiles(it) }
@@ -515,11 +572,10 @@ data class ArchiveEntryInfo(
                     val entry = sz.createArchiveEntry(fileInfo.file, fileInfo.entryPath)
                     sz.putArchiveEntry(entry)
                     if (fileInfo.file.isFile) {
-                        val buf = ByteArray(IO_BUFFER_SIZE)
                         FileInputStream(fileInfo.file).use { fis ->
                             var n: Int
-                            while (fis.read(buf).also { n = it } != -1) {
-                                sz.write(buf, 0, n)
+                            while (fis.read(IO_BUFFER).also { n = it } != -1) {
+                                sz.write(IO_BUFFER, 0, n)
                             }
                         }
                     }
@@ -531,6 +587,125 @@ data class ArchiveEntryInfo(
         emit(100)
 
         return outputFile
+    }
+
+    private fun createSevenZArchive(
+        sources: List<File>,
+        outputDirectory: File,
+        options: ArchiveCreateOptions,
+        onProgress: (Int) -> Unit,
+        shouldCancel: () -> Boolean
+    ): File {
+        val outputFile = File(outputDirectory, options.outputName.ensureExtension("7z"))
+        return createSevenZArchiveToFile(sources, outputFile, options, onProgress, shouldCancel)
+    }
+
+    private fun ceilDiv(a: Long, b: Long): Long = (a + b - 1) / b
+
+    /**
+     * 将单个完整压缩文件 [src] 裸切分为 `.001`/`.002`/… 数字分卷。
+     * [baseName] 已含扩展名（如 name.zip），最终卷名 = `$baseName.001`。
+     * 流式复制（缓冲 = [IO_BUFFER_SIZE]），单卷内存占用 O(buffer)；卷边界检查取消（FR-051）。
+     */
+    private fun splitIntoVolumes(
+        src: File,
+        dir: File,
+        baseName: String,
+        volumeSize: Long,
+        outVolumes: MutableList<File>,
+        shouldCancel: () -> Boolean,
+        onProgress: (Int) -> Unit
+    ) {
+        val emit = makeProgressEmitter(onProgress)
+        val total = src.length()
+        FileInputStream(src).buffered(IO_BUFFER_SIZE).use { input ->
+            var copiedTotal = 0L
+            var index = 1
+            while (copiedTotal < total) {
+                check(!shouldCancel()) { "任务已取消" }
+                val volume = File(dir, "$baseName.${index.toString().padStart(3, '0')}")
+                if (volume.exists()) volume.delete()
+                outVolumes += volume
+                FileOutputStream(volume).buffered().use { out ->
+                    var written = 0L
+                    while (written < volumeSize) {
+                        val remaining = (total - copiedTotal)
+                            .coerceAtMost(volumeSize - written)
+                            .coerceAtMost(IO_BUFFER_SIZE.toLong())
+                            .toInt()
+                        if (remaining <= 0) break
+                        val n = input.read(IO_BUFFER, 0, remaining)
+                        if (n == -1) break
+                        out.write(IO_BUFFER, 0, n)
+                        written += n
+                        copiedTotal += n
+                    }
+                }
+                emit((copiedTotal * 100 / total).toInt())
+                index++
+            }
+        }
+    }
+
+    /**
+     * 分卷压缩主流程（ZIP/7z 统一）：先压到临时文件（进度 0–90），再裸切分为数字分卷（90–100），
+     * 最后删除临时文件。任何阶段失败/取消均清理已产出分卷与临时文件（FR-040~045）。
+     * 产物命名：`name.zip.001` / `name.7z.001`。
+     */
+    private suspend fun createSplitArchive(
+        sources: List<File>,
+        outputDirectory: File,
+        options: ArchiveCreateOptions,
+        onProgress: (Int) -> Unit,
+        shouldCancel: () -> Boolean
+    ): File = withContext(Dispatchers.IO) {
+        val ext = options.format.ext
+        val baseName = options.outputName.ensureExtension(ext) // name.zip / name.7z
+        val tmpFile = File(outputDirectory, "$baseName.tmp")
+        if (tmpFile.exists()) tmpFile.delete()
+        val volumes = mutableListOf<File>()
+        try {
+            // 阶段1：压缩到临时文件，进度映射到 0..90
+            val innerOptions = options.copy(splitArchive = false)
+            val innerProgress: (Int) -> Unit = { p -> onProgress(p * 90 / 100) }
+            when (options.format) {
+                ArchiveFormat.ZIP ->
+                    createZipArchiveToFile(sources, tmpFile, innerOptions, innerProgress, shouldCancel)
+                ArchiveFormat.SEVEN_Z ->
+                    createSevenZArchiveToFile(sources, tmpFile, innerOptions, innerProgress, shouldCancel)
+                else -> throw IllegalArgumentException("分卷压缩不支持格式：$ext")
+            }
+
+            val totalSize = tmpFile.length()
+            val volumeSize = when (options.splitMode) {
+                SplitMode.BY_SIZE -> options.splitSizeBytes.coerceAtLeast(MIN_SPLIT_SIZE_BYTES)
+                SplitMode.BY_COUNT ->
+                    ceilDiv(totalSize, options.splitCount.coerceAtLeast(1).toLong())
+                        .coerceAtLeast(MIN_SPLIT_SIZE_BYTES)
+                SplitMode.NONE -> options.splitSizeBytes.coerceAtLeast(MIN_SPLIT_SIZE_BYTES)
+            }
+
+            // FR-044：不足一卷 → 直接改为单个 archive 文件（不带 .001）
+            if (totalSize <= volumeSize) {
+                val single = File(outputDirectory, baseName)
+                if (single.exists()) single.delete()
+                tmpFile.renameTo(single)
+                onProgress(100)
+                return@withContext single
+            }
+
+            // 阶段2：切分，进度映射到 90..100
+            splitIntoVolumes(tmpFile, outputDirectory, baseName, volumeSize, volumes, shouldCancel) { p ->
+                onProgress(90 + p / 10)
+            }
+            onProgress(100)
+            volumes.first()
+        } catch (e: Throwable) {
+            volumes.forEach { it.delete() } // FR-042 清理已产出分卷
+            throw e
+        } finally {
+            tmpFile.delete() // FR-041/042 删除临时文件
+        }
     }
 
     private fun createTarArchive(
@@ -631,15 +806,20 @@ data class ArchiveEntryInfo(
         archiveFile: File, outputDirectory: File, password: String?,
         onProgress: (Int) -> Unit, shouldCancel: () -> Boolean
     ) {
+        val emit = makeProgressEmitter(onProgress)
+        // 先只计数，避免一次性物化全部 entry 触发 GC
+        val total = openSeekableChannel(archiveFile, readOnly = true).use { channel ->
+            buildSevenZ(channel, password).use { sz ->
+                var count = 0
+                while (sz.nextEntry != null) count++
+                count
+            }
+        }
         openSeekableChannel(archiveFile, readOnly = true).use { channel ->
-            SevenZFile.Builder().apply {
-                setSeekableByteChannel(channel)
-                password?.let { setPassword(it.toCharArray()) }
-            }.get().use { szFile ->
-                val entries = generateSequence { szFile.nextEntry }.toList()
-                val total = entries.size.coerceAtLeast(1)
-                val emit = makeProgressEmitter(onProgress)
-                entries.forEachIndexed { index, entry ->
+            buildSevenZ(channel, password).use { szFile ->
+                var index = 0
+                var entry = szFile.nextEntry
+                while (entry != null) {
                     check(!shouldCancel()) { "任务已取消" }
                     val outFile = File(outputDirectory, entry.name)
                     if (entry.isDirectory) {
@@ -650,7 +830,9 @@ data class ArchiveEntryInfo(
                             szFile.getInputStream(entry).copyTo(fos, bufferSize = IO_BUFFER_SIZE)
                         }
                     }
-                    emit((index + 1) * 100 / total)
+                    index++
+                    emit((index * 100) / total.coerceAtLeast(1))
+                    entry = szFile.nextEntry
                 }
                 emit(100)
             }
@@ -723,6 +905,14 @@ data class ArchiveEntryInfo(
         return raf.channel
     }
 
+    /** 基于已打开的只读通道构造 SevenZFile（统一密码设置逻辑，避免重复样板） */
+    private fun buildSevenZ(channel: SeekableByteChannel, password: String?): SevenZFile {
+        return SevenZFile.Builder().apply {
+            setSeekableByteChannel(channel)
+            password?.let { setPassword(it.toCharArray()) }
+        }.get()
+    }
+
     fun extractSingleEntry(
         archiveFile: File,
         entryPath: String,
@@ -756,10 +946,7 @@ data class ArchiveEntryInfo(
         archiveFile: File, normalizedEntry: String, outputFile: File, password: String?
     ) {
         openSeekableChannel(archiveFile, readOnly = true).use { channel ->
-            SevenZFile.Builder().apply {
-                setSeekableByteChannel(channel)
-                password?.let { setPassword(it.toCharArray()) }
-            }.get().use { szFile ->
+            buildSevenZ(channel, password).use { szFile ->
                 var entry = szFile.nextEntry
                 while (entry != null) {
                     if (entry.name.trim('/') == normalizedEntry && !entry.isDirectory) {

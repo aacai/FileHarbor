@@ -48,6 +48,15 @@ import fileobserverskm.shared.generated.resources.archive_password
 import fileobserverskm.shared.generated.resources.archive_progress
 import fileobserverskm.shared.generated.resources.archive_save_exit
 import fileobserverskm.shared.generated.resources.archive_split
+import fileobserverskm.shared.generated.resources.archive_split_by_size
+import fileobserverskm.shared.generated.resources.archive_split_by_count
+import fileobserverskm.shared.generated.resources.archive_split_size
+import fileobserverskm.shared.generated.resources.archive_split_count
+import fileobserverskm.shared.generated.resources.archive_split_mode
+import fileobserverskm.shared.generated.resources.archive_split_preview
+import fileobserverskm.shared.generated.resources.archive_split_calculating
+import fileobserverskm.shared.generated.resources.archive_split_error_min_size
+import fileobserverskm.shared.generated.resources.archive_split_error_max_count
 import fileobserverskm.shared.generated.resources.archive_unsaved_message
 import fileobserverskm.shared.generated.resources.archive_unsaved_title
 import fileobserverskm.shared.generated.resources.archive_use_password
@@ -121,6 +130,7 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -165,8 +175,9 @@ import zhiqiu.app.fileobservers.data.KeystoreType
 import zhiqiu.app.fileobservers.core.archive.ArchiveFormat
 import zhiqiu.app.fileobservers.core.archive.CompressionLevel
 import zhiqiu.app.fileobservers.core.archive.SevenZCompressionMethod
+import zhiqiu.app.fileobservers.core.archive.ArchiveManager
+import zhiqiu.app.fileobservers.core.archive.SplitMode
 import zhiqiu.app.fileobservers.core.archive.ZipCompressionMethod
-import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 
@@ -395,7 +406,8 @@ internal fun ArchiveOptionsDialog(
     title: String,
     defaultName: String,
     onConfirm: (ArchiveCreateOptions) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    sourceTotalBytes: Long? = null
 ) {
     var outputName by remember(defaultName) { mutableStateOf(defaultName) }
     var format by remember { mutableStateOf(ArchiveFormat.ZIP) }
@@ -405,7 +417,50 @@ internal fun ArchiveOptionsDialog(
     var usePassword by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var splitArchive by remember { mutableStateOf(false) }
-    var splitSizeMb by remember { mutableStateOf("100") }
+    var splitMode by remember { mutableStateOf(SplitMode.BY_SIZE) }
+    var splitInGb by remember { mutableStateOf(false) }
+    var splitSizeInput by remember { mutableStateOf("100") }
+    var splitCountStr by remember { mutableStateOf("2") }
+
+    val MB = 1024L * 1024L
+    val GB = 1024L * MB
+    val splitValueNum = splitSizeInput.toLongOrNull() ?: 0L
+    val splitSizeBytes =
+        ((if (splitInGb) splitValueNum * GB else splitValueNum * MB)).coerceAtLeast(ArchiveManager.MIN_SPLIT_SIZE_BYTES)
+    val splitCountNum = splitCountStr.toIntOrNull() ?: 0
+
+    val splitBySizeLabel = stringResource(Res.string.archive_split_by_size)
+    val splitByCountLabel = stringResource(Res.string.archive_split_by_count)
+    val splitModeLabels = mapOf(SplitMode.BY_SIZE to splitBySizeLabel, SplitMode.BY_COUNT to splitByCountLabel)
+
+    val splitValid = !splitArchive || run {
+        when (splitMode) {
+            SplitMode.BY_SIZE -> splitSizeBytes >= ArchiveManager.MIN_SPLIT_SIZE_BYTES
+            SplitMode.BY_COUNT -> {
+                val perVolume = if (splitCountNum > 0) sourceTotalBytes?.let { it / splitCountNum } else null
+                splitCountNum in 2..ArchiveManager.MAX_SPLIT_COUNT &&
+                    (perVolume?.let { it >= ArchiveManager.MIN_SPLIT_SIZE_BYTES } ?: true)
+            }
+            else -> true
+        }
+    }
+
+    val splitError = if (splitArchive) {
+        when (splitMode) {
+            SplitMode.BY_SIZE -> if (splitSizeBytes < ArchiveManager.MIN_SPLIT_SIZE_BYTES) {
+                stringResource(Res.string.archive_split_error_min_size)
+            } else null
+            SplitMode.BY_COUNT -> when {
+                splitCountNum > ArchiveManager.MAX_SPLIT_COUNT -> stringResource(Res.string.archive_split_error_max_count)
+                splitCountNum < 2 -> stringResource(Res.string.archive_split_error_max_count)
+                sourceTotalBytes != null && splitCountNum > 0 &&
+                    (sourceTotalBytes / splitCountNum) < ArchiveManager.MIN_SPLIT_SIZE_BYTES ->
+                    stringResource(Res.string.archive_split_error_min_size)
+                else -> null
+            }
+            else -> null
+        }
+    } else null
 
     LaunchedEffect(format) {
         val current = outputName.trim()
@@ -426,7 +481,6 @@ internal fun ArchiveOptionsDialog(
             DialogPrimaryButton(
                 label = stringResource(Res.string.confirm),
                 onClick = {
-                    val splitSize = (splitSizeMb.toLongOrNull() ?: 100L).coerceAtLeast(1L) * 1024L * 1024L
                     onConfirm(
                         ArchiveCreateOptions(
                             outputName = outputName.trim(),
@@ -435,12 +489,14 @@ internal fun ArchiveOptionsDialog(
                             sevenZMethod = sevenZMethod,
                             compressionLevel = compressionLevel,
                             password = password.takeIf { usePassword },
-                            splitArchive = splitArchive && format == ArchiveFormat.ZIP,
-                            splitSizeBytes = splitSize
+                            splitArchive = splitArchive,
+                            splitSizeBytes = splitSizeBytes,
+                            splitMode = if (splitArchive) splitMode else SplitMode.NONE,
+                            splitCount = splitCountStr.toIntOrNull() ?: 0
                         )
                     )
                 },
-                enabled = outputName.isNotBlank() && (!usePassword || password.isNotBlank())
+                enabled = outputName.isNotBlank() && (!usePassword || password.isNotBlank()) && splitValid
             )
         }
     ) {
@@ -509,18 +565,97 @@ internal fun ArchiveOptionsDialog(
                 )
             }
 
-            if (format == ArchiveFormat.ZIP) {
+            if (format == ArchiveFormat.ZIP || format == ArchiveFormat.SEVEN_Z) {
                 DialogCheckboxRow(
                     checked = splitArchive,
                     onCheckedChange = { splitArchive = it },
                     label = stringResource(Res.string.archive_split)
                 )
                 AnimatedVisibility(visible = splitArchive) {
-                    DialogInputField(
-                        value = splitSizeMb,
-                        onValueChange = { splitSizeMb = it.filter(Char::isDigit) },
-                        label = stringResource(Res.string.archive_split_size_mb)
-                    )
+                    Column(
+                        modifier = Modifier.padding(start = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        DialogSegmentedField(
+                            value = splitMode,
+                            values = listOf(SplitMode.BY_SIZE, SplitMode.BY_COUNT),
+                            label = stringResource(Res.string.archive_split_mode),
+                            displayName = { splitModeLabels[it] ?: it.displayName },
+                            onSelect = { splitMode = it }
+                        )
+
+                        when (splitMode) {
+                            SplitMode.BY_SIZE -> {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    DialogInputField(
+                                        value = splitSizeInput,
+                                        onValueChange = { splitSizeInput = it.filter(Char::isDigit) },
+                                        label = stringResource(Res.string.archive_split_size)
+                                    )
+                                    DialogSegmentedField(
+                                        value = if (splitInGb) "GB" else "MB",
+                                        values = listOf("MB", "GB"),
+                                        label = "",
+                                        displayName = { it },
+                                        onSelect = { splitInGb = it == "GB" }
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = splitSizeInput == "100" && !splitInGb,
+                                        onClick = { splitSizeInput = "100"; splitInGb = false },
+                                        label = { Text("100 MB") }
+                                    )
+                                    FilterChip(
+                                        selected = splitSizeInput == "1" && splitInGb,
+                                        onClick = { splitSizeInput = "1"; splitInGb = true },
+                                        label = { Text("1 GB") }
+                                    )
+                                    FilterChip(
+                                        selected = splitSizeInput == "4" && splitInGb,
+                                        onClick = { splitSizeInput = "4"; splitInGb = true },
+                                        label = { Text("4 GB (FAT32)") }
+                                    )
+                                }
+                            }
+                            SplitMode.BY_COUNT -> {
+                                DialogInputField(
+                                    value = splitCountStr,
+                                    onValueChange = { splitCountStr = it.filter(Char::isDigit) },
+                                    label = stringResource(Res.string.archive_split_count)
+                                )
+                            }
+                            else -> {}
+                        }
+
+                        splitError?.let {
+                            Text(
+                                text = it,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        val preview = if (sourceTotalBytes != null) {
+                            if (splitMode == SplitMode.BY_SIZE) {
+                                val n = ((sourceTotalBytes + splitSizeBytes - 1) / splitSizeBytes).toInt()
+                                stringResource(Res.string.archive_split_preview, n, splitSizeBytes.formatFileSize())
+                            } else {
+                                val c = splitCountNum.coerceAtLeast(2)
+                                stringResource(Res.string.archive_split_preview, c, (sourceTotalBytes / c).formatFileSize())
+                            }
+                        } else {
+                            stringResource(Res.string.archive_split_calculating)
+                        }
+                        Text(
+                            text = preview,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

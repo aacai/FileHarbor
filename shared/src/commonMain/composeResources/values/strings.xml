@@ -102,6 +102,15 @@
     <string name="archive_password_optional">Password (optional)</string>
     <string name="archive_split">Split archive</string>
     <string name="archive_split_size_mb">Split size (MB)</string>
+    <string name="archive_split_by_size">By volume size</string>
+    <string name="archive_split_by_count">By volume count</string>
+    <string name="archive_split_size">Volume size</string>
+    <string name="archive_split_count">Number of volumes</string>
+    <string name="archive_split_preview">Est. %1$d volumes, ~%2$s each</string>
+    <string name="archive_split_calculating">Calculating…</string>
+    <string name="archive_split_error_min_size">Volume size must be ≥ 64 KB</string>
+    <string name="archive_split_error_max_count">Max 999 volumes</string>
+    <string name="archive_split_mode">Split mode</string>
     <string name="archive_progress">Progress: %1$d%%</string>
     <string name="archive_unsaved_title">Unsaved Changes</string>
     <string name="archive_unsaved_message">Archive has been modified. Save changes before exiting?</string>
@@ -144,6 +153,8 @@
     <string name="error_unknown">Unknown error</string>
     <string name="toast_apk_info_failed_detail">Cannot read APK info: %1$s</string>
     <string name="toast_install_failed">Cannot install this APK</string>
+    <string name="toast_moved_to">Moved to %1$s</string>
+    <string name="toast_copied_to">Copied to %1$s</string>
     <string name="error_ftp_invalid_path">Invalid FTP path</string>
     <string name="error_ftp_mount_not_found">FTP mount does not exist</string>
     <string name="error_ftp_connection_failed">FTP connection failed</string>

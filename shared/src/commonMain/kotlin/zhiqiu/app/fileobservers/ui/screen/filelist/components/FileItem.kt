@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
 import androidx.collection.MutableScatterMap
 import androidx.compose.animation.core.Spring
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -75,6 +76,7 @@ import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
 
 private const val SWIPE_DIRECTION_THRESHOLD_DP = 20f
@@ -116,6 +118,8 @@ internal fun FileItem(
     onExternalMoveCompleted: (List<String>) -> Unit = {},
     archiveDropEnabled: Boolean = false,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit = { _, _ -> },
+    folderDropEnabled: Boolean = false,
+    onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit = { _, _, _ -> },
     thumbnail: ImageBitmap? = null,
 ) {
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
@@ -123,11 +127,17 @@ internal fun FileItem(
     val isDarkTheme = isSystemInDarkTheme()
 
     var swipeOffset by remember { mutableStateOf(0f) }
-    var isArchiveDragOver by remember { mutableStateOf(false) }
+    // 压缩包高亮同样从拖拽会话的单一悬停真相派生，避免未悬停到的压缩包误高亮
+    val isArchiveDragOver = archiveDropEnabled &&
+        FileDragSession.hoveredArchivePath == fileInfo.path
+    // 目录高亮从拖拽会话的单一悬停真相派生，保证最多一个目录高亮、拖拽结束必清
+    val isFolderDragOver = folderDropEnabled && fileInfo.isDirectory &&
+        FileDragSession.hoveredDropPath == fileInfo.path
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
     val selectionBackground = if (isDarkTheme) SelectionBackgroundDark else SelectionBackgroundLight
     val targetBackground = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
+        isFolderDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isSelected -> selectionBackground
         swipeOffset != 0f -> selectionBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
@@ -165,11 +175,14 @@ internal fun FileItem(
         dragPaths = dragPaths,
         currentOnSwipeSelect = currentOnSwipeSelect,
         onSwipeOffsetChange = { swipeOffset = it },
-        onArchiveDragOverChange = { isArchiveDragOver = it },
+        onArchiveDragOverChange = {},
         onClick = onClick,
         onLongClick = onLongClick,
         onExternalMoveCompleted = onExternalMoveCompleted,
         onDropOntoArchive = onDropOntoArchive,
+        folderDropEnabled = folderDropEnabled,
+        onDropIntoFolder = onDropIntoFolder,
+        onFolderDragOverChange = {},
     )
 }
 
@@ -194,6 +207,9 @@ private fun FileItemContent(
     onLongClick: () -> Unit,
     onExternalMoveCompleted: (List<String>) -> Unit,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
+    folderDropEnabled: Boolean = false,
+    onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
+    onFolderDragOverChange: (Boolean) -> Unit,
 ) {
     Box(
         modifier = modifier
@@ -208,19 +224,26 @@ private fun FileItemContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (archiveDropEnabled) {
-                            Modifier.fileArchiveDropTarget(
-                                enabled = true,
-                                archivePath = fileInfo.path,
-                                panelIndex = sourcePanelIndex,
-                                onDrop = onDropOntoArchive,
-                                onDragHighlightChange = onArchiveDragOverChange,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
+                        .then(
+                            if (folderDropEnabled && fileInfo.isDirectory) {
+                                Modifier.fileFolderDropTarget(
+                                    enabled = true,
+                                    directoryPath = fileInfo.path,
+                                    onDrop = onDropIntoFolder,
+                                    onDragHighlightChange = onFolderDragOverChange,
+                                )
+                            } else if (archiveDropEnabled) {
+                                Modifier.fileArchiveDropTarget(
+                                    enabled = true,
+                                    archivePath = fileInfo.path,
+                                    panelIndex = sourcePanelIndex,
+                                    onDrop = onDropOntoArchive,
+                                    onDragHighlightChange = onArchiveDragOverChange,
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                     .pointerInput(currentOnSwipeSelect, isAndroid) {
                     val swipeCallback = currentOnSwipeSelect ?: return@pointerInput
                     val directionThreshold = SWIPE_DIRECTION_THRESHOLD_DP.dp.toPx()

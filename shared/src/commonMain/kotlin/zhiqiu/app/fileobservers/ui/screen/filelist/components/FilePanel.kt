@@ -363,6 +363,14 @@ internal fun FilePanel(
                                             val isArchiveDropTarget = dragDropEnabled &&
                                                 !file.isDirectory &&
                                                 FileTypeUtils.isZipWritableArchive(file.path)
+                                            val isFolderDropTarget = dragDropEnabled &&
+                                                file.isDirectory &&
+                                                file.name != ".."
+                                            val onDropIntoFolder = remember(file.path) {
+                                                { paths: List<String>, isCopy: Boolean, sourcePanel: Int? ->
+                                                    dispatcher.onDropFilesToPath(file.path, paths, isCopy, sourcePanel)
+                                                }
+                                            }
                                             val onFileClick = remember(file.path, isSelectionMode) {
                                                 {
                                                     onActivate()
@@ -407,6 +415,8 @@ internal fun FilePanel(
                                                 onExternalMoveCompleted = onExternalMoveCompleted,
                                                 archiveDropEnabled = isArchiveDropTarget,
                                                 onDropOntoArchive = onDropOntoArchive,
+                                                folderDropEnabled = isFolderDropTarget,
+                                                onDropIntoFolder = onDropIntoFolder,
                                                 thumbnail = apkIcons[file.path],
                                             )
                                         }

@@ -34,5 +34,16 @@ expect fun Modifier.fileArchiveDropTarget(
     archivePath: String,
     panelIndex: Int,
     onDrop: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
-    onDragHighlightChange: (Boolean) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit = {},
+): Modifier
+
+/**
+ * 为目录文件项添加放置目标：将拖入内容移入（或复制进）该目录。
+ */
+@Composable
+expect fun Modifier.fileFolderDropTarget(
+    enabled: Boolean,
+    directoryPath: String,
+    onDrop: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit = {},
 ): Modifier

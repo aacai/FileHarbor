@@ -24,6 +24,8 @@ import fileobserverskm.shared.generated.resources.delete_loading_message
 import fileobserverskm.shared.generated.resources.delete_progress_title
 import fileobserverskm.shared.generated.resources.delete_success
 import fileobserverskm.shared.generated.resources.delete_success_single
+import fileobserverskm.shared.generated.resources.toast_copied_to
+import fileobserverskm.shared.generated.resources.toast_moved_to
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
@@ -509,9 +511,13 @@ internal class FileOperationManager(
         val isFtpTarget = isFtpPath(targetDirectoryPath)
         if (!isFtpTarget && !File(targetDirectoryPath).isDirectory) return
 
-        val effectivePaths = paths.filter { path ->
-            path.substringBeforeLast('/', "") != targetDirectoryPath.trimEnd('/')
-        }
+    val normTarget = targetDirectoryPath.trimEnd('/')
+    val effectivePaths = paths.filter { path ->
+        val p = path.trimEnd('/')
+        p.substringBeforeLast('/', "") != normTarget &&
+            p != normTarget &&
+            !normTarget.startsWith("$p/")
+    }
         if (effectivePaths.isEmpty()) return
 
         scope.launch(Dispatchers.IO) {
@@ -529,7 +535,8 @@ internal class FileOperationManager(
             provider.hideFileLoading()
 
             provider.cache().remove(targetDirectoryPath)
-            provider.reloadFiles(targetPanelIndex, targetDirectoryPath)
+            // 仅刷新目标面板当前所在目录（落点的父目录），不进入/打开被拖入的目标目录
+            provider.reloadFiles(targetPanelIndex, targetPanel.path)
 
             if (sourcePanelIndex != null) {
                 val sourcePanel = provider.getPanel(sourcePanelIndex)
@@ -543,12 +550,13 @@ internal class FileOperationManager(
                 provider.reloadFiles(sourcePanelIndex, sourcePanel.path)
             }
 
-            val actionLabel = if (isCopy) "复制" else "移动"
+            val dirName = normTarget.substringAfterLast('/').ifEmpty { normTarget }
             provider.toastState.show(
                 if (failures.isEmpty()) {
-                    "$actionLabel 完成"
+                if (isCopy) getString(Res.string.toast_copied_to, dirName)
+                else getString(Res.string.toast_moved_to, dirName)
                 } else {
-                    "${failures.size} 个文件${actionLabel}失败：${failures.joinToString("、")}"
+                    "${failures.size} 个文件${if (isCopy) "复制" else "移动"}失败：${failures.joinToString("、")}"
                 }
             )
         }

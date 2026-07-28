@@ -101,6 +101,9 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import java.io.File
 
+private fun File.totalSize(): Long =
+    if (isFile) length() else walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
 class FileActionDispatcher(
     private val panelIndex: Int,
     private val viewModel: FileManagerViewModel,
@@ -578,9 +581,20 @@ class FileActionDispatcher(
             }
 
             is FileDialog.Compress -> {
+                val compressSources = remember(dialog) {
+                    if (dialog.isSelection) panelState.selectedFiles.map { File(it) }
+                    else listOf(File(dialog.file!!.path))
+                }
+                var sourceTotalBytes by remember { mutableStateOf<Long?>(null) }
+                LaunchedEffect(dialog) {
+                    sourceTotalBytes = withContext(Dispatchers.IO) {
+                        compressSources.sumOf { it.totalSize() }
+                    }
+                }
                 ArchiveOptionsDialog(
                     title = stringResource(Res.string.archive_compress),
                     defaultName = if (dialog.isSelection) "archive.zip" else "${dialog.file!!.name}.zip",
+                    sourceTotalBytes = sourceTotalBytes,
                     onConfirm = { options ->
                         if (dialog.isSelection) onCompressSelection(options)
                         else onCompressFile(dialog.file!!.path, options)

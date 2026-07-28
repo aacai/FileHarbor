@@ -55,8 +55,92 @@ actual fun Modifier.filePanelDropTarget(
     onDragHighlightChange: (Boolean) -> Unit,
 ): Modifier {
     if (!enabled) return this
+    return dndTargetImpl(
+        allowCopy = true,
+        markHandled = false,
+        onDragHighlightChange = onDragHighlightChange,
+    ) { paths, _, src ->
+        onDrop(paths, true, src?.takeIf { it != panelIndex })
+    }
+}
 
-    val target = remember(panelIndex, onDrop, onDragHighlightChange) {
+@Composable
+actual fun Modifier.fileArchiveDropTarget(
+    enabled: Boolean,
+    archivePath: String,
+    panelIndex: Int,
+    onDrop: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return this
+    val hl: (Boolean) -> Unit = remember(onDragHighlightChange) {
+        { highlighted ->
+            if (highlighted) {
+                FileDragSession.setHoveredArchive(archivePath)
+            } else if (FileDragSession.hoveredArchivePath == archivePath) {
+                FileDragSession.setHoveredArchive(null)
+            }
+            onDragHighlightChange(highlighted)
+        }
+    }
+    return dndTargetImpl(
+        allowCopy = true,
+        markHandled = true,
+        onDragHighlightChange = hl,
+    ) { paths, _, src ->
+        onDrop(paths, src?.takeIf { it != panelIndex })
+    }
+}
+
+@Composable
+actual fun Modifier.fileFolderDropTarget(
+    enabled: Boolean,
+    directoryPath: String,
+    onDrop: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
+    onDragHighlightChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return this
+    val isInvalid = remember(directoryPath) {
+        { paths: List<String> ->
+            val dp = directoryPath.trimEnd('/')
+            paths.any { dragged ->
+                val dd = dragged.trimEnd('/')
+                dd == dp || dp.startsWith("$dd/")
+            }
+        }
+    }
+    val hl: (Boolean) -> Unit = remember(onDragHighlightChange) {
+        { highlighted ->
+            if (highlighted) {
+                if (!isInvalid(FileDragSession.paths)) {
+                    FileDragSession.setHovered(directoryPath)
+                    onDragHighlightChange(true)
+                }
+            } else {
+                if (FileDragSession.hoveredDropPath == directoryPath) {
+                    FileDragSession.setHovered(null)
+                }
+                onDragHighlightChange(false)
+            }
+        }
+    }
+    return dndTargetImpl(
+        allowCopy = true,
+        markHandled = true,
+        onDragHighlightChange = hl,
+    ) { paths, isCopy, src ->
+        if (!isInvalid(paths)) onDrop(paths, isCopy, src)
+    }
+}
+
+@Composable
+private fun Modifier.dndTargetImpl(
+    allowCopy: Boolean,
+    markHandled: Boolean,
+    onDragHighlightChange: (Boolean) -> Unit,
+    onDrop: (List<String>, Boolean, Int?) -> Unit,
+): Modifier {
+    val target = remember(allowCopy, markHandled, onDragHighlightChange, onDrop) {
         object : DragAndDropTarget {
             override fun onStarted(event: DragAndDropEvent) {
                 onDragHighlightChange(true)
@@ -64,7 +148,7 @@ actual fun Modifier.filePanelDropTarget(
 
             override fun onEnded(event: DragAndDropEvent) {
                 onDragHighlightChange(false)
-                FileDragSession.clear()
+                if (!FileDragSession.dropHandled) FileDragSession.clear()
             }
 
             override fun onExited(event: DragAndDropEvent) {
@@ -78,80 +162,21 @@ actual fun Modifier.filePanelDropTarget(
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 onDragHighlightChange(false)
                 if (FileDragSession.dropHandled) return false
-
                 val paths = FileDragSession.paths.takeIf { it.isNotEmpty() }
-                    ?: event.toAndroidDragEvent().clipData?.let(::pathsFromClipData)
-                    .orEmpty()
+                    ?: event.toAndroidDragEvent().clipData?.let(::pathsFromClipData).orEmpty()
                 if (paths.isEmpty()) return false
-
-                val sourcePanel = FileDragSession.sourcePanelIndex?.takeIf { it != panelIndex }
-                onDrop(paths, true, sourcePanel)
+                val isCopy = if (allowCopy) true else event.toAndroidDragEvent().action == android.view.DragEvent.ACTION_DROP
+                val sourcePanel = FileDragSession.sourcePanelIndex
+                onDrop(paths, isCopy, sourcePanel)
+                if (markHandled) FileDragSession.markDropHandled()
                 FileDragSession.clear()
                 return true
             }
         }
     }
-
     return dragAndDropTarget(
         shouldStartDragAndDrop = { event ->
-            FileDragSession.paths.isNotEmpty() ||
-                event.toAndroidDragEvent().clipData != null
-        },
-        target = target,
-    )
-}
-
-@Composable
-actual fun Modifier.fileArchiveDropTarget(
-    enabled: Boolean,
-    archivePath: String,
-    panelIndex: Int,
-    onDrop: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
-    onDragHighlightChange: (Boolean) -> Unit,
-): Modifier {
-    if (!enabled) return this
-
-    val target = remember(archivePath, panelIndex, onDrop, onDragHighlightChange) {
-        object : DragAndDropTarget {
-            override fun onStarted(event: DragAndDropEvent) {
-                onDragHighlightChange(true)
-            }
-
-            override fun onEnded(event: DragAndDropEvent) {
-                onDragHighlightChange(false)
-                if (!FileDragSession.dropHandled) {
-                    FileDragSession.clear()
-                }
-            }
-
-            override fun onExited(event: DragAndDropEvent) {
-                onDragHighlightChange(false)
-            }
-
-            override fun onEntered(event: DragAndDropEvent) {
-                onDragHighlightChange(true)
-            }
-
-            override fun onDrop(event: DragAndDropEvent): Boolean {
-                onDragHighlightChange(false)
-                val paths = FileDragSession.paths.takeIf { it.isNotEmpty() }
-                    ?: event.toAndroidDragEvent().clipData?.let(::pathsFromClipData)
-                    .orEmpty()
-                if (paths.isEmpty()) return false
-
-                FileDragSession.markDropHandled()
-                val sourcePanel = FileDragSession.sourcePanelIndex?.takeIf { it != panelIndex }
-                onDrop(paths, sourcePanel)
-                FileDragSession.clear()
-                return true
-            }
-        }
-    }
-
-    return dragAndDropTarget(
-        shouldStartDragAndDrop = { event ->
-            FileDragSession.paths.isNotEmpty() ||
-                event.toAndroidDragEvent().clipData != null
+            FileDragSession.paths.isNotEmpty() || event.toAndroidDragEvent().clipData != null
         },
         target = target,
     )
@@ -191,7 +216,6 @@ private fun uriToPath(uri: Uri): String? {
     if (uri.scheme == "file") return uri.path
     val context = getApplicationContext() ?: return null
     return runCatching {
-        context.contentResolver.openInputStream(uri)?.use { }
         when (uri.scheme) {
             "content" -> {
                 val projection = arrayOf(android.provider.MediaStore.MediaColumns.DATA)

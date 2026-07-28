@@ -102,6 +102,15 @@
     <string name="archive_password_optional">密码（可选）</string>
     <string name="archive_split">分卷压缩</string>
     <string name="archive_split_size_mb">分卷大小 (MB)</string>
+    <string name="archive_split_by_size">按每卷大小</string>
+    <string name="archive_split_by_count">按卷数</string>
+    <string name="archive_split_size">每卷大小</string>
+    <string name="archive_split_count">卷数</string>
+    <string name="archive_split_preview">预计约 %1$d 卷，每卷约 %2$s（预估）</string>
+    <string name="archive_split_calculating">计算中…</string>
+    <string name="archive_split_error_min_size">每卷不能小于 64 KB</string>
+    <string name="archive_split_error_max_count">最多 999 卷</string>
+    <string name="archive_split_mode">分卷模式</string>
     <string name="archive_progress">进度：%1$d%%</string>
     <string name="archive_unsaved_title">未保存的更改</string>
     <string name="archive_unsaved_message">压缩包已修改，退出前是否保存？</string>
@@ -144,6 +153,8 @@
     <string name="error_unknown">未知错误</string>
     <string name="toast_apk_info_failed_detail">无法读取 APK 信息：%1$s</string>
     <string name="toast_install_failed">无法安装此 APK</string>
+    <string name="toast_moved_to">已移动到 %1$s</string>
+    <string name="toast_copied_to">已复制到 %1$s</string>
     <string name="error_ftp_invalid_path">无效的 FTP 路径</string>
     <string name="error_ftp_mount_not_found">FTP 挂载不存在</string>
     <string name="error_ftp_connection_failed">FTP 连接失败</string>
