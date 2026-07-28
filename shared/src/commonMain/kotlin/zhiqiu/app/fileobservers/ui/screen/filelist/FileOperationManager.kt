@@ -2,8 +2,11 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
@@ -173,7 +176,7 @@ internal class FileOperationManager(
                     ?: throw IOException("FTP 下载失败")
                 val targetFile = File(targetDirectoryPath, name)
                 targetFile.parentFile?.mkdirs()
-                temp.copyTo(targetFile, overwrite = true)
+                FileUtils.copyFileContent(temp, targetFile)
                 temp.delete()
             }
             !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
@@ -398,6 +401,12 @@ internal class FileOperationManager(
      * 批量传输的统一实现：复制与移动的加载/循环/刷新/提示脚手架完全一致，
      * 仅通过 [isCopy] 决定删除源（移动）以及提示文案；[selectionTransform] 用于移动后更新选择态。
      */
+    /**
+     * 批量复制/移动时的并发度。单文件无需并发；多文件（尤其 FTP 多小文件）用有界并发提升吞吐，
+     * 同时避免打满磁盘 IO 或 FTP 连接。本地单盘若并发无收益会自然退化为接近串行。
+     */
+    private val copyConcurrency = 4
+
     private fun transferBatch(
         panelIndex: Int,
         targetDirectoryPath: String,
@@ -414,13 +423,24 @@ internal class FileOperationManager(
             provider.showFileLoading(title = loadingTitle, message = loadingMessage)
             val failures = mutableListOf<String>()
             var singleError: Throwable? = null
-            paths.forEach { p ->
-                val name = p.substringAfterLast('/')
-                runCatching { transferSingleFile(p, targetDirectoryPath, deleteSource = !isCopy) }
-                    .onFailure { e ->
-                        if (paths.size == 1) singleError = e
-                        failures.add("$name (${e.message})")
+            val lock = Any()
+            val concurrency = if (paths.size <= 1) 1 else copyConcurrency
+            val sem = Semaphore(concurrency)
+            coroutineScope {
+                paths.forEach { p ->
+                    launch {
+                        val name = p.substringAfterLast('/')
+                        sem.withPermit {
+                            runCatching { transferSingleFile(p, targetDirectoryPath, deleteSource = !isCopy) }
+                                .onFailure { e ->
+                                    synchronized(lock) {
+                                        if (paths.size == 1) singleError = e
+                                        failures.add("$name (${e.message})")
+                                    }
+                                }
+                        }
                     }
+                }
             }
             provider.hideFileLoading()
             cache.remove(panel.path)

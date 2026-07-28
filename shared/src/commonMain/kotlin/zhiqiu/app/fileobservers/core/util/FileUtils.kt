@@ -71,7 +71,7 @@ object FileUtils {
      * 优先使用 NIO [Files.copy]（Linux copy_file_range / macOS APFS clonefile 等零拷贝/CoW），
      * 不可用时回退到 [FileChannel.transferTo]。
      */
-    private fun copyFileContent(source: File, dest: File) {
+    fun copyFileContent(source: File, dest: File) {
         dest.parentFile?.mkdirs()
         runCatching {
             Files.copy(

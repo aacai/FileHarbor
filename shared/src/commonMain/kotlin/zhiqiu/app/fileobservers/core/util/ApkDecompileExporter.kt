@@ -82,7 +82,7 @@ object ApkDecompileExporter {
             var javaDecompileFailed = false
             var javaDecompileError: String? = null
 
-            // 1) Java：抽取 dex → JADX
+            // 1) Java：抽取 dex → JADX（反编译写出时直接标注，不再二次读盘）
             try {
                 val dexDir = cacheDir.resolve("dex").also { it.mkdirs() }
                 progressCallback?.onProgress("正在抽取 dex 文件...", 0, 0)
@@ -99,8 +99,10 @@ object ApkDecompileExporter {
                     throw IllegalStateException("APK 中未找到 dex 文件")
                 }
                 progressCallback?.onProgress("正在反编译 Java 代码...", 0, 0)
-                decompileDexToJava(dexFiles, root, cacheDir, javaOutDir, progressCallback)
-                val written = countJavaFiles(javaOutDir)
+                val (written, annotatedFromDex) =
+                    decompileDexToJava(dexFiles, root, cacheDir, javaOutDir, resMap, progressCallback)
+                javaFiles = written
+                annotatedJava += annotatedFromDex
                 AppLogger.logger.i(tag = "ApkDecompileExporter") {
                     "Java 输出：$written 个文件 -> ${javaOutDir.absolutePath}"
                 }
@@ -115,67 +117,23 @@ object ApkDecompileExporter {
                 }
             }
 
-            // 2) 资源
+            // 2) 资源（导出时直接标注 xml，不再二次读盘）
             try {
                 progressCallback?.onProgress("正在导出资源...", 0, 0)
-                exportResources(source, root, resourceTable, cacheDir, progressCallback)
+                val (resCount, annotatedFromRes) =
+                    exportResources(source, root, resourceTable, resMap, apkPath, options, cacheDir, progressCallback)
+                resourceFiles = resCount
+                annotatedXml += annotatedFromRes
             } catch (e: Throwable) {
                 javaOnly = true
                 AppLogger.logger.w(tag = "ApkDecompileExporter") { "资源导出失败：${e.message}" }
             }
 
-            // 3) 清理临时目录前，再抢救一次可能落错位置的 Java
-            rescueJavaInto(javaOutDir, root, cacheDir)
+            // 3) 清理临时目录前，再抢救一次可能落错位置的 Java（并标注）
+            annotatedJava += rescueJavaInto(javaOutDir, root, cacheDir, resMap)
             runCatching { cacheDir.deleteRecursively() }
 
-            // 4) 统计 / 标注
-            if (options.annotateResources && resMap.isNotEmpty()) {
-                progressCallback?.onProgress("正在标注资源 ID...", 0, 0)
-                root.walkTopDown().filter { it.isFile }.forEachIndexed { index, file ->
-                    when (file.extension) {
-                        "java" -> {
-                            javaFiles++
-                            runCatching {
-                                val code = file.readText()
-                                val annotated = JavaResourceAnnotator.annotate(code, resMap)
-                                if (annotated != code) {
-                                    file.writeText(annotated)
-                                    annotatedJava +=
-                                            JavaResourceAnnotator.countAnnotations(annotated)
-                                }
-                            }
-                        }
-                        "xml" -> {
-                            resourceFiles++
-                            runCatching {
-                                val xml = file.readText()
-                                val xmlOpts = options.xmlAnnotateOptions.copy(
-                                    enabled = options.annotateResources && options.xmlAnnotateOptions.enabled
-                                )
-                                val annotated = XmlResourceAnnotator.annotate(
-                                    xml = xml,
-                                    resourceMap = resMap,
-                                    apkPath = apkPath,
-                                    options = xmlOpts,
-                                )
-                                if (annotated != xml) {
-                                    file.writeText(annotated)
-                                    annotatedXml += XmlResourceAnnotator.countAnnotations(annotated)
-                                }
-                            }
-                        }
-                        else -> resourceFiles++
-                    }
-                    progressCallback?.onProgress("正在标注资源 ID...", index + 1, 0)
-                }
-            } else {
-                root.walkTopDown().filter { it.isFile }.forEachIndexed { index, file ->
-                    if (file.extension == "java") javaFiles++ else resourceFiles++
-                    progressCallback?.onProgress("正在统计文件...", index + 1, 0)
-                }
-            }
-
-            // 以最终落盘的 java 数为准
+            // 4) 以最终落盘的 java 数为准
             javaFiles = countJavaFiles(javaOutDir).takeIf { it > 0 } ?: javaFiles
 
             val success = javaFiles > 0 || resourceFiles > 0
@@ -213,8 +171,9 @@ object ApkDecompileExporter {
             root: File,
             cacheDir: File,
             javaOutDir: File,
+            resMap: Map<Int, ResourceInfo>,
             progressCallback: ProgressCallback?
-    ) {
+    ): Pair<Int, Int> {
         progressCallback?.onProgress("正在加载类信息...", 0, 0)
         val args = buildJadxArgs(dexFiles, root, cacheDir, javaOutDir)
         JadxDecompiler(args).use { jadx ->
@@ -225,25 +184,29 @@ object ApkDecompileExporter {
                 throw IllegalStateException("JADX 未加载到任何类")
             }
             progressCallback?.onProgress("正在反编译 Java 代码...", 0, classCount)
-            var written = writeClassesManually(jadx, javaOutDir, progressCallback)
+            val (written, annotatedFromWrite) = writeClassesManually(jadx, javaOutDir, resMap, progressCallback)
             if (written == 0) {
-                rescueJavaInto(javaOutDir, root, cacheDir)
-                written = countJavaFiles(javaOutDir)
-            }
-            if (written == 0) {
-                throw IllegalStateException("JADX 未输出任何 Java 文件到 ${javaOutDir.absolutePath}")
+                val rescued = rescueJavaInto(javaOutDir, root, cacheDir, resMap)
+                val finalWritten = countJavaFiles(javaOutDir)
+                if (finalWritten == 0) {
+                    throw IllegalStateException("JADX 未输出任何 Java 文件到 ${javaOutDir.absolutePath}")
+                }
+                return finalWritten to rescued
             }
             progressCallback?.onProgress("正在反编译 Java 代码...", classCount, classCount)
+            return written to annotatedFromWrite
         }
     }
 
     private fun writeClassesManually(
             jadx: JadxDecompiler,
             javaOutDir: File,
+            resMap: Map<Int, ResourceInfo>,
             progressCallback: ProgressCallback?
-    ): Int {
+    ): Pair<Int, Int> {
         javaOutDir.mkdirs()
         var written = 0
+        var annotatedJava = 0
         val classes = jadx.classes
         val total = classes.size
         classes.forEachIndexed { index, cls ->
@@ -254,7 +217,17 @@ object ApkDecompileExporter {
                 val relative = cls.fullName.replace('.', '/') + ".java"
                 val out = File(javaOutDir, relative)
                 out.parentFile?.mkdirs()
-                out.writeText(code)
+                if (resMap.isNotEmpty()) {
+                    val annotated = JavaResourceAnnotator.annotate(code, resMap)
+                    if (annotated != code) {
+                        out.writeText(annotated)
+                        annotatedJava += JavaResourceAnnotator.countAnnotations(annotated)
+                    } else {
+                        out.writeText(code)
+                    }
+                } else {
+                    out.writeText(code)
+                }
                 written++
             }
                     .onFailure { e ->
@@ -269,12 +242,13 @@ object ApkDecompileExporter {
                 progressCallback?.onProgress("正在反编译 Java 代码...", index + 1, total)
             }
         }
-        return written
+        return written to annotatedJava
     }
 
-    /** 把可能落在 sources/java/cache 下的 .java 合并进 src/java */
-    private fun rescueJavaInto(target: File, root: File, cacheDir: File) {
+    /** 把可能落在 sources/java/cache 下的 .java 合并进 src/java，并标注重命名的文件 */
+    private fun rescueJavaInto(target: File, root: File, cacheDir: File, resMap: Map<Int, ResourceInfo>): Int {
         target.mkdirs()
+        var annotatedJava = 0
         val candidates =
                 listOf(
                         root.resolve("sources"),
@@ -295,10 +269,21 @@ object ApkDecompileExporter {
                 val dest = File(target, rel)
                 dest.parentFile?.mkdirs()
                 if (!dest.exists()) {
-                    runCatching { file.copyTo(dest, overwrite = false) }
+                    runCatching { FileUtils.copyFileContent(file, dest) }
+                }
+                if (dest.exists() && resMap.isNotEmpty()) {
+                    runCatching {
+                        val code = dest.readText()
+                        val annotated = JavaResourceAnnotator.annotate(code, resMap)
+                        if (annotated != code) {
+                            dest.writeText(annotated)
+                            annotatedJava += JavaResourceAnnotator.countAnnotations(annotated)
+                        }
+                    }
                 }
             }
         }
+        return annotatedJava
     }
 
     private fun buildJadxArgs(
@@ -353,22 +338,20 @@ object ApkDecompileExporter {
     private fun extractDex(apk: File, dexDir: File, progressCallback: ProgressCallback?): Int {
         var count = 0
         ZipFile(apk).use { zip ->
-            val entries =
-                    zip.entries()
-                            .asSequence()
-                            .filter {
-                                !it.isDirectory && it.name.endsWith(".dex", ignoreCase = true)
-                            }
-                            .toList()
-            val total = entries.size
-            entries.forEachIndexed { index, entry ->
-                val out = File(dexDir, "classes_$index.dex")
-                zip.getInputStream(entry).use { input ->
-                    out.outputStream().use { input.copyTo(it) }
-                }
-                count++
-                progressCallback?.onProgress("正在抽取 dex 文件...", index + 1, total)
-            }
+            val total = runCatching { zip.size() }.getOrDefault(0).coerceAtLeast(0)
+            zip.entries()
+                    .asSequence()
+                    .filter {
+                        !it.isDirectory && it.name.endsWith(".dex", ignoreCase = true)
+                    }
+                    .forEachIndexed { index, entry ->
+                        val out = File(dexDir, "classes_$index.dex")
+                        zip.getInputStream(entry).use { input ->
+                            out.outputStream().use { input.copyTo(it) }
+                        }
+                        count++
+                        progressCallback?.onProgress("正在抽取 dex 文件...", index + 1, total)
+                    }
         }
         return count
     }
@@ -377,22 +360,24 @@ object ApkDecompileExporter {
             apk: File,
             root: File,
             table: ResourceTable?,
+            resMap: Map<Int, ResourceInfo>,
+            apkPath: String,
+            options: ExportOptions,
             cacheDir: File,
             progressCallback: ProgressCallback?
-    ): Int {
+    ): Pair<Int, Int> {
         val rootCanon = root.canonicalPath
         var binXmlIndex = 0
         var count = 0
+        var annotatedXml = 0
         ZipFile(apk).use { zip ->
-            val entries =
-                    zip.entries()
-                            .asSequence()
-                            .filter {
-                                !it.isDirectory && !it.name.endsWith(".dex", ignoreCase = true)
-                            }
-                            .toList()
-            val total = entries.size
-            entries.forEachIndexed { index, entry ->
+            val total = runCatching { zip.size() }.getOrDefault(0).coerceAtLeast(0)
+            zip.entries()
+                    .asSequence()
+                    .filter {
+                        !it.isDirectory && !it.name.endsWith(".dex", ignoreCase = true)
+                    }
+                    .forEachIndexed { index, entry ->
                 val name = entry.name
                 val outFile = File(root, name)
                 val outCanon =
@@ -418,7 +403,21 @@ object ApkDecompileExporter {
                         tmp.writeBytes(bytes)
                         val decoded = AndroidResourceDecoder.decodeBinaryXml(tmp, table)
                         tmp.delete()
-                        outFile.writeText(decoded)
+                        val finalContent =
+                            if (resMap.isNotEmpty() && options.annotateResources) {
+                                val xmlOpts = options.xmlAnnotateOptions.copy(
+                                    enabled = options.annotateResources && options.xmlAnnotateOptions.enabled
+                                )
+                                val annotated = XmlResourceAnnotator.annotate(
+                                    xml = decoded, resourceMap = resMap, apkPath = apkPath,
+                                    options = xmlOpts, resourceTable = table,
+                                )
+                                if (annotated != decoded) {
+                                    annotatedXml += XmlResourceAnnotator.countAnnotations(annotated)
+                                    annotated
+                                } else decoded
+                            } else decoded
+                        outFile.writeText(finalContent)
                     }
                     // 大文件（assets/、lib/ 等）直接流式拷贝，避免一次性读入内存造成 GC 压力
                     else ->
@@ -430,7 +429,7 @@ object ApkDecompileExporter {
                 progressCallback?.onProgress("正在导出资源...", index + 1, total)
             }
         }
-        return count
+        return count to annotatedXml
     }
 
     private fun isBinaryXmlBytes(bytes: ByteArray): Boolean {
