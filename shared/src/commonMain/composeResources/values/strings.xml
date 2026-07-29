@@ -408,47 +408,7 @@
     <string name="translate_swap">Swap languages</string>
     <string name="copied_to_clipboard">Copied</string>
 
-    <!-- Control Flow Obfuscation -->
-    <string name="cfg_obfuscate_title">Control Flow Obfuscation</string>
-    <string name="cfg_obfuscate_action">Obfuscate</string>
-    <string name="cfg_obfuscate_depth_label">Obfuscation Depth</string>
-    <string name="cfg_obfuscate_depth_light">Light</string>
-    <string name="cfg_obfuscate_depth_medium">Medium</string>
-    <string name="cfg_obfuscate_depth_heavy">Heavy</string>
-    <string name="cfg_obfuscate_depth_light_desc">Insert opaque predicates only, minimal code size increase</string>
-    <string name="cfg_obfuscate_depth_medium_desc">Opaque predicates + block splitting, moderate protection</string>
-    <string name="cfg_obfuscate_depth_heavy_desc">Full control flow flattening with dispatcher, strongest protection</string>
-    <string name="cfg_obfuscate_select_classes">Select target packages/classes</string>
-    <string name="cfg_obfuscate_selected_count">%1$d selected</string>
-    <string name="cfg_obfuscate_search_hint">Search classes/packages</string>
-    <string name="cfg_obfuscate_no_classes">No classes found</string>
-    <string name="cfg_obfuscate_proguard_rules">ProGuard Keep Rules</string>
-    <string name="cfg_obfuscate_rules_count">%1$d rules</string>
-    <string name="cfg_obfuscate_reset_rules">Reset</string>
-    <string name="cfg_obfuscate_rules_placeholder">Enter ProGuard keep rules here…</string>
-    <string name="cfg_obfuscate_rules_hint">Classes matching keep rules are excluded from obfuscation (shown with lock icon)</string>
-    <string name="cfg_obfuscate_kept">kept</string>
-    <string name="cfg_obfuscate_kept_count">%1$d kept</string>
-    <string name="cfg_obfuscate_result_title">Obfuscation Result</string>
-    <string name="cfg_obfuscate_result_summary">Obfuscated %1$d / %2$d methods</string>
-    <string name="cfg_obfuscate_result_skipped">Skipped: %1$d methods (abstract/native/empty)</string>
-    <string name="cfg_obfuscate_result_errors">Errors: %1$d</string>
-    <string name="cfg_obfuscate_processing_title">Control Flow Obfuscation</string>
-    <string name="cfg_obfuscate_cancel">Cancel</string>
-    <string name="cfg_obfuscate_cancel_confirm_title">Cancel Obfuscation?</string>
-    <string name="cfg_obfuscate_cancel_confirm_msg">The obfuscation is in progress. Canceling now may leave the output DEX incomplete. Are you sure you want to cancel?</string>
-    <string name="cfg_obfuscate_current_class">Current class</string>
-    <string name="cfg_obfuscate_dex_file">DEX: %1$s</string>
-    <string name="cfg_obfuscate_dex_progress">DEX %1$d / %2$d</string>
-    <string name="cfg_obfuscate_phase_loading">Loading DEX file…</string>
-    <string name="cfg_obfuscate_phase_disassembling">Disassembling bytecode…</string>
-    <string name="cfg_obfuscate_phase_transforming">Applying control flow obfuscation…</string>
-    <string name="cfg_obfuscate_phase_writing">Writing smali…</string>
-    <string name="cfg_obfuscate_phase_assembling">Assembling DEX…</string>
-    <string name="cfg_obfuscate_phase_completed">Completed</string>
-    <string name="cfg_obfuscate_apk">Control Flow Obfuscation</string>
-    <string name="cfg_obfuscate_apk_desc">Obfuscate DEX control flow to resist reverse engineering</string>
-    <string name="cfg_obfuscate_dex">CF Obfuscate</string>
+
 
     <!-- File open actions -->
     <string name="open_as_text">Open as text</string>

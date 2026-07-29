@@ -32,7 +32,7 @@ object FileUtils {
 
     fun sortFiles(files: List<FileInfo>, field: SortField, order: SortOrder): List<FileInfo> {
         val fieldComparator = when (field) {
-            SortField.NAME -> compareBy<FileInfo> { it.name }
+            SortField.NAME -> compareBy<FileInfo> { it.name.lowercase() }.thenBy { it.name }
             SortField.SIZE -> compareBy { it.size }
             SortField.LAST_MODIFIED -> compareBy { it.lastModified }
         }
@@ -93,13 +93,8 @@ object FileUtils {
         val dest = File(destDir, source.name)
         if (source.renameTo(dest)) return dest
         val copied = copyFile(source, destDir)
-        deleteRecursively(source)
+        source.deleteRecursively()
         return copied
-    }
-
-    private fun deleteRecursively(file: File) {
-        if (file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
-        file.delete()
     }
 
     private val MIME_TYPE_MAP = mapOf(

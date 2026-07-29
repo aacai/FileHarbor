@@ -84,7 +84,7 @@ private val EDITABLE_EXTENSIONS = setOf(
     "c", "h", "cpp", "cc", "cxx", "hpp", "go", "rs", "rb", "php",
     "swift", "dart", "scala", "groovy", "gradle", "lua", "pl", "pm",
     "r", "diff", "patch", "csv", "tsv", "gitignore", "dockerfile",
-    "cmake", "makefile", "vue", "svelte"
+    "cmake", "makefile", "vue", "svelte","command"
 )
 
 private val EDITABLE_MIME_PREFIXES = setOf("text/")

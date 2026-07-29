@@ -123,7 +123,6 @@ internal fun FinderScreenContent(
             ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
             override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
             override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
-            override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) = navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
             override fun requestDexMerge(directory: String) {
                 dexMergeDirectory = directory
                 showDexMergeDialog = true

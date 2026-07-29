@@ -97,7 +97,6 @@ kotlin {
             implementation(libs.voyager.navigator)
             implementation(libs.voyager.transitions)
             implementation(libs.voyager.screenmodel)
-            implementation(libs.gson)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.commons.compress)
             implementation(libs.zstd.jni)

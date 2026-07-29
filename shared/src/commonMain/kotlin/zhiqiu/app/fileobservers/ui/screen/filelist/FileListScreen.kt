@@ -213,14 +213,6 @@ class FileListScreen : Screen {
                             onOpenArscFile = { arscPath ->
                                 navigator.push(ArscViewerScreen(arscPath = arscPath))
                             },
-                            onControlFlowObfuscate = { dexFiles, apkPath ->
-                                navigator.push(
-                                        ControlFlowObfuscateScreen(
-                                                dexFiles = dexFiles,
-                                                apkPath = apkPath
-                                        )
-                                )
-                            },
                             onOpenVideoFile = { videoPath ->
                                 zhiqiu.app.fileobservers.openVideoFile(videoPath)
                             }
@@ -314,8 +306,6 @@ fun FileListScreenContent(
                     ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
                     override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
                     override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
-                    override fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?) =
-                            navCallbacks.onControlFlowObfuscate(dexFiles, apkPath)
                     override fun requestDexMerge(directory: String) {
                         viewModel.showDexMergeDialog(directory)
                     }
@@ -623,13 +613,6 @@ fun FileListScreenContent(
                     viewModel.clearApkFeatures()
                     viewModel.extractAllDexFromArchive(activePanel) { dir, _ ->
                         viewModel.showDexMergeDialog(dir)
-                    }
-                },
-                onControlFlowObfuscate = {
-                    viewModel.clearApkFeatures()
-                    val apkPath = apkInfo?.filePath
-                    if (apkPath != null) {
-                        navCallbacks.onControlFlowObfuscate(emptyList(), apkPath)
                     }
                 },
                 onSignApk = {

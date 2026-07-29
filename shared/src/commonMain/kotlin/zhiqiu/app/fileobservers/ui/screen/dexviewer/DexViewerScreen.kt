@@ -215,8 +215,11 @@ fun DexViewerScreenContent(
             if (state.isSelectionMode) {
                 viewModel.exitSelectionMode()
                 false
+            } else if (viewModel.hasModifications()) {
+                true // 系统返回且有未保存修改：交由确认框处理（不退出）
             } else {
-                true
+                onBack() // 无未保存修改：直接退出页面
+                false
             }
         },
         onSaveAndExit = { runSave(onSuccess = onBack) },

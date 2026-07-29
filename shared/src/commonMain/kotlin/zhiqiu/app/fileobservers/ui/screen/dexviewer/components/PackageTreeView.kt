@@ -58,20 +58,6 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.PackageSelectionState
 /** 大包展开时每页追加的类数量，避免一次插入上万 item 卡死主线程。 */
 private const val CLASS_PAGE_SIZE = 200
 
-private fun DexPackageNode.isSingleChildBridge(): Boolean =
-    children.size == 1 && classes.isEmpty()
-
-private fun DexPackageNode.skipBridge(displayName: String = this.name): Pair<DexPackageNode, String> {
-    var current = this
-    var name = displayName
-    while (current.isSingleChildBridge()) {
-        val child = current.children.first()
-        name = "$name.${child.name}"
-        current = child
-    }
-    return current to name
-}
-
 private fun collectClassNamesFromNode(node: DexPackageNode): Set<String> =
     node.value?.subtreeClassNames ?: emptySet()
 
@@ -357,7 +343,7 @@ private fun LoadMoreRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackageRow(
+internal fun PackageRow(
     depth: Int,
     childCount: Int,
     expanded: Boolean,

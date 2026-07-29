@@ -30,7 +30,6 @@ import fileobserverskm.shared.generated.resources.archive_compress
 import fileobserverskm.shared.generated.resources.archive_extract
 import fileobserverskm.shared.generated.resources.archive_preview
 import fileobserverskm.shared.generated.resources.batch_rename
-import fileobserverskm.shared.generated.resources.cfg_obfuscate_dex
 import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.copy
@@ -767,14 +766,6 @@ class FileActionDispatcher(
                             navigator.requestDexMerge(file.parent ?: file.absolutePath)
                         }
                     ),
-                    ActionItem(
-                        icon = Icons.Default.Shield,
-                        label = stringResource(Res.string.cfg_obfuscate_dex),
-                        onClick = {
-                            dexActionFile = null
-                            navigator.controlFlowObfuscate(listOf(file.absolutePath), null)
-                        }
-                    )
                 ),
                 onDismiss = { dexActionFile = null }
             )

@@ -396,47 +396,7 @@
     <string name="translate_swap">交换语言</string>
     <string name="copied_to_clipboard">已复制</string>
 
-    <!-- 控制流混淆 -->
-    <string name="cfg_obfuscate_title">控制流混淆</string>
-    <string name="cfg_obfuscate_action">混淆</string>
-    <string name="cfg_obfuscate_depth_label">混淆深度</string>
-    <string name="cfg_obfuscate_depth_light">轻度</string>
-    <string name="cfg_obfuscate_depth_medium">中度</string>
-    <string name="cfg_obfuscate_depth_heavy">重度</string>
-    <string name="cfg_obfuscate_depth_light_desc">仅插入不透明谓词，代码体积增加最小</string>
-    <string name="cfg_obfuscate_depth_medium_desc">不透明谓词 + 基本块拆分，中等保护强度</string>
-    <string name="cfg_obfuscate_depth_heavy_desc">完整控制流平坦化（switch-dispatcher），最强保护</string>
-    <string name="cfg_obfuscate_select_classes">选择目标包/类</string>
-    <string name="cfg_obfuscate_selected_count">已选择 %1$d 个</string>
-    <string name="cfg_obfuscate_search_hint">搜索类/包</string>
-    <string name="cfg_obfuscate_no_classes">未找到类</string>
-    <string name="cfg_obfuscate_proguard_rules">ProGuard 保留规则</string>
-    <string name="cfg_obfuscate_rules_count">%1$d 条规则</string>
-    <string name="cfg_obfuscate_reset_rules">重置</string>
-    <string name="cfg_obfuscate_rules_placeholder">在此输入 ProGuard 保留规则…</string>
-    <string name="cfg_obfuscate_rules_hint">匹配保留规则的类将被排除在混淆之外（显示锁定图标）</string>
-    <string name="cfg_obfuscate_kept">已保留</string>
-    <string name="cfg_obfuscate_kept_count">%1$d 个已保留</string>
-    <string name="cfg_obfuscate_result_title">混淆结果</string>
-    <string name="cfg_obfuscate_result_summary">已混淆 %1$d / %2$d 个方法</string>
-    <string name="cfg_obfuscate_result_skipped">跳过：%1$d 个方法（抽象/本地/空方法）</string>
-    <string name="cfg_obfuscate_result_errors">错误：%1$d 个</string>
-    <string name="cfg_obfuscate_processing_title">控制流混淆</string>
-    <string name="cfg_obfuscate_cancel">取消</string>
-    <string name="cfg_obfuscate_cancel_confirm_title">取消混淆？</string>
-    <string name="cfg_obfuscate_cancel_confirm_msg">混淆正在进行中，现在取消可能导致输出的 DEX 不完整。确定要取消吗？</string>
-    <string name="cfg_obfuscate_current_class">当前类</string>
-    <string name="cfg_obfuscate_dex_file">DEX: %1$s</string>
-    <string name="cfg_obfuscate_dex_progress">DEX %1$d / %2$d</string>
-    <string name="cfg_obfuscate_phase_loading">正在加载 DEX 文件…</string>
-    <string name="cfg_obfuscate_phase_disassembling">正在反汇编字节码…</string>
-    <string name="cfg_obfuscate_phase_transforming">正在应用控制流混淆…</string>
-    <string name="cfg_obfuscate_phase_writing">正在写入 smali…</string>
-    <string name="cfg_obfuscate_phase_assembling">正在汇编 DEX…</string>
-    <string name="cfg_obfuscate_phase_completed">已完成</string>
-    <string name="cfg_obfuscate_apk">控制流混淆</string>
-    <string name="cfg_obfuscate_apk_desc">混淆 DEX 控制流以对抗逆向分析</string>
-    <string name="cfg_obfuscate_dex">控制流混淆</string>
+
 
     <!-- File open actions -->
     <string name="open_as_text">以文本打开</string>

@@ -305,7 +305,8 @@ class NativeEditorViewModel(
         val lines = currentState.content.getLines()
         highlightCache.updateLine(lineIndex, lines)
         // 行级增量：仅记录被替换的那一行，避免每次按键存储整份文件（大文件 OOM 闪退根因）
-        undoManager.push(EditOp.Single(lineIndex, oldText, newLineText))
+        // 编辑锚点列取当前光标（LineContentChanged 先于对应 CursorMoved 到达，故为编辑前位置）
+        undoManager.push(EditOp.Single(lineIndex, oldText, newLineText, cursor.column))
         _state.value =
             currentState.copy(
                 isModified = true,
@@ -698,7 +699,8 @@ class NativeEditorViewModel(
                 contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex,
                         cursorColumn =
-                            op.oldText.length.coerceAtMost(
+                            op.cursorColumn.coerceIn(
+                                0,
                                 lines.getOrNull(op.lineIndex)?.length ?: 0,
                             ),
                         selection = null,
@@ -783,9 +785,8 @@ class NativeEditorViewModel(
                 contentRevision = currentState.contentRevision + 1,
                         cursorLine = op.lineIndex,
                         cursorColumn =
-                            op.newText.length.coerceAtMost(
-                                lines.getOrNull(op.lineIndex)?.length ?: 0,
-                            ),
+                            (op.cursorColumn + (op.newText.length - op.oldText.length))
+                                .coerceIn(0, lines.getOrNull(op.lineIndex)?.length ?: 0),
                         selection = null,
                         canUndo = undoManager.canUndo,
                         canRedo = undoManager.canRedo,

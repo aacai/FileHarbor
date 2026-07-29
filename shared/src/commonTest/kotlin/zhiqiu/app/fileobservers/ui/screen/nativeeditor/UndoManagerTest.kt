@@ -79,13 +79,38 @@ class UndoManagerTest {
     @Test
     fun testConsecutiveSingleMerged() {
         val manager = UndoManager()
-        manager.push(EditOp.Single(0, "s", "a"))
+        // 纯插入型（newText 比 oldText 长）同行连续输入合并为一条
+        manager.push(EditOp.Single(0, "", "a"))
         manager.push(EditOp.Single(0, "a", "ab"))
         manager.push(EditOp.Single(0, "ab", "abc"))
-        // 同行连续输入合并为一条：撤销回到最初 "s"
+        // 合并为一条：撤销回到最初空串
         val op = manager.undo() as EditOp.Single
-        assertEquals("s", op.oldText)
+        assertEquals("", op.oldText)
         assertEquals("abc", op.newText)
+        assertNull(manager.undo())
+    }
+
+    @Test
+    fun testConsecutiveDeletionNotMerged() {
+        val manager = UndoManager()
+        // 删除型（newText 比 oldText 短）不合并：每次退格独立，保证可逐步撤销且光标不乱跳
+        manager.push(EditOp.Single(0, "abcd", "abc"))
+        manager.push(EditOp.Single(0, "abc", "ab"))
+        manager.push(EditOp.Single(0, "ab", "a"))
+        // 栈深度 == 删除次数，撤销顺序逐次还原上一行
+        assertEquals("ab", (manager.undo() as EditOp.Single).oldText)
+        assertEquals("abc", (manager.undo() as EditOp.Single).oldText)
+        assertEquals("abcd", (manager.undo() as EditOp.Single).oldText)
+        assertNull(manager.undo())
+    }
+
+    @Test
+    fun testInsertionThenDeletionNoMerge() {
+        val manager = UndoManager()
+        manager.push(EditOp.Single(0, "", "abc")) // 插入型
+        manager.push(EditOp.Single(0, "abc", "ab")) // 删除型，跨类型不合并
+        assertEquals("abc", (manager.undo() as EditOp.Single).oldText)
+        assertEquals("", (manager.undo() as EditOp.Single).oldText)
         assertNull(manager.undo())
     }
 

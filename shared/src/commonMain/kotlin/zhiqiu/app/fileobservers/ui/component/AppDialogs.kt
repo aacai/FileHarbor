@@ -158,8 +158,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import fileobserverskm.shared.generated.resources.cfg_obfuscate_apk
-import fileobserverskm.shared.generated.resources.cfg_obfuscate_apk_desc
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.UUID
@@ -999,7 +997,6 @@ private fun signingSchemeText(details: ApkSignatureDetails): String {
 @Composable
 internal fun ApkFeaturesDialog(
     onDexMerge: () -> Unit = {},
-    onControlFlowObfuscate: () -> Unit = {},
     onSignApk: () -> Unit = {},
     onDecompile: () -> Unit = {},
     onDismiss: () -> Unit
@@ -1031,32 +1028,6 @@ internal fun ApkFeaturesDialog(
                 )
                 Text(
                     text = stringResource(Res.string.dex_merge_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        HorizontalDivider()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onControlFlowObfuscate() }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.cfg_obfuscate_apk),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = stringResource(Res.string.cfg_obfuscate_apk_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

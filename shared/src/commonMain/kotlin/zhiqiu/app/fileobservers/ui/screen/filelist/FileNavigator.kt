@@ -10,7 +10,6 @@ interface FileNavigator {
     fun openDexViewer(dexFiles: List<String>, archiveContext: zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext? = null)
     fun openSoFile(path: String)
     fun openArscFile(path: String)
-    fun controlFlowObfuscate(dexFiles: List<String>, apkPath: String?)
     fun requestDexMerge(directory: String)
     fun openVideoFile(path: String)
 }

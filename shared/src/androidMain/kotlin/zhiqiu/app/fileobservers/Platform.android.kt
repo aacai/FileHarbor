@@ -172,13 +172,20 @@ actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? {
         pm.getPackageArchiveInfo(apkPath, 0)
     }.getOrNull()?.packageName ?: return null
 
-    val installed = runCatching {
-        pm.getPackageInfo(apkPackageName, 0)
-    }.getOrNull() ?: return null
+    // 应用未安装则不存在签名冲突
+    runCatching { pm.getPackageInfo(apkPackageName, 0) }.getOrNull() ?: return null
+
+    // 取已安装 APK 的实体文件路径（base.apk），用与待安装 APK 完全相同的 ApkVerifier 验签，
+    // 避免 PackageManager 签名信息（apkContentsSigners）与 APK 文件验签结果不一致导致误判。
+    val installedApkPath = runCatching {
+        val appInfo = pm.getApplicationInfo(apkPackageName, 0)
+        appInfo.publicSourceDir ?: appInfo.sourceDir
+    }.getOrNull()
 
     val apkCerts = ApkSigner.getApkCertFingerprints(apkPath) ?: return null
-
-    val installedCerts = getInstalledAppCertFingerprints(pm, apkPackageName) ?: return null
+    val installedCerts = installedApkPath?.let { ApkSigner.getApkCertFingerprints(it) }
+        ?: getInstalledAppCertFingerprints(pm, apkPackageName) // 兜底：文件不可读时回退 PM
+        ?: return null
 
     return if (apkCerts != installedCerts) {
         SignatureMismatchInfo(apkPackageName, apkCerts, installedCerts)

@@ -85,10 +85,7 @@ import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexSearchResult
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexSearchType
-import zhiqiu.app.fileobservers.ui.screen.filelist.PackageRow
-import zhiqiu.app.fileobservers.ui.screen.filelist.FlatTreeItem
-import zhiqiu.app.fileobservers.ui.screen.filelist.buildFlatList
-import zhiqiu.app.fileobservers.ui.screen.filelist.collectAllPackagePaths
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.PackageSelectionState
 
 @Composable
 private fun DexSearchType.label(): String = when (this) {
@@ -502,13 +499,16 @@ private fun SearchPackagePathDialog(
             flatItems.forEach { item ->
                 if (item is FlatTreeItem.PackageNode) {
                     PackageRow(
-                        node = item.node,
                         depth = item.depth,
                         childCount = item.childCount,
                         expanded = item.path in expandedPaths,
                         displayName = item.displayName,
-                        isPackageSelected = item.path in pendingPackages || isPathCoveredBySelectedPackage(item.path),
-                        keptCount = 0,
+                        isSelectionMode = true,
+                        selectionState = if (item.path in pendingPackages || isPathCoveredBySelectedPackage(item.path)) {
+                            PackageSelectionState.ALL
+                        } else {
+                            PackageSelectionState.NONE
+                        },
                         onToggle = {
                             expandedPaths = if (item.path in expandedPaths) {
                                 expandedPaths - item.path
@@ -516,13 +516,14 @@ private fun SearchPackagePathDialog(
                                 expandedPaths + item.path
                             }
                         },
-                        onSelectionToggle = { checked ->
-                            pendingPackages = if (checked) {
-                                pendingPackages + item.path
-                            } else {
+                        onSelectionToggle = {
+                            pendingPackages = if (item.path in pendingPackages) {
                                 pendingPackages - item.path - pendingPackages.filter { it.startsWith("${item.path}.") }.toSet()
+                            } else {
+                                pendingPackages + item.path
                             }
-                        }
+                        },
+                        onLongPressSelect = {}
                     )
                 }
             }
