@@ -21,6 +21,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import cafe.adriel.voyager.core.screen.Screen
@@ -238,7 +249,14 @@ fun SmaliNativeEditorScreenContent(
 
     val handleBack = rememberUnsavedExitHandler(
         isModified = state.isModified,
-        onBack = { onBack(); false },
+        onBack = {
+            if (state.isModified) {
+                true // 有未保存修改：交由确认框处理（不退出页面）
+            } else {
+                onBack()
+                false
+            }
+        },
         onSaveAndExit = {
             isSavingAndExit = true
             viewModel.saveSmaliToDex { success ->
@@ -383,7 +401,60 @@ fun SmaliNativeEditorScreenContent(
                 }
                         ?: run {
                             Row(modifier = Modifier.weight(1f)) {
-                                Box(modifier = Modifier.weight(1f)) {
+                                val editorFocusRequester = remember { FocusRequester() }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusRequester(editorFocusRequester)
+                                        .focusable()
+                                        .onPreviewKeyEvent { event: KeyEvent ->
+                                            val action = resolveSmaliEditorKeyAction(
+                                                key = event.key,
+                                                ctrlOrMetaDown = event.isCtrlPressed || event.isMetaPressed,
+                                                shiftDown = event.isShiftPressed,
+                                                type = event.type,
+                                            )
+                                            when (action) {
+                                                SmaliEditorKeyAction.Save -> {
+                                                    if (state.isModified) {
+                                                        viewModel.saveSmaliToDex { success ->
+                                                            toastState.show(if (success) savedMsg else saveFailedMsg)
+                                                        }
+                                                    }
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.Undo -> {
+                                                    nativeEditorViewModel.onEvent(NativeEditorEvent.Undo)
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.Redo -> {
+                                                    nativeEditorViewModel.onEvent(NativeEditorEvent.Redo)
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.SelectAll -> {
+                                                    nativeEditorViewModel.onEvent(NativeEditorEvent.SelectAll)
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.OpenSearch -> {
+                                                    nativeEditorViewModel.onEvent(NativeEditorEvent.OpenSearch)
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.GotoLine -> {
+                                                    showGotoLineDialog = true
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.ToggleWordWrap -> {
+                                                    nativeEditorViewModel.onEvent(NativeEditorEvent.ToggleWordWrap)
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.RequestBack -> {
+                                                    handleBack()
+                                                    true
+                                                }
+                                                SmaliEditorKeyAction.None -> false
+                                            }
+                                        }
+                                ) {
                                     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
                                     val editorTheme =
                                             remember(isDark) {

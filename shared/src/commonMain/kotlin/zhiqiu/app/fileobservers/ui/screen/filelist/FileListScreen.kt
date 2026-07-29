@@ -787,7 +787,7 @@ fun FileListScreenContent(
 
     ModalNavigationDrawer(
             drawerState = drawerState,
-            gesturesEnabled = rememberWindowSizeClass() != WindowSizeClass.EXPANDED,
+            gesturesEnabled = true,
             drawerContent = {
                 ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.65f).widthIn(500.dp)) {
                     AppDrawer(

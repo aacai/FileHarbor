@@ -205,6 +205,8 @@ fun DexViewerScreenContent(
     }
 
     DisposableEffect(viewModel) {
+        // 补投递：编辑器保存时本屏可能已被导航移出组合（回调为 null），修改记录暂存于 pending
+        DexEditSession.consumePending().forEach { viewModel.markDexModified(it) }
         DexEditSession.onDexModified = { path -> viewModel.markDexModified(path) }
         onDispose { DexEditSession.onDexModified = null }
     }
