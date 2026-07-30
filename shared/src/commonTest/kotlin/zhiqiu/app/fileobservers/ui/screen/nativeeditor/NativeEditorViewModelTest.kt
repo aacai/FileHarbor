@@ -953,4 +953,63 @@ class NativeEditorViewModelTest {
             assertEquals(2, state.cursorLine, "光标应落到下一行行首")
             assertEquals(0, state.cursorColumn)
         }
+
+    // ---- 输入回归用例（源自 EditorInputRegressionTest，同测 NativeEditorViewModel）----
+
+    @Test
+    fun lineContentChangedBumpsContentRevisionAndPersistsText() =
+        runTest {
+            viewModel.loadContent("abc\ndef", "t.smali", EditorLanguage.Smali, readOnly = false)
+            advanceUntilIdle()
+            val rev0 = viewModel.state.value.contentRevision
+            viewModel.onEvent(NativeEditorEvent.LineContentChanged(0, "abcd"))
+            advanceUntilIdle()
+            assertEquals("abcd", viewModel.state.value.content.getLine(0))
+            assertTrue(viewModel.state.value.contentRevision > rev0)
+            assertEquals("abcd", viewModel.state.value.content.getLines()[0])
+        }
+
+    @Test
+    fun enterInMiddleDoesNotCorruptLaterLines() =
+        runTest {
+            // 行数接近默认 gap 容量，中间回车会触发「左移 gap 且源/目标重叠」路径
+            val text = (0 until 20).joinToString("\n") { "line-$it-xxxxxxxx" }
+            viewModel.loadContent(text, "t.txt", EditorLanguage.PlainText, readOnly = false)
+            advanceUntilIdle()
+            viewModel.onEvent(NativeEditorEvent.EnterPressed(3, 6))
+            advanceUntilIdle()
+            assertEquals(null, viewModel.state.value.error)
+            assertEquals("line-3", viewModel.state.value.content.getLine(3))
+            assertEquals("-xxxxxxxx", viewModel.state.value.content.getLine(4))
+            assertEquals("line-4-xxxxxxxx", viewModel.state.value.content.getLine(5))
+            assertEquals(21, viewModel.state.value.content.lineCount)
+            for (i in 0 until viewModel.state.value.content.lineCount) {
+                viewModel.state.value.content.getLine(i)
+            }
+        }
+
+    @Test
+    fun foldToggleDoesNotBlockSubsequentLineEdit() =
+        runTest {
+            val smali = """
+                .method public foo()V
+                    return-void
+                .end method
+                .method public bar()V
+                    return-void
+                .end method
+            """.trimIndent()
+            viewModel.loadContent(smali, "t.smali", EditorLanguage.Smali, readOnly = false)
+            advanceUntilIdle()
+            val methodStart = viewModel.state.value.foldRegions.firstOrNull()?.startLine
+            assertTrue(methodStart != null, "expected smali method fold region")
+            viewModel.onEvent(NativeEditorEvent.ToggleFold(methodStart!!))
+            advanceUntilIdle()
+            val editLine = methodStart
+            val old = viewModel.state.value.content.getLine(editLine)
+            viewModel.onEvent(NativeEditorEvent.LineContentChanged(editLine, "$old //x"))
+            advanceUntilIdle()
+            assertEquals("$old //x", viewModel.state.value.content.getLine(editLine))
+            assertTrue(viewModel.state.value.contentRevision >= 1)
+        }
 }

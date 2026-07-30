@@ -146,4 +146,15 @@ class LineBufferTest {
         buffer.setLine(1, "modified")
         assertEquals("line1\nmodified\nline3", buffer.getText())
     }
+
+    @Test
+    fun setLineClearsCacheSoGetLinesSeesEdit() {
+        val buffer = LineBuffer("hello\nworld")
+        val before = buffer.getLines()
+        assertEquals("hello", before[0])
+        buffer.setLine(0, "hello!")
+        val after = buffer.getLines()
+        assertEquals("hello!", after[0])
+        assertEquals("world", after[1])
+    }
 }
