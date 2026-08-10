@@ -22,6 +22,7 @@
     <string name="file_manager">File Manager</string>
     <string name="search_files">Search files</string>
     <string name="parent_dir">Parent directory</string>
+    <string name="back">Back</string>
     <string name="close_search">Close search</string>
 
     <!-- File Search -->
@@ -277,6 +278,7 @@
     <string name="editor_goto_line_hint">Enter line number (1-%1$d)</string>
     <string name="editor_chars">%1$d chars</string>
     <string name="editor_read_only">READ ONLY</string>
+    <string name="editor_untitled">Untitled</string>
     <string name="editor_back">Back</string>
     <string name="editor_save">Save</string>
     <string name="editor_translate">Translate</string>
@@ -657,4 +659,26 @@
     <string name="drawer_lan">LAN</string>
     <string name="drawer_no_ftp_mounts">No mounts yet. Tap the button below to add one.</string>
     <string name="drawer_add_ftp_mount">Add FTP Mount</string>
+
+    <!-- Text Diff -->
+    <string name="diff_title">Compare</string>
+    <string name="diff_compare">Compare</string>
+    <string name="diff_pick_compare">Select for compare</string>
+    <string name="diff_cancel_compare">Cancel compare selection</string>
+    <string name="diff_compare_with">Compare with %1$s</string>
+    <string name="diff_nav_prev">Previous difference</string>
+    <string name="diff_nav_next">Next difference</string>
+    <string name="diff_unified_view">Unified view</string>
+    <string name="diff_ignore_whitespace">Ignore whitespace</string>
+    <string name="diff_too_large">File too large to compare (max 10 MB)</string>
+    <string name="diff_no_diff">No differences</string>
+    <string name="diff_select_two">Select two files to compare</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_app">A multi-function file manager &amp; APK analysis tool.</string>
+    <string name="about_opensource_licenses">Open Source Licenses</string>
+    <string name="about_opensource_licenses_summary">Third-party open-source projects used by this app</string>
+    <string name="about_copyright">© 2026 FileObservers</string>
+    <string name="licenses_title">Open Source Licenses</string>
 </resources>

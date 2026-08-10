@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fileobserverskm.shared.generated.resources.Res
@@ -194,6 +195,14 @@ fun NativeCodeEditor(
     highlightCache: HighlightCache,
     searchMatches: List<SearchMatch> = emptyList(),
     searchCurrentIndex: Int = 0,
+    lineBackground: ((Int) -> Color?)? = null,
+    inlineHighlights: Map<Int, List<IntRange>> = emptyMap(),
+    diffInlineText: Map<Int, List<IntRange>> = emptyMap(),
+    diffInlineTextColor: Color = Color(0xFFE53935),
+    gutterAdornment: (@Composable (lineIndex: Int) -> Unit)? = null,
+    gutterAdornmentWidth: Dp = 0.dp,
+    showLineNumbers: Boolean = true,
+    externalListState: LazyListState? = null,
     theme: EditorTheme = if (isDarkTheme()) EditorTheme.dark() else EditorTheme.light(),
     modifier: Modifier = Modifier,
 ) {
@@ -203,7 +212,7 @@ fun NativeCodeEditor(
     val foldingEnabled = state.performanceMode.enableCodeFolding
 
     val lineNumberListState = rememberLazyListState()
-    val contentListState = rememberLazyListState()
+    val contentListState = externalListState ?: rememberLazyListState()
     val horizontalScrollState = rememberScrollState()
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -287,14 +296,17 @@ fun NativeCodeEditor(
     val foldGutterWidth = if (foldingEnabled) 16.dp else 0.dp
     // 行号栏宽度按当前字号下实际等宽数字字形测量，避免放大字号后行号被裁切（FR-1）；
     // 额外预留 24.dp 留白，避免默认字号下视觉过窄（FR-2）。随 fontSize / digitCount 缓存，滚动不重测。
-    val lineNumberWidth by remember(state.fontSize, digitCount, density, foldGutterWidth) {
+    val lineNumberWidth by remember(state.fontSize, digitCount, density, foldGutterWidth, gutterAdornmentWidth, showLineNumbers) {
         val style = TextStyle(fontSize = state.fontSize.sp, fontFamily = editorFont)
-        val measured =
+        val digitWidth = if (showLineNumbers) {
             textMeasurer
                 .measure(text = AnnotatedString("0".repeat(digitCount)), style = style)
                 .size
                 .width
-        val dp = with(density) { measured.toDp() + 24.dp } + foldGutterWidth
+        } else {
+            0
+        }
+        val dp = with(density) { digitWidth.toDp() + if (showLineNumbers) 24.dp else 0.dp } + foldGutterWidth + gutterAdornmentWidth
         mutableStateOf(dp)
     }
 
@@ -616,23 +628,33 @@ fun NativeCodeEditor(
                                     .padding(end = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = (logicalIndex + 1).toString(),
-                                color = theme.lineNumber,
-                                fontSize = state.fontSize.sp,
-                                fontFamily = editorFont,
-                                lineHeight = lineHeightDp.value.sp,
-                                textAlign = TextAlign.End,
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .clickable {
-                                            onSelectLine(logicalIndex)
-                                            if (!isReadOnly) focusRequestTick++
-                                        }
-                                        .testTag("editor-linenum-$logicalIndex")
-                                        .padding(end = 2.dp),
-                            )
+                            if (gutterAdornment != null) {
+                                Box(
+                                    modifier = Modifier.width(gutterAdornmentWidth),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    gutterAdornment.invoke(logicalIndex)
+                                }
+                            }
+                            if (showLineNumbers) {
+                                Text(
+                                    text = (logicalIndex + 1).toString(),
+                                    color = theme.lineNumber,
+                                    fontSize = state.fontSize.sp,
+                                    fontFamily = editorFont,
+                                    lineHeight = lineHeightDp.value.sp,
+                                    textAlign = TextAlign.End,
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                onSelectLine(logicalIndex)
+                                                if (!isReadOnly) focusRequestTick++
+                                            }
+                                            .testTag("editor-linenum-$logicalIndex")
+                                            .padding(end = 2.dp),
+                                )
+                            }
                             if (foldingEnabled) {
                                 Box(
                                     modifier =
@@ -668,29 +690,31 @@ fun NativeCodeEditor(
                     }
                 }
                 // 顶部覆盖层：仅在此绘制「活动行号」
-                Box(
-                    modifier =
-                        Modifier
-                            .offset {
-                                val lnFirstIndex = lineNumberListState.firstVisibleItemIndex
-                                val lnFirstOffset = lineNumberListState.firstVisibleItemScrollOffset
-                                val vis = latestFoldViewport.visibleAt(cursor.line)
-                                IntOffset(
-                                    0,
-                                    if (vis < 0) -10_000
-                                    else ((-lnFirstOffset).toFloat() + (vis - lnFirstIndex) * lineHeightPx).roundToInt()
-                                )
-                            }.width(lineNumberWidth - foldGutterWidth)
-                            .height(lineHeightDp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    // 独立小组件读 cursor.line：把重组范围收敛到这一个 Text
-                    ActiveLineNumberText(
-                        cursor = cursor,
-                        color = theme.lineNumberActive,
-                        fontSize = state.fontSize.sp,
-                        lineHeight = lineHeightDp.value.sp,
-                    )
+                if (showLineNumbers) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset {
+                                    val lnFirstIndex = lineNumberListState.firstVisibleItemIndex
+                                    val lnFirstOffset = lineNumberListState.firstVisibleItemScrollOffset
+                                    val vis = latestFoldViewport.visibleAt(cursor.line)
+                                    IntOffset(
+                                        0,
+                                        if (vis < 0) -10_000
+                                        else ((-lnFirstOffset).toFloat() + (vis - lnFirstIndex) * lineHeightPx).roundToInt()
+                                    )
+                                }.width(lineNumberWidth - foldGutterWidth)
+                                .height(lineHeightDp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        // 独立小组件读 cursor.line：把重组范围收敛到这一个 Text
+                        ActiveLineNumberText(
+                            cursor = cursor,
+                            color = theme.lineNumberActive,
+                            fontSize = state.fontSize.sp,
+                            lineHeight = lineHeightDp.value.sp,
+                        )
+                    }
                 }
             }
 
@@ -1093,6 +1117,10 @@ fun NativeCodeEditor(
                                 Box(
                                     modifier =
                                         Modifier
+                                            .background(
+                                                lineBackground?.invoke(logicalIndex)
+                                                    ?: Color.Transparent,
+                                            )
                                             .width(contentWidth)
                                             .height(lineHeightDp),
                                 ) {
@@ -1137,6 +1165,9 @@ fun NativeCodeEditor(
                                         lineLayouts = lineLayouts,
                                         searchMatches = state.searchMatches,
                                         searchCurrentIndex = state.searchCurrentIndex,
+                                        inlineHighlights = inlineHighlights,
+                                        diffInlineText = diffInlineText,
+                                        diffInlineTextColor = diffInlineTextColor,
                                         guideColumns = guideColumns,
                                         bracketHighlightCols = bracketHighlightCols,
                                     )
@@ -1376,6 +1407,9 @@ private fun ReadOnlyLine(
     onLayout: (TextLayoutResult) -> Unit,
     searchMatches: List<SearchMatch> = emptyList(),
     searchCurrentIndex: Int = 0,
+    inlineHighlights: Map<Int, List<IntRange>> = emptyMap(),
+    diffInlineText: Map<Int, List<IntRange>> = emptyMap(),
+    diffInlineTextColor: Color = Color(0xFFE53935),
     guideColumns: List<Pair<Int, Boolean>> = emptyList(),
     bracketHighlightCols: List<Int> = emptyList(),
 ) {
@@ -1397,6 +1431,7 @@ private fun ReadOnlyLine(
         remember(
             searchMatches,
             searchCurrentIndex,
+            inlineHighlights,
             lineIndex,
             line.length,
             theme.findBackground,
@@ -1418,10 +1453,22 @@ private fun ReadOnlyLine(
                     }
                 }
             }
+            inlineHighlights[lineIndex]?.forEach { r ->
+                val s = r.first.coerceIn(0, line.length)
+                val e = (r.last + 1).coerceIn(0, line.length)
+                if (e > s) spans.add((s until e) to theme.findCurrentBackground)
+            }
             spans
         }
     val annotatedLine =
-        remember(baseAnnotated, lineSelectionRange, theme.selectionBackground, matchSpans) {
+        remember(
+            baseAnnotated,
+            lineSelectionRange,
+            theme.selectionBackground,
+            matchSpans,
+            diffInlineText,
+            diffInlineTextColor,
+        ) {
             buildAnnotatedString {
                 append(baseAnnotated)
                 // 选区背景
@@ -1452,6 +1499,18 @@ private fun ReadOnlyLine(
                         r.first,
                         r.last,
                     )
+                }
+                // 文本对比：行内不相同的字符用红色字体，相同字符保持原色
+                diffInlineText[lineIndex]?.forEach { r ->
+                    val s = r.first.coerceIn(0, line.length)
+                    val e = (r.last + 1).coerceIn(0, line.length)
+                    if (e > s) {
+                        addStyle(
+                            androidx.compose.ui.text.SpanStyle(color = diffInlineTextColor),
+                            s,
+                            e,
+                        )
+                    }
                 }
             }
         }

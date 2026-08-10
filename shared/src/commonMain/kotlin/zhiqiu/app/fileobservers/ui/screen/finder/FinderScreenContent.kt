@@ -50,6 +50,7 @@ import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
+import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
@@ -114,6 +115,8 @@ internal fun FinderScreenContent(
     val navigator = remember(navCallbacks) {
         object : FileNavigator {
             override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
+            override fun openDiff(leftPath: String, rightPath: String) =
+                navCallbacks.onOpenDiff(leftPath, rightPath)
             override fun openAndroidXml(filePath: String, apkPath: String, entryName: String) =
                 navCallbacks.onOpenAndroidXml(filePath, apkPath, entryName)
             override fun openImageFile(imagePaths: List<String>, initialIndex: Int) = navCallbacks.onOpenImageFile(imagePaths, initialIndex)

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -11,6 +12,22 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
+
+val signingPropsFile = rootProject.file("androidApp/signing.properties")
+val signingProps = Properties()
+if (signingPropsFile.exists()) {
+    signingPropsFile.inputStream().use { stream ->
+        signingProps.load(stream)
+    }
+}
+
+fun signingProp(name: String, envName: String): String? =
+    System.getenv(envName) ?: signingProps.getProperty(name)
+
+val hasSigningConfig = signingProp("storeFile", "KEYSTORE_FILE") != null
+        && signingProp("storePassword", "KEYSTORE_PASSWORD") != null
+        && signingProp("keyAlias", "KEY_ALIAS") != null
+        && signingProp("keyPassword", "KEY_PASSWORD") != null
 dependencies {
     implementation(projects.shared)
 
@@ -60,9 +77,33 @@ android {
             pickFirsts += "META-INF/INDEX.LIST"
         }
     }
+    signingConfigs {
+        // 统一签名：debug 与 release 均使用正式签名（key.jks）
+        // 签名信息缺失时（如 CI 未配 Secrets），降级为系统默认 debug 签名，保证构建不中断。
+        create("release") {
+            if (hasSigningConfig) {
+                storeFile = file(signingProp("storeFile", "KEYSTORE_FILE")!!)
+                storePassword = signingProp("storePassword", "KEYSTORE_PASSWORD")
+                keyAlias = signingProp("keyAlias", "KEY_ALIAS")
+                keyPassword = signingProp("keyPassword", "KEY_PASSWORD")
+            } else {
+                initWith(getByName("debug"))
+            }
+        }
+    }
     buildTypes {
+        debug {
+            // debug 与 release 统一使用正式签名
+            signingConfig = signingConfigs.getByName("release")
+        }
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "src/main/proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

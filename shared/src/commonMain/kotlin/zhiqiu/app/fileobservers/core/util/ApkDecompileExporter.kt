@@ -468,6 +468,50 @@ object ApkDecompileExporter {
         return dir
     }
 
+    /** 独立入口：整包导出 smali（不动 [export] 主流程）。 */
+    fun exportSmali(
+        apkPath: String,
+        baseDir: String,
+        resourceMap: Map<Int, ResourceInfo> = emptyMap(),
+        options: SmaliBatchExporter.ExportOptions = SmaliBatchExporter.ExportOptions(),
+        progressCallback: ProgressCallback? = null,
+        isCancelled: () -> Boolean = { false },
+    ): SmaliBatchExporter.ExportResult {
+        val source = File(apkPath)
+        if (!source.exists()) {
+            return SmaliBatchExporter.ExportResult(success = false, message = "源文件不存在: $apkPath")
+        }
+        val base = File(baseDir).also { if (!it.exists()) it.mkdirs() }
+        val folderName = safeName(File(apkPath).nameWithoutExtension)
+        val root = resolveOutputDir(base, folderName)
+        val cacheDir = root.resolve("jadx-cache").also { it.mkdirs() }
+        val dexDir = cacheDir.resolve("dex").also { it.mkdirs() }
+        return try {
+            progressCallback?.onProgress("正在抽取 dex 文件...", 0, 0)
+            extractDex(source, dexDir, progressCallback)
+            val dexFiles =
+                    dexDir
+                            .listFiles { f -> f.extension.equals("dex", true) }
+                            ?.toList()
+                            .orEmpty()
+            if (dexFiles.isEmpty()) {
+                throw IllegalStateException("APK 中未找到 dex 文件")
+            }
+            SmaliBatchExporter.exportDexFilesToSmali(
+                dexFiles = dexFiles,
+                root = root,
+                resourceMap = resourceMap,
+                options = options,
+                progressCallback = progressCallback,
+                isCancelled = isCancelled,
+            )
+        } catch (e: Throwable) {
+            SmaliBatchExporter.ExportResult(success = false, message = e.message ?: e::class.java.name)
+        } finally {
+            runCatching { cacheDir.deleteRecursively() }
+        }
+    }
+
     private fun countJavaFiles(dir: File): Int {
         if (!dir.exists() || !dir.isDirectory) return 0
         var count = 0

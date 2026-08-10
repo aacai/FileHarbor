@@ -22,6 +22,7 @@
     <string name="file_manager">文件管理器</string>
     <string name="search_files">搜索文件</string>
     <string name="parent_dir">上级目录</string>
+    <string name="back">返回</string>
     <string name="close_search">关闭搜索</string>
 
     <!-- File Search -->
@@ -275,6 +276,7 @@
     <string name="editor_goto_line_hint">请输入行号（1-%1$d）</string>
     <string name="editor_chars">%1$d 个字符</string>
     <string name="editor_read_only">只读</string>
+    <string name="editor_untitled">未命名</string>
     <string name="editor_back">返回</string>
     <string name="editor_save">保存</string>
     <string name="editor_translate">翻译</string>
@@ -645,4 +647,26 @@
     <string name="drawer_lan">局域网</string>
     <string name="drawer_no_ftp_mounts">暂无挂载，点击下方按钮添加</string>
     <string name="drawer_add_ftp_mount">添加 FTP 挂载</string>
+
+    <!-- 文本对比 -->
+    <string name="diff_title">对比</string>
+    <string name="diff_compare">对比</string>
+    <string name="diff_pick_compare">选择用于对比</string>
+    <string name="diff_cancel_compare">取消对比选择</string>
+    <string name="diff_compare_with">与 %1$s 对比</string>
+    <string name="diff_nav_prev">上一处差异</string>
+    <string name="diff_nav_next">下一处差异</string>
+    <string name="diff_unified_view">统一视图</string>
+    <string name="diff_ignore_whitespace">忽略空白</string>
+    <string name="diff_too_large">文件过大，无法对比（最大 10 MB）</string>
+    <string name="diff_no_diff">无差异</string>
+    <string name="diff_select_two">请选择两个文件进行对比</string>
+
+    <!-- 关于 -->
+    <string name="about_title">关于</string>
+    <string name="about_app">多功能文件管理与 APK 分析工具。</string>
+    <string name="about_opensource_licenses">开源许可</string>
+    <string name="about_opensource_licenses_summary">本应用所引用的第三方开源项目</string>
+    <string name="about_copyright">© 2026 FileObservers</string>
+    <string name="licenses_title">开源许可证</string>
 </resources>

@@ -51,7 +51,6 @@ import fileobserverskm.shared.generated.resources.editor_pasted
 import fileobserverskm.shared.generated.resources.editor_save_exit
 import fileobserverskm.shared.generated.resources.editor_unsaved_changes
 import fileobserverskm.shared.generated.resources.editor_unsaved_message
-import fileobserverskm.shared.generated.resources.quick_text_editor_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
@@ -489,16 +488,6 @@ fun TextEditorScreenContent(
                         theme = editorTheme,
                         modifier = Modifier.fillMaxSize(),
                     )
-
-                    // 便签空态提示：纯文本不拦截指针事件，点击仍落到编辑器
-                    if (!state.isLoading && state.content.getText().isBlank()) {
-                        Text(
-                            text = stringResource(Res.string.quick_text_editor_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
                 }
 
                 NativeSearchReplacePanel(

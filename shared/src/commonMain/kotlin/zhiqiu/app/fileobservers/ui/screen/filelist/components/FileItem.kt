@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -111,6 +112,7 @@ internal fun FileItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onSwipeSelect: (() -> Unit)?,
+    isPendingCompare: Boolean = false,
     modifier: Modifier = Modifier,
     dragEnabled: Boolean = false,
     dragPaths: List<String> = emptyList(),
@@ -138,6 +140,7 @@ internal fun FileItem(
     val targetBackground = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isFolderDragOver -> MaterialTheme.colorScheme.tertiaryContainer
+        isPendingCompare -> MaterialTheme.colorScheme.tertiaryContainer
         isSelected -> selectionBackground
         swipeOffset != 0f -> selectionBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
@@ -183,6 +186,7 @@ internal fun FileItem(
         folderDropEnabled = folderDropEnabled,
         onDropIntoFolder = onDropIntoFolder,
         onFolderDragOverChange = {},
+        isPendingCompare = isPendingCompare,
     )
 }
 
@@ -210,6 +214,7 @@ private fun FileItemContent(
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
     onFolderDragOverChange: (Boolean) -> Unit,
+    isPendingCompare: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -324,6 +329,16 @@ private fun FileItemContent(
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))
+
+                if (isPendingCompare) {
+                    Icon(
+                        imageVector = Icons.Default.SwapHoriz,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

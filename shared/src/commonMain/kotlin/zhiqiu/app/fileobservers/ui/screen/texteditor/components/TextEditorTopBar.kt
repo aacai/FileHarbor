@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +39,10 @@ import androidx.compose.ui.unit.sp
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.editor_read_only
 import fileobserverskm.shared.generated.resources.editor_search
+import fileobserverskm.shared.generated.resources.editor_untitled
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.displayName
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
@@ -53,11 +58,15 @@ fun TextEditorTopBar(
     onGoToLine: () -> Unit = {},
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showLangMenu by remember { mutableStateOf(false) }
     var editingTitle by remember { mutableStateOf(false) }
+
+    // 仅未命名（如从抽屉新建的临时文本）允许在顶栏改名；已有真实文件名时不提供改名入口
+    val isUntitled = editorState.fileName.isBlank()
 
     TopAppBar(
         title = {
-            if (editingTitle) {
+            if (editingTitle && isUntitled) {
                 var draft by remember { mutableStateOf(editorState.fileName) }
                 TextField(
                     value = draft,
@@ -80,14 +89,24 @@ fun TextEditorTopBar(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                val label = if (editorState.fileName.isBlank()) "未命名" else editorState.fileName
+                val label =
+                    if (isUntitled) {
+                        stringResource(Res.string.editor_untitled)
+                    } else {
+                        editorState.fileName
+                    }
                 Text(
                     text = if (editorState.isModified) "$label *" else label,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontSize = 14.sp,
-                    modifier = Modifier.clickable { editingTitle = true },
+                    modifier =
+                        if (isUntitled) {
+                            Modifier.clickable { editingTitle = true }
+                        } else {
+                            Modifier
+                        },
                 )
             }
         },
@@ -97,6 +116,37 @@ fun TextEditorTopBar(
             }
         },
         actions = {
+            // 语法解析语言选择：允许手动覆盖按扩展名推断的高亮语言
+            Box {
+                TextButton(onClick = { showLangMenu = true }) {
+                    Text(
+                        text = editorState.language.displayName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = showLangMenu,
+                    onDismissRequest = { showLangMenu = false },
+                ) {
+                    EditorLanguage.entries.forEach { lang ->
+                        DropdownMenuItem(
+                            text = { Text(lang.displayName) },
+                            onClick = {
+                                showLangMenu = false
+                                editorViewModel.onEvent(NativeEditorEvent.LanguageChanged(lang))
+                            },
+                            leadingIcon =
+                                if (lang == editorState.language) {
+                                    { Icon(Icons.Default.Check, contentDescription = null) }
+                                } else {
+                                    null
+                                },
+                        )
+                    }
+                }
+            }
+
             // 只读模式切换：只读时高亮锁定图标，可点按切换回可编辑
             IconButton(onClick = { editorViewModel.onEvent(NativeEditorEvent.ToggleReadOnly) }) {
                 Icon(
@@ -110,6 +160,29 @@ fun TextEditorTopBar(
                 Icon(
                     Icons.Default.Search,
                     contentDescription = stringResource(Res.string.editor_search),
+                )
+            }
+            // 撤销/重做：FR-010 显式暴露到工具栏（此前仅藏于「更多」菜单）
+            IconButton(
+                onClick = { editorViewModel.onEvent(NativeEditorEvent.Undo) },
+                enabled = editorState.canUndo,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Undo,
+                    contentDescription = "Undo",
+                    tint = if (editorState.canUndo) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
+            IconButton(
+                onClick = { editorViewModel.onEvent(NativeEditorEvent.Redo) },
+                enabled = editorState.canRedo,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Redo,
+                    contentDescription = "Redo",
+                    tint = if (editorState.canRedo) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }
             // 回编译：仅当本文件来自 APK 内二进制 XML 时可用，

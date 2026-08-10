@@ -26,6 +26,7 @@ data class HighlightRules(
                 EditorLanguage.CPlus -> cPlusRules()
                 EditorLanguage.Go -> goRules()
                 EditorLanguage.Rust -> rustRules()
+                EditorLanguage.Swift -> swiftRules()
                 EditorLanguage.Shell -> shellRules()
                 EditorLanguage.SQL -> sqlRules()
                 EditorLanguage.Markdown -> markdownRules()
@@ -1008,6 +1009,46 @@ data class HighlightRules(
                 blockCommentEnd = "*/",
                 stringDelimiters = listOf("\""),
                 numberPattern = rustNumber,
+            )
+
+        private val swiftNumber =
+            Regex("\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[0-9_]*(\\.[0-9_]+)?([eE][+-]?\\d+)?)\\b")
+        private fun swiftRules() =
+            HighlightRules(
+                keywords =
+                    setOf(
+                        "as", "is", "try", "actor", "any", "associatedtype", "async", "await",
+                        "break", "case", "catch", "class", "continue", "defer", "deinit", "do",
+                        "else", "enum", "extension", "fallthrough", "fileprivate", "for", "func",
+                        "guard", "if", "import", "in", "init", "inout", "internal", "isolated",
+                        "let", "nonisolated", "operator", "package", "precedence", "private",
+                        "protocol", "public", "repeat", "rethrows", "return", "self", "Self",
+                        "some", "static", "struct", "subscript", "super", "switch", "typealias",
+                        "var", "weak", "where", "while", "throw", "true", "false", "nil",
+                        // 声明修饰符
+                        "final", "lazy", "override", "required", "convenience", "dynamic",
+                        "mutating", "nonmutating", "indirect", "optional", "prefix", "postfix",
+                        "infix", "associativity", "borrowing", "consuming", "sending",
+                        "distributed", "default",
+                    ),
+                types =
+                    setOf(
+                        "Any", "AnyObject", "AnyClass", "Array", "Bool", "Character",
+                        "ClosedRange", "Collection", "Data", "Date", "Dictionary", "Double",
+                        "Error", "Float", "Float80", "Int", "Int8", "Int16", "Int32", "Int64",
+                        "IteratorProtocol", "Never", "Optional", "Range", "Result", "Sequence",
+                        "Set", "String", "StringProtocol", "UInt", "UInt8", "UInt16", "UInt32",
+                        "UInt64", "Void",
+                        // 常见 Foundation / UIKit / SwiftUI 类型
+                        "CGFloat", "CGPoint", "CGSize", "CGRect", "URL", "IndexPath", "NSObject",
+                        "UIView", "UIViewController", "View", "Binding", "State", "Published",
+                        "ObservableObject",
+                    ),
+                lineComment = "//",
+                blockCommentStart = "/*",
+                blockCommentEnd = "*/",
+                stringDelimiters = listOf("\"\"\"", "\""),
+                numberPattern = swiftNumber,
             )
 
         private fun shellRules() =

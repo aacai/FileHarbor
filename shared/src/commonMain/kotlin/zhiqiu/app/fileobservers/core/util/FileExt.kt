@@ -82,7 +82,7 @@ private val EDITABLE_EXTENSIONS = setOf(
     "html", "htm", "css", "scss", "less", "xml", "json", "yaml", "yml",
     "md", "markdown", "sql", "sh", "bash", "zsh", "bat", "ps1",
     "c", "h", "cpp", "cc", "cxx", "hpp", "go", "rs", "rb", "php",
-    "swift", "dart", "scala", "groovy", "gradle", "lua", "pl", "pm",
+    "swift", "strings", "dart", "scala", "groovy", "gradle", "lua", "pl", "pm",
     "r", "diff", "patch", "csv", "tsv", "gitignore", "dockerfile",
     "cmake", "makefile", "vue", "svelte","command"
 )

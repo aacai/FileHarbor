@@ -153,6 +153,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -217,6 +219,7 @@ fun ActionGridDialog(
                                 label = action.label,
                                 onClick = action.onClick,
                                 enabled = interactionEnabled,
+                                tag = action.testTag,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -235,6 +238,7 @@ fun ActionGridDialog(
 data class ActionItem(
     val icon: ImageVector,
     val label: String,
+    val testTag: String? = null,
     val onClick: () -> Unit
 )
 
@@ -244,12 +248,15 @@ private fun ActionCell(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    tag: String? = null
 ) {
+    val cellModifier = modifier
+        .height(48.dp)
+        .clickable(enabled = enabled, onClick = onClick)
+        .then(if (tag != null) Modifier.semantics { testTag = tag } else Modifier)
     Surface(
-        modifier = modifier
-            .height(48.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+        modifier = cellModifier,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         shape = MaterialTheme.shapes.medium
     ) {

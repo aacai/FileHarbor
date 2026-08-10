@@ -31,6 +31,17 @@ internal sealed class EditOp {
         val oldText: String,
         val newText: String,
     ) : EditOp()
+
+    /**
+     * 整块同步推送产生的撤销记录：仅保存受影响区间的 [oldLines]/[newLines]，
+     * 内存与块大小成正比而非文件大小（FR-007/NFR-002）。
+     */
+    data class Block(
+        val oldLines: List<String>,
+        val newLines: List<String>,
+        val targetStart: Int,
+        val replaceCount: Int,
+    ) : EditOp()
 }
 
 internal class UndoManager(

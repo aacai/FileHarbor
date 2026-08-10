@@ -101,6 +101,7 @@ import zhiqiu.app.fileobservers.ui.platform.OnAppResume
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
 import zhiqiu.app.fileobservers.ui.platform.rememberFinishApp
 import zhiqiu.app.fileobservers.ui.screen.AppDrawer
+import zhiqiu.app.fileobservers.ui.screen.about.AboutScreen
 import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
@@ -123,6 +124,7 @@ import zhiqiu.app.fileobservers.ui.screen.qrscanner.QrScannerScreen
 import zhiqiu.app.fileobservers.ui.screen.settings.SettingsScreen
 import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
+import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
 import zhiqiu.app.fileobservers.ui.screen.translate.TranslateScreen
 
 // 响应式布局阈值
@@ -169,6 +171,7 @@ class FileListScreen : Screen {
                 remember(navigator) {
                     FileListNavCallbacks(
                             onNavigateToSettings = { navigator.push(SettingsScreen()) },
+                            onNavigateToAbout = { navigator.push(AboutScreen()) },
                             onNavigateToTranslate = { navigator.push(TranslateScreen()) },
                             onNavigateToFtpServer = { navigator.push(FtpServerScreen()) },
                             onNavigateToQrScanner = { navigator.push(QrScannerScreen()) },
@@ -215,6 +218,9 @@ class FileListScreen : Screen {
                             },
                             onOpenVideoFile = { videoPath ->
                                 zhiqiu.app.fileobservers.openVideoFile(videoPath)
+                            },
+                            onOpenDiff = { leftPath, rightPath ->
+                                navigator.push(TextDiffScreen(leftPath = leftPath, rightPath = rightPath))
                             }
                     )
                 }
@@ -297,6 +303,8 @@ fun FileListScreenContent(
             remember(navCallbacks) {
                 object : FileNavigator {
                     override fun openTextFile(path: String) = navCallbacks.onOpenTextFile(path)
+                    override fun openDiff(leftPath: String, rightPath: String) =
+                            navCallbacks.onOpenDiff(leftPath, rightPath)
                     override fun openImageFile(imagePaths: List<String>, initialIndex: Int) =
                             navCallbacks.onOpenImageFile(imagePaths, initialIndex)
                     override fun openDexViewer(
@@ -801,6 +809,10 @@ fun FileListScreenContent(
                             onSettingsClick = {
                                 scope.launch { drawerState.close() }
                                 navCallbacks.onNavigateToSettings()
+                            },
+                            onAboutClick = {
+                                scope.launch { drawerState.close() }
+                                navCallbacks.onNavigateToAbout()
                             },
                             onTranslateClick = {
                                 scope.launch { drawerState.close() }

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
@@ -36,6 +37,10 @@ import fileobserverskm.shared.generated.resources.copy
 import fileobserverskm.shared.generated.resources.delete
 import fileobserverskm.shared.generated.resources.delete_confirm
 import fileobserverskm.shared.generated.resources.delete_selected_confirm
+import fileobserverskm.shared.generated.resources.diff_cancel_compare
+import fileobserverskm.shared.generated.resources.diff_compare
+import fileobserverskm.shared.generated.resources.diff_compare_with
+import fileobserverskm.shared.generated.resources.diff_pick_compare
 import fileobserverskm.shared.generated.resources.delete_selected_size
 import fileobserverskm.shared.generated.resources.details
 import fileobserverskm.shared.generated.resources.dex_action_convert_jar
@@ -143,6 +148,7 @@ class FileActionDispatcher(
 
     // --- Regular file state ---
     var regularFile by mutableStateOf<FileInfo?>(null)
+    var pendingComparePath by mutableStateOf<String?>(null)
 
     private fun localPickerInitialPath(): String {
         val current = viewModel.panels.value[panelIndex].path
@@ -524,6 +530,35 @@ class FileActionDispatcher(
                     fileDialog = FileDialog.Detail(file)
                     actionFile = null
                 })
+                // 文本对比入口：长按的文件与「另一个被选中的文件」组成对比对。
+                // 来源可取自本面板（选中 2 个）或对面面板（左右各选中 1 个）。
+                // 长按弹菜单时也可能已双面板选中，故不依赖 isSelectionMode。
+                val otherIndex = if (panelIndex == 0) 1 else 0
+                val otherSel = viewModel.panels.value.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
+                when (val compareAction = decideCompareAction(file.path, panelState.selectedFiles, otherSel, pendingComparePath)) {
+                    is CompareAction.Compare -> add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag) {
+                        navigator.openDiff(compareAction.left, compareAction.right)
+                        pendingComparePath = null
+                        actionFile = null
+                    })
+                    is CompareAction.Pick -> add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_pick_compare), testTag = compareAction.tag) {
+                        pendingComparePath = file.path
+                        actionFile = null
+                    })
+                    is CompareAction.Cancel -> add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_cancel_compare), testTag = compareAction.tag) {
+                        pendingComparePath = null
+                        actionFile = null
+                    })
+                    is CompareAction.CompareWith -> {
+                        val srcName = File(compareAction.src).name
+                        add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare_with, srcName), testTag = compareAction.tag) {
+                            navigator.openDiff(compareAction.src, compareAction.target)
+                            pendingComparePath = null
+                            actionFile = null
+                        })
+                    }
+                    null -> {}
+                }
                 add(ActionItem(Icons.Default.Refresh, strClose) {
                     actionFile = null
                 })
@@ -892,4 +927,48 @@ class FileActionDispatcher(
         }
     }
 
+}
+
+/**
+ * 文本对比入口的纯决策逻辑（不依赖本地化资源，便于跨平台单元测试）。
+ *
+ * @param file 当前长按的文件路径
+ * @param localSelected 本面板已选中的文件集合
+ * @param otherSelected 对面面板已选中的文件集合
+ * @param pendingComparePath 两步式里已选定的对比源（可能为 null）
+ */
+internal sealed interface CompareAction {
+    val tag: String
+    data class Compare(val left: String, val right: String) : CompareAction {
+        override val tag: String get() = "action_compare"
+    }
+    data class Pick(val path: String) : CompareAction {
+        override val tag: String get() = "action_compare_pick"
+    }
+    object Cancel : CompareAction {
+        override val tag: String get() = "action_compare_cancel"
+    }
+    data class CompareWith(val src: String, val target: String) : CompareAction {
+        override val tag: String get() = "action_compare_with"
+    }
+}
+
+internal fun decideCompareAction(
+    file: String,
+    localSelected: Set<String>,
+    otherSelected: Set<String>,
+    pendingComparePath: String?,
+): CompareAction? {
+    val localOther = localSelected.filter { it != file }
+    val pair: Pair<String, String>? = when {
+        localOther.isNotEmpty() -> file to localOther.first()
+        otherSelected.any { it != file } -> file to otherSelected.first { it != file }
+        else -> null
+    }
+    return when {
+        pair != null -> CompareAction.Compare(pair.first, pair.second)
+        pendingComparePath == file -> CompareAction.Cancel
+        pendingComparePath != null -> CompareAction.CompareWith(pendingComparePath, file)
+        else -> CompareAction.Pick(file)
+    }
 }

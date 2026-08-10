@@ -357,6 +357,7 @@ internal fun FilePanel(
                                             key = { file -> file.path }
                                         ) { file ->
                                             val isSelected = file.path in selectedFiles
+                                            val isPendingCompare = file.path == dispatcher.pendingComparePath
                                             val dragPaths = remember(file.path, selectedFilesList) {
                                                 if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
                                             }
@@ -404,6 +405,7 @@ internal fun FilePanel(
                                                 onClick = onFileClick,
                                                 onLongClick = onFileLongClick,
                                                 onSwipeSelect = onSwipeSelect,
+                                                isPendingCompare = isPendingCompare,
                                                 modifier = Modifier.animateItem(
                                                     fadeInSpec = null,
                                                     fadeOutSpec = null,

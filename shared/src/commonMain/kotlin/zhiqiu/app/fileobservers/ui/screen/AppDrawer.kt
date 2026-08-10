@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen
 
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.about_title
 import fileobserverskm.shared.generated.resources.apk_extractor_title
 import fileobserverskm.shared.generated.resources.drawer_add_ftp_mount
 import fileobserverskm.shared.generated.resources.drawer_ai_chat
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SmartToy
@@ -58,6 +60,7 @@ fun AppDrawer(
     settingsRepository: SettingsRepository,
     onWorkDirClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onAboutClick: () -> Unit = {},
     onTranslateClick: () -> Unit,
     onFtpServerClick: () -> Unit,
     onAiChatClick: () -> Unit = {},
@@ -191,6 +194,15 @@ fun AppDrawer(
                 label = { Text(stringResource(Res.string.settings)) },
                 selected = false,
                 onClick = onSettingsClick
+            )
+        }
+
+        item {
+            DrawerNavigationItem(
+                icon = { Icon(Icons.Default.Info, contentDescription = null) },
+                label = { Text(stringResource(Res.string.about_title)) },
+                selected = false,
+                onClick = onAboutClick
             )
         }
 

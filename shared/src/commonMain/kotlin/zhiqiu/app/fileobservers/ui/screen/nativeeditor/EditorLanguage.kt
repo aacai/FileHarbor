@@ -22,11 +22,12 @@ enum class EditorLanguage(
     CPlus(listOf("cpp", "cc", "cxx", "hpp")),
     Go(listOf("go")),
     Rust(listOf("rs")),
+    Swift(listOf("swift")),
     Shell(listOf("sh", "bash", "zsh")),
     SQL(listOf("sql")),
     Markdown(listOf("md", "markdown")),
     Log(listOf("log", "logcat")),
-    Ini(listOf("ini", "cfg", "conf", "prop")),
+    Ini(listOf("ini", "cfg", "conf", "prop", "strings")),
     Smali(listOf("smali")),
     PlainText(listOf("txt")),
     ;
@@ -40,3 +41,30 @@ enum class EditorLanguage(
         }
     }
 }
+
+/** 选择器/状态栏展示用的可读名称（语言名本身不翻译）。 */
+val EditorLanguage.displayName: String
+    get() =
+        when (this) {
+            EditorLanguage.Kotlin -> "Kotlin"
+            EditorLanguage.Java -> "Java"
+            EditorLanguage.Python -> "Python"
+            EditorLanguage.JavaScript -> "JavaScript"
+            EditorLanguage.TypeScript -> "TypeScript"
+            EditorLanguage.JSON -> "JSON"
+            EditorLanguage.XML -> "XML"
+            EditorLanguage.HTML -> "HTML"
+            EditorLanguage.CSS -> "CSS"
+            EditorLanguage.C -> "C"
+            EditorLanguage.CPlus -> "C++"
+            EditorLanguage.Go -> "Go"
+            EditorLanguage.Rust -> "Rust"
+            EditorLanguage.Swift -> "Swift"
+            EditorLanguage.Shell -> "Shell"
+            EditorLanguage.SQL -> "SQL"
+            EditorLanguage.Markdown -> "Markdown"
+            EditorLanguage.Log -> "Log"
+            EditorLanguage.Ini -> "INI"
+            EditorLanguage.Smali -> "Smali"
+            EditorLanguage.PlainText -> "Text"
+        }

@@ -114,6 +114,10 @@ class NativeEditorViewModel(
                 handleLineContentChanged(event.lineIndex, event.newLineText)
             }
 
+            is NativeEditorEvent.SyncBlock -> {
+                handleSyncBlock(event)
+            }
+
             is NativeEditorEvent.CursorMoved -> {
                 handleCursorMoved(event.line, event.column)
             }
@@ -284,6 +288,53 @@ class NativeEditorViewModel(
             currentState.copy(
                 content = newContent,
                 isModified = true,
+                highlightVersion = currentState.highlightVersion + 1,
+                contentRevision = currentState.contentRevision + 1,
+                canUndo = undoManager.canUndo,
+                canRedo = undoManager.canRedo,
+            )
+        scheduleFoldRefresh()
+    }
+
+    /** 行级 splice：把 [start, start+replaceCount) 替换为 [inserted]；replaceCount=0 即插入。 */
+    private fun applyBlockSplice(
+        lines: List<String>,
+        start: Int,
+        replaceCount: Int,
+        inserted: List<String>,
+    ): List<String> {
+        val s = start.coerceIn(0, lines.size)
+        val out = ArrayList<String>(lines.size - replaceCount + inserted.size)
+        out.addAll(lines.subList(0, s))
+        out.addAll(inserted)
+        out.addAll(lines.subList((s + replaceCount).coerceAtMost(lines.size), lines.size))
+        return out
+    }
+
+    /**
+     * 整块同步推送：单次 splice + 单次 [highlightCache.rebuild]（NFR-001），
+     * 压入一个 [EditOp.Block]（仅存块内行，FR-007/NFR-002）。
+     */
+    private fun handleSyncBlock(e: NativeEditorEvent.SyncBlock) {
+        highlightJob?.cancel()
+        val currentState = _state.value
+        val lines = currentState.content.getLines()
+        val oldSlice =
+            if (e.replaceCount > 0) {
+                lines
+                    .subList(e.targetStart, (e.targetStart + e.replaceCount).coerceAtMost(lines.size))
+                    .toList()
+            } else {
+                emptyList()
+            }
+        val newLines = applyBlockSplice(lines, e.targetStart, e.replaceCount, e.newLines)
+        val newContent = LineBuffer(newLines.joinToString("\n"))
+        highlightCache.rebuild(newLines)
+        undoManager.push(EditOp.Block(oldSlice, e.newLines, e.targetStart, e.replaceCount))
+        _state.value =
+            currentState.copy(
+                content = newContent,
+                isModified = newContent.getText() != currentState.originalText,
                 highlightVersion = currentState.highlightVersion + 1,
                 contentRevision = currentState.contentRevision + 1,
                 canUndo = undoManager.canUndo,
@@ -761,6 +812,26 @@ class NativeEditorViewModel(
                         canRedo = undoManager.canRedo,
                     )
             }
+
+            is EditOp.Block -> {
+                if (op.targetStart !in 0..currentState.content.lineCount) {
+                    undoManager.cancelUndo(op)
+                    return
+                }
+                val lines = currentState.content.getLines()
+                val restored = applyBlockSplice(lines, op.targetStart, op.newLines.size, op.oldLines)
+                val newContent = LineBuffer(restored.joinToString("\n"))
+                highlightCache.rebuild(restored)
+                _state.value =
+                    currentState.copy(
+                        content = newContent,
+                        isModified = newContent.getText() != currentState.originalText,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        contentRevision = currentState.contentRevision + 1,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
+            }
         }
         syncCursorFromState()
     }
@@ -838,6 +909,26 @@ class NativeEditorViewModel(
                         cursorLine = cursorLine,
                         cursorColumn = cursorColumn,
                         selection = null,
+                        canUndo = undoManager.canUndo,
+                        canRedo = undoManager.canRedo,
+                    )
+            }
+
+            is EditOp.Block -> {
+                if (op.targetStart !in 0..currentState.content.lineCount) {
+                    undoManager.cancelRedo(op)
+                    return
+                }
+                val lines = currentState.content.getLines()
+                val applied = applyBlockSplice(lines, op.targetStart, op.replaceCount, op.newLines)
+                val newContent = LineBuffer(applied.joinToString("\n"))
+                highlightCache.rebuild(applied)
+                _state.value =
+                    currentState.copy(
+                        content = newContent,
+                        isModified = newContent.getText() != currentState.originalText,
+                        highlightVersion = currentState.highlightVersion + 1,
+                        contentRevision = currentState.contentRevision + 1,
                         canUndo = undoManager.canUndo,
                         canRedo = undoManager.canRedo,
                     )

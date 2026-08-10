@@ -17,6 +17,16 @@ sealed interface NativeEditorEvent {
         val newLineText: String,
     ) : NativeEditorEvent
 
+    /**
+     * 整块同步推送：在对侧 [targetStart] 处替换 [replaceCount] 行（0 表示仅插入），
+     * 写入 [newLines]。一次事件完成整块推送，仅触发一次高亮重建（NFR-001）。
+     */
+    data class SyncBlock(
+        val targetStart: Int,
+        val replaceCount: Int,
+        val newLines: List<String>,
+    ) : NativeEditorEvent
+
     data class CursorMoved(
         val line: Int,
         val column: Int,

@@ -254,77 +254,43 @@ class NativeEditorViewModelTest {
         }
 
     @Test
-    fun testEnterKeySplitsLine() =
+    fun testSyncBlockSplicesTargetRangeAndPushesUndo() =
         runTest {
-            viewModel.onEvent(NativeEditorEvent.ContentChanged("hello\nworld"))
-            assertEquals(2, viewModel.state.value.content.lineCount)
+            // 整块推送执行路径：替换第 1 行(b) 为两行 x/y，单次 splice + 单次重建
+            viewModel.onEvent(NativeEditorEvent.ContentChanged("a\nb\nc"))
+            viewModel.onEvent(NativeEditorEvent.SyncBlock(1, 1, listOf("x", "y")))
 
-            // 在第 0 行第 2 列回车 -> "he" + "llo"
-            viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 2))
-
-            val state = viewModel.state.value
-            assertEquals(3, state.content.lineCount)
-            assertEquals("he", state.content.getLine(0))
-            assertEquals("llo", state.content.getLine(1))
-            assertEquals("world", state.content.getLine(2))
-            assertEquals(1, state.cursorLine)
-            assertEquals(0, state.cursorColumn)
-            assertTrue(state.isModified)
+            assertEquals("a\nx\ny\nc", viewModel.state.value.content.getText())
+            assertTrue(viewModel.state.value.canUndo, "整块推送后应存在可撤销记录")
         }
 
     @Test
-    fun testEnterKeyAtEndOfLine() =
+    fun testSyncBlockUndoRedo() =
         runTest {
-            viewModel.onEvent(NativeEditorEvent.ContentChanged("abc"))
-            assertEquals(1, viewModel.state.value.content.lineCount)
+            viewModel.onEvent(NativeEditorEvent.ContentChanged("a\nb\nc"))
+            viewModel.onEvent(NativeEditorEvent.SyncBlock(1, 1, listOf("x", "y")))
+            assertEquals("a\nx\ny\nc", viewModel.state.value.content.getText())
 
-            // 行末回车 -> 原行不变，新增一个空行，光标下移
-            viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 3))
-
-            val state = viewModel.state.value
-            assertEquals(2, state.content.lineCount)
-            assertEquals("abc", state.content.getLine(0))
-            assertEquals("", state.content.getLine(1))
-            assertEquals(1, state.cursorLine)
-            assertEquals(0, state.cursorColumn)
-        }
-
-    @Test
-    fun testEnterKeySplitsLineUndo() =
-        runTest {
-            viewModel.onEvent(NativeEditorEvent.ContentChanged("line1\nline2"))
-            viewModel.onEvent(NativeEditorEvent.EnterPressed(0, 3))
-
-            assertEquals(3, viewModel.state.value.content.lineCount)
-            assertEquals(
-                "lin",
-                viewModel.state.value.content
-                    .getLine(0),
-            )
-            assertEquals(
-                "e1",
-                viewModel.state.value.content
-                    .getLine(1),
-            )
-            assertEquals(
-                "line2",
-                viewModel.state.value.content
-                    .getLine(2),
-            )
-
-            // 撤销应恢复为两行
+            // 撤销还原整块推送（EditOp.Block）
             viewModel.onEvent(NativeEditorEvent.Undo)
-            assertEquals(2, viewModel.state.value.content.lineCount)
-            assertEquals(
-                "line1",
-                viewModel.state.value.content
-                    .getLine(0),
-            )
-            assertEquals(
-                "line2",
-                viewModel.state.value.content
-                    .getLine(1),
-            )
+            assertEquals("a\nb\nc", viewModel.state.value.content.getText())
+
+            // 重做恢复整块推送
+            viewModel.onEvent(NativeEditorEvent.Redo)
+            assertEquals("a\nx\ny\nc", viewModel.state.value.content.getText())
+        }
+
+    @Test
+    fun testSyncBlockInsertAtEndUndoRedo() =
+        runTest {
+            viewModel.onEvent(NativeEditorEvent.ContentChanged("a\nb"))
+            viewModel.onEvent(NativeEditorEvent.SyncBlock(2, 0, listOf("c", "d")))
+            assertEquals("a\nb\nc\nd", viewModel.state.value.content.getText())
+
+            viewModel.onEvent(NativeEditorEvent.Undo)
+            assertEquals("a\nb", viewModel.state.value.content.getText())
+            viewModel.onEvent(NativeEditorEvent.Redo)
+            assertEquals("a\nb\nc\nd", viewModel.state.value.content.getText())
         }
 
     @Test

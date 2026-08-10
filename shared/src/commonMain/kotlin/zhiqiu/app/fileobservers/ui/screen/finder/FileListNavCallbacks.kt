@@ -7,6 +7,7 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext
  */
 data class FileListNavCallbacks(
     val onNavigateToSettings: () -> Unit,
+    val onNavigateToAbout: () -> Unit = {},
     val onNavigateToTranslate: () -> Unit,
     val onNavigateToFtpServer: () -> Unit,
     val onNavigateToQrScanner: () -> Unit,
@@ -15,6 +16,7 @@ data class FileListNavCallbacks(
     val onNavigateToTextEditor: () -> Unit = {},
     val onNavigateToLan: () -> Unit = {},
     val onNavigateToNativeEditor: (String) -> Unit = {},
+    val onOpenDiff: (String, String) -> Unit = { _, _ -> },
     val onOpenTextFile: (String) -> Unit,
     val onOpenAndroidXml: (filePath: String, apkPath: String, entryName: String) -> Unit = { filePath, _, _ ->
         onOpenTextFile(filePath)
