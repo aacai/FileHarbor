@@ -5,12 +5,14 @@ import androidx.compose.ui.Modifier
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
-import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import java.io.File
 
 /**
  * 访达文件行拖拽：拖出源 + 文件夹/压缩包放置目标。
+ * 悬停高亮由 FileDragSession 统一派生（目录行/压缩包行），
+ * 不再经回调下发，避免与面板级高亮互相打架。
  */
 @Composable
 internal fun Modifier.finderFileDragDrop(
@@ -18,8 +20,6 @@ internal fun Modifier.finderFileDragDrop(
     dragDropEnabled: Boolean,
     panelIndex: Int,
     dragPaths: List<String>,
-    isArchiveDragOver: (Boolean) -> Unit,
-    isFolderDragOver: (Boolean) -> Unit,
     onDropFilesToPath: (directoryPath: String, paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
     onDropFilesOntoArchive: (archivePath: String, paths: List<String>, sourcePanelIndex: Int?) -> Unit,
     onExternalMoveCompleted: (List<String>) -> Unit,
@@ -40,20 +40,18 @@ internal fun Modifier.finderFileDragDrop(
                 onDrop = { paths, sourcePanel ->
                     onDropFilesOntoArchive(file.path, paths, sourcePanel)
                 },
-                onDragHighlightChange = isArchiveDragOver,
             )
         )
     }
 
     if (isFolderTarget) {
         modifier = modifier.then(
-            Modifier.filePanelDropTarget(
+            Modifier.fileFolderDropTarget(
                 enabled = true,
-                panelIndex = panelIndex,
+                directoryPath = file.path,
                 onDrop = { paths, isCopy, sourcePanel ->
                     onDropFilesToPath(file.path, paths, isCopy, sourcePanel)
                 },
-                onDragHighlightChange = isFolderDragOver,
             )
         )
     }

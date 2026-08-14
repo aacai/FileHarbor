@@ -48,6 +48,7 @@ import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils.isArchiveFile
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 
 private enum class SortColumn { NAME, MODIFIED, SIZE, KIND }
@@ -80,7 +81,9 @@ internal fun ListViewContent(
 ) {
     var sortColumn by remember { mutableStateOf(SortColumn.NAME) }
     var sortDirection by remember { mutableStateOf(SortDirection.ASC) }
-    var isPanelDragOver by remember { mutableStateOf(false) }
+    // 面板高亮从拖拽会话派生：本面板被悬停且没有更具体的行级落点时才点亮
+    val isPanelDragOver = dragDropEnabled &&
+        FileDragSession.isPanelDropHighlighted("finderList:$panelIndex")
 
     Surface(
         modifier = modifier
@@ -90,8 +93,8 @@ internal fun ListViewContent(
                     Modifier.filePanelDropTarget(
                         enabled = true,
                         panelIndex = panelIndex,
+                        dropKey = "finderList:$panelIndex",
                         onDrop = onDropFiles,
-                        onDragHighlightChange = { isPanelDragOver = it },
                     )
                 } else {
                     Modifier
@@ -243,8 +246,10 @@ private fun ListRow(
     onDoubleClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    var isArchiveDragOver by remember { mutableStateOf(false) }
-    var isFolderDragOver by remember { mutableStateOf(false) }
+    // 行高亮从拖拽会话派生；无效落点（拖目录自身/其子孙）不高亮
+    val isArchiveDragOver = dragDropEnabled && FileDragSession.hoveredArchivePath == file.path
+    val isFolderDragOver = dragDropEnabled && file.isDirectory &&
+        FileDragSession.hoveredFolderPath == file.path && FileDragSession.hoveredFolderValid
     val backgroundColor = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isFolderDragOver -> MaterialTheme.colorScheme.secondaryContainer
@@ -262,8 +267,6 @@ private fun ListRow(
                 dragDropEnabled = dragDropEnabled,
                 panelIndex = panelIndex,
                 dragPaths = dragPaths,
-                isArchiveDragOver = { isArchiveDragOver = it },
-                isFolderDragOver = { isFolderDragOver = it },
                 onDropFilesToPath = onDropFilesToPath,
                 onDropFilesOntoArchive = onDropFilesOntoArchive,
                 onExternalMoveCompleted = onExternalMoveCompleted,

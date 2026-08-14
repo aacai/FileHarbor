@@ -72,13 +72,50 @@
     <string name="delete_failed_single">Delete failed: %1$s (%2$s)</string>
     <string name="delete_success_single">Deleted successfully</string>
 
+    <!-- File transfer -->
+    <string name="transfer_copying">Copying</string>
+    <string name="transfer_moving">Moving</string>
+    <string name="transfer_files_count">%1$d files</string>
+    <string name="transfer_copy_done">Copy complete</string>
+    <string name="transfer_move_done">Move complete</string>
+    <string name="transfer_copy_failed">Copy failed</string>
+    <string name="transfer_move_failed">Move failed</string>
+    <string name="transfer_failed_single">%1$s: %2$s</string>
+    <string name="transfer_failed_multi">%1$d files %2$s: %3$s</string>
+    <string name="transfer_ftp_download_failed">FTP download failed</string>
+    <string name="transfer_ftp_upload_failed">FTP upload failed</string>
+
+    <!-- Rename -->
+    <string name="rename_target_exists">%1$s → %2$s (target already exists)</string>
+    <string name="rename_failed_multi">%1$d files failed to rename: %2$s</string>
+
+    <!-- Archive write -->
+    <string name="archive_add_unsupported_format">Writing to this archive format is not supported yet</string>
+    <string name="archive_add_no_files">No files to add</string>
+    <string name="archive_added_to">Added %1$d items to %2$s</string>
+    <string name="archive_add_failed">Failed to add to archive: %1$s</string>
+
+    <string name="back_to_parent">Back to parent</string>
+    <string name="apk_info_failed_icon">Cannot read APK icon</string>
+    <string name="search_scope_archive">Archive: %1$s</string>
+    <string name="search_scope_archive_inner">Archive: %1$s › %2$s</string>
+    <string name="search_scope_picker_title">Select search folder</string>
+    <string name="search_scope_use_this">Use this folder</string>
+    <string name="search_scope_change">Change search scope</string>
+    <string name="search_scope_empty">This folder is empty</string>
+
     <string name="rename_title">Rename</string>
     <string name="input_name_invalid">Name cannot be empty and must not contain / \\ : * ? \" &lt;&gt; |</string>
-    <string name="file_detail_path">Path: %1$s</string>
-    <string name="file_detail_type">Type: %1$s</string>
-    <string name="file_detail_size">Size: %1$s</string>
-    <string name="file_detail_modified">Modified: %1$s</string>
-    <string name="file_detail_permission">Permission: Read %1$s / Write %2$s / Execute %3$s</string>
+    <string name="file_detail_path">Path</string>
+    <string name="file_detail_type">Type</string>
+    <string name="file_detail_size">Size</string>
+    <string name="file_detail_modified">Modified</string>
+    <string name="file_detail_permission">Permissions</string>
+    <string name="file_detail_checksum">Checksum (SHA-256)</string>
+    <string name="file_detail_computing">Calculating…</string>
+    <string name="file_detail_copy">Copy</string>
+    <string name="file_detail_click_to_copy">Tap to copy</string>
+    <string name="file_detail_checksum_compute">Compute checksum</string>
     <string name="permission_allowed">Allowed</string>
     <string name="permission_denied">Denied</string>
     <string name="type_folder">Folder</string>
@@ -98,6 +135,26 @@
     <string name="archive_output_name">Archive name</string>
     <string name="archive_format">Format</string>
     <string name="archive_method">Compression method</string>
+    <string name="archive_format_zip">ZIP</string>
+    <string name="archive_format_7z">7z</string>
+    <string name="archive_format_tar">tar</string>
+    <string name="archive_format_tar_gz">tar.gz</string>
+    <string name="archive_format_tar_bz2">tar.bz2</string>
+    <string name="archive_format_tar_xz">tar.xz</string>
+    <string name="archive_format_tar_zst">tar.zst</string>
+    <string name="archive_zip_zstd">ZSTD (recommended)</string>
+    <string name="archive_zip_deflate">DEFLATE (compatible)</string>
+    <string name="archive_zip_store">Store (no compression)</string>
+    <string name="archive_7z_lzma2">LZMA2 (recommended)</string>
+    <string name="archive_7z_lzma">LZMA</string>
+    <string name="archive_7z_deflate">DEFLATE</string>
+    <string name="archive_7z_bzip2">BZIP2</string>
+    <string name="archive_7z_store">Store (no compression)</string>
+    <string name="archive_level_fastest">Fastest</string>
+    <string name="archive_level_fast">Fast</string>
+    <string name="archive_level_normal">Normal</string>
+    <string name="archive_level_maximum">Maximum</string>
+    <string name="archive_level_ultra">Ultra</string>
     <string name="archive_use_password">Use password</string>
     <string name="archive_password">Password</string>
     <string name="archive_password_optional">Password (optional)</string>
@@ -650,6 +707,13 @@
     <string name="arsc_xml_editor_title">XML Editor</string>
 
     <!-- Large File Warning -->
+
+    <!-- FileList -->
+    <string name="welcome_toast">Welcome to FileObservers</string>
+    <string name="press_back_again_to_exit">Press back again to exit</string>
+    <string name="ftp_unreachable">FTP unreachable: %1$s</string>
+    <string name="ftp_connection_failed">connection failed</string>
+    <string name="java_decompile_failed_detail">Java decompile failed: %1$s</string>
 
     <!-- App Drawer -->
     <string name="drawer_main_func">Main</string>

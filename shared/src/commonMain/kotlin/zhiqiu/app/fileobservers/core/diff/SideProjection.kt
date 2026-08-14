@@ -43,13 +43,20 @@ internal fun buildSideProjections(
         rightD2R.add(real)
         if (real >= 0) rightR2D[real] = disp
     }
+    // ops 可能来自与当前行数组不一致的旧快照（异步 diff 期间内容变化），越界时按 gap 处理，避免崩溃
+    fun emitLeftLine(real: Int) {
+        emitLeft(leftLines.getOrNull(real), if (real in leftLines.indices) real else -1)
+    }
+    fun emitRightLine(real: Int) {
+        emitRight(rightLines.getOrNull(real), if (real in rightLines.indices) real else -1)
+    }
 
     var i = 0
     while (i < ops.size) {
         when (ops[i]) {
             DiffOp.EQUAL -> {
-                emitLeft(leftLines[li], li)
-                emitRight(rightLines[ri], ri)
+                emitLeftLine(li)
+                emitRightLine(ri)
                 li++
                 ri++
                 disp++
@@ -81,20 +88,20 @@ internal fun buildSideProjections(
                 for (t in 0 until pairs) {
                     val ld = segDels[t]
                     val ri2 = segInss[t]
-                    emitLeft(leftLines[ld], ld)
-                    emitRight(rightLines[ri2], ri2)
+                    emitLeftLine(ld)
+                    emitRightLine(ri2)
                     disp++
                 }
                 for (t in pairs until segDels.size) {
                     val ld = segDels[t]
-                    emitLeft(leftLines[ld], ld)
+                    emitLeftLine(ld)
                     emitRight(null, -1)
                     disp++
                 }
                 for (t in pairs until segInss.size) {
                     val ri2 = segInss[t]
                     emitLeft(null, -1)
-                    emitRight(rightLines[ri2], ri2)
+                    emitRightLine(ri2)
                     disp++
                 }
 

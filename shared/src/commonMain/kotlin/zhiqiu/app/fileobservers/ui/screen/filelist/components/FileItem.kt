@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,9 +62,12 @@ import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundLight
 import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundDark
 import coil3.compose.SubcomposeAsyncImage
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.back_to_parent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
@@ -129,12 +133,17 @@ internal fun FileItem(
     val isDarkTheme = isSystemInDarkTheme()
 
     var swipeOffset by remember { mutableStateOf(0f) }
-    // 压缩包高亮同样从拖拽会话的单一悬停真相派生，避免未悬停到的压缩包误高亮
+    // 行离开组合（懒列表回收）时清掉指向自己的悬停，否则悬停高亮会泄漏
+    DisposableEffect(fileInfo.path) {
+        onDispose { FileDragSession.onItemDisposed(fileInfo.path) }
+    }
+    // 压缩包高亮从拖拽会话的单一悬停真相派生，避免未悬停到的压缩包误高亮
     val isArchiveDragOver = archiveDropEnabled &&
         FileDragSession.hoveredArchivePath == fileInfo.path
-    // 目录高亮从拖拽会话的单一悬停真相派生，保证最多一个目录高亮、拖拽结束必清
+    // 目录高亮同理；无效落点（拖目录自身/其子孙）不高亮，drop 也不会生效
     val isFolderDragOver = folderDropEnabled && fileInfo.isDirectory &&
-        FileDragSession.hoveredDropPath == fileInfo.path
+        FileDragSession.hoveredFolderPath == fileInfo.path &&
+        FileDragSession.hoveredFolderValid
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
     val selectionBackground = if (isDarkTheme) SelectionBackgroundDark else SelectionBackgroundLight
     val targetBackground = when {
@@ -178,14 +187,12 @@ internal fun FileItem(
         dragPaths = dragPaths,
         currentOnSwipeSelect = currentOnSwipeSelect,
         onSwipeOffsetChange = { swipeOffset = it },
-        onArchiveDragOverChange = {},
         onClick = onClick,
         onLongClick = onLongClick,
         onExternalMoveCompleted = onExternalMoveCompleted,
         onDropOntoArchive = onDropOntoArchive,
         folderDropEnabled = folderDropEnabled,
         onDropIntoFolder = onDropIntoFolder,
-        onFolderDragOverChange = {},
         isPendingCompare = isPendingCompare,
     )
 }
@@ -206,14 +213,12 @@ private fun FileItemContent(
     dragPaths: List<String>,
     currentOnSwipeSelect: (() -> Unit)?,
     onSwipeOffsetChange: (Float) -> Unit,
-    onArchiveDragOverChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onExternalMoveCompleted: (List<String>) -> Unit,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
-    onFolderDragOverChange: (Boolean) -> Unit,
     isPendingCompare: Boolean = false,
 ) {
     Box(
@@ -235,7 +240,6 @@ private fun FileItemContent(
                                     enabled = true,
                                     directoryPath = fileInfo.path,
                                     onDrop = onDropIntoFolder,
-                                    onDragHighlightChange = onFolderDragOverChange,
                                 )
                             } else if (archiveDropEnabled) {
                                 Modifier.fileArchiveDropTarget(
@@ -243,7 +247,6 @@ private fun FileItemContent(
                                     archivePath = fileInfo.path,
                                     panelIndex = sourcePanelIndex,
                                     onDrop = onDropOntoArchive,
-                                    onDragHighlightChange = onArchiveDragOverChange,
                                 )
                             } else {
                                 Modifier
@@ -388,7 +391,7 @@ private fun RowScope.ParentDirectoryRow(
     }
     Spacer(modifier = Modifier.width(14.dp))
     Text(
-        text = "返回上一级",
+        text = stringResource(Res.string.back_to_parent),
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
         color = contentColor.copy(alpha = 0.78f),
         maxLines = 1,

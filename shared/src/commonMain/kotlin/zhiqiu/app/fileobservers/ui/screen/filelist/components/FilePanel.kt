@@ -62,6 +62,7 @@ import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.ApkIconRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import java.io.File
 
@@ -92,7 +93,6 @@ internal fun FilePanel(
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
     var isRefreshing by remember { mutableStateOf(false) }
-    var isDragOver by remember { mutableStateOf(false) }
     // LazyListState 必须在 AnimatedContent 页内创建：进出目录/APK 时若共用外层 state，
     // 过渡后常出现「一片空白，滑几下才出来」。
     // 同时按 path 缓存滚动，返回上一级时恢复，而不是总回到第一行。
@@ -100,6 +100,10 @@ internal fun FilePanel(
     val apkIcons by ApkIconRepository.icons.collectAsState()
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
+    // 面板高亮从拖拽会话派生：仅当指针悬停在本面板且没有更具体的行级落点时点亮，
+    // 保证同一时刻只有一个高亮落点，且它就是 drop 的实际去向
+    val isDragOver = dragDropEnabled &&
+        FileDragSession.isPanelDropHighlighted("panel:$panelIndex")
     val isDesktop = remember { !getPlatform().name.startsWith("Android") }
     val windowSizeClass = rememberWindowSizeClass()
     val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED
@@ -157,7 +161,6 @@ internal fun FilePanel(
                     enabled = dragDropEnabled,
                     panelIndex = panelIndex,
                     onDrop = dispatcher::onDropFiles,
-                    onDragHighlightChange = { isDragOver = it },
                 )
             ),
         color = if (isActive) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -357,7 +360,6 @@ internal fun FilePanel(
                                             key = { file -> file.path }
                                         ) { file ->
                                             val isSelected = file.path in selectedFiles
-                                            val isPendingCompare = file.path == dispatcher.pendingComparePath
                                             val dragPaths = remember(file.path, selectedFilesList) {
                                                 if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
                                             }
@@ -405,7 +407,6 @@ internal fun FilePanel(
                                                 onClick = onFileClick,
                                                 onLongClick = onFileLongClick,
                                                 onSwipeSelect = onSwipeSelect,
-                                                isPendingCompare = isPendingCompare,
                                                 modifier = Modifier.animateItem(
                                                     fadeInSpec = null,
                                                     fadeOutSpec = null,

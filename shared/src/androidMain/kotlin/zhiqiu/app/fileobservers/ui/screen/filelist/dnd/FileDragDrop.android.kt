@@ -51,14 +51,23 @@ actual fun Modifier.fileItemDragSource(
 actual fun Modifier.filePanelDropTarget(
     enabled: Boolean,
     panelIndex: Int,
+    dropKey: String,
     onDrop: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
-    onDragHighlightChange: (Boolean) -> Unit,
 ): Modifier {
     if (!enabled) return this
+    val onHover = remember(dropKey) {
+        { hovered: Boolean ->
+            if (hovered) {
+                FileDragSession.setHoveredPanel(dropKey)
+            } else if (FileDragSession.hoveredPanelKey == dropKey) {
+                FileDragSession.setHoveredPanel(null)
+            }
+        }
+    }
     return dndTargetImpl(
         allowCopy = true,
         markHandled = false,
-        onDragHighlightChange = onDragHighlightChange,
+        onHover = onHover,
     ) { paths, _, src ->
         onDrop(paths, true, src?.takeIf { it != panelIndex })
     }
@@ -70,23 +79,21 @@ actual fun Modifier.fileArchiveDropTarget(
     archivePath: String,
     panelIndex: Int,
     onDrop: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
-    onDragHighlightChange: (Boolean) -> Unit,
 ): Modifier {
     if (!enabled) return this
-    val hl: (Boolean) -> Unit = remember(onDragHighlightChange) {
-        { highlighted ->
-            if (highlighted) {
+    val onHover = remember(archivePath) {
+        { hovered: Boolean ->
+            if (hovered) {
                 FileDragSession.setHoveredArchive(archivePath)
             } else if (FileDragSession.hoveredArchivePath == archivePath) {
                 FileDragSession.setHoveredArchive(null)
             }
-            onDragHighlightChange(highlighted)
         }
     }
     return dndTargetImpl(
         allowCopy = true,
         markHandled = true,
-        onDragHighlightChange = hl,
+        onHover = onHover,
     ) { paths, _, src ->
         onDrop(paths, src?.takeIf { it != panelIndex })
     }
@@ -97,70 +104,64 @@ actual fun Modifier.fileFolderDropTarget(
     enabled: Boolean,
     directoryPath: String,
     onDrop: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
-    onDragHighlightChange: (Boolean) -> Unit,
 ): Modifier {
     if (!enabled) return this
-    val isInvalid = remember(directoryPath) {
-        { paths: List<String> ->
+    val (isInvalid, onHover) = remember(directoryPath) {
+        val isInvalid: (List<String>) -> Boolean = { paths ->
             val dp = directoryPath.trimEnd('/')
             paths.any { dragged ->
                 val dd = dragged.trimEnd('/')
                 dd == dp || dp.startsWith("$dd/")
             }
         }
-    }
-    val hl: (Boolean) -> Unit = remember(onDragHighlightChange) {
-        { highlighted ->
-            if (highlighted) {
-                if (!isInvalid(FileDragSession.paths)) {
-                    FileDragSession.setHovered(directoryPath)
-                    onDragHighlightChange(true)
-                }
-            } else {
-                if (FileDragSession.hoveredDropPath == directoryPath) {
-                    FileDragSession.setHovered(null)
-                }
-                onDragHighlightChange(false)
+        val onHover: (Boolean) -> Unit = { hovered ->
+            if (hovered) {
+                // 无效落点也记录悬停（抑制面板高亮），只是行自身不高亮
+                FileDragSession.setHoveredFolder(directoryPath, !isInvalid(FileDragSession.paths))
+            } else if (FileDragSession.hoveredFolderPath == directoryPath) {
+                FileDragSession.setHoveredFolder(null)
             }
         }
+        isInvalid to onHover
     }
     return dndTargetImpl(
         allowCopy = true,
         markHandled = true,
-        onDragHighlightChange = hl,
+        onHover = onHover,
     ) { paths, isCopy, src ->
         if (!isInvalid(paths)) onDrop(paths, isCopy, src)
     }
 }
 
+/**
+ * 通用放置目标。高亮只在 onEntered/onExited 写入悬停状态。
+ * Android 的 ACTION_DRAG_STARTED 会广播给窗口内所有 target（与指针位置无关），
+ * 若在 onStarted 高亮，就会出现指针从未悬停过的目录莫名高亮且永不熄灭。
+ */
 @Composable
 private fun Modifier.dndTargetImpl(
     allowCopy: Boolean,
     markHandled: Boolean,
-    onDragHighlightChange: (Boolean) -> Unit,
+    onHover: (Boolean) -> Unit,
     onDrop: (List<String>, Boolean, Int?) -> Unit,
 ): Modifier {
-    val target = remember(allowCopy, markHandled, onDragHighlightChange, onDrop) {
+    val target = remember(allowCopy, markHandled, onHover, onDrop) {
         object : DragAndDropTarget {
-            override fun onStarted(event: DragAndDropEvent) {
-                onDragHighlightChange(true)
-            }
-
             override fun onEnded(event: DragAndDropEvent) {
-                onDragHighlightChange(false)
+                onHover(false)
                 if (!FileDragSession.dropHandled) FileDragSession.clear()
             }
 
             override fun onExited(event: DragAndDropEvent) {
-                onDragHighlightChange(false)
+                onHover(false)
             }
 
             override fun onEntered(event: DragAndDropEvent) {
-                onDragHighlightChange(true)
+                onHover(true)
             }
 
             override fun onDrop(event: DragAndDropEvent): Boolean {
-                onDragHighlightChange(false)
+                onHover(false)
                 if (FileDragSession.dropHandled) return false
                 val paths = FileDragSession.paths.takeIf { it.isNotEmpty() }
                     ?: event.toAndroidDragEvent().clipData?.let(::pathsFromClipData).orEmpty()

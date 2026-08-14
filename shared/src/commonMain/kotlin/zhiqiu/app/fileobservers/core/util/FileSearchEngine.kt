@@ -7,10 +7,12 @@ import kotlinx.coroutines.isActive
 import net.lingala.zip4j.ZipFile
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.zip.ZipFile as CommonsZipFile
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
+import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.archive.Iso9660Archive
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.BufferedInputStream
@@ -209,6 +211,12 @@ object FileSearchEngine {
         onScan: (String) -> Unit,
         emit: (FileInfo) -> Unit
     ) {
+        if (ArchiveManager.zipNeedsCommonsFallback(archiveFile)) {
+            searchZipCommonsEntriesContent(
+                archiveFile, request, nameMatcher, contentMatcher, onScan, emit
+            )
+            return
+        }
         val zipFile = if (password.isNullOrBlank()) ZipFile(archiveFile) else ZipFile(archiveFile, password.toCharArray())
         zipFile.use { zf ->
             zf.fileHeaders.forEach { header ->
@@ -238,6 +246,50 @@ object FileSearchEngine {
                         lastModified = header.lastModifiedTimeEpoch,
                         isDirectory = header.isDirectory,
                         mimeType = if (header.isDirectory) "inode/directory" else guessMimeType(name)
+                    )
+                )
+            }
+        }
+    }
+
+    private fun ProducerScope<FileInfo>.searchZipCommonsEntriesContent(
+        archiveFile: File,
+        request: SearchRequest,
+        nameMatcher: ((String) -> Boolean)?,
+        contentMatcher: ByteSubstringMatcher?,
+        onScan: (String) -> Unit,
+        emit: (FileInfo) -> Unit
+    ) {
+        CommonsZipFile(archiveFile).use { zf ->
+            val en = zf.entries
+            while (en.hasMoreElements()) {
+                if (!isActive) return
+                val entry = en.nextElement()
+                val entryName = entry.name.trimEnd('/')
+                val name = entryName.substringAfterLast('/')
+                if (name.isBlank()) continue
+                onScan(entryName)
+                if (nameMatcher != null && !nameMatcher(name)) continue
+                if (contentMatcher != null) {
+                    if (entry.isDirectory) continue
+                    if (entry.size.coerceAtLeast(0) > request.maxFileSizeBytes) continue
+                    val matched = try {
+                        zf.getInputStream(entry).buffered().use {
+                            matchContent(it, name, contentMatcher, request.onlyTextFiles, request.maxFileSizeBytes)
+                        }
+                    } catch (_: IOException) {
+                        false
+                    }
+                    if (!matched) continue
+                }
+                emit(
+                    FileInfo(
+                        name = name,
+                        path = entryName,
+                        size = if (entry.isDirectory) 0L else entry.size.coerceAtLeast(0),
+                        lastModified = entry.lastModifiedDate?.time ?: 0L,
+                        isDirectory = entry.isDirectory,
+                        mimeType = if (entry.isDirectory) "inode/directory" else guessMimeType(name)
                     )
                 )
             }

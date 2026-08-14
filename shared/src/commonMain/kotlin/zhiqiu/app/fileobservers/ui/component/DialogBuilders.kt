@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -102,16 +103,26 @@ fun AppDialog(
             shadowElevation = 8.dp,
             color = MaterialTheme.colorScheme.surface
         ) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                title()
-                Spacer(modifier = Modifier.height(16.dp))
-                content()
-                Spacer(modifier = Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    content = buttons
-                )
+            // 限制对话框最大高度为窗口高度，并把中部内容区放入可收缩的滚动容器，
+            // 保证内容（如展开的分卷设置）再高，标题与底部操作按钮始终可见。
+            BoxWithConstraints {
+                Column(
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .heightIn(max = maxHeight)
+                ) {
+                    title()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        content()
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        content = buttons
+                    )
+                }
             }
         }
     }
@@ -184,7 +195,7 @@ fun <T> DialogDropdownField(
     value: T,
     values: List<T>,
     label: String,
-    displayName: (T) -> String,
+    displayName: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -223,7 +234,7 @@ fun <T> DialogSegmentedField(
     value: T,
     values: List<T>,
     label: String,
-    displayName: (T) -> String,
+    displayName: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {

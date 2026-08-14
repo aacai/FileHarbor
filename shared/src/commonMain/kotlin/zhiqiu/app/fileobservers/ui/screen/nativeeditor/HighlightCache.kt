@@ -72,6 +72,7 @@ class HighlightCache(
 
     fun rebuild(lines: List<String>) {
         gen++
+        annotatedCache.clear()
         lruTokens.clear()
         lruStates.clear()
         sortedLineTokens.clear()
@@ -131,6 +132,7 @@ class HighlightCache(
 
     fun prefill(lines: List<String>) {
         gen++
+        annotatedCache.clear()
         lruTokens.clear()
         lruStates.clear()
         sortedLineTokens.clear()
@@ -316,7 +318,8 @@ class HighlightCache(
         if (cached != null &&
             cached.themeRef === theme &&
             cached.gen == gen &&
-            cached.tokens === tokens
+            cached.tokens === tokens &&
+            cached.value.text == line
         ) {
             return cached.value
         }

@@ -39,6 +39,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
@@ -129,7 +130,9 @@ private fun ColumnPane(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
-    var isColumnDragOver by remember { mutableStateOf(false) }
+    // 列高亮从拖拽会话派生：本列被悬停且没有更具体的行级落点时才点亮
+    val isColumnDragOver = dragDropEnabled &&
+        FileDragSession.isPanelDropHighlighted("finderColumn:${data.path}")
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     Surface(
         modifier = modifier
@@ -138,10 +141,10 @@ private fun ColumnPane(
                     Modifier.filePanelDropTarget(
                         enabled = true,
                         panelIndex = panelIndex,
+                        dropKey = "finderColumn:${data.path}",
                         onDrop = { paths, isCopy, sourcePanel ->
                             onDropFilesToPath(data.path, paths, isCopy, sourcePanel)
                         },
-                        onDragHighlightChange = { isColumnDragOver = it },
                     )
                 } else {
                     Modifier
@@ -229,8 +232,10 @@ private fun ColumnRow(
     onDoubleClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    var isArchiveDragOver by remember { mutableStateOf(false) }
-    var isFolderDragOver by remember { mutableStateOf(false) }
+    // 行高亮从拖拽会话派生；无效落点（拖目录自身/其子孙）不高亮
+    val isArchiveDragOver = dragDropEnabled && FileDragSession.hoveredArchivePath == file.path
+    val isFolderDragOver = dragDropEnabled && file.isDirectory &&
+        FileDragSession.hoveredFolderPath == file.path && FileDragSession.hoveredFolderValid
     val backgroundColor = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isFolderDragOver -> MaterialTheme.colorScheme.secondaryContainer
@@ -248,8 +253,6 @@ private fun ColumnRow(
                 dragDropEnabled = dragDropEnabled,
                 panelIndex = panelIndex,
                 dragPaths = dragPaths,
-                isArchiveDragOver = { isArchiveDragOver = it },
-                isFolderDragOver = { isFolderDragOver = it },
                 onDropFilesToPath = onDropFilesToPath,
                 onDropFilesOntoArchive = onDropFilesOntoArchive,
                 onExternalMoveCompleted = onExternalMoveCompleted,

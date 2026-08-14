@@ -19,6 +19,10 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getTempDir
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_add_failed
+import fileobserverskm.shared.generated.resources.archive_add_no_files
+import fileobserverskm.shared.generated.resources.archive_add_unsupported_format
+import fileobserverskm.shared.generated.resources.archive_added_to
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.delete_cancelled
 import fileobserverskm.shared.generated.resources.delete_failed_multi
@@ -27,8 +31,21 @@ import fileobserverskm.shared.generated.resources.delete_loading_message
 import fileobserverskm.shared.generated.resources.delete_progress_title
 import fileobserverskm.shared.generated.resources.delete_success
 import fileobserverskm.shared.generated.resources.delete_success_single
+import fileobserverskm.shared.generated.resources.rename_failed_multi
+import fileobserverskm.shared.generated.resources.rename_target_exists
 import fileobserverskm.shared.generated.resources.toast_copied_to
 import fileobserverskm.shared.generated.resources.toast_moved_to
+import fileobserverskm.shared.generated.resources.transfer_copy_done
+import fileobserverskm.shared.generated.resources.transfer_copy_failed
+import fileobserverskm.shared.generated.resources.transfer_copying
+import fileobserverskm.shared.generated.resources.transfer_failed_multi
+import fileobserverskm.shared.generated.resources.transfer_failed_single
+import fileobserverskm.shared.generated.resources.transfer_files_count
+import fileobserverskm.shared.generated.resources.transfer_ftp_download_failed
+import fileobserverskm.shared.generated.resources.transfer_ftp_upload_failed
+import fileobserverskm.shared.generated.resources.transfer_move_done
+import fileobserverskm.shared.generated.resources.transfer_move_failed
+import fileobserverskm.shared.generated.resources.transfer_moving
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
@@ -167,13 +184,13 @@ internal class FileOperationManager(
         when {
             isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
                 val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException("FTP 下载失败")
+                    ?: throw IOException(getString(Res.string.transfer_ftp_download_failed))
                 uploadTempToFtp(temp, targetDirectoryPath, remoteName = name).also { temp.delete() }
-                    .takeIf { it } ?: throw IOException("FTP 上传失败")
+                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_ftp_upload_failed))
             }
             isFtpPath(sourcePath) && !isFtpPath(targetDirectoryPath) -> {
                 val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException("FTP 下载失败")
+                    ?: throw IOException(getString(Res.string.transfer_ftp_download_failed))
                 val targetFile = File(targetDirectoryPath, name)
                 targetFile.parentFile?.mkdirs()
                 FileUtils.copyFileContent(temp, targetFile)
@@ -181,7 +198,7 @@ internal class FileOperationManager(
             }
             !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
                 uploadTempToFtp(File(sourcePath), targetDirectoryPath, onProgress = ftpProgressHandler(name))
-                    .takeIf { it } ?: throw IOException("FTP 上传失败")
+                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_ftp_upload_failed))
                 if (deleteSource) File(sourcePath).delete()
             }
             else -> {
@@ -330,7 +347,7 @@ internal class FileOperationManager(
                 val target = File(file.parentFile, newName)
                 when {
                     target.exists() && target.absolutePath != file.absolutePath ->
-                        "${file.name} → $newName (目标已存在)"
+                        getString(Res.string.rename_target_exists, file.name, newName)
                     !file.renameTo(target) -> file.name
                     else -> null
                 }
@@ -343,7 +360,7 @@ internal class FileOperationManager(
             provider.loadFiles(panelIndex, panel.path)
 
             failures.takeIf { it.isNotEmpty() }?.let {
-                provider.toastState.show("${it.size} 个文件重命名失败：${it.joinToString("、")}")
+                provider.toastState.show(getString(Res.string.rename_failed_multi, it.size, it.joinToString("、")))
             }
         }
     }
@@ -418,8 +435,9 @@ internal class FileOperationManager(
         if (paths.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
-            val loadingTitle = if (isCopy) "复制中" else "移动中"
-            val loadingMessage = if (paths.size == 1) paths.first().substringAfterLast('/') else "${paths.size} 个文件"
+            val loadingTitle = getString(if (isCopy) Res.string.transfer_copying else Res.string.transfer_moving)
+            val loadingMessage = if (paths.size == 1) paths.first().substringAfterLast('/')
+            else getString(Res.string.transfer_files_count, paths.size)
             provider.showFileLoading(title = loadingTitle, message = loadingMessage)
             val failures = mutableListOf<String>()
             var singleError: Throwable? = null
@@ -448,14 +466,14 @@ internal class FileOperationManager(
             selectionTransform?.let { provider.updatePanel(panelIndex, it) }
             provider.reloadFiles(panelIndex, panel.path)
             extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            val failedPrefix = if (isCopy) "复制失败" else "移动失败"
+            val failedPrefix = getString(if (isCopy) Res.string.transfer_copy_failed else Res.string.transfer_move_failed)
             provider.toastState.show(
                 if (failures.isEmpty()) {
-                    if (isCopy) "复制完成" else "移动完成"
+                    getString(if (isCopy) Res.string.transfer_copy_done else Res.string.transfer_move_done)
                 } else if (paths.size == 1 && singleError != null) {
-                    "$failedPrefix：${singleError!!.message}"
+                    getString(Res.string.transfer_failed_single, failedPrefix, singleError!!.message ?: "")
                 } else {
-                    "${failures.size} 个文件$failedPrefix：${failures.joinToString("、")}"
+                    getString(Res.string.transfer_failed_multi, failures.size, failedPrefix, failures.joinToString("、"))
                 }
             )
         }
@@ -541,7 +559,10 @@ internal class FileOperationManager(
         if (effectivePaths.isEmpty()) return
 
         scope.launch(Dispatchers.IO) {
-            provider.showFileLoading(title = if (isCopy) "复制中" else "移动中", message = "${effectivePaths.size} 个文件")
+            provider.showFileLoading(
+                title = getString(if (isCopy) Res.string.transfer_copying else Res.string.transfer_moving),
+                message = getString(Res.string.transfer_files_count, effectivePaths.size)
+            )
             val failures = mutableListOf<String>()
             effectivePaths.forEach { path ->
                 val name = path.substringAfterLast('/')
@@ -571,12 +592,13 @@ internal class FileOperationManager(
             }
 
             val dirName = normTarget.substringAfterLast('/').ifEmpty { normTarget }
+            val failedPrefix = getString(if (isCopy) Res.string.transfer_copy_failed else Res.string.transfer_move_failed)
             provider.toastState.show(
                 if (failures.isEmpty()) {
-                if (isCopy) getString(Res.string.toast_copied_to, dirName)
-                else getString(Res.string.toast_moved_to, dirName)
+                    if (isCopy) getString(Res.string.toast_copied_to, dirName)
+                    else getString(Res.string.toast_moved_to, dirName)
                 } else {
-                    "${failures.size} 个文件${if (isCopy) "复制" else "移动"}失败：${failures.joinToString("、")}"
+                    getString(Res.string.transfer_failed_multi, failures.size, failedPrefix, failures.joinToString("、"))
                 }
             )
         }
@@ -603,7 +625,7 @@ internal class FileOperationManager(
 
         val archiveFile = File(archivePath)
         if (!FileTypeUtils.isZipWritableArchive(archiveFile)) {
-            provider.toastState.show("暂不支持写入该压缩包格式")
+            scope.launch { provider.toastState.show(getString(Res.string.archive_add_unsupported_format)) }
             return
         }
 
@@ -612,7 +634,7 @@ internal class FileOperationManager(
                 File(path).takeIf { it.exists() }
             }
             if (sources.isEmpty()) {
-                provider.toastState.show("没有可添加的文件")
+                provider.toastState.show(getString(Res.string.archive_add_no_files))
                 return@launch
             }
 
@@ -626,8 +648,8 @@ internal class FileOperationManager(
 
             provider.toastState.show(
                 result.fold(
-                    { "已添加 ${sources.size} 项到 ${archiveFile.name}" },
-                    { "添加到压缩包失败：${it.message}" },
+                    { getString(Res.string.archive_added_to, sources.size, archiveFile.name) },
+                    { getString(Res.string.archive_add_failed, it.message ?: "") },
                 )
             )
         }

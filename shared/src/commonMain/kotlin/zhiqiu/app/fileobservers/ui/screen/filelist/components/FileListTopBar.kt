@@ -8,6 +8,7 @@ import fileobserverskm.shared.generated.resources.close_search
 import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.dex_search_history
 import fileobserverskm.shared.generated.resources.dex_search_history_empty
+import fileobserverskm.shared.generated.resources.directory_picker_go_up
 import fileobserverskm.shared.generated.resources.editor_match_case
 import fileobserverskm.shared.generated.resources.editor_regex
 import fileobserverskm.shared.generated.resources.editor_regex_invalid
@@ -24,6 +25,10 @@ import fileobserverskm.shared.generated.resources.search_content_unsupported
 import fileobserverskm.shared.generated.resources.search_only_text_files
 import fileobserverskm.shared.generated.resources.search_scan_progress
 import fileobserverskm.shared.generated.resources.search_scope
+import fileobserverskm.shared.generated.resources.search_scope_change
+import fileobserverskm.shared.generated.resources.search_scope_empty
+import fileobserverskm.shared.generated.resources.search_scope_picker_title
+import fileobserverskm.shared.generated.resources.search_scope_use_this
 import fileobserverskm.shared.generated.resources.search_searching_progress
 import fileobserverskm.shared.generated.resources.search_stop
 import fileobserverskm.shared.generated.resources.sort
@@ -40,6 +45,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,40 +57,51 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.SortField
 import zhiqiu.app.fileobservers.core.util.SortOrder
+import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
@@ -93,6 +110,10 @@ import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.filelist.DeepSearchState
 import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,8 +194,10 @@ fun FileSearchDialog(
     searchProgress: DeepSearchProgress? = null,
     searchScopeLabel: String = "",
     isFtpScope: Boolean = false,
+    initialScopePath: String = "",
+    initialScopeRoot: String? = null,
     onDismiss: () -> Unit,
-    onStartSearch: (query: String, caseSensitive: Boolean, useRegex: Boolean, content: String, onlyTextFiles: Boolean) -> Unit,
+    onStartSearch: (query: String, caseSensitive: Boolean, useRegex: Boolean, content: String, onlyTextFiles: Boolean, scopeRoot: String?) -> Unit,
     onCancelSearch: () -> Unit,
     onResultClick: (FileInfo) -> Unit,
     onClear: () -> Unit
@@ -187,6 +210,15 @@ fun FileSearchDialog(
     var contentQuery by remember { mutableStateOf("") }
     var onlyTextFiles by remember { mutableStateOf(true) }
     var showAdvanced by remember { mutableStateOf(false) }
+    var scopeRoot by remember { mutableStateOf(initialScopeRoot) }
+    var showScopePicker by remember { mutableStateOf(false) }
+    val effectiveIsFtpScope = isFtpScope && scopeRoot == null
+
+    val inputFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(200)
+        inputFocusRequester.requestFocus()
+    }
 
     val matchCaseLabel = stringResource(Res.string.editor_match_case)
     val regexLabel = stringResource(Res.string.editor_regex)
@@ -229,13 +261,13 @@ fun FileSearchDialog(
                             try {
                                 Regex(query)
                                 regexError = null
-                                onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
+                                onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles, scopeRoot)
                             } catch (_: Exception) {
                                 regexError = regexInvalid
                             }
                         } else {
                             regexError = null
-                            onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
+                            onStartSearch(query, caseSensitive, useRegex, contentQuery, onlyTextFiles, scopeRoot)
                         }
                     },
                     enabled = query.isNotBlank() || contentQuery.isNotBlank()
@@ -254,7 +286,9 @@ fun FileSearchDialog(
                     },
                     placeholder = { Text(stringResource(Res.string.search_files)) },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(inputFocusRequester),
                     isError = regexError != null,
                     leadingIcon = {
                         Icon(
@@ -395,26 +429,89 @@ fun FileSearchDialog(
                 }
             }
 
-            // 搜索范围指示器（只读）
-            if (searchScopeLabel.isNotBlank()) {
-                Text(
-                    text = "$strScope：$searchScopeLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            // 搜索范围：点击可重新选择搜索文件夹（默认跟随当前活动窗口）
+            if (searchScopeLabel.isNotBlank() || scopeRoot != null) {
+                val displayedScopeLabel = scopeRoot ?: searchScopeLabel
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { showScopePicker = true }
+                        .padding(vertical = 4.dp, horizontal = 4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Folder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "$strScope：$displayedScopeLabel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (scopeRoot != null) {
+                        IconButton(
+                            onClick = { scopeRoot = null },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(Res.string.search_scope_change),
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = stringResource(Res.string.search_scope_change),
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             // 高级搜索（默认折叠）
-            TextButton(
-                onClick = { showAdvanced = !showAdvanced },
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                        if (showAdvanced) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        }
+                    )
+                    .clickable { showAdvanced = !showAdvanced }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                Icon(
+                    Icons.Filled.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = (if (showAdvanced) "▾ " else "▸ ") + strAdvanced,
-                    style = MaterialTheme.typography.bodySmall
+                    text = strAdvanced,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (showAdvanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (showAdvanced) {
@@ -427,7 +524,7 @@ fun FileSearchDialog(
                         onValueChange = { contentQuery = it },
                         placeholder = { Text(strContentContains) },
                         singleLine = true,
-                        enabled = !isFtpScope,
+                        enabled = !effectiveIsFtpScope,
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
                             Icon(
@@ -438,10 +535,10 @@ fun FileSearchDialog(
                         }
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = onlyTextFiles, onCheckedChange = { onlyTextFiles = it }, enabled = !isFtpScope)
+                        Checkbox(checked = onlyTextFiles, onCheckedChange = { onlyTextFiles = it }, enabled = !effectiveIsFtpScope)
                         Text(strOnlyTextFiles, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (isFtpScope) {
+                    if (effectiveIsFtpScope) {
                         Text(
                             text = strContentUnsupported,
                             style = MaterialTheme.typography.bodySmall,
@@ -470,6 +567,153 @@ fun FileSearchDialog(
                 }
             }
         }
+    }
+
+    if (showScopePicker) {
+        SearchScopePickerDialog(
+            initialPath = scopeRoot ?: initialScopePath.ifBlank { FileUtils.getExternalStoragePath() },
+            onDismiss = { showScopePicker = false },
+            onSelect = { path ->
+                scopeRoot = path
+                showScopePicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun SearchScopePickerDialog(
+    initialPath: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    var currentPath by remember { mutableStateOf(initialPath) }
+    var entries by remember { mutableStateOf<List<File>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentPath) {
+        isLoading = true
+        entries = withContext(Dispatchers.IO) {
+            File(currentPath)
+                .listFiles()
+                ?.filter { !it.name.startsWith(".") }
+                ?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+                ?: emptyList()
+        }
+        isLoading = false
+    }
+
+    AppDialog(
+        onDismiss = onDismiss,
+        widthFraction = 0.92f,
+        maxWidth = 560.dp,
+        title = { DialogTitle(stringResource(Res.string.search_scope_picker_title)) },
+        buttons = {
+            DialogTextButton(
+                label = stringResource(Res.string.cancel),
+                onClick = onDismiss
+            )
+            DialogTextButton(
+                label = stringResource(Res.string.search_scope_use_this),
+                onClick = { onSelect(currentPath) }
+            )
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = currentPath,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(12.dp).fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(8.dp))
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(vertical = 24.dp)
+                        .align(Alignment.CenterHorizontally)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                ) {
+                    val parent = File(currentPath).parentFile
+                    if (parent != null) {
+                        item(key = "..") {
+                            ScopeEntryRow(
+                                name = stringResource(Res.string.directory_picker_go_up),
+                                isDirectory = true,
+                                onClick = { currentPath = parent.absolutePath }
+                            )
+                        }
+                    }
+                    if (entries.isEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                text = stringResource(Res.string.search_scope_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp)
+                            )
+                        }
+                    } else {
+                        items(entries, key = { it.absolutePath }) { f ->
+                            ScopeEntryRow(
+                                name = f.name,
+                                isDirectory = f.isDirectory,
+                                onClick = { if (f.isDirectory) currentPath = f.absolutePath }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScopeEntryRow(
+    name: String,
+    isDirectory: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (isDirectory) Modifier.clickable { onClick() } else Modifier)
+            .padding(vertical = 10.dp, horizontal = 12.dp)
+    ) {
+        Icon(
+            imageVector = if (isDirectory) Icons.Default.Folder else Icons.Default.Description,
+            contentDescription = null,
+            tint = if (isDirectory) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

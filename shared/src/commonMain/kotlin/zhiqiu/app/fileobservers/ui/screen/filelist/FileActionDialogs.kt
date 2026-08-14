@@ -1,19 +1,523 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TextSnippet
+import androidx.compose.material.icons.filled.Transform
+import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_compress
+import fileobserverskm.shared.generated.resources.archive_extract
+import fileobserverskm.shared.generated.resources.archive_preview
+import fileobserverskm.shared.generated.resources.batch_rename
+import fileobserverskm.shared.generated.resources.close
+import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.copy
+import fileobserverskm.shared.generated.resources.delete
+import fileobserverskm.shared.generated.resources.delete_confirm
+import fileobserverskm.shared.generated.resources.delete_selected_confirm
+import fileobserverskm.shared.generated.resources.delete_selected_size
+import fileobserverskm.shared.generated.resources.details
+import fileobserverskm.shared.generated.resources.dex_action_convert_jar
+import fileobserverskm.shared.generated.resources.dex_action_merge
+import fileobserverskm.shared.generated.resources.dex_action_viewer
+import fileobserverskm.shared.generated.resources.dex_convert_failed
+import fileobserverskm.shared.generated.resources.dex_convert_success
+import fileobserverskm.shared.generated.resources.dex_converting
+import fileobserverskm.shared.generated.resources.dex_parsing
+import fileobserverskm.shared.generated.resources.diff_compare
+import fileobserverskm.shared.generated.resources.input_name_invalid
+import fileobserverskm.shared.generated.resources.move
+import fileobserverskm.shared.generated.resources.open_as_audio
+import fileobserverskm.shared.generated.resources.open_as_hex
+import fileobserverskm.shared.generated.resources.open_as_text
+import fileobserverskm.shared.generated.resources.rename
+import fileobserverskm.shared.generated.resources.rename_title
+import fileobserverskm.shared.generated.resources.selected_count
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.core.util.FileTypeUtils
+import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.app.fileobservers.data.KeystoreInfo
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.component.ActionGridDialog
+import zhiqiu.app.fileobservers.ui.component.ActionItem
+import zhiqiu.app.fileobservers.ui.component.ArchiveOptionsDialog
+import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
+import zhiqiu.app.fileobservers.ui.component.BatchRenameDialog
+import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.DirectoryPickerDialog
+import zhiqiu.app.fileobservers.ui.component.FileDetailDialog
+import zhiqiu.app.fileobservers.ui.component.InputDialog
+import zhiqiu.app.fileobservers.ui.component.JksImportDialog
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
+import zhiqiu.app.fileobservers.ui.component.Pk8PemImportDialog
+import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
+import zhiqiu.app.fileobservers.ui.component.filenameValidator
+import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexFileSelectionDialog
+import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher.FileDialog
+import java.io.File
+
+private fun File.totalSize(): Long =
+    if (isFile) length() else walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
 /**
- * 渲染 FileActionDispatcher 管理的所有对话框
- * 从 FileListScreenContent 中提取，减少主 composable 的复杂度
+ * 渲染 FileActionDispatcher 管理的所有对话框。
+ * FileActionDispatcher 只保留状态与操作逻辑，UI 渲染集中在文件列表入口处，
+ * 便于与 FileListScreen（FileListDialogs）及 FinderScreen 复用。
  */
 @Composable
 fun FileActionDialogs(
     dispatcher: FileActionDispatcher,
     panelState: PanelState,
-    onImportKeystore: (zhiqiu.app.fileobservers.data.KeystoreInfo) -> Unit
+    onImportKeystore: (KeystoreInfo) -> Unit
 ) {
-    dispatcher.FileActionDialog(panelState = panelState)
-    dispatcher.DexActionDialog()
-    dispatcher.RegularFileActionDialog()
-    dispatcher.JksPk8Dialogs(onImportKeystore = onImportKeystore)
+    FileActionDialog(dispatcher = dispatcher, panelState = panelState)
+    DexActionDialog(dispatcher = dispatcher)
+    RegularFileActionDialog(dispatcher = dispatcher)
+    JksPk8Dialogs(dispatcher = dispatcher, onImportKeystore = onImportKeystore)
+}
+
+@Composable
+fun FileActionDialog(
+    dispatcher: FileActionDispatcher,
+    panelState: PanelState,
+) {
+    dispatcher.actionFile?.let { file ->
+        val strDelete = stringResource(Res.string.delete)
+        val strRename = stringResource(Res.string.rename)
+        val strBatchRename = stringResource(Res.string.batch_rename)
+        val strDetails = stringResource(Res.string.details)
+        val strClose = stringResource(Res.string.close)
+        val strCompress = stringResource(Res.string.archive_compress)
+        val strPreview = stringResource(Res.string.archive_preview)
+        val strExtract = stringResource(Res.string.archive_extract)
+        val strCopy = stringResource(Res.string.copy)
+        val strMove = stringResource(Res.string.move)
+        val strSelectedCount = stringResource(Res.string.selected_count, panelState.selectedFiles.size)
+        val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
+        val isArchivePreview = panelState.archivePreview != null
+        val canExtractSelection = panelState.selectedFiles
+            .map { File(it) }
+            .let { selectedFiles ->
+                selectedFiles.size == 1 && selectedFiles.firstOrNull()?.let { dispatcher.isArchiveFile(it.absolutePath) } == true ||
+                    dispatcher.isSplitZipSelection
+            }
+
+        val archiveFile = dispatcher.isArchiveFile(file.path)
+        val previewableArchive = dispatcher.isPreviewableArchive(file.path)
+
+        val actions = buildList {
+            add(ActionItem(Icons.Default.Archive, strCompress) {
+                dispatcher.fileDialog = if (isSelectionMode) FileDialog.Compress(dispatcher.panelIndex, null, true)
+                else FileDialog.Compress(dispatcher.panelIndex, file, false)
+                dispatcher.actionFile = null
+            })
+            if (isSelectionMode && canExtractSelection) {
+                add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                    dispatcher.fileDialog = FileDialog.Extract(dispatcher.panelIndex, null, true)
+                    dispatcher.actionFile = null
+                })
+            }
+            if (!isSelectionMode && previewableArchive) {
+                add(ActionItem(Icons.Default.Visibility, strPreview) {
+                    dispatcher.onPreviewArchiveFile(file)
+                    dispatcher.actionFile = null
+                })
+            }
+            if (!isSelectionMode && archiveFile) {
+                add(ActionItem(Icons.Default.Unarchive, strExtract) {
+                    dispatcher.fileDialog = FileDialog.Extract(dispatcher.panelIndex, file, false)
+                    dispatcher.actionFile = null
+                })
+            }
+            add(ActionItem(Icons.Default.Delete, strDelete) {
+                if (isSelectionMode) {
+                    if (isArchivePreview) dispatcher.onDeleteSelectedArchiveEntries() else dispatcher.onBatchDelete()
+                } else {
+                    dispatcher.fileDialog = FileDialog.Delete(dispatcher.panelIndex, file)
+                }
+                dispatcher.actionFile = null
+            })
+            add(ActionItem(Icons.Default.Edit, if (isSelectionMode) strBatchRename else strRename) {
+                if (isSelectionMode) dispatcher.fileDialog = FileDialog.BatchRename(dispatcher.panelIndex, panelState.selectedFiles.map { File(it).name })
+                else dispatcher.fileDialog = FileDialog.Rename(dispatcher.panelIndex, file)
+                dispatcher.actionFile = null
+            })
+            add(ActionItem(Icons.Default.ContentCopy, strCopy) {
+                if (isSelectionMode) dispatcher.onBatchCopy() else dispatcher.onCopyFile(file.path)
+                dispatcher.actionFile = null
+            })
+            add(ActionItem(Icons.Default.DriveFileMove, strMove) {
+                if (isSelectionMode) dispatcher.onBatchMove() else dispatcher.onMoveFile(file.path)
+                dispatcher.actionFile = null
+            })
+            add(ActionItem(Icons.Default.Info, strDetails) {
+                dispatcher.fileDialog = FileDialog.Detail(file)
+                dispatcher.actionFile = null
+            })
+            // 文本对比：仅在本面板恰好选中 2 个，或左右面板各选中 1 个时显示。
+            // 决策逻辑见 CompareAction.kt 的 decideCompareAction，此处只消费结果。
+            val otherIndex = if (dispatcher.panelIndex == 0) 1 else 0
+            val panels by dispatcher.viewModel.panels.collectAsState()
+            val otherSel = panels.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
+            decideCompareAction(file.path, panelState.selectedFiles, otherSel)?.let { compareAction ->
+                add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag) {
+                    dispatcher.navigator.openDiff(compareAction.left, compareAction.right)
+                    dispatcher.actionFile = null
+                })
+            }
+            add(ActionItem(Icons.Default.Refresh, strClose) {
+                dispatcher.actionFile = null
+            })
+        }
+
+        ActionGridDialog(
+            title = if (isSelectionMode) strSelectedCount else file.name,
+            actions = actions,
+            onDismiss = { dispatcher.actionFile = null }
+        )
+    }
+
+    when (val dialog = dispatcher.fileDialog) {
+        is FileDialog.None -> {}
+
+        is FileDialog.Delete -> {
+            val isArchivePreview = panelState.archivePreview != null
+            ConfirmDialog(
+                title = stringResource(Res.string.delete),
+                message = stringResource(Res.string.delete_confirm, dialog.file.name),
+                confirmLabel = stringResource(Res.string.delete),
+                onConfirm = {
+                    if (isArchivePreview) dispatcher.onDeleteArchiveEntry(dialog.file.path)
+                    else dispatcher.onDeleteFile(dialog.file.path)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
+        is FileDialog.Rename -> {
+            InputDialog(
+                title = stringResource(Res.string.rename_title),
+                initialValue = dialog.file.name,
+                positiveLabel = stringResource(Res.string.confirm),
+                validate = { if (filenameValidator(it)) null else stringResource(Res.string.input_name_invalid) },
+                onConfirm = { newName ->
+                    dispatcher.onRenameFile(dialog.file.path, newName)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
+        is FileDialog.BatchRename -> {
+            BatchRenameDialog(
+                fileNames = dialog.names,
+                onConfirm = { template ->
+                    dispatcher.onBatchRename(template)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
+        is FileDialog.Compress -> {
+            val compressSources = remember(dialog) {
+                if (dialog.isSelection) panelState.selectedFiles.map { File(it) }
+                else listOf(File(dialog.file!!.path))
+            }
+            var sourceTotalBytes by remember { mutableStateOf<Long?>(null) }
+            LaunchedEffect(dialog) {
+                sourceTotalBytes = withContext(Dispatchers.IO) {
+                    compressSources.sumOf { it.totalSize() }
+                }
+            }
+            ArchiveOptionsDialog(
+                title = stringResource(Res.string.archive_compress),
+                defaultName = if (dialog.isSelection) "archive.zip" else "${dialog.file!!.name}.zip",
+                sourceTotalBytes = sourceTotalBytes,
+                onConfirm = { options ->
+                    if (dialog.isSelection) dispatcher.onCompressSelection(options)
+                    else dispatcher.onCompressFile(dialog.file!!.path, options)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
+        is FileDialog.Extract -> {
+            ArchivePasswordDialog(
+                title = stringResource(Res.string.archive_extract),
+                onConfirm = { password ->
+                    if (dialog.isSelection) dispatcher.onExtractSelectedArchive(password)
+                    else dispatcher.onExtractArchive(dialog.file!!.path, password)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
+        is FileDialog.PickDirectory -> {
+            DirectoryPickerDialog(
+                initialPath = dialog.initialPath,
+                onDismiss = { dispatcher.fileDialog = FileDialog.None },
+                onConfirm = { targetPath -> dispatcher.confirmDirectoryPicker(targetPath) }
+            )
+        }
+
+        is FileDialog.Detail -> {
+            val file = dialog.file
+            if (file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name)) {
+                // APK 复用统一的 ApkInfoDialog（含包名/版本/签名/安装），避免重复的通用文本详情。
+                dispatcher.viewModel.loadApkInfoWithQuickPreview(dispatcher.panelIndex, file)
+                dispatcher.fileDialog = FileDialog.None
+            } else {
+                FileDetailDialog(
+                    fileInfo = file,
+                    onDismiss = { dispatcher.fileDialog = FileDialog.None }
+                )
+            }
+        }
+
+        is FileDialog.BatchDelete -> {
+            ConfirmDialog(
+                title = stringResource(Res.string.delete),
+                message = buildString {
+                    appendLine(stringResource(Res.string.delete_selected_confirm, dialog.count))
+                    append(stringResource(Res.string.delete_selected_size, dialog.totalSize.formatFileSize()))
+                },
+                confirmLabel = stringResource(Res.string.delete),
+                isDestructive = true,
+                onConfirm = {
+                    dispatcher.viewModel.confirmBatchDelete(dialog.panelIndex)
+                    dispatcher.fileDialog = FileDialog.None
+                },
+                onDismiss = {
+                    dispatcher.viewModel.cancelBatchDelete()
+                    dispatcher.fileDialog = FileDialog.None
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun DexActionDialog(dispatcher: FileActionDispatcher) {
+    val autoLoadAllDex by dispatcher.settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val scope = rememberCoroutineScope()
+
+    dispatcher.dexActionFile?.let { file ->
+        fun autoLoadAndOpenDex(dir: String) {
+            scope.launch {
+                dispatcher.isAutoLoadingDex = true
+                val result = withContext(Dispatchers.IO) {
+                    val files = DexParser.findDexFilesInDirectory(dir)
+                    DexParser.validateDexFiles(files)
+                }
+                dispatcher.isAutoLoadingDex = false
+                if (result.validFiles.isNotEmpty()) {
+                    dispatcher.openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
+                } else if (result.failedFiles.isNotEmpty()) {
+                    dispatcher.dexDirectoryPath = dir
+                    dispatcher.showDexSelectionDialog = true
+                }
+            }
+        }
+
+        ActionGridDialog(
+            title = file.name,
+            columns = 1,
+            actions = listOf(
+                ActionItem(
+                    icon = Icons.Default.Code,
+                    label = stringResource(Res.string.dex_action_viewer),
+                    onClick = {
+                        if (autoLoadAllDex == SettingsRepository.VALUE_TRUE) {
+                            dispatcher.dexActionFile = null
+                            if (dispatcher.dexFromArchive) {
+                                dispatcher.viewModel.extractAllDexFromArchive(dispatcher.panelIndex) { dir, _ ->
+                                    autoLoadAndOpenDex(dir)
+                                }
+                            } else {
+                                autoLoadAndOpenDex(file.parent ?: file.absolutePath)
+                            }
+                        } else {
+                            if (dispatcher.dexFromArchive) {
+                                dispatcher.dexActionFile = null
+                                dispatcher.viewModel.extractAllDexFromArchive(dispatcher.panelIndex) { dir, sizeMap ->
+                                    dispatcher.dexDirectoryPath = dir
+                                    dispatcher.dexFileSizeMap = sizeMap
+                                    dispatcher.showDexSelectionDialog = true
+                                }
+                            } else {
+                                dispatcher.dexDirectoryPath = file.parent ?: file.absolutePath
+                                dispatcher.dexActionFile = null
+                                dispatcher.showDexSelectionDialog = true
+                            }
+                        }
+                    }
+                ),
+                ActionItem(
+                    icon = Icons.Default.Transform,
+                    label = stringResource(Res.string.dex_action_convert_jar),
+                    onClick = {
+                        dispatcher.dexConvertFile = file
+                        dispatcher.dexActionFile = null
+                        dispatcher.isConvertingDex = true
+                    }
+                ),
+                ActionItem(
+                    icon = Icons.Default.MergeType,
+                    label = stringResource(Res.string.dex_action_merge),
+                    onClick = {
+                        dispatcher.dexActionFile = null
+                        dispatcher.navigator.requestDexMerge(file.parent ?: file.absolutePath)
+                    }
+                ),
+            ),
+            onDismiss = { dispatcher.dexActionFile = null }
+        )
+    }
+
+    if (dispatcher.showDexSelectionDialog) {
+        DexFileSelectionDialog(
+            directoryPath = dispatcher.dexDirectoryPath,
+            fileSizeMap = dispatcher.dexFileSizeMap,
+            onDismiss = { dispatcher.showDexSelectionDialog = false },
+            onConfirm = { files ->
+                dispatcher.showDexSelectionDialog = false
+                dispatcher.openDexViewerFiles(files, dispatcher.dexDirectoryPath)
+            }
+        )
+    }
+
+    if (dispatcher.isAutoLoadingDex) {
+        ProgressLoadingDialog(
+            title = "",
+            message = stringResource(Res.string.dex_parsing)
+        )
+    }
+
+    if (dispatcher.isConvertingDex) {
+        val file = dispatcher.dexConvertFile
+        val successTemplate = stringResource(Res.string.dex_convert_success)
+        val failedTemplate = stringResource(Res.string.dex_convert_failed)
+        if (file != null) {
+            LaunchedEffect(file) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val outputName = file.nameWithoutExtension + "-dex2jar.jar"
+                        val outputFile = File(file.parent, outputName)
+                        DexParser.convertToJar(file, outputFile)
+                        outputFile.absolutePath
+                    }.onSuccess {
+                        dispatcher.dexConvertResult = successTemplate.format(it)
+                    }.onFailure {
+                        dispatcher.dexConvertResult = failedTemplate.format(it.message)
+                    }
+                }
+                dispatcher.isConvertingDex = false
+            }
+        }
+        ProgressLoadingDialog(
+            title = "",
+            message = stringResource(Res.string.dex_converting)
+        )
+    }
+
+    dispatcher.dexConvertResult?.let { result ->
+        MessageDialog(
+            message = result,
+            confirmLabel = stringResource(Res.string.confirm),
+            onConfirm = { dispatcher.dexConvertResult = null }
+        )
+    }
+}
+
+@Composable
+fun RegularFileActionDialog(dispatcher: FileActionDispatcher) {
+    dispatcher.regularFile?.let { file ->
+        ActionGridDialog(
+            title = file.name,
+            columns = 2,
+            actions = listOf(
+                ActionItem(
+                    icon = Icons.Default.TextSnippet,
+                    label = stringResource(Res.string.open_as_text),
+                    onClick = {
+                        dispatcher.regularFile = null
+                        dispatcher.navigator.openTextFile(file.path)
+                    }
+                ),
+                ActionItem(
+                    icon = Icons.Default.Code,
+                    label = stringResource(Res.string.open_as_hex),
+                    onClick = {
+                        dispatcher.regularFile = null
+                        dispatcher.navigator.openSoFile(file.path)
+                    }
+                ),
+                ActionItem(
+                    icon = Icons.Default.MusicNote,
+                    label = stringResource(Res.string.open_as_audio),
+                    onClick = {
+                        dispatcher.regularFile = null
+                        dispatcher.viewModel.showAudioPreview(file)
+                    }
+                )
+            ),
+            onDismiss = { dispatcher.regularFile = null }
+        )
+    }
+}
+
+@Composable
+fun JksPk8Dialogs(
+    dispatcher: FileActionDispatcher,
+    onImportKeystore: (KeystoreInfo) -> Unit
+) {
+    dispatcher.jksImportPath?.let { path ->
+        JksImportDialog(
+            sourcePath = path,
+            onConfirm = { info ->
+                dispatcher.jksImportPath = null
+                onImportKeystore(info)
+            },
+            onDismiss = { dispatcher.jksImportPath = null }
+        )
+    }
+
+    dispatcher.pk8ImportPath?.let { path ->
+        Pk8PemImportDialog(
+            pk8Path = path,
+            onConfirm = { info ->
+                dispatcher.pk8ImportPath = null
+                onImportKeystore(info)
+            },
+            onDismiss = { dispatcher.pk8ImportPath = null }
+        )
+    }
 }

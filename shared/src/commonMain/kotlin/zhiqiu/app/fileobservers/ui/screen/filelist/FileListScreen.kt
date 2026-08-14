@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,62 +37,22 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.apk_decompile_decompiling
-import fileobserverskm.shared.generated.resources.apk_decompile_failed
-import fileobserverskm.shared.generated.resources.apk_decompile_java_only
-import fileobserverskm.shared.generated.resources.apk_loading_info
-import fileobserverskm.shared.generated.resources.apk_sign_action
-import fileobserverskm.shared.generated.resources.apk_sign_title
-import fileobserverskm.shared.generated.resources.apk_signing
-import fileobserverskm.shared.generated.resources.apk_unsigned_install_anyway
-import fileobserverskm.shared.generated.resources.apk_unsigned_warning
-import fileobserverskm.shared.generated.resources.archive_preview
-import fileobserverskm.shared.generated.resources.cancel
-import fileobserverskm.shared.generated.resources.confirm
-import fileobserverskm.shared.generated.resources.decoding_resource
-import fileobserverskm.shared.generated.resources.decoding_resource_desc
-import fileobserverskm.shared.generated.resources.delete
-import fileobserverskm.shared.generated.resources.dex_merge_failed
-import fileobserverskm.shared.generated.resources.dex_merge_merging
-import fileobserverskm.shared.generated.resources.dex_merge_result
-import fileobserverskm.shared.generated.resources.dex_merge_success
-import fileobserverskm.shared.generated.resources.signature_mismatch_install_directly
-import fileobserverskm.shared.generated.resources.signature_mismatch_message
-import fileobserverskm.shared.generated.resources.signature_mismatch_title
-import fileobserverskm.shared.generated.resources.signature_mismatch_uninstall_then_install
-import java.io.File
+import fileobserverskm.shared.generated.resources.ftp_connection_failed
+import fileobserverskm.shared.generated.resources.ftp_unreachable
+import fileobserverskm.shared.generated.resources.press_back_again_to_exit
+import fileobserverskm.shared.generated.resources.search_scope_archive
+import fileobserverskm.shared.generated.resources.search_scope_archive_inner
+import fileobserverskm.shared.generated.resources.welcome_toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.checkApkSignatureMatch
-import zhiqiu.app.fileobservers.core.util.ApkDecompileExporter
-import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
-import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
-import zhiqiu.app.fileobservers.getPlatform
-import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
-import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
-import zhiqiu.app.fileobservers.installApk
-import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
-import zhiqiu.app.fileobservers.ui.component.ApkInfoDialog
-import zhiqiu.app.fileobservers.ui.component.ApkSignDialog
-import zhiqiu.app.fileobservers.ui.component.AppDialog
-import zhiqiu.app.fileobservers.ui.component.ArchivePasswordDialog
-import zhiqiu.app.fileobservers.ui.component.ArchiveSaveConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.ArchiveTaskDialog
-import zhiqiu.app.fileobservers.ui.component.AudioPlayerDialog
-import zhiqiu.app.fileobservers.ui.component.DialogTextButton
-import zhiqiu.app.fileobservers.ui.component.DialogTitle
-import zhiqiu.app.fileobservers.ui.component.MessageDialog
-import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
-import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
-import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.platform.OnAppResume
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
@@ -106,9 +63,7 @@ import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorScreen
-import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.ExtractionResultCard
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscViewerScreen
-import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListBottomBar
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListTopBar
@@ -116,7 +71,6 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
 import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
-import zhiqiu.app.fileobservers.ui.screen.ftp.AddFtpMountDialog
 import zhiqiu.app.fileobservers.ui.screen.ftp.FtpServerScreen
 import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
 import zhiqiu.app.fileobservers.ui.screen.lan.LanScreen
@@ -126,16 +80,6 @@ import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
 import zhiqiu.app.fileobservers.ui.screen.translate.TranslateScreen
-
-// 响应式布局阈值
-private val SCREEN_WIDTH_SMALL = 600.dp
-private val SCREEN_WIDTH_MEDIUM = 840.dp
-
-// 面板宽度比例
-private const val PANEL_RATIO_SMALL = 1.0f // 单面板
-private const val PANEL_RATIO_MEDIUM = 0.5f // 中屏：均分
-private const val PANEL_RATIO_LARGE_LEFT = 0.45f // 大屏：左侧稍窄
-private const val PANEL_RATIO_LARGE_RIGHT = 0.55f // 大屏：右侧稍宽
 
 class FileListScreen : Screen {
 
@@ -151,9 +95,10 @@ class FileListScreen : Screen {
         val viewModel = rememberScreenModel { FileManagerViewModel(settingsRepository = settingsRepository) }
         val ftpMountRepository = viewModel.ftpMountRepository
 
+        val welcomeToast = stringResource(Res.string.welcome_toast)
         LaunchedEffect(Unit) {
             if (viewModel.consumeWelcomeToast()) {
-                viewModel.toastState.show("欢迎使用 FileObservers")
+                viewModel.toastState.show(welcomeToast)
             }
         }
 
@@ -266,34 +211,17 @@ fun FileListScreenContent(
     var lastBackPressedAt by remember { mutableStateOf(0L) }
     val finishApp = rememberFinishApp()
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
-    val archiveTaskState by viewModel.archiveTaskState.collectAsState()
+    val pressBackAgainMsg = stringResource(Res.string.press_back_again_to_exit)
+    val ftpConnectionFailedMsg = stringResource(Res.string.ftp_connection_failed)
+    val ftpUnreachableMsg = stringResource(Res.string.ftp_unreachable)
     val showHiddenFiles by
             settingsRepository.showHiddenFiles.collectAsState(
                     initial = SettingsRepository.VALUE_TRUE
             )
-    val apkInfo by viewModel.apkInfoState.collectAsState()
-    val isLoadingApkInfo by viewModel.isLoadingApkInfo.collectAsState()
-    val showApkFeatures by viewModel.showApkFeatures.collectAsState()
-    val showApkSignDialog by viewModel.showApkSignDialog.collectAsState()
-    val isSigningApk by viewModel.isSigningApk.collectAsState()
-    val showApkUnsignedWarning by viewModel.showApkUnsignedWarning.collectAsState()
-    val signatureMismatchInfo by viewModel.signatureMismatchInfo.collectAsState()
-    val extractDir by settingsRepository.apkExtractDir.collectAsState(initial = "")
     val decompileVm = remember { ApkDecompileViewModel() }
-    val decompileState by decompileVm.state.collectAsState()
-    val archiveExitRequest by viewModel.archiveExitRequest.collectAsState()
-    val archivePasswordRequest by viewModel.archivePasswordRequest.collectAsState()
-    val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
-
-    // Unified loading state
-    val fileLoadingState by viewModel.fileLoadingState.collectAsState()
-
-    // DEX merge state (from ViewModel)
-    val dexMergeState by viewModel.dexMergeState.collectAsState()
 
     // FTP mount state
     val ftpMounts by ftpMountRepository.mounts.collectAsState()
-    val ftpDialogState by viewModel.ftpDialogState.collectAsState()
 
     // Load FTP mounts on startup
     LaunchedEffect(Unit) { ftpMountRepository.load() }
@@ -359,108 +287,15 @@ fun FileListScreenContent(
         viewModel.setShowHiddenFiles(showHiddenFiles == SettingsRepository.VALUE_TRUE)
     }
 
-    archiveTaskState?.let { task ->
-        ArchiveTaskDialog(
-                title = task.title,
-                progress = task.progress,
-                onCancel = { viewModel.cancelArchiveTask() }
-        )
-    }
-
-    archivePasswordRequest?.let {
-        ArchivePasswordDialog(
-                title = stringResource(Res.string.archive_preview),
-                onConfirm = { password -> viewModel.submitArchivePassword(password) },
-                onDismiss = { viewModel.cancelArchivePasswordRequest() }
-        )
-    }
-
-    if (fileLoadingState.visible) {
-        ProgressLoadingDialog(
-                title = fileLoadingState.title,
-                message = fileLoadingState.message,
-                progress = fileLoadingState.progress,
-                speed = fileLoadingState.speed,
-                cancelLabel = fileLoadingState.cancelLabel.takeIf { fileLoadingState.cancellable },
-                onCancel = fileLoadingState.onCancel.takeIf { fileLoadingState.cancellable }
-        )
-    }
-
-    val isDecodingResource by viewModel.isDecodingResource.collectAsState()
-    if (isDecodingResource) {
-        ProgressLoadingDialog(
-                title = stringResource(Res.string.decoding_resource),
-                message = stringResource(Res.string.decoding_resource_desc)
-        )
-    }
-
-    // 加载 APK 详情时先显示 loading，加载完成后再弹出详情弹窗
-    if (isLoadingApkInfo) {
-        ProgressLoadingDialog(title = stringResource(Res.string.apk_loading_info), message = "")
-    }
-
-    // DEX merge dialog (shared state)
-    val dexMergeSuccessTemplate = stringResource(Res.string.dex_merge_success)
-    val dexMergeFailedTemplate = stringResource(Res.string.dex_merge_failed)
-    if (dexMergeState.showDialog) {
-        DexMergeDialog(
-                directoryPath = dexMergeState.directory,
-                onDismiss = { viewModel.dismissDexMergeDialog() },
-                onMerge = { selectedFiles, replaceSource, outputName ->
-                    viewModel.dismissDexMergeDialog()
-                    viewModel.startDexMerge()
-                    scope.launch {
-                        val result = runCatching {
-                            withContext(Dispatchers.IO) {
-                                val outputDir = selectedFiles.first().parent
-                                val outputFile = File(outputDir, outputName)
-                                DexParser.mergeDexFiles(selectedFiles, outputFile)
-                                if (replaceSource) {
-                                    selectedFiles.forEach {
-                                        if (it.absolutePath != outputFile.absolutePath) it.delete()
-                                    }
-                                }
-                                outputFile.absolutePath
-                            }
-                        }
-                        viewModel.finishDexMerge(
-                                result.fold(
-                                        onSuccess = {
-                                            dexMergeSuccessTemplate.format(selectedFiles.size, it)
-                                        },
-                                        onFailure = { dexMergeFailedTemplate.format(it.message) }
-                                )
-                        )
-                    }
-                }
-        )
-    }
-
-    if (dexMergeState.isMerging) {
-        ProgressLoadingDialog(title = stringResource(Res.string.dex_merge_merging), message = "")
-    }
-
-    dexMergeState.result?.let { result ->
-        MessageDialog(
-                title = stringResource(Res.string.dex_merge_result),
-                message = result,
-                confirmLabel = stringResource(Res.string.confirm),
-                onConfirm = { viewModel.clearDexMergeResult() }
-        )
-    }
-
-    // Per-panel dispatcher dialogs
-    val keyRepo = LocalKeystoreRepository.current
-    panels.forEachIndexed { index, panelState ->
-        val dispatcher = dispatchers[index]
-        FileActionDialogs(
-                dispatcher = dispatcher,
-                panelState = panelState,
-                onImportKeystore = { info ->
-                    scope.launch { viewModel.importKeystore(keyRepo, info) }
-                }
-        )
-    }
+    FileListDialogs(
+        viewModel = viewModel,
+        decompileVm = decompileVm,
+        settingsRepository = settingsRepository,
+        ftpMountRepository = ftpMountRepository,
+        dispatchers = dispatchers,
+        panels = panels,
+        activePanel = activePanel,
+    )
 
     // Restore saved state on first launch
     LaunchedEffect(Unit) {
@@ -544,230 +379,6 @@ fun FileListScreenContent(
 
     // 前台刷新见 FileListScreen.Content 中 OnAppResume（silent，保留滚动）
 
-    apkInfo?.let { info ->
-        ApkInfoDialog(
-                apkInfo = info,
-                onFeatures = { viewModel.showApkFeatures() },
-                onView = { viewModel.previewApkAsArchive() },
-                onInstall =
-                        if (getPlatform().name.startsWith("Android")) {
-                            {
-                                scope.launch(Dispatchers.IO) {
-                                    val isSigned = ApkSigner.isApkSigned(info.filePath)
-                                    if (isSigned) {
-                                        val mismatch = checkApkSignatureMatch(info.filePath)
-                                        withContext(Dispatchers.Main) {
-                                            if (mismatch != null) {
-                                                viewModel.showSignatureMismatch(
-                                                        mismatch,
-                                                        info.filePath
-                                                )
-                                            } else {
-                                                val success = installApk(info.filePath)
-                                                if (!success) {
-                                                    viewModel.toastState.show(
-                                                            "Cannot install this APK"
-                                                    )
-                                                }
-                                                viewModel.clearApkInfo()
-                                            }
-                                        }
-                                    } else {
-                                        withContext(Dispatchers.Main) {
-                                            viewModel.showApkUnsignedWarning()
-                                        }
-                                    }
-                                }
-                            }
-                        } else null,
-                onDismiss = { viewModel.clearApkInfo() }
-        )
-    }
-
-    signatureMismatchInfo?.let { _ ->
-        AppDialog(
-                onDismiss = { viewModel.dismissSignatureMismatch() },
-                title = { DialogTitle(stringResource(Res.string.signature_mismatch_title)) },
-                buttons = {
-                    DialogTextButton(
-                            label = stringResource(Res.string.signature_mismatch_install_directly),
-                            isDestructive = true,
-                            onClick = { viewModel.forceInstallDespiteSignatureMismatch() }
-                    )
-                    DialogTextButton(
-                            label = stringResource(Res.string.cancel),
-                            onClick = { viewModel.dismissSignatureMismatch() }
-                    )
-                    DialogTextButton(
-                            label =
-                                    stringResource(
-                                            Res.string.signature_mismatch_uninstall_then_install
-                                    ),
-                            onClick = { viewModel.uninstallThenInstall() }
-                    )
-                }
-        ) {
-            Text(
-                    text = stringResource(Res.string.signature_mismatch_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-
-    if (showApkFeatures) {
-        ApkFeaturesDialog(
-                onDexMerge = {
-                    viewModel.clearApkFeatures()
-                    viewModel.extractAllDexFromArchive(activePanel) { dir, _ ->
-                        viewModel.showDexMergeDialog(dir)
-                    }
-                },
-                onSignApk = {
-                    viewModel.clearApkFeatures()
-                    viewModel.showApkSignDialog()
-                },
-                onDecompile = {
-                    val info = apkInfo ?: return@ApkFeaturesDialog
-                    viewModel.clearApkFeatures()
-                    // 必须同时关闭 APK 详情弹窗：它用 Popup(独立窗口) 渲染，会盖住主窗口内的
-                    // 反编译进度条/结果卡片/失败提示，否则点击后看起来"没反应"。
-                    viewModel.clearApkInfo()
-                    // 反编译输出：{workDir}/FO/decompile/{apk文件名}/
-                    val decompileDir = File(workDir, "FO/decompile").absolutePath
-                    val apkFileName = File(info.filePath).nameWithoutExtension.ifBlank { info.appName }
-                    val exportOptions = ApkDecompileExporter.ExportOptions(
-                        annotateResources = settingsRepository.apkExportAnnotateFirst,
-                        xmlAnnotateOptions = settingsRepository.xmlAnnotateOptionsFirst(
-                            enabledOverride = settingsRepository.apkExportAnnotateFirst
-                        ),
-                    )
-                    decompileVm.decompile(info.filePath, apkFileName, decompileDir, exportOptions)
-                },
-                onDismiss = { viewModel.clearApkFeatures() }
-        )
-    }
-
-    if (showApkSignDialog) {
-        val keystoreRepository = LocalKeystoreRepository.current
-        val keystores by keystoreRepository.keystores.collectAsState()
-        val activeKeystore by keystoreRepository.activeKeystore.collectAsState()
-
-        ApkSignDialog(
-                keystores = keystores,
-                activeKeystore = activeKeystore,
-                onSelectKeystore = { ks ->
-                    if (ks != null) {
-                        scope.launch { viewModel.selectKeystore(keystoreRepository, ks.id) }
-                    } else {
-                        scope.launch { viewModel.selectKeystore(keystoreRepository, null) }
-                    }
-                },
-                onImportKeystore = { info ->
-                    scope.launch { viewModel.importKeystore(keystoreRepository, info) }
-                },
-                onCreateKeystore = { info ->
-                    scope.launch { viewModel.importKeystore(keystoreRepository, info) }
-                },
-                onDeleteKeystore = { id ->
-                    scope.launch { viewModel.deleteKeystore(keystoreRepository, id) }
-                },
-                onConfirm = { v1, v2, v3 ->
-                    viewModel.signApkWithConfig(v1, v2, v3, keystoreRepository)
-                },
-                onDismiss = { viewModel.clearApkSignDialog() }
-        )
-    }
-
-    if (isSigningApk) {
-        ProgressLoadingDialog(
-                title = stringResource(Res.string.apk_sign_title),
-                message = stringResource(Res.string.apk_signing)
-        )
-    }
-
-    if (showApkUnsignedWarning) {
-        AppDialog(
-                onDismiss = { viewModel.clearApkUnsignedWarning() },
-                title = { DialogTitle(stringResource(Res.string.apk_sign_title)) },
-                buttons = {
-                    DialogTextButton(
-                            label = stringResource(Res.string.apk_unsigned_install_anyway),
-                            onClick = {
-                                viewModel.clearApkUnsignedWarning()
-                                val info = apkInfo
-                                if (info != null) {
-                                    scope.launch(Dispatchers.IO) {
-                                        val success = installApk(info.filePath)
-                                        withContext(Dispatchers.Main) {
-                                            if (!success) {
-                                                viewModel.toastState.show("Cannot install this APK")
-                                            }
-                                            viewModel.clearApkInfo()
-                                        }
-                                    }
-                                }
-                            }
-                    )
-                    DialogTextButton(
-                            label = stringResource(Res.string.cancel),
-                            onClick = { viewModel.clearApkUnsignedWarning() }
-                    )
-                    DialogTextButton(
-                            label = stringResource(Res.string.apk_sign_action),
-                            onClick = {
-                                viewModel.clearApkUnsignedWarning()
-                                viewModel.showApkSignDialog()
-                            }
-                    )
-                }
-        ) {
-            Text(
-                    text = stringResource(Res.string.apk_unsigned_warning),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-
-    archiveExitRequest?.let { request ->
-        val panelState = panels.getOrElse(request.panelIndex) { null }
-        val isApk = panelState?.archivePreview?.archivePath?.lowercase()?.endsWith(".apk") == true
-        ArchiveSaveConfirmDialog(
-                isApk = isApk,
-                hasDeletedEntries = request.hasDeletedEntries,
-                modifiedFileNames = request.modifiedFileNames,
-                onSave = { createBackup -> viewModel.confirmArchiveExitSave(createBackup) },
-                onDiscard = { viewModel.confirmArchiveExitDiscard() },
-                onCancel = { viewModel.cancelArchiveExit() }
-        )
-    }
-
-    audioPreviewFile?.let { file ->
-        AudioPlayerDialog(
-                fileName = file.name,
-                filePath = file.path,
-                onDismiss = { viewModel.clearAudioPreview() }
-        )
-    }
-
-    if (ftpDialogState.show) {
-        AddFtpMountDialog(
-                initialHost = ftpDialogState.initialHost,
-                initialPort = ftpDialogState.initialPort,
-                initialUsername = ftpDialogState.initialUsername,
-                initialPassword = ftpDialogState.initialPassword,
-                initialPath = ftpDialogState.initialPath,
-                onConfirm = { entity ->
-                    scope.launch {
-                        ftpMountRepository.add(entity)
-                        viewModel.dismissFtpMountDialog()
-                    }
-                },
-                onDismiss = { viewModel.dismissFtpMountDialog() }
-        )
-    }
-
     // Android 系统返回 / 手势返回：优先关抽屉 → 清选择 → 上一级 → 再按一次退出
     PlatformBackHandler {
         when {
@@ -787,7 +398,7 @@ fun FileListScreenContent(
                     finishApp()
                 } else {
                     lastBackPressedAt = now
-                    viewModel.toastState.show("再按一次返回键退出应用")
+                    viewModel.toastState.show(pressBackAgainMsg)
                 }
             }
         }
@@ -857,8 +468,11 @@ fun FileListScreenContent(
                                                 "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
                                         viewModel.navigateTo(activePanel, ftpPath)
                                     } else {
+                                        val reason =
+                                                result.exceptionOrNull()?.message
+                                                        ?: ftpConnectionFailedMsg
                                         viewModel.toastState.show(
-                                                "FTP 不可达：${result.exceptionOrNull()?.message ?: "连接失败"}"
+                                                ftpUnreachableMsg.format(reason)
                                         )
                                     }
                                 }
@@ -947,7 +561,7 @@ fun FileListScreenContent(
                                                             false
                                                         } else {
                                                             lastBackPressedAt = now
-                                                            viewModel.toastState.show("再按一次返回键退出应用")
+                                                            viewModel.toastState.show(pressBackAgainMsg)
                                                             true
                                                         }
                                                     }
@@ -1051,16 +665,31 @@ fun FileListScreenContent(
             val deepSearchResults by viewModel.deepSearchResults.collectAsState()
             val deepSearchState by viewModel.deepSearchState.collectAsState()
             val deepSearchProgress by viewModel.deepSearchProgress.collectAsState()
+            val deepSearchScope by viewModel.deepSearchScope.collectAsState()
             val isFtpScope = FtpPathUtils.isFtpPath(activePanelState.path)
             val scopeLabel = run {
                 val ap = activePanelState.archivePreview
                 if (ap != null) {
                     val name = ap.archivePath.substringAfterLast('/').substringAfterLast('\\')
                     val inner = ap.innerPath.takeIf { it.isNotBlank() } ?: ""
-                    "压缩包：$name" + if (inner.isNotBlank()) " › $inner" else ""
+                    if (inner.isNotBlank()) {
+                        stringResource(Res.string.search_scope_archive_inner, name, inner)
+                    } else {
+                        stringResource(Res.string.search_scope_archive, name)
+                    }
                 } else {
                     activePanelState.path
                 }
+            }
+            val scopePickerInitialPath = when {
+                FtpPathUtils.isFtpPath(activePanelState.path) -> FileUtils.getExternalStoragePath()
+                activePanelState.archivePreview != null -> {
+                    val archivePath = activePanelState.archivePreview.archivePath
+                    val archiveDir = archivePath.substringBeforeLast('/').substringBeforeLast('\\')
+                    archiveDir.takeIf { it.isNotBlank() && it != archivePath }
+                        ?: FileUtils.getExternalStoragePath()
+                }
+                else -> activePanelState.path
             }
             FileSearchDialog(
                     initialQuery = activePanelState.searchQuery,
@@ -1072,20 +701,20 @@ fun FileListScreenContent(
                     searchProgress = deepSearchProgress,
                     searchScopeLabel = scopeLabel,
                     isFtpScope = isFtpScope,
+                    initialScopePath = scopePickerInitialPath,
+                    initialScopeRoot = deepSearchScope,
                     onDismiss = {
-                        viewModel.clearDeepSearch()
                         showFileSearchDialog = false
                     },
-                    onStartSearch = { query, caseSensitive, useRegex, content, onlyTextFiles ->
+                    onStartSearch = { query, caseSensitive, useRegex, content, onlyTextFiles, scopeRoot ->
                         if (query.isNotBlank()) {
                             viewModel.addFileSearchHistory(query)
                         }
-                        viewModel.startDeepSearch(query, caseSensitive, useRegex, content, onlyTextFiles)
+                        viewModel.startDeepSearch(query, caseSensitive, useRegex, content, onlyTextFiles, scopeRoot)
                     },
                     onCancelSearch = { viewModel.cancelDeepSearch() },
                     onResultClick = { file ->
                         viewModel.navigateToSearchResult(file)
-                        viewModel.clearDeepSearch()
                         showFileSearchDialog = false
                     },
                     onClear = {
@@ -1096,65 +725,5 @@ fun FileListScreenContent(
             )
         }
     }
-
-    // 反编译进度用真正的 Dialog（Popup 独立窗口）实现：天然置顶、自带模态遮罩，
-    // 不受主界面 Scaffold 或其他弹窗遮挡；反编译前已关闭 APK 详情 Popup。
-    if (decompileState.isDecompiling) {
-        val progress =
-                if (decompileState.totalFiles > 0) {
-                    decompileState.processedFiles.toFloat() / decompileState.totalFiles
-                } else null
-
-        val title = buildString {
-            append(
-                    decompileState.currentOperation.ifEmpty {
-                        stringResource(Res.string.apk_decompile_decompiling)
-                    }
-            )
-            if (decompileState.totalFiles > 0) {
-                append(" (${decompileState.processedFiles}/${decompileState.totalFiles})")
-            }
-        }
-
-        ProgressOverlay(
-                title = title,
-                progress = progress,
-                showCard = true,
-                cancellable = true,
-                cancelLabel = stringResource(Res.string.cancel),
-                onCancel = { decompileVm.cancel() }
-        )
-    }
-
-    val decompileFailedMsg = stringResource(Res.string.apk_decompile_failed)
-    val decompileJavaOnlyMsg = stringResource(Res.string.apk_decompile_java_only)
-    LaunchedEffect(decompileState.result) {
-        val r = decompileState.result ?: return@LaunchedEffect
-        if (!r.success) {
-            viewModel.toastState.show(decompileFailedMsg.format(r.message))
-            decompileVm.clearResult()
-        } else if (r.message.startsWith("java_decompile_failed")) {
-            // Java 反编译失败但资源可能导出成功，提示用户
-            val errorDetail = r.message.removePrefix("java_decompile_failed: ")
-            viewModel.toastState.show("Java 反编译失败：$errorDetail")
-        } else if (r.message == "resources_decode_failed") {
-            viewModel.toastState.show(decompileJavaOnlyMsg)
-        }
-    }
-
-    decompileState.result?.let { r ->
-        if (r.success) {
-            // 定位时优先跳到 Java 源码目录（src/java），如果 Java 文件为 0 则跳到根目录
-            val hasJava = r.javaFiles > 0
-            val locateDir = if (hasJava) r.javaDir.ifBlank { r.rootDir } else r.rootDir
-            Box(modifier = Modifier.fillMaxSize()) {
-                ExtractionResultCard(
-                        filePath = locateDir,
-                        onLocate = { viewModel.locateFile(activePanel, locateDir) },
-                        onClose = { decompileVm.clearResult() },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                )
-            }
-        }
-    }
 }
+

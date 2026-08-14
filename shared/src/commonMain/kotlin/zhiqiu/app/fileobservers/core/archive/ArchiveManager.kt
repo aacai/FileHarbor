@@ -7,10 +7,15 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionMethod
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.archivers.sevenz.SevenZMethod
+import org.apache.commons.compress.archivers.sevenz.SevenZMethodConfiguration
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry as CommonsZipEntry
+import org.apache.commons.compress.archivers.zip.ZipFile as CommonsZipFile
+import org.apache.commons.compress.archivers.zip.ZipMethod as CommonsZipMethod
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
@@ -26,58 +31,57 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
 import java.nio.channels.SeekableByteChannel
+import java.util.zip.CRC32
 
-enum class ArchiveFormat(val ext: String, val displayName: String) {
-    ZIP("zip", "ZIP"),
-    SEVEN_Z("7z", "7z"),
-    TAR("tar", "TAR"),
-    TAR_GZ("tar.gz", "TAR.GZ"),
-    TAR_BZ2("tar.bz2", "TAR.BZ2"),
-    TAR_XZ("tar.xz", "TAR.XZ"),
-    TAR_ZST("tar.zst", "TAR.ZST")
+enum class ArchiveFormat(val ext: String) {
+    ZIP("zip"),
+    SEVEN_Z("7z"),
+    TAR("tar"),
+    TAR_GZ("tar.gz"),
+    TAR_BZ2("tar.bz2"),
+    TAR_XZ("tar.xz"),
+    TAR_ZST("tar.zst")
 }
 
-enum class ZipCompressionMethod(val displayName: String) {
-    STORE("STORE"),
-    DEFLATE("DEFLATE"),
-    DEFLATE64("DEFLATE64"),
-    LZ4("LZ4"),
-    ZSTD("ZSTD"),
-    BZIP2("BZIP2"),
-    XZ("XZ")
+/** ZIP 实际可用的压缩方式（zip4j 仅支持 STORE/DEFLATE，ZSTD 走 commons-compress 手写封装） */
+enum class ZipCompressionMethod {
+    ZSTD,      // Zstandard：速度与压缩比均衡，7-Zip 21.7+ 可解压
+    DEFLATE,   // 标准 ZIP 算法，兼容性最好
+    STORE      // 仅存储不压缩
 }
 
-enum class SevenZCompressionMethod(val displayName: String) {
-    STORE("STORE"),
-    LZMA("LZMA"),
-    LZMA2("LZMA2"),
-    DEFLATE("DEFLATE"),
-    BZIP2("BZIP2"),
-    ZSTD("ZSTD")
+/** 7z 实际可用的压缩方式（commons-compress 不支持写入 ZSTD 的 7z） */
+enum class SevenZCompressionMethod {
+    LZMA2,
+    LZMA,
+    DEFLATE,
+    BZIP2,
+    STORE
 }
 
-enum class CompressionLevel(val displayName: String) {
-    FASTEST("Fastest"),
-    FAST("Fast"),
-    NORMAL("Normal"),
-    MAXIMUM("Maximum"),
-    ULTRA("Ultra")
+enum class CompressionLevel {
+    FASTEST,
+    FAST,
+    NORMAL,
+    MAXIMUM,
+    ULTRA
 }
 
 /** 分卷模式：不分卷 / 按每卷大小 / 按卷数 */
-enum class SplitMode(val displayName: String) {
-    NONE("None"),
-    BY_SIZE("By Size"),
-    BY_COUNT("By Count")
+enum class SplitMode {
+    NONE,
+    BY_SIZE,
+    BY_COUNT
 }
 
 data class ArchiveCreateOptions(
     val outputName: String,
     val format: ArchiveFormat = ArchiveFormat.ZIP,
-    val zipMethod: ZipCompressionMethod = ZipCompressionMethod.DEFLATE,
+    val zipMethod: ZipCompressionMethod = ZipCompressionMethod.ZSTD,
     val sevenZMethod: SevenZCompressionMethod = SevenZCompressionMethod.LZMA2,
     val compressionLevel: CompressionLevel = CompressionLevel.NORMAL,
     val password: String? = null,
@@ -289,6 +293,9 @@ data class ArchiveEntryInfo(
     fun addFilesToArchive(archiveFile: File, sources: List<File>) {
         require(isZipWritableArchive(archiveFile)) { "不支持的压缩包格式：${archiveFile.name}" }
         require(sources.isNotEmpty()) { "没有可添加的文件" }
+        if (zipNeedsCommonsFallback(archiveFile)) {
+            throw IOException("该压缩包使用了 ZSTD 等压缩方式，暂不支持直接追加文件")
+        }
 
         openZipFile(archiveFile, password = null).use { zipFile ->
             val params = ZipParameters().apply {
@@ -334,7 +341,11 @@ data class ArchiveEntryInfo(
             ArchiveKind.ISO -> listIsoEntries(resolved, innerPath)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> listTarEntries(resolved, innerPath)
-            ArchiveKind.ZIP -> listZip4jEntries(resolved, innerPath, password)
+            ArchiveKind.ZIP -> if (zipNeedsCommonsFallback(resolved)) {
+                listZipCommons(resolved, innerPath)
+            } else {
+                listZip4jEntries(resolved, innerPath, password)
+            }
         }
     }
 
@@ -359,6 +370,44 @@ data class ArchiveEntryInfo(
                     path = childPath,
                     size = if (isDirectory) 0L else header.uncompressedSize,
                     lastModified = header.lastModifiedTimeEpoch,
+                    isDirectory = isDirectory
+                )
+            }
+        }
+
+        return children.values.map { entry ->
+            FileInfo(
+                name = entry.name,
+                path = entry.path,
+                size = entry.size,
+                lastModified = entry.lastModified,
+                isDirectory = entry.isDirectory,
+                mimeType = if (entry.isDirectory) "inode/directory" else resolveMimeType(entry.name)
+            )
+        }
+    }
+
+    private fun listZipCommons(archiveFile: File, innerPath: String): List<FileInfo> {
+        val normalizedInnerPath = innerPath.trim('/').let { if (it.isBlank()) "" else "$it/" }
+        val children = linkedMapOf<String, ArchiveEntryInfo>()
+
+        CommonsZipFile(archiveFile).use { zf ->
+            val en = zf.entries
+            while (en.hasMoreElements()) {
+                val entry = en.nextElement()
+                val entryName = entry.name.trimStart('/')
+                if (!entryName.startsWith(normalizedInnerPath) || entryName == normalizedInnerPath) continue
+
+                val remainder = entryName.removePrefix(normalizedInnerPath)
+                val childName = remainder.substringBefore('/').ifBlank { continue }
+                val childPath = normalizedInnerPath + childName
+                val isDirectory = remainder.contains('/') || entry.isDirectory
+
+                children[childPath] = ArchiveEntryInfo(
+                    name = childName,
+                    path = childPath,
+                    size = if (isDirectory) 0L else entry.size.coerceAtLeast(0),
+                    lastModified = entry.lastModifiedDate?.time ?: 0L,
                     isDirectory = isDirectory
                 )
             }
@@ -521,6 +570,17 @@ data class ArchiveEntryInfo(
     ): File {
         if (outputFile.exists()) outputFile.delete()
 
+        // ZSTD 仅在无密码且未超手写封装的 32 位/条目数上限时可用（越界则回退 zip4j DEFLATE）
+        val zstdFiles = sources.flatMap { collectFiles(it) }
+        val useZstd = options.zipMethod == ZipCompressionMethod.ZSTD &&
+            options.password.isNullOrBlank() &&
+            zstdFiles.none { it.file.isFile && it.file.length() >= ZSTD_ZIP_MAX_FILE_BYTES } &&
+            zstdFiles.filter { it.file.isFile }.sumOf { it.file.length() } < ZIP32_MAX_TOTAL_BYTES &&
+            zstdFiles.size <= ZIP32_MAX_ENTRIES
+        if (useZstd) {
+            return createZstdZipToFile(sources, outputFile, options, onProgress, shouldCancel)
+        }
+
         val zipFile = if (options.password.isNullOrBlank()) {
             ZipFile(outputFile)
         } else {
@@ -552,6 +612,185 @@ data class ArchiveEntryInfo(
         return createZipArchiveToFile(sources, outputFile, options, onProgress, shouldCancel)
     }
 
+    // ---------- ZSTD 压缩的 ZIP（zip4j 不支持写 ZSTD，此处手写 ZIP 封装） ----------
+
+    /** ZSTD 写入 zip 的单文件上限：zip 各长度字段为 32 位，超过 2GB 回退 DEFLATE */
+    private const val ZSTD_ZIP_MAX_FILE_BYTES = 2L * 1024L * 1024L * 1024L
+    /** 手写封装不实现 Zip64：压缩后总大小超过 32 位上限时回退 DEFLATE */
+    private const val ZIP32_MAX_TOTAL_BYTES = Int.MAX_VALUE.toLong()
+    /** 中央目录/结尾记录条目数为 16 位：超过 65535 个条目时回退 DEFLATE */
+    private const val ZIP32_MAX_ENTRIES = 65535
+    private const val ZIP_METHOD_STORED = 0
+    private const val ZIP_METHOD_DEFLATED = 8
+    private const val ZIP_METHOD_ZSTD = 93
+    private const val ZIP_FLAG_DATA_DESCRIPTOR = 0x08
+    /** UTF-8 文件名编码标志（语言编码位），保证中文/多字节文件名被正确解析 */
+    private const val ZIP_FLAG_UTF8 = 0x0800
+    private const val ZIP_VERSION_ZSTD = 63
+
+    private data class ZstdZipEntry(
+        val name: ByteArray,
+        val method: Int,
+        val crc: Int,
+        val compSize: Long,
+        val rawSize: Long,
+        val localOffset: Long,
+        val version: Int,
+        val isDir: Boolean
+    )
+
+    private fun createZstdZipToFile(
+        sources: List<File>,
+        outputFile: File,
+        options: ArchiveCreateOptions,
+        onProgress: (Int) -> Unit,
+        shouldCancel: () -> Boolean
+    ): File {
+        val allFiles = sources.flatMap { collectFiles(it) }
+        val total = allFiles.size
+        val emit = makeProgressEmitter(onProgress)
+        val level = when (options.compressionLevel) {
+            CompressionLevel.FASTEST -> 1
+            CompressionLevel.FAST -> 3
+            CompressionLevel.NORMAL -> 5
+            CompressionLevel.MAXIMUM -> 9
+            CompressionLevel.ULTRA -> 19
+        }
+        val entries = mutableListOf<ZstdZipEntry>()
+        var offset = 0L
+
+        FileOutputStream(outputFile).buffered().use { out ->
+            allFiles.forEachIndexed { index, fileInfo ->
+                check(!shouldCancel()) { "任务已取消" }
+                val isDir = !fileInfo.file.isFile
+                val method = if (isDir) ZIP_METHOD_STORED else ZIP_METHOD_ZSTD
+                val version = if (isDir) 20 else ZIP_VERSION_ZSTD
+                val nameBytes = (if (isDir) fileInfo.entryPath.trimEnd('/') + "/" else fileInfo.entryPath).toByteArray()
+                val localOffset = offset
+
+                // local file header（数据描述符模式，长度未知时写 0）
+                writeLeInt(out, 0x04034b50)
+                writeLeShort(out, version)
+                writeLeShort(out, (if (isDir) 0 else ZIP_FLAG_DATA_DESCRIPTOR) or ZIP_FLAG_UTF8)
+                writeLeShort(out, method)
+                writeLeShort(out, 0)
+                writeLeShort(out, 0)
+                writeLeInt(out, 0)
+                writeLeInt(out, 0)
+                writeLeInt(out, 0)
+                writeLeShort(out, nameBytes.size)
+                writeLeShort(out, 0)
+                out.write(nameBytes)
+                offset += 30L + nameBytes.size
+
+                if (isDir) {
+                    entries += ZstdZipEntry(nameBytes, method, 0, 0, 0, localOffset, version, true)
+                } else {
+                    val crc = CRC32()
+                    var rawSize = 0L
+                    val rawSink = object : OutputStream() {
+                        override fun write(b: Int) {
+                            crc.update(b); rawSize++
+                        }
+                        override fun write(b: ByteArray, off: Int, len: Int) {
+                            crc.update(b, off, len); rawSize += len
+                        }
+                    }
+                    var compSize = 0L
+                    val compSink = object : OutputStream() {
+                        override fun write(b: Int) {
+                            out.write(b); compSize++
+                        }
+                        override fun write(b: ByteArray, off: Int, len: Int) {
+                            out.write(b, off, len); compSize += len
+                        }
+                    }
+                    ZstdCompressorOutputStream(compSink, level).use { zos ->
+                        FileInputStream(fileInfo.file).use { fis ->
+                            val buf = ByteArray(IO_BUFFER_SIZE)
+                            var n: Int
+                            while (fis.read(buf).also { n = it } != -1) {
+                                check(!shouldCancel()) { "任务已取消" }
+                                zos.write(buf, 0, n)
+                                rawSink.write(buf, 0, n)
+                            }
+                        }
+                    }
+                    offset += compSize
+                    // data descriptor
+                    writeLeInt(out, 0x08074b50)
+                    writeLeInt(out, crc.value.toInt())
+                    writeLeInt(out, compSize.toInt())
+                    writeLeInt(out, rawSize.toInt())
+                    offset += 16
+                    entries += ZstdZipEntry(nameBytes, method, crc.value.toInt(), compSize, rawSize, localOffset, version, false)
+                }
+                emit((index + 1) * 100 / total)
+            }
+
+            // central directory
+            val cdOffset = offset
+            entries.forEach { e ->
+                writeLeInt(out, 0x02014b50)
+                writeLeShort(out, e.version)
+                writeLeShort(out, e.version)
+                writeLeShort(out, (if (e.isDir) 0 else ZIP_FLAG_DATA_DESCRIPTOR) or ZIP_FLAG_UTF8)
+                writeLeShort(out, e.method)
+                writeLeShort(out, 0)
+                writeLeShort(out, 0)
+                writeLeInt(out, e.crc)
+                writeLeInt(out, e.compSize.toInt())
+                writeLeInt(out, e.rawSize.toInt())
+                writeLeShort(out, e.name.size)
+                writeLeShort(out, 0)
+                writeLeShort(out, 0)
+                writeLeShort(out, 0)
+                writeLeShort(out, 0)
+                writeLeInt(out, 0)
+                writeLeInt(out, e.localOffset.toInt())
+                out.write(e.name)
+            }
+            val cdSize = entries.sumOf { 46 + it.name.size }
+
+            // end of central directory
+            writeLeInt(out, 0x06054b50)
+            writeLeShort(out, 0)
+            writeLeShort(out, 0)
+            writeLeShort(out, entries.size)
+            writeLeShort(out, entries.size)
+            writeLeInt(out, cdSize)
+            writeLeInt(out, cdOffset.toInt())
+            writeLeShort(out, 0)
+        }
+
+        emit(100)
+        return outputFile
+    }
+
+    /**
+     * 判断 zip 是否含 zip4j 无法处理的压缩方式（ZSTD/BZIP2/DEFLATE64/LZMA 等）。
+     * 若含则读取路径需走 commons-compress 回退。
+     */
+    fun zipNeedsCommonsFallback(archiveFile: File): Boolean {
+        return try {
+            CommonsZipFile(archiveFile).use { zf ->
+                val en = zf.entries
+                while (en.hasMoreElements()) {
+                    val e = en.nextElement()
+                    when (e.method) {
+                        ZIP_METHOD_STORED, ZIP_METHOD_DEFLATED -> Unit
+                        // AES 加密条目（底层 DEFLATE）：zip4j 可解，commons 无法解密 → 保持 zip4j 路径
+                        99 -> return false
+                        else -> return true
+                    }
+                }
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun createSevenZArchiveToFile(
         sources: List<File>,
         outputFile: File,
@@ -566,7 +805,28 @@ data class ArchiveEntryInfo(
 
         val emit = makeProgressEmitter(onProgress)
         openSeekableChannel(outputFile).use { channel ->
-            SevenZOutputFile(channel).use { sz ->
+            SevenZOutputFile(channel).apply {
+                setContentMethods(
+                    listOf(
+                        SevenZMethodConfiguration(
+                            when (options.sevenZMethod) {
+                                SevenZCompressionMethod.STORE -> SevenZMethod.COPY
+                                SevenZCompressionMethod.LZMA -> SevenZMethod.LZMA
+                                SevenZCompressionMethod.LZMA2 -> SevenZMethod.LZMA2
+                                SevenZCompressionMethod.DEFLATE -> SevenZMethod.DEFLATE
+                                SevenZCompressionMethod.BZIP2 -> SevenZMethod.BZIP2
+                            },
+                            when (options.compressionLevel) {
+                                CompressionLevel.FASTEST -> 1
+                                CompressionLevel.FAST -> 3
+                                CompressionLevel.NORMAL -> 5
+                                CompressionLevel.MAXIMUM -> 7
+                                CompressionLevel.ULTRA -> 9
+                            }
+                        )
+                    )
+                )
+            }.use { sz ->
                 allFiles.forEachIndexed { index, fileInfo ->
                     check(!shouldCancel()) { "任务已取消" }
                     val entry = sz.createArchiveEntry(fileInfo.file, fileInfo.entryPath)
@@ -788,7 +1048,11 @@ data class ArchiveEntryInfo(
             }
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTar(resolved, outputDirectory, onProgress, shouldCancel)
-            ArchiveKind.ZIP -> extractZip4j(resolved, outputDirectory, password, onProgress, shouldCancel)
+            ArchiveKind.ZIP -> if (zipNeedsCommonsFallback(resolved)) {
+                extractZipCommons(resolved, outputDirectory, onProgress, shouldCancel)
+            } else {
+                extractZip4j(resolved, outputDirectory, password, onProgress, shouldCancel)
+            }
         }
     }
 
@@ -800,6 +1064,40 @@ data class ArchiveEntryInfo(
         onProgress(0)
         zipFile.extractAll(outputDirectory.absolutePath)
         onProgress(100)
+    }
+
+    private fun extractZipCommons(
+        archiveFile: File, outputDirectory: File,
+        onProgress: (Int) -> Unit, shouldCancel: () -> Boolean
+    ) {
+        CommonsZipFile(archiveFile).use { zf ->
+            var total = 0
+            var en = zf.entries
+            while (en.hasMoreElements()) {
+                en.nextElement(); total++
+            }
+            val emit = makeProgressEmitter(onProgress)
+            var index = 0
+            en = zf.entries
+            while (en.hasMoreElements()) {
+                check(!shouldCancel()) { "任务已取消" }
+                val entry = en.nextElement()
+                val safeName = entry.name.trimStart('/').ifBlank { continue }
+                if (safeName.contains("..")) continue
+                val outFile = File(outputDirectory, safeName)
+                if (entry.isDirectory) {
+                    outFile.mkdirs()
+                } else {
+                    outFile.parentFile?.mkdirs()
+                    FileOutputStream(outFile).use { fos ->
+                        zf.getInputStream(entry).copyTo(fos, bufferSize = IO_BUFFER_SIZE)
+                    }
+                }
+                index++
+                emit(index * 100 / total.coerceAtLeast(1))
+            }
+            emit(100)
+        }
     }
 
     private fun extractSevenZ(
@@ -926,7 +1224,30 @@ data class ArchiveEntryInfo(
             ArchiveKind.ISO -> Iso9660Archive.extractSingle(resolved, normalizedEntry, outputFile)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
             ArchiveKind.TAR_XZ, ArchiveKind.TAR_ZST -> extractTarSingleEntry(resolved, normalizedEntry, outputFile)
-            ArchiveKind.ZIP -> extractZip4jSingleEntry(resolved, normalizedEntry, outputFile, password)
+            ArchiveKind.ZIP -> if (zipNeedsCommonsFallback(resolved)) {
+                extractZipCommonsSingleEntry(resolved, normalizedEntry, outputFile)
+            } else {
+                extractZip4jSingleEntry(resolved, normalizedEntry, outputFile, password)
+            }
+        }
+    }
+
+    private fun extractZipCommonsSingleEntry(
+        archiveFile: File, normalizedEntry: String, outputFile: File
+    ) {
+        CommonsZipFile(archiveFile).use { zf ->
+            val en = zf.entries
+            while (en.hasMoreElements()) {
+                val entry = en.nextElement()
+                if (entry.name.trim('/') == normalizedEntry && !entry.isDirectory) {
+                    outputFile.parentFile?.mkdirs()
+                    FileOutputStream(outputFile).use { fos ->
+                        zf.getInputStream(entry).copyTo(fos, bufferSize = IO_BUFFER_SIZE)
+                    }
+                    return
+                }
+            }
+            throw IOException("压缩包中未找到: $normalizedEntry")
         }
     }
 
@@ -988,6 +1309,9 @@ data class ArchiveEntryInfo(
         onProgress: (Int) -> Unit,
         shouldCancel: () -> Boolean
     ) {
+        if (zipNeedsCommonsFallback(archiveFile)) {
+            throw IOException("该压缩包使用了 ZSTD 等压缩方式，暂不支持删除条目")
+        }
         val zipFile = ZipFile(archiveFile)
         val normalizedDeleted = deletedEntries.map { it.trim('/') }.toSet()
 
@@ -1051,4 +1375,16 @@ data class ArchiveEntryInfo(
             onProgress(((index + 1) * 100) / entries.size.coerceAtLeast(1))
         }
     }
+}
+
+private fun writeLeShort(out: OutputStream, v: Int) {
+    out.write(v and 0xff)
+    out.write((v ushr 8) and 0xff)
+}
+
+private fun writeLeInt(out: OutputStream, v: Int) {
+    out.write(v and 0xff)
+    out.write((v ushr 8) and 0xff)
+    out.write((v ushr 16) and 0xff)
+    out.write((v ushr 24) and 0xff)
 }

@@ -60,6 +60,26 @@ import fileobserverskm.shared.generated.resources.archive_split_error_max_count
 import fileobserverskm.shared.generated.resources.archive_unsaved_message
 import fileobserverskm.shared.generated.resources.archive_unsaved_title
 import fileobserverskm.shared.generated.resources.archive_use_password
+import fileobserverskm.shared.generated.resources.archive_format_7z
+import fileobserverskm.shared.generated.resources.archive_format_tar
+import fileobserverskm.shared.generated.resources.archive_format_tar_bz2
+import fileobserverskm.shared.generated.resources.archive_format_tar_gz
+import fileobserverskm.shared.generated.resources.archive_format_tar_xz
+import fileobserverskm.shared.generated.resources.archive_format_tar_zst
+import fileobserverskm.shared.generated.resources.archive_format_zip
+import fileobserverskm.shared.generated.resources.archive_7z_bzip2
+import fileobserverskm.shared.generated.resources.archive_7z_deflate
+import fileobserverskm.shared.generated.resources.archive_7z_lzma
+import fileobserverskm.shared.generated.resources.archive_7z_lzma2
+import fileobserverskm.shared.generated.resources.archive_7z_store
+import fileobserverskm.shared.generated.resources.archive_zip_deflate
+import fileobserverskm.shared.generated.resources.archive_zip_store
+import fileobserverskm.shared.generated.resources.archive_zip_zstd
+import fileobserverskm.shared.generated.resources.archive_level_fast
+import fileobserverskm.shared.generated.resources.archive_level_fastest
+import fileobserverskm.shared.generated.resources.archive_level_maximum
+import fileobserverskm.shared.generated.resources.archive_level_normal
+import fileobserverskm.shared.generated.resources.archive_level_ultra
 import fileobserverskm.shared.generated.resources.batch_rename
 import fileobserverskm.shared.generated.resources.batch_rename_more
 import fileobserverskm.shared.generated.resources.cancel
@@ -91,8 +111,10 @@ import fileobserverskm.shared.generated.resources.keystore_pk8_pem_import
 import fileobserverskm.shared.generated.resources.keystore_pk8_pem_invalid
 import fileobserverskm.shared.generated.resources.keystore_select
 import fileobserverskm.shared.generated.resources.keystore_store_password
-import fileobserverskm.shared.generated.resources.permission_allowed
-import fileobserverskm.shared.generated.resources.permission_denied
+import fileobserverskm.shared.generated.resources.file_detail_checksum
+import fileobserverskm.shared.generated.resources.file_detail_checksum_compute
+import fileobserverskm.shared.generated.resources.file_detail_computing
+import fileobserverskm.shared.generated.resources.file_detail_click_to_copy
 import fileobserverskm.shared.generated.resources.type_folder
 import fileobserverskm.shared.generated.resources.type_unknown
 import org.jetbrains.compose.resources.stringResource
@@ -152,6 +174,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -160,12 +183,20 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
 import java.util.UUID
 import zhiqiu.app.fileobservers.getHomeDir
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.core.util.formatDateTimeWithSeconds
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.core.util.HashUtil
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.util.ApkSignatureDetails
 import zhiqiu.app.fileobservers.core.util.ApkSigner
@@ -406,6 +437,52 @@ fun BatchRenameDialog(
     }
 }
 
+// ---------- 压缩选项的本地化显示名 ----------
+
+@Composable
+private fun ArchiveFormat.formatLabel(): String = stringResource(
+    when (this) {
+        ArchiveFormat.ZIP -> Res.string.archive_format_zip
+        ArchiveFormat.SEVEN_Z -> Res.string.archive_format_7z
+        ArchiveFormat.TAR -> Res.string.archive_format_tar
+        ArchiveFormat.TAR_GZ -> Res.string.archive_format_tar_gz
+        ArchiveFormat.TAR_BZ2 -> Res.string.archive_format_tar_bz2
+        ArchiveFormat.TAR_XZ -> Res.string.archive_format_tar_xz
+        ArchiveFormat.TAR_ZST -> Res.string.archive_format_tar_zst
+    }
+)
+
+@Composable
+private fun ZipCompressionMethod.methodLabel(): String = stringResource(
+    when (this) {
+        ZipCompressionMethod.ZSTD -> Res.string.archive_zip_zstd
+        ZipCompressionMethod.DEFLATE -> Res.string.archive_zip_deflate
+        ZipCompressionMethod.STORE -> Res.string.archive_zip_store
+    }
+)
+
+@Composable
+private fun SevenZCompressionMethod.methodLabel(): String = stringResource(
+    when (this) {
+        SevenZCompressionMethod.LZMA2 -> Res.string.archive_7z_lzma2
+        SevenZCompressionMethod.LZMA -> Res.string.archive_7z_lzma
+        SevenZCompressionMethod.DEFLATE -> Res.string.archive_7z_deflate
+        SevenZCompressionMethod.BZIP2 -> Res.string.archive_7z_bzip2
+        SevenZCompressionMethod.STORE -> Res.string.archive_7z_store
+    }
+)
+
+@Composable
+private fun CompressionLevel.levelLabel(): String = stringResource(
+    when (this) {
+        CompressionLevel.FASTEST -> Res.string.archive_level_fastest
+        CompressionLevel.FAST -> Res.string.archive_level_fast
+        CompressionLevel.NORMAL -> Res.string.archive_level_normal
+        CompressionLevel.MAXIMUM -> Res.string.archive_level_maximum
+        CompressionLevel.ULTRA -> Res.string.archive_level_ultra
+    }
+)
+
 @Composable
 internal fun ArchiveOptionsDialog(
     title: String,
@@ -416,7 +493,7 @@ internal fun ArchiveOptionsDialog(
 ) {
     var outputName by remember(defaultName) { mutableStateOf(defaultName) }
     var format by remember { mutableStateOf(ArchiveFormat.ZIP) }
-    var zipMethod by remember { mutableStateOf(ZipCompressionMethod.DEFLATE) }
+    var zipMethod by remember { mutableStateOf(ZipCompressionMethod.ZSTD) }
     var sevenZMethod by remember { mutableStateOf(SevenZCompressionMethod.LZMA2) }
     var compressionLevel by remember { mutableStateOf(CompressionLevel.NORMAL) }
     var usePassword by remember { mutableStateOf(false) }
@@ -521,24 +598,24 @@ internal fun ArchiveOptionsDialog(
                 value = format,
                 values = ArchiveFormat.entries,
                 label = stringResource(Res.string.archive_format),
-                displayName = { it.displayName },
+                displayName = { it.formatLabel() },
                 onSelect = { format = it }
             )
 
             if (format == ArchiveFormat.ZIP || format == ArchiveFormat.SEVEN_Z) {
                 when (format) {
-                    ArchiveFormat.ZIP -> DialogDropdownField(
+                    ArchiveFormat.ZIP -> DialogSegmentedField(
                         value = zipMethod,
                         values = ZipCompressionMethod.entries,
                         label = stringResource(Res.string.archive_method),
-                        displayName = { it.displayName },
+                        displayName = { it.methodLabel() },
                         onSelect = { zipMethod = it }
                     )
-                    ArchiveFormat.SEVEN_Z -> DialogDropdownField(
+                    ArchiveFormat.SEVEN_Z -> DialogSegmentedField(
                         value = sevenZMethod,
                         values = SevenZCompressionMethod.entries,
                         label = stringResource(Res.string.archive_method),
-                        displayName = { it.displayName },
+                        displayName = { it.methodLabel() },
                         onSelect = { sevenZMethod = it }
                     )
                     else -> {}
@@ -546,11 +623,11 @@ internal fun ArchiveOptionsDialog(
             }
 
             if (format != ArchiveFormat.TAR || zipMethod != ZipCompressionMethod.STORE) {
-                DialogDropdownField(
+                DialogSegmentedField(
                     value = compressionLevel,
                     values = CompressionLevel.entries,
                     label = stringResource(Res.string.archive_compress),
-                    displayName = { it.displayName },
+                    displayName = { it.levelLabel() },
                     onSelect = { compressionLevel = it }
                 )
             }
@@ -585,7 +662,7 @@ internal fun ArchiveOptionsDialog(
                             value = splitMode,
                             values = listOf(SplitMode.BY_SIZE, SplitMode.BY_COUNT),
                             label = stringResource(Res.string.archive_split_mode),
-                            displayName = { splitModeLabels[it] ?: it.displayName },
+                            displayName = { splitModeLabels[it] ?: it.name },
                             onSelect = { splitMode = it }
                         )
 
@@ -722,41 +799,178 @@ internal fun FileDetailDialog(
     onDismiss: () -> Unit
 ) {
     val file = remember(fileInfo.path) { File(fileInfo.path) }
-    val strPath = stringResource(Res.string.file_detail_path, fileInfo.path)
-    val strType = stringResource(
-        Res.string.file_detail_type,
-        if (fileInfo.isDirectory) stringResource(Res.string.type_folder)
-        else fileInfo.mimeType.ifBlank { stringResource(Res.string.type_unknown) }
-    )
-    val strSize = stringResource(Res.string.file_detail_size, fileInfo.size.formatFileSize())
-    val strModified = stringResource(Res.string.file_detail_modified, fileInfo.lastModified.formatDateTimeWithSeconds())
-    val strPermission = stringResource(
-        Res.string.file_detail_permission,
-        permissionText(file.canRead()),
-        permissionText(file.canWrite()),
-        permissionText(file.canExecute())
-    )
+    val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val isFtp = FtpPathUtils.isFtpPath(fileInfo.path)
+
+    val strPathLabel = stringResource(Res.string.file_detail_path)
+    val strTypeLabel = stringResource(Res.string.file_detail_type)
+    val strSizeLabel = stringResource(Res.string.file_detail_size)
+    val strModifiedLabel = stringResource(Res.string.file_detail_modified)
+    val strPermissionLabel = stringResource(Res.string.file_detail_permission)
+    val strChecksumLabel = stringResource(Res.string.file_detail_checksum)
+    val strComputing = stringResource(Res.string.file_detail_computing)
+    val strChecksumCompute = stringResource(Res.string.file_detail_checksum_compute)
+    val strClickToCopy = stringResource(Res.string.file_detail_click_to_copy)
     val strClose = stringResource(Res.string.close)
 
-    ConfirmDialog(
-        title = fileInfo.name,
-        message = buildString {
-            appendLine(strPath)
-            appendLine(strType)
-            if (!fileInfo.isDirectory) appendLine(strSize)
-            appendLine(strModified)
-            append(strPermission)
-        },
-        confirmLabel = strClose,
-        onConfirm = onDismiss,
-        onDismiss = onDismiss
-    )
+    // 目录总大小：异步计算。LaunchedEffect 在对话框销毁时自动取消，不会泄漏；
+    // key 用 path，文件切换时旧结果不会残留（无脏数据）。
+    var folderSize by remember(fileInfo.path) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(fileInfo.path) {
+        if (fileInfo.isDirectory && !isFtp && file.exists()) {
+            folderSize = withContext(Dispatchers.IO) {
+                runCatching {
+                    file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                }.getOrNull()
+            }
+        }
+    }
+
+    // SHA-256 校验和（普通文件）：点击才计算，结果可点击复制。
+    var checksum by remember(fileInfo.path) { mutableStateOf<String?>(null) }
+    var isComputingChecksum by remember(fileInfo.path) { mutableStateOf(false) }
+
+    fun copyToClipboard(text: String) {
+        clipboardManager.setText(AnnotatedString(text))
+    }
+
+    fun computeChecksum() {
+        if (isComputingChecksum) return
+        isComputingChecksum = true
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching { HashUtil.sha256File(fileInfo.path) }.getOrNull()
+            checksum = result
+            isComputingChecksum = false
+        }
+    }
+
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(fileInfo.name) },
+        buttons = {
+            DialogTextButton(label = strClose, onClick = onDismiss)
+        }
+    ) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            DetailRow(
+                label = strPathLabel,
+                value = fileInfo.path,
+                selectable = true,
+                onClick = { copyToClipboard(fileInfo.path) }
+            )
+            Text(
+                text = strClickToCopy,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 96.dp, bottom = 4.dp)
+            )
+            DetailRow(
+                label = strTypeLabel,
+                value = if (fileInfo.isDirectory) stringResource(Res.string.type_folder)
+                else fileInfo.mimeType.ifBlank { stringResource(Res.string.type_unknown) }
+            )
+            val sizeValue = when {
+                isFtp -> fileInfo.size.formatFileSize()
+                fileInfo.isDirectory -> folderSize?.formatFileSize() ?: strComputing
+                else -> fileInfo.size.formatFileSize()
+            }
+            DetailRow(label = strSizeLabel, value = sizeValue)
+            DetailRow(
+                label = strModifiedLabel,
+                value = fileInfo.lastModified.formatDateTimeWithSeconds()
+            )
+            if (!isFtp && file.exists()) {
+                DetailRow(label = strPermissionLabel, value = filePermissionString(file))
+            }
+            if (!fileInfo.isDirectory && !isFtp) {
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(12.dp))
+                val checksumValue = when {
+                    checksum != null -> checksum!!
+                    isComputingChecksum -> strComputing
+                    else -> strChecksumCompute
+                }
+                DetailRow(
+                    label = strChecksumLabel,
+                    value = checksumValue,
+                    selectable = checksum != null,
+                    onClick = {
+                        if (checksum != null) copyToClipboard(checksum!!)
+                        else computeChecksum()
+                    }
+                )
+            }
+        }
+    }
 }
 
+/** 标签-值属性行；selectable 时值可长按选中复制，onClick 时整行可点击复制。 */
 @Composable
-internal fun permissionText(enabled: Boolean): String {
-    return if (enabled) stringResource(Res.string.permission_allowed)
-    else stringResource(Res.string.permission_denied)
+private fun DetailRow(
+    label: String,
+    value: String,
+    selectable: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp)
+        )
+        if (selectable) {
+            SelectionContainer(modifier = Modifier.weight(1f)) {
+                Text(text = value, style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/** 权限展示：优先用 POSIX 完整模式（如 rwxr-xr-x (755)），不可用时退回当前用户访问位。 */
+private fun filePermissionString(file: File): String {
+    val posix = runCatching { Files.getPosixFilePermissions(file.toPath()) }.getOrNull()
+    if (posix != null) {
+        fun bit(p: PosixFilePermission) = if (p in posix) 1 else 0
+        val owner = bit(PosixFilePermission.OWNER_READ) * 4 + bit(PosixFilePermission.OWNER_WRITE) * 2 +
+            bit(PosixFilePermission.OWNER_EXECUTE)
+        val group = bit(PosixFilePermission.GROUP_READ) * 4 + bit(PosixFilePermission.GROUP_WRITE) * 2 +
+            bit(PosixFilePermission.GROUP_EXECUTE)
+        val others = bit(PosixFilePermission.OTHERS_READ) * 4 + bit(PosixFilePermission.OTHERS_WRITE) * 2 +
+            bit(PosixFilePermission.OTHERS_EXECUTE)
+        val sym = buildString {
+            fun char(p: PosixFilePermission, c: Char) { append(if (p in posix) c else '-') }
+            char(PosixFilePermission.OWNER_READ, 'r')
+            char(PosixFilePermission.OWNER_WRITE, 'w')
+            char(PosixFilePermission.OWNER_EXECUTE, 'x')
+            char(PosixFilePermission.GROUP_READ, 'r')
+            char(PosixFilePermission.GROUP_WRITE, 'w')
+            char(PosixFilePermission.GROUP_EXECUTE, 'x')
+            char(PosixFilePermission.OTHERS_READ, 'r')
+            char(PosixFilePermission.OTHERS_WRITE, 'w')
+            char(PosixFilePermission.OTHERS_EXECUTE, 'x')
+        }
+        return "$sym ($owner$group$others)"
+    }
+    return buildString {
+        append(if (file.canRead()) 'r' else '-')
+        append(if (file.canWrite()) 'w' else '-')
+        append(if (file.canExecute()) 'x' else '-')
+    }
 }
 
 @Composable

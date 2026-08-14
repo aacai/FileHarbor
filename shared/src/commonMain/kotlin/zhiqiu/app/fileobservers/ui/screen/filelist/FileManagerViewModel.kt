@@ -3,6 +3,7 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.apk_info_failed_icon
 import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
 import fileobserverskm.shared.generated.resources.error_file_not_found
 import fileobserverskm.shared.generated.resources.error_ftp_connection_failed
@@ -40,6 +41,7 @@ import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
+import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.util.FileSearchEngine
 import zhiqiu.app.fileobservers.core.util.SearchRequest
 import zhiqiu.app.fileobservers.core.util.SearchScope
@@ -51,6 +53,7 @@ import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
 import zhiqiu.app.fileobservers.core.util.isImageFile
 import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.checkApkSignatureMatch
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreRepository
@@ -104,6 +107,46 @@ data class FileLoadingState(
     val onCancel: () -> Unit = {}
 )
 
+/** APK 详情及后续操作的对话框状态机。携带 info 的状态其 ApkInfoDialog 始终展示，其余为叠加层。 */
+sealed class ApkUiState {
+    data object Idle : ApkUiState()
+    data class LoadingInfo(val panelIndex: Int) : ApkUiState()
+    data class Info(val info: ApkInfo, val panelIndex: Int) : ApkUiState()
+    data class Features(val info: ApkInfo, val panelIndex: Int) : ApkUiState()
+    data class SignDialog(val info: ApkInfo, val panelIndex: Int) : ApkUiState()
+    data class Signing(val info: ApkInfo, val panelIndex: Int) : ApkUiState()
+    data class UnsignedWarning(val info: ApkInfo, val panelIndex: Int) : ApkUiState()
+    data class SignatureMismatch(
+        val info: ApkInfo,
+        val panelIndex: Int,
+        val mismatch: SignatureMismatchInfo,
+        val pendingInstallApk: String,
+    ) : ApkUiState()
+
+    val infoOrNull: ApkInfo?
+        get() = when (this) {
+            is Info -> info
+            is Features -> info
+            is SignDialog -> info
+            is Signing -> info
+            is UnsignedWarning -> info
+            is SignatureMismatch -> info
+            else -> null
+        }
+
+    val panelIndexOrNull: Int
+        get() = when (this) {
+            is LoadingInfo -> panelIndex
+            is Info -> panelIndex
+            is Features -> panelIndex
+            is SignDialog -> panelIndex
+            is Signing -> panelIndex
+            is UnsignedWarning -> panelIndex
+            is SignatureMismatch -> panelIndex
+            else -> -1
+        }
+}
+
 @OptIn(FlowPreview::class)
 class FileManagerViewModel(
     val ftpMountRepository: FtpMountRepository = FtpMountRepository(),
@@ -149,31 +192,8 @@ class FileManagerViewModel(
     private val _showHiddenFiles = MutableStateFlow(true)
     val showHiddenFiles: StateFlow<Boolean> = _showHiddenFiles.asStateFlow()
 
-    private val _apkInfoState = MutableStateFlow<ApkInfo?>(null)
-    val apkInfoState: StateFlow<ApkInfo?> = _apkInfoState.asStateFlow()
-
-    private val _isLoadingApkInfo = MutableStateFlow(false)
-    val isLoadingApkInfo: StateFlow<Boolean> = _isLoadingApkInfo.asStateFlow()
-
-    private val _apkInfoPanelIndex = MutableStateFlow(-1)
-    val apkInfoPanelIndex: StateFlow<Int> = _apkInfoPanelIndex.asStateFlow()
-
-    private val _showApkFeatures = MutableStateFlow(false)
-    val showApkFeatures: StateFlow<Boolean> = _showApkFeatures.asStateFlow()
-
-    private val _showApkSignDialog = MutableStateFlow(false)
-    val showApkSignDialog: StateFlow<Boolean> = _showApkSignDialog.asStateFlow()
-
-    private val _isSigningApk = MutableStateFlow(false)
-    val isSigningApk: StateFlow<Boolean> = _isSigningApk.asStateFlow()
-
-    private val _showApkUnsignedWarning = MutableStateFlow(false)
-    val showApkUnsignedWarning: StateFlow<Boolean> = _showApkUnsignedWarning.asStateFlow()
-
-    private val _signatureMismatchInfo = MutableStateFlow<SignatureMismatchInfo?>(null)
-    val signatureMismatchInfo: StateFlow<SignatureMismatchInfo?> = _signatureMismatchInfo.asStateFlow()
-
-    private var _pendingInstallApk: String? = null
+    private val _apkUiState = MutableStateFlow<ApkUiState>(ApkUiState.Idle)
+    val apkUiState: StateFlow<ApkUiState> = _apkUiState.asStateFlow()
 
     private val _audioPreviewFile = MutableStateFlow<FileInfo?>(null)
     val audioPreviewFile: StateFlow<FileInfo?> = _audioPreviewFile.asStateFlow()
@@ -219,6 +239,11 @@ class FileManagerViewModel(
 
     private val _deepSearchProgress = MutableStateFlow(DeepSearchProgress())
     val deepSearchProgress: StateFlow<DeepSearchProgress> = _deepSearchProgress.asStateFlow()
+
+    // 记忆的搜索目录：非 null 表示最近一次实际使用的本地搜索根，优先于当前活动窗口路径；
+    // 浏览搜索结果导致面板跳转不会重置它，保证「继续搜索」仍在上一次目录
+    private val _deepSearchScope = MutableStateFlow<String?>(null)
+    val deepSearchScope: StateFlow<String?> = _deepSearchScope.asStateFlow()
 
     private var _deepSearchJob: Job? = null
 
@@ -297,18 +322,17 @@ class FileManagerViewModel(
     // --- APK Info ---
     // 先加载完整信息再弹出详情弹窗，避免先显示空内容再刷新的别扭体验。
     fun loadApkInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
+        _apkUiState.value = ApkUiState.LoadingInfo(panelIndex)
         screenModelScope.launch(Dispatchers.IO) {
-            _isLoadingApkInfo.value = true
             val info = ApkInfo.loadFromFile(file.path)
-            _isLoadingApkInfo.value = false
             if (info != null) {
-                _apkInfoPanelIndex.value = panelIndex
-                _apkInfoState.value = info
+                _apkUiState.value = ApkUiState.Info(info, panelIndex)
             } else {
+                _apkUiState.value = ApkUiState.Idle
                 toastState.show(
                     getString(
                         Res.string.toast_apk_info_failed_detail,
-                        "读不到 APK 图标"
+                        getString(Res.string.apk_info_failed_icon)
                     )
                 )
             }
@@ -316,15 +340,13 @@ class FileManagerViewModel(
     }
 
     fun clearApkInfo() {
-        _apkInfoState.value = null
-        _apkInfoPanelIndex.value = -1
-        _isLoadingApkInfo.value = false
+        _apkUiState.value = ApkUiState.Idle
     }
 
     fun previewApkAsArchive() {
         archiveManager.previewApkAsArchive(
-            apkInfoState = { _apkInfoState.value },
-            apkInfoPanelIndex = { _apkInfoPanelIndex.value },
+            apkInfoState = { _apkUiState.value.infoOrNull },
+            apkInfoPanelIndex = { _apkUiState.value.panelIndexOrNull },
             clearApkInfo = { clearApkInfo() }
         )
     }
@@ -333,8 +355,7 @@ class FileManagerViewModel(
         screenModelScope.launch(Dispatchers.IO) {
             val info = ApkInfo.loadFromFile(apkPath)
             if (info != null) {
-                _apkInfoPanelIndex.value = panelIndex
-                _apkInfoState.value = info
+                _apkUiState.value = ApkUiState.Info(info, panelIndex)
                 withContext(Dispatchers.Main) {
                     previewApkAsArchive()
                 }
@@ -342,7 +363,7 @@ class FileManagerViewModel(
                 toastState.show(
                     getString(
                         Res.string.toast_apk_info_failed_detail,
-                        "读不到 APK 图标"
+                        getString(Res.string.apk_info_failed_icon)
                     )
                 )
             }
@@ -358,27 +379,90 @@ class FileManagerViewModel(
         }
     }
 
-    fun showApkFeatures() { _showApkFeatures.value = true }
-    fun clearApkFeatures() { _showApkFeatures.value = false }
-    fun showApkSignDialog() { _showApkSignDialog.value = true }
-    fun clearApkSignDialog() { _showApkSignDialog.value = false }
-    fun showApkUnsignedWarning() { _showApkUnsignedWarning.value = true }
-    fun clearApkUnsignedWarning() { _showApkUnsignedWarning.value = false }
+    private fun currentApkInfo(): Pair<ApkInfo, Int>? {
+        val state = _apkUiState.value
+        val info = state.infoOrNull ?: return null
+        val panelIndex = state.panelIndexOrNull
+        if (panelIndex < 0) return null
+        return info to panelIndex
+    }
 
-    fun showSignatureMismatch(info: SignatureMismatchInfo, apkPath: String) {
-        _pendingInstallApk = apkPath
-        _signatureMismatchInfo.value = info
+    fun showApkFeatures() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.Features(info, panelIndex)
+    }
+
+    fun clearApkFeatures() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.Info(info, panelIndex)
+    }
+
+    fun showApkSignDialog() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.SignDialog(info, panelIndex)
+    }
+
+    fun clearApkSignDialog() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.Info(info, panelIndex)
+    }
+
+    fun showApkUnsignedWarning() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.UnsignedWarning(info, panelIndex)
+    }
+
+    fun clearApkUnsignedWarning() {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.Info(info, panelIndex)
+    }
+
+    fun showSignatureMismatch(mismatch: SignatureMismatchInfo, apkPath: String) {
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.SignatureMismatch(info, panelIndex, mismatch, apkPath)
     }
 
     fun dismissSignatureMismatch() {
-        _signatureMismatchInfo.value = null
-        _pendingInstallApk = null
+        val (info, panelIndex) = currentApkInfo() ?: return
+        _apkUiState.value = ApkUiState.Info(info, panelIndex)
+    }
+
+    /** 安装 APK 并统一处理失败 Toast 与关闭详情弹窗（签名校验后的最终安装路径） */
+    fun installApkAndFinish(apkPath: String) {
+        screenModelScope.launch(Dispatchers.IO) {
+            val success = installApk(apkPath)
+            withContext(Dispatchers.Main) {
+                if (!success) toastState.show(getString(Res.string.toast_install_failed))
+                clearApkInfo()
+            }
+        }
+    }
+
+    /** APK 安装入口：检查签名 → 已签名且签名不匹配弹三种选择 / 未签名弹警告 / 否则直接安装 */
+    fun installApkWithSignatureCheck(apkPath: String) {
+        screenModelScope.launch(Dispatchers.IO) {
+            val isSigned = ApkSigner.isApkSigned(apkPath)
+            if (isSigned) {
+                val mismatch = checkApkSignatureMatch(apkPath)
+                withContext(Dispatchers.Main) {
+                    if (mismatch != null) {
+                        showSignatureMismatch(mismatch, apkPath)
+                    } else {
+                        installApkAndFinish(apkPath)
+                    }
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    showApkUnsignedWarning()
+                }
+            }
+        }
     }
 
     fun forceInstallDespiteSignatureMismatch() {
-        val apkPath = _pendingInstallApk ?: return
-        _signatureMismatchInfo.value = null
-        _pendingInstallApk = null
+        val state = _apkUiState.value as? ApkUiState.SignatureMismatch ?: return
+        val apkPath = state.pendingInstallApk
+        dismissSignatureMismatch()
         screenModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
@@ -389,12 +473,12 @@ class FileManagerViewModel(
     }
 
     fun uninstallThenInstall() {
-        val info = _signatureMismatchInfo.value ?: return
-        val apkPath = _pendingInstallApk ?: return
-        _signatureMismatchInfo.value = null
-        _pendingInstallApk = null
+        val state = _apkUiState.value as? ApkUiState.SignatureMismatch ?: return
+        val packageName = state.mismatch.packageName
+        val apkPath = state.pendingInstallApk
+        dismissSignatureMismatch()
         screenModelScope.launch(Dispatchers.IO) {
-            uninstallApp(info.packageName)
+            uninstallApp(packageName)
             kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
@@ -410,9 +494,9 @@ class FileManagerViewModel(
         v3Enabled: Boolean,
         keystoreRepository: KeystoreRepository? = null
     ) {
-        val info = _apkInfoState.value ?: return
+        val info = _apkUiState.value.infoOrNull ?: return
         val inputApk = File(info.filePath)
-        _showApkSignDialog.value = false
+        _apkUiState.value = ApkUiState.Info(info, _apkUiState.value.panelIndexOrNull)
 
         val keystoreInfo = keystoreRepository?.activeKeystore?.value
 
@@ -421,7 +505,7 @@ class FileManagerViewModel(
                 toastState.show(getString(Res.string.error_file_not_found))
                 return@launch
             }
-            _isSigningApk.value = true
+            _apkUiState.value = ApkUiState.Signing(info, _apkUiState.value.panelIndexOrNull)
             val signResult = runCatching {
                 val outputName = "${inputApk.nameWithoutExtension}_sign.${inputApk.extension}"
                 val outputApk = File(inputApk.parentFile, outputName)
@@ -436,13 +520,15 @@ class FileManagerViewModel(
                 outputApk.absolutePath
             }
             val failure = signResult.exceptionOrNull()
-            if (failure != null) {
-                toastState.show(getString(Res.string.archive_apk_sign_failed, failure.message ?: ""))
-            } else {
-                _apkInfoState.value = null
-                fileOpManager.refreshActivePanel { _activePanel.value }
+            withContext(Dispatchers.Main) {
+                if (failure != null) {
+                    toastState.show(getString(Res.string.archive_apk_sign_failed, failure.message ?: ""))
+                    _apkUiState.value = ApkUiState.Info(info, _apkUiState.value.panelIndexOrNull)
+                } else {
+                    clearApkInfo()
+                    fileOpManager.refreshActivePanel { _activePanel.value }
+                }
             }
-            _isSigningApk.value = false
         }
     }
 
@@ -483,6 +569,39 @@ class FileManagerViewModel(
 
     fun startDexMerge() {
         _dexMergeState.value = _dexMergeState.value.copy(isMerging = true)
+    }
+
+    /** 执行 DEX 合并（含可选替换源文件），完成后以格式化模板填充结果 */
+    fun performDexMerge(
+        selectedFiles: List<File>,
+        replaceSource: Boolean,
+        outputName: String,
+        successTemplate: String,
+        failedTemplate: String,
+    ) {
+        dismissDexMergeDialog()
+        startDexMerge()
+        screenModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val outputDir = selectedFiles.first().parent
+                    val outputFile = File(outputDir, outputName)
+                    DexParser.mergeDexFiles(selectedFiles, outputFile)
+                    if (replaceSource) {
+                        selectedFiles.forEach {
+                            if (it.absolutePath != outputFile.absolutePath) it.delete()
+                        }
+                    }
+                    outputFile.absolutePath
+                }
+            }
+            finishDexMerge(
+                result.fold(
+                    onSuccess = { successTemplate.format(selectedFiles.size, it) },
+                    onFailure = { failedTemplate.format(it.message) }
+                )
+            )
+        }
     }
 
     fun finishDexMerge(result: String) {
@@ -600,7 +719,8 @@ class FileManagerViewModel(
         caseSensitive: Boolean,
         useRegex: Boolean,
         contentQuery: String? = null,
-        onlyTextFiles: Boolean = true
+        onlyTextFiles: Boolean = true,
+        scopeRoot: String? = null
     ) {
         cancelDeepSearch()
         _deepSearchResults.value = emptyList()
@@ -609,7 +729,11 @@ class FileManagerViewModel(
 
         val panel = _panels.value[_activePanel.value]
         val maxResults = 500
-        val request = buildSearchRequest(panel, query, caseSensitive, useRegex, contentQuery, onlyTextFiles)
+        val request = buildSearchRequest(panel, query, caseSensitive, useRegex, contentQuery, onlyTextFiles, scopeRoot)
+
+        // 记住本次实际搜索的本地根目录（显式选择优先，否则取当前窗口本地路径；FTP/归档仍跟随窗口）
+        _deepSearchScope.value = scopeRoot
+            ?: if (panel.archivePreview == null && !FtpPathUtils.isFtpPath(panel.path)) panel.path else null
 
         _deepSearchJob = screenModelScope.launch(Dispatchers.IO) {
             val batch = mutableListOf<FileInfo>()
@@ -655,16 +779,19 @@ class FileManagerViewModel(
         caseSensitive: Boolean,
         useRegex: Boolean,
         contentQuery: String?,
-        onlyTextFiles: Boolean
+        onlyTextFiles: Boolean,
+        scopeRoot: String?
     ): SearchRequest {
-        val scope = when {
-            panel.archivePreview != null ->
-                SearchScope.Archive(panel.archivePreview.archivePath, panel.archivePreview.password)
-            FtpPathUtils.isFtpPath(panel.path) ->
-                SearchScope.FtpCached(fileOpManager.cache[panel.path] ?: emptyList())
-            else ->
-                SearchScope.Local(panel.path)
-        }
+        // 用户在搜索对话框中显式选择的文件夹优先作为搜索根；否则由当前活动窗口决定。
+        val scope = scopeRoot?.let { SearchScope.Local(it) }
+            ?: when {
+                panel.archivePreview != null ->
+                    SearchScope.Archive(panel.archivePreview.archivePath, panel.archivePreview.password)
+                FtpPathUtils.isFtpPath(panel.path) ->
+                    SearchScope.FtpCached(fileOpManager.cache[panel.path] ?: emptyList())
+                else ->
+                    SearchScope.Local(panel.path)
+            }
         return SearchRequest(
             scope = scope,
             nameQuery = name,
@@ -709,121 +836,28 @@ class FileManagerViewModel(
 
     // --- Selection ---
     fun toggleFileSelection(panelIndex: Int, path: String) {
-        updatePanel(panelIndex) { panel ->
-            val current = panel.selectedFiles
-            val selectedFiles = if (path in current) current - path else current + path
-            panel.copy(
-                selectedFiles = selectedFiles,
-                isMultiSelectMode = selectedFiles.isNotEmpty(),
-                swipeAnchorPath = panel.swipeAnchorPath.takeIf { selectedFiles.isNotEmpty() }
-            )
-        }
+        updatePanel(panelIndex) { toggleSelection(it, path) }
     }
 
     fun toggleFileSelectionBySwipe(panelIndex: Int, path: String) {
-        updatePanel(panelIndex) { panel ->
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> return@updatePanel panel
-            }
-            val current = panel.selectedFiles
-            val targetIndex = files.indexOfFirst { it.path == path }
-            if (targetIndex == -1) return@updatePanel panel
-
-            val shouldSelect = path !in current
-            val anchorIndex = panel.swipeAnchorPath
-                ?.let { anchor -> files.indexOfFirst { it.path == anchor } }
-                ?.takeIf { it != -1 }
-
-            val selectedFiles = if (anchorIndex != null && anchorIndex != targetIndex) {
-                val range = if (anchorIndex <= targetIndex) anchorIndex..targetIndex else targetIndex..anchorIndex
-                val pathsInRange = files.slice(range).map { it.path }
-                val middlePaths = pathsInRange.drop(1).dropLast(1)
-                val hasSameStateInMiddle = if (shouldSelect) {
-                    middlePaths.any { it in current }
-                } else {
-                    middlePaths.any { it !in current }
-                }
-
-                if (hasSameStateInMiddle) {
-                    if (shouldSelect) current + path else current - path
-                } else {
-                    if (shouldSelect) current + pathsInRange else current - pathsInRange.toSet()
-                }
-            } else {
-                if (shouldSelect) current + path else current - path
-            }
-
-            panel.copy(
-                selectedFiles = selectedFiles,
-                swipeAnchorPath = path.takeIf { selectedFiles.isNotEmpty() },
-                isMultiSelectMode = selectedFiles.isNotEmpty()
-            )
-        }
+        updatePanel(panelIndex) { toggleSelectionBySwipe(it, path) }
     }
 
     fun selectRangeFiles(panelIndex: Int, fromPath: String, toPath: String) {
-        updatePanel(panelIndex) { panel ->
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> return@updatePanel panel
-            }
-            val from = files.indexOfFirst { it.path == fromPath }
-            val to = files.indexOfFirst { it.path == toPath }
-            if (from == -1 || to == -1) return@updatePanel panel
-            val range = if (from <= to) from..to else to..from
-            panel.copy(
-                selectedFiles = files.slice(range).map { it.path }.toSet(),
-                isMultiSelectMode = true,
-            )
-        }
+        updatePanel(panelIndex) { selectRange(it, fromPath, toPath) }
     }
 
     fun selectAllFiles(panelIndex: Int) {
-        updatePanel(panelIndex) { panel ->
-            val files = when (panel.fileListState) {
-                is FileListState.Success -> panel.fileListState.files
-                else -> return@updatePanel panel
-            }
-            panel.copy(
-                selectedFiles = files.map { it.path }.toSet(),
-                isMultiSelectMode = true
-            )
-        }
+        updatePanel(panelIndex) { selectAll(it) }
     }
 
     fun clearSelection(panelIndex: Int) {
-        updatePanel(panelIndex) { panel ->
-            panel.copy(
-                selectedFiles = emptySet(),
-                isMultiSelectMode = false,
-                swipeAnchorPath = null
-            )
-        }
+        updatePanel(panelIndex) { clearSelection(it) }
     }
 
     fun moveSelection(panelIndex: Int, delta: Int) {
         val panel = _panels.value.getOrElse(panelIndex) { return }
-        val files = when (panel.fileListState) {
-            is FileListState.Success -> panel.fileListState.files
-            else -> return
-        }
-        if (files.isEmpty()) return
-
-        val currentIndex = panel.selectedFiles.firstOrNull()
-            ?.let { selected -> files.indexOfFirst { it.path == selected } }
-            ?.takeIf { it != -1 }
-        val nextIndex = when {
-            currentIndex == null -> if (delta > 0) 0 else files.lastIndex
-            else -> (currentIndex + delta).coerceIn(0, files.lastIndex)
-        }
-        updatePanel(panelIndex) {
-            it.copy(
-                selectedFiles = setOf(files[nextIndex].path),
-                isMultiSelectMode = false,
-                swipeAnchorPath = null
-            )
-        }
+        updatePanel(panelIndex) { moveSelection(it, delta) }
     }
 
     fun openSelectedFile(panelIndex: Int, onOpen: (FileInfo) -> Unit) {

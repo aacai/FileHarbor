@@ -51,7 +51,12 @@ import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
 import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
+import zhiqiu.app.fileobservers.ui.screen.filelist.ArchiveDialogs
+import zhiqiu.app.fileobservers.ui.screen.filelist.DexActionDialog
+import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
+import zhiqiu.app.fileobservers.ui.screen.filelist.JksPk8Dialogs
+import zhiqiu.app.fileobservers.ui.screen.filelist.RegularFileActionDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelStateManager
@@ -462,13 +467,13 @@ internal fun FinderScreenContent(
         )
     }
 
-    // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8、压缩包任务）
+    // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8）
     val keyRepo = zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository.current
-    dispatcher.FileActionDialog(panelState = panelState)
-    dispatcher.ArchiveHostDialogs(panelState = panelState)
-    dispatcher.DexActionDialog()
-    dispatcher.RegularFileActionDialog()
-    dispatcher.JksPk8Dialogs { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }
+    FileActionDialog(dispatcher = dispatcher, panelState = panelState)
+    ArchiveDialogs(viewModel = fileManagerViewModel, panels = panels)
+    DexActionDialog(dispatcher = dispatcher)
+    RegularFileActionDialog(dispatcher = dispatcher)
+    JksPk8Dialogs(dispatcher = dispatcher) { info -> scope.launch { fileManagerViewModel.importKeystore(keyRepo, info) } }
 
     val fileLoadingState by fileManagerViewModel.fileLoadingState.collectAsState()
     if (fileLoadingState.visible) {

@@ -54,8 +54,7 @@ class ArchiveSplitTest {
 
             // 合并后应能作为 zip 打开且含 1 个条目（FR-052）
             val merged = ArchiveManager.resolvePreviewArchiveFile(vols.first())
-            val zipFile = net.lingala.zip4j.ZipFile(merged)
-            assertEquals(1, zipFile.fileHeaders.size, "合并后应能打开且条目数=1")
+            assertEquals(1, ArchiveManager.listZipEntries(merged).size, "合并后应能打开且条目数=1")
         } finally {
             dir.deleteRecursively()
         }

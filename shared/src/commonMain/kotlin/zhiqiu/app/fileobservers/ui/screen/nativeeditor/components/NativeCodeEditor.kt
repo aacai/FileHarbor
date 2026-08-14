@@ -41,6 +41,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1515,132 +1516,137 @@ private fun ReadOnlyLine(
             }
         }
 
-    Text(
-        text = annotatedLine,
-        fontSize = fontSize.sp,
-        fontFamily = editorFont,
-        lineHeight = lineHeightSp,
-        color = theme.foreground,
-        softWrap = isWordWrap,
-        overflow = TextOverflow.Clip,
-        onTextLayout = onLayout,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    val layoutResult = lineLayouts[lineIndex]
-                    // 配对括号高亮（editorBracketMatch）
-                    if (bracketHighlightCols.isNotEmpty() && layoutResult != null) {
-                        for (col in bracketHighlightCols) {
-                            if (col !in line.indices) continue
-                            val box = layoutResult.getBoundingBox(col)
-                            val rect =
-                                androidx.compose.ui.geometry.Rect(
-                                    left = box.left,
-                                    top = 0f,
-                                    right = box.right,
-                                    bottom = size.height,
+    // 全选剪切后本行变为空串：LazyColumn 会复用 key=content_0 的同一项，
+    // Compose Text 从非空变为空时底层字形图层常不失效，留下第一行视觉残留；
+    // 再输入后文本非空才会重绘。用 key 在空/非空切换时拆掉旧 Text 节点。
+    key(line.isEmpty()) {
+        Text(
+            text = annotatedLine,
+            fontSize = fontSize.sp,
+            fontFamily = editorFont,
+            lineHeight = lineHeightSp,
+            color = theme.foreground,
+            softWrap = isWordWrap,
+            overflow = TextOverflow.Clip,
+            onTextLayout = onLayout,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val layoutResult = lineLayouts[lineIndex]
+                        // 配对括号高亮（editorBracketMatch）
+                        if (bracketHighlightCols.isNotEmpty() && layoutResult != null) {
+                            for (col in bracketHighlightCols) {
+                                if (col !in line.indices) continue
+                                val box = layoutResult.getBoundingBox(col)
+                                val rect =
+                                    androidx.compose.ui.geometry.Rect(
+                                        left = box.left,
+                                        top = 0f,
+                                        right = box.right,
+                                        bottom = size.height,
+                                    )
+                                drawRect(
+                                    color = theme.bracketMatchBackground,
+                                    topLeft = rect.topLeft,
+                                    size = rect.size,
                                 )
-                            drawRect(
-                                color = theme.bracketMatchBackground,
-                                topLeft = rect.topLeft,
-                                size = rect.size,
-                            )
-                            drawRect(
-                                color = theme.bracketMatchBorder,
-                                topLeft = rect.topLeft,
-                                size = rect.size,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
-                            )
-                        }
-                    }
-                    // 括号对竖条（editor.guides.bracketPairs）；活动竖条跨整块行刷新
-                    if (guideColumns.isNotEmpty()) {
-                        val fallbackCharWidth =
-                            if (layoutResult != null && layoutResult.layoutInput.text.isNotEmpty()) {
-                                val lr = layoutResult
-                                (lr.getLineRight(0) - lr.getLineLeft(0)) /
-                                    lr.layoutInput.text.length.coerceAtLeast(1)
-                            } else {
-                                size.height * 0.45f
+                                drawRect(
+                                    color = theme.bracketMatchBorder,
+                                    topLeft = rect.topLeft,
+                                    size = rect.size,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
+                                )
                             }
-                        for ((col, isActive) in guideColumns) {
-                            val x =
-                                if (layoutResult != null && col <= layoutResult.layoutInput.text.length) {
-                                    layoutResult.getCursorRect(col).left
+                        }
+                        // 括号对竖条（editor.guides.bracketPairs）；活动竖条跨整块行刷新
+                        if (guideColumns.isNotEmpty()) {
+                            val fallbackCharWidth =
+                                if (layoutResult != null && layoutResult.layoutInput.text.isNotEmpty()) {
+                                    val lr = layoutResult
+                                    (lr.getLineRight(0) - lr.getLineLeft(0)) /
+                                        lr.layoutInput.text.length.coerceAtLeast(1)
                                 } else {
-                                    col * fallbackCharWidth
+                                    size.height * 0.45f
                                 }
-                            drawLine(
-                                color = if (isActive) theme.bracketGuideActive else theme.bracketGuide,
-                                start = Offset(x, 0f),
-                                end = Offset(x, size.height),
-                                strokeWidth = if (isActive) 2f else 1f,
-                                cap = StrokeCap.Round,
-                            )
+                            for ((col, isActive) in guideColumns) {
+                                val x =
+                                    if (layoutResult != null && col <= layoutResult.layoutInput.text.length) {
+                                        layoutResult.getCursorRect(col).left
+                                    } else {
+                                        col * fallbackCharWidth
+                                    }
+                                drawLine(
+                                    color = if (isActive) theme.bracketGuideActive else theme.bracketGuide,
+                                    start = Offset(x, 0f),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = if (isActive) 2f else 1f,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
                         }
                     }
-                }
-                .pointerInput(lineIndex, selection != null) {
-                detectTapGestures(
-                    onLongPress = { offset ->
-                        val lr = lineLayouts[lineIndex]
-                        val lineRight = lr?.getLineRight(0) ?: 0f
-                        val pastEnd = offset.x > lineRight + 4f
-                        val column =
-                            if (pastEnd) {
-                                line.length
+                    .pointerInput(lineIndex, selection != null) {
+                    detectTapGestures(
+                        onLongPress = { offset ->
+                            val lr = lineLayouts[lineIndex]
+                            val lineRight = lr?.getLineRight(0) ?: 0f
+                            val pastEnd = offset.x > lineRight + 4f
+                            val column =
+                                if (pastEnd) {
+                                    line.length
+                                } else {
+                                    lr?.getOffsetForPosition(offset) ?: 0
+                                }
+                            if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
+                                onSelectWord(lineIndex, column)
                             } else {
-                                lr?.getOffsetForPosition(offset) ?: 0
+                                onBlankContextMenu(lineIndex, column)
                             }
-                        if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
-                            onSelectWord(lineIndex, column)
-                        } else {
-                            onBlankContextMenu(lineIndex, column)
-                        }
-                        if (!isReadOnly) onRequestEditFocus()
-                    },
-                    onDoubleTap = { offset ->
-                        val lr = lineLayouts[lineIndex]
-                        val lineRight = lr?.getLineRight(0) ?: 0f
-                        val pastEnd = offset.x > lineRight + 4f
-                        val column =
-                            if (pastEnd) {
-                                line.length
+                            if (!isReadOnly) onRequestEditFocus()
+                        },
+                        onDoubleTap = { offset ->
+                            val lr = lineLayouts[lineIndex]
+                            val lineRight = lr?.getLineRight(0) ?: 0f
+                            val pastEnd = offset.x > lineRight + 4f
+                            val column =
+                                if (pastEnd) {
+                                    line.length
+                                } else {
+                                    lr?.getOffsetForPosition(offset) ?: 0
+                                }
+                            // 仅代码标识符起选；空白/行尾空白弹出粘贴菜单
+                            if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
+                                onSelectWord(lineIndex, column)
                             } else {
-                                lr?.getOffsetForPosition(offset) ?: 0
+                                onBlankContextMenu(lineIndex, column)
                             }
-                        // 仅代码标识符起选；空白/行尾空白弹出粘贴菜单
-                        if (!pastEnd && WordBoundary.wordRangeAt(line, column) != null) {
-                            onSelectWord(lineIndex, column)
-                        } else {
-                            onBlankContextMenu(lineIndex, column)
-                        }
-                        if (!isReadOnly) onRequestEditFocus()
-                    },
-                    onTap = { offset ->
-                        val lr = lineLayouts[lineIndex]
-                        val lineRight = lr?.getLineRight(0) ?: 0f
-                        // 点击文本右侧空白区：定位到行末（FR-1）
-                        val column =
-                            if (offset.x > lineRight + 4f) {
-                                line.length
+                            if (!isReadOnly) onRequestEditFocus()
+                        },
+                        onTap = { offset ->
+                            val lr = lineLayouts[lineIndex]
+                            val lineRight = lr?.getLineRight(0) ?: 0f
+                            // 点击文本右侧空白区：定位到行末（FR-1）
+                            val column =
+                                if (offset.x > lineRight + 4f) {
+                                    line.length
+                                } else {
+                                    lr?.getOffsetForPosition(offset) ?: 0
+                                }
+                            if (selection != null) {
+                                // 点按收起选区并定位光标（Android 习惯）
+                                onSelectionCleared()
+                                onCursorChange(lineIndex, column)
                             } else {
-                                lr?.getOffsetForPosition(offset) ?: 0
+                                onCursorChange(lineIndex, column)
                             }
-                        if (selection != null) {
-                            // 点按收起选区并定位光标（Android 习惯）
-                            onSelectionCleared()
-                            onCursorChange(lineIndex, column)
-                        } else {
-                            onCursorChange(lineIndex, column)
-                        }
-                        // 编辑模式下点击行：请求焦点弹出输入法；只读模式仅移动光标
-                        if (!isReadOnly) onRequestEditFocus()
-                    },
-                )
-            },
-    )
+                            // 编辑模式下点击行：请求焦点弹出输入法；只读模式仅移动光标
+                            if (!isReadOnly) onRequestEditFocus()
+                        },
+                    )
+                },
+        )
+    }
 }
 
 /** 折叠行尾提示：淡色圆角胶囊 + 中点省略，不改动行文本以免干扰布局/输入。 */
