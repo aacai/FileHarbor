@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.finder.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +38,23 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.getPlatform
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.HorizontalDivider
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.copy_absolute_path
+import fileobserverskm.shared.generated.resources.more
+import fileobserverskm.shared.generated.resources.open_terminal_here
+import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderViewModel
 
@@ -48,12 +69,20 @@ internal fun FinderToolbar(
     onBack: () -> Unit,
     onForward: () -> Unit,
     onBreadcrumbClick: (String) -> Unit,
+    onBreadcrumbLongPress: (String) -> Unit = {},
+    onOpenTerminal: () -> Unit = {},
+    onCopyAbsolutePath: () -> Unit = {},
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
     onViewModeChange: (FinderViewModel.ViewMode) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val isDesktop = !getPlatform().name.startsWith("Android")
+    val strMore = stringResource(Res.string.more)
+    val strOpenTerminal = stringResource(Res.string.open_terminal_here)
+    val strCopyAbsolutePath = stringResource(Res.string.copy_absolute_path)
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -89,7 +118,9 @@ internal fun FinderToolbar(
             ) {
                 Breadcrumb(
                     path = currentPath,
-                    onSegmentClick = onBreadcrumbClick
+                    onSegmentClick = onBreadcrumbClick,
+                    onSegmentLongPress = onBreadcrumbLongPress,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 )
             }
 
@@ -133,6 +164,46 @@ internal fun FinderToolbar(
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
+
+            // 更多（桌面端）：在此打开终端
+            if (isDesktop) {
+                Box {
+                    IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = strMore,
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMoreMenu,
+                        onDismissRequest = { showMoreMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(strCopyAbsolutePath) },
+                            leadingIcon = {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                            },
+                            onClick = {
+                                onCopyAbsolutePath()
+                                showMoreMenu = false
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(strOpenTerminal) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Terminal, contentDescription = null)
+                            },
+                            enabled = !FtpPathUtils.isFtpPath(currentPath),
+                            onClick = {
+                                onOpenTerminal()
+                                showMoreMenu = false
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -140,7 +211,9 @@ internal fun FinderToolbar(
 @Composable
 private fun Breadcrumb(
     path: String,
-    onSegmentClick: (String) -> Unit
+    onSegmentClick: (String) -> Unit,
+    onSegmentLongPress: (String) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val segments = buildList {
         val file = File(path)
@@ -157,7 +230,7 @@ private fun Breadcrumb(
         }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         segments.forEachIndexed { index, segmentPath ->
             if (index > 0) {
                 Icon(
@@ -172,7 +245,10 @@ private fun Breadcrumb(
                 color = Color.Transparent,
                 modifier = Modifier
                     .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable { onSegmentClick(segmentPath) }
+                    .combinedClickable(
+                        onClick = { onSegmentClick(segmentPath) },
+                        onLongClick = { onSegmentLongPress(segmentPath) }
+                    )
                     .padding(horizontal = 2.dp, vertical = 2.dp)
             ) {
                 Text(

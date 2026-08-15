@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
@@ -75,7 +76,11 @@ data class PanelState(
     val searchQuery: String = "",
     val swipeAnchorPath: String? = null,
     val isMultiSelectMode: Boolean = false,
-    val archivePreview: ArchivePreviewState? = null
+    val archivePreview: ArchivePreviewState? = null,
+    /** 仅用于返回子页面后高亮文件名（不改背景/不进多选），其余文件操作或刷新时清掉 */
+    val lastOpenedPath: String? = null,
+    /** 从压缩包内打开文件后置位，随面板持久化，重建时恢复压缩包浏览状态 */
+    val isReturningFromArchiveFile: Boolean = false,
 )
 
 data class DexMergeState(
@@ -158,9 +163,6 @@ class FileManagerViewModel(
         const val PANEL_RIGHT = 1
         private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
         private const val EAGER_APK_ICON_PRELOAD = 40
-
-        // 标记是否刚从压缩包内打开文件并返回，用于恢复压缩包浏览状态
-        var isReturningFromArchiveFile: Boolean = false
     }
 
     /** 供 Dispatcher 等外部挂起任务使用，与 Screen 同生命周期 */
@@ -293,6 +295,11 @@ class FileManagerViewModel(
             if (index !in list.indices) return@update list
             list.toMutableList().apply { this[index] = transform(this[index]) }
         }
+    }
+
+    /** 标记该面板刚从压缩包内打开文件（随面板持久化，供重建时恢复压缩包浏览状态） */
+    fun markReturningFromArchive(panelIndex: Int) {
+        updatePanel(panelIndex) { it.copy(isReturningFromArchiveFile = true) }
     }
     override fun loadFiles(index: Int, path: String, silent: Boolean) {
         doLoadFiles(index, path, silent)
@@ -855,6 +862,11 @@ class FileManagerViewModel(
         updatePanel(panelIndex) { clearSelection(it) }
     }
 
+    /** 单文件视觉高亮（isMultiSelectMode=false），不影响点击行为，用于从子页面返回时标记刚才打开的文件 */
+        fun selectFile(panelIndex: Int, path: String) {
+        updatePanel(panelIndex) { it.copy(lastOpenedPath = path) }
+    }
+
     fun moveSelection(panelIndex: Int, delta: Int) {
         val panel = _panels.value.getOrElse(panelIndex) { return }
         updatePanel(panelIndex) { moveSelection(it, delta) }
@@ -1055,10 +1067,46 @@ class FileManagerViewModel(
                 }
             }
             .launchIn(screenModelScope)
+
+        setupPanelStatePersistence()
+    }
+
+    /** 最近一次写入的持久化状态（内容未变化时跳过写盘） */
+    private var lastPersistedState = ""
+
+    /**
+     * 面板状态持久化（保存侧，下移自 UI 层）：
+     * 监听 panels 与 activePanel，序列化后在 IO 线程异步写盘；
+     * 跳过 FTP 路径；内容未变化时不重复写盘。
+     */
+    private fun setupPanelStatePersistence() {
+        combine(_panels, _activePanel) { panels, activePanelIndex ->
+            panels.mapIndexed { index, panel ->
+                if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
+                PanelStateManager.serializePanelState(
+                    index,
+                    panel.path,
+                    panel.archivePreview,
+                    panel.isReturningFromArchiveFile,
+                )
+            }.let { segments -> PanelStateManager.serializeFullState(segments, activePanelIndex) }
+        }
+            .onEach { state ->
+                if (state.isNotBlank() && state != lastPersistedState) {
+                    AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
+                    lastPersistedState = state
+                    withContext(Dispatchers.IO) {
+                        PanelStateManager.saveState(state)
+                    }
+                }
+            }
+            .launchIn(screenModelScope)
     }
 
     private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
         AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
+        // 列表刷新会清掉「返回高亮」，避免视觉残留
+        updatePanel(panelIndex) { it.copy(lastOpenedPath = null) }
         screenModelScope.launch(Dispatchers.IO) {
             if (!silent) {
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }

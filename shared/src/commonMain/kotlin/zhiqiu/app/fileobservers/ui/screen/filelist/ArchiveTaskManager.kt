@@ -295,12 +295,11 @@ internal class ArchiveTaskManager(
     private fun exitArchivePreview(panelIndex: Int) {
         val panel = provider.getPanel(panelIndex)
         val preview = panel.archivePreview ?: return
-        FileManagerViewModel.isReturningFromArchiveFile = false
         if (preview.tempExtractDir.isNotBlank()) {
             getEntriesMetadataFile(preview.tempExtractDir).delete()
         }
         provider.updatePanel(panelIndex) {
-            it.copy(archivePreview = null, path = preview.originPath)
+            it.copy(archivePreview = null, path = preview.originPath, isReturningFromArchiveFile = false)
         }
         provider.loadFiles(panelIndex, preview.originPath)
     }

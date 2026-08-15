@@ -114,6 +114,7 @@ internal fun FileItem(
     fileInfo: FileInfo,
     isSelected: Boolean,
     onClick: () -> Unit,
+    isLastOpened: Boolean = false,
     onLongClick: () -> Unit,
     onSwipeSelect: (() -> Unit)?,
     isPendingCompare: Boolean = false,
@@ -194,6 +195,7 @@ internal fun FileItem(
         folderDropEnabled = folderDropEnabled,
         onDropIntoFolder = onDropIntoFolder,
         isPendingCompare = isPendingCompare,
+        isLastOpened = isLastOpened,
     )
 }
 
@@ -220,6 +222,7 @@ private fun FileItemContent(
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
     isPendingCompare: Boolean = false,
+    isLastOpened: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -347,7 +350,7 @@ private fun FileItemContent(
                     Text(
                         text = fileInfo.name,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-                        color = contentColor,
+                        color = if (isLastOpened) MaterialTheme.colorScheme.primary else contentColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

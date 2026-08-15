@@ -61,14 +61,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
@@ -79,6 +83,7 @@ import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -87,6 +92,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,17 +109,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Shield
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.isWindows
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 
@@ -142,6 +152,7 @@ fun SettingsScreenContent(
     val language by viewModel.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val uiStyle by viewModel.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
+    val terminalType by viewModel.terminalType.collectAsState(initial = SettingsRepository.VALUE_TERMINAL_SYSTEM)
     val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
@@ -178,6 +189,7 @@ fun SettingsScreenContent(
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
     var showUiStyleSheet by remember { mutableStateOf(false) }
+    var showTerminalTypeSheet by remember { mutableStateOf(false) }
     var showListMotionSheet by remember { mutableStateOf(false) }
     var showApkExtractDirDialog by remember { mutableStateOf(false) }
     var showXmlAnnotateMaxLinesDialog by remember { mutableStateOf(false) }
@@ -203,288 +215,285 @@ fun SettingsScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(innerPadding)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)
         ) {
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_appearance))
             }
-
             item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = when (darkMode) {
-                                SettingsRepository.VALUE_DARK -> Icons.Default.DarkMode
-                                SettingsRepository.VALUE_LIGHT -> Icons.Default.LightMode
-                                else -> if (isSystemDark) Icons.Default.DarkMode else Icons.Default.LightMode
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_dark_mode),
-                    summary = when (darkMode) {
-                        SettingsRepository.VALUE_DARK -> stringResource(Res.string.settings_dark_mode_dark)
-                        SettingsRepository.VALUE_LIGHT -> stringResource(Res.string.settings_dark_mode_light)
-                        else -> stringResource(Res.string.settings_dark_mode_follow_system)
-                    },
-                    onClick = { showDarkModeSheet = true }
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_language),
-                    summary = when (language) {
-                        SettingsRepository.VALUE_LANG_ZH_CN -> stringResource(Res.string.settings_language_chinese)
-                        SettingsRepository.VALUE_LANG_EN -> stringResource(Res.string.settings_language_english)
-                        else -> stringResource(Res.string.settings_language_follow_system)
-                    },
-                    onClick = { showLanguageSheet = true }
-                )
-            }
-
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SettingsCard {
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = when (darkMode) {
+                                    SettingsRepository.VALUE_DARK -> Icons.Default.DarkMode
+                                    SettingsRepository.VALUE_LIGHT -> Icons.Default.LightMode
+                                    else -> if (isSystemDark) Icons.Default.DarkMode else Icons.Default.LightMode
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_dark_mode),
+                        summary = when (darkMode) {
+                            SettingsRepository.VALUE_DARK -> stringResource(Res.string.settings_dark_mode_dark)
+                            SettingsRepository.VALUE_LIGHT -> stringResource(Res.string.settings_dark_mode_light)
+                            else -> stringResource(Res.string.settings_dark_mode_follow_system)
+                        },
+                        onClick = { showDarkModeSheet = true }
+                    )
+                    GroupDivider()
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_language),
+                        summary = when (language) {
+                            SettingsRepository.VALUE_LANG_ZH_CN -> stringResource(Res.string.settings_language_chinese)
+                            SettingsRepository.VALUE_LANG_EN -> stringResource(Res.string.settings_language_english)
+                            else -> stringResource(Res.string.settings_language_follow_system)
+                        },
+                        onClick = { showLanguageSheet = true }
+                    )
+                }
             }
 
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_file_browser))
             }
-
             item {
-                SettingsSwitchRow(
-                    icon = Icons.Default.Visibility,
-                    title = stringResource(Res.string.settings_show_hidden_files),
-                    summary = stringResource(Res.string.settings_show_hidden_files_summary),
-                    checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setShowHiddenFiles
-                )
-            }
-
-            item {
-                SettingsSwitchRow(
-                    icon = Icons.Default.Code,
-                    title = stringResource(Res.string.settings_auto_load_all_dex),
-                    summary = stringResource(Res.string.settings_auto_load_all_dex_summary),
-                    checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setAutoLoadAllDex
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = when (uiStyle) {
-                                SettingsRepository.VALUE_UI_DESKTOP -> Icons.Default.Dashboard
-                                SettingsRepository.VALUE_UI_FINDER -> Icons.Default.FolderOpen
-                                else -> Icons.Default.PhoneIphone
+                SettingsCard {
+                    SettingsSwitchRow(
+                        icon = Icons.Default.Visibility,
+                        title = stringResource(Res.string.settings_show_hidden_files),
+                        summary = stringResource(Res.string.settings_show_hidden_files_summary),
+                        checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setShowHiddenFiles
+                    )
+                    GroupDivider()
+                    SettingsSwitchRow(
+                        icon = Icons.Default.Code,
+                        title = stringResource(Res.string.settings_auto_load_all_dex),
+                        summary = stringResource(Res.string.settings_auto_load_all_dex_summary),
+                        checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setAutoLoadAllDex
+                    )
+                    GroupDivider()
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = when (uiStyle) {
+                                    SettingsRepository.VALUE_UI_DESKTOP -> Icons.Default.Dashboard
+                                    SettingsRepository.VALUE_UI_FINDER -> Icons.Default.FolderOpen
+                                    else -> Icons.Default.PhoneIphone
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_ui_style),
+                        summary = when (uiStyle) {
+                            SettingsRepository.VALUE_UI_DESKTOP -> stringResource(Res.string.settings_ui_style_desktop)
+                            SettingsRepository.VALUE_UI_FINDER -> stringResource(Res.string.settings_ui_style_finder)
+                            else -> stringResource(Res.string.settings_ui_style_mobile)
+                        },
+                        onClick = { showUiStyleSheet = true }
+                    )
+                    GroupDivider()
+                    if (isWindows()) {
+                        SettingItem(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Terminal,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            title = "终端类型",
+                            summary = when (terminalType) {
+                                SettingsRepository.VALUE_TERMINAL_CMD -> "命令提示符 (CMD)"
+                                SettingsRepository.VALUE_TERMINAL_POWERSHELL -> "PowerShell"
+                                else -> "跟随系统"
+                            },
+                            onClick = { showTerminalTypeSheet = true }
                         )
-                    },
-                    title = stringResource(Res.string.settings_ui_style),
-                    summary = when (uiStyle) {
-                        SettingsRepository.VALUE_UI_DESKTOP -> stringResource(Res.string.settings_ui_style_desktop)
-                        SettingsRepository.VALUE_UI_FINDER -> stringResource(Res.string.settings_ui_style_finder)
-                        else -> stringResource(Res.string.settings_ui_style_mobile)
-                    },
-                    onClick = { showUiStyleSheet = true }
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Animation,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        GroupDivider()
+                    } else {
+                        SettingItem(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Terminal,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            title = "终端类型",
+                            summary = "终端类型仅 Windows 可用",
+                            onClick = {}
                         )
-                    },
-                    title = stringResource(Res.string.settings_list_motion),
-                    summary = when (listMotionStyle) {
-                        SettingsRepository.VALUE_LIST_MOTION_IOS ->
-                            stringResource(Res.string.settings_list_motion_ios)
-                        else -> stringResource(Res.string.settings_list_motion_m3)
-                    },
-                    onClick = { showListMotionSheet = true }
-                )
-            }
-
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        GroupDivider()
+                    }
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Animation,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_list_motion),
+                        summary = when (listMotionStyle) {
+                            SettingsRepository.VALUE_LIST_MOTION_IOS ->
+                                stringResource(Res.string.settings_list_motion_ios)
+                            else -> stringResource(Res.string.settings_list_motion_m3)
+                        },
+                        onClick = { showListMotionSheet = true }
+                    )
+                }
             }
 
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_apk))
             }
-
             item {
-                Text(
-                    text = stringResource(Res.string.settings_apk_sign_scheme_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-
-            item {
-                ApkSignSchemeSwitch(
-                    label = stringResource(Res.string.apk_sign_v1),
-                    checked = apkSignV1 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setApkSignV1
-                )
-            }
-
-            item {
-                ApkSignSchemeSwitch(
-                    label = stringResource(Res.string.apk_sign_v2),
-                    checked = apkSignV2 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setApkSignV2
-                )
-            }
-
-            item {
-                ApkSignSchemeSwitch(
-                    label = stringResource(Res.string.apk_sign_v3),
-                    checked = apkSignV3 == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setApkSignV3
-                )
-            }
-
-            item {
-                Text(
-                    text = stringResource(Res.string.settings_apk_sign_scheme) + ": $apkSignSummary",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.apk_extractor_extract_dir),
-                    summary = apkExtractDir.ifBlank { stringResource(Res.string.apk_extractor_extract_dir_summary) },
-                    onClick = { showApkExtractDirDialog = true }
-                )
-            }
-
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SettingsCard {
+                    Text(
+                        text = stringResource(Res.string.settings_apk_sign_scheme_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 20.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    GroupDivider()
+                    ApkSignSchemeSwitch(
+                        label = stringResource(Res.string.apk_sign_v1),
+                        checked = apkSignV1 == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setApkSignV1
+                    )
+                    ApkSignSchemeSwitch(
+                        label = stringResource(Res.string.apk_sign_v2),
+                        checked = apkSignV2 == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setApkSignV2
+                    )
+                    ApkSignSchemeSwitch(
+                        label = stringResource(Res.string.apk_sign_v3),
+                        checked = apkSignV3 == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setApkSignV3
+                    )
+                    GroupDivider()
+                    Text(
+                        text = stringResource(Res.string.settings_apk_sign_scheme) + ": $apkSignSummary",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 20.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    GroupDivider()
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.apk_extractor_extract_dir),
+                        summary = apkExtractDir.ifBlank { stringResource(Res.string.apk_extractor_extract_dir_summary) },
+                        onClick = { showApkExtractDirDialog = true }
+                    )
+                }
             }
 
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_decompiler))
             }
-
             item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Code,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_default_decompiler),
-                    summary = decompileSummary(decompileType, decompileJadxMode),
-                    onClick = { showDecompileSheet = true }
-                )
+                SettingsCard {
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Code,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_default_decompiler),
+                        summary = decompileSummary(decompileType, decompileJadxMode),
+                        onClick = { showDecompileSheet = true }
+                    )
+                }
             }
 
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_xml_annotate))
             }
-
             item {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_xml_annotate_enabled),
-                    summary = stringResource(Res.string.settings_xml_annotate_enabled_summary),
-                    checked = xmlAnnotateEnabled == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setXmlAnnotateEnabled,
-                    verticalPadding = 8.dp
-                )
-            }
-
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_apk_export_annotate),
-                    summary = stringResource(Res.string.settings_apk_export_annotate_summary),
-                    checked = apkExportAnnotate == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setApkExportAnnotate,
-                    verticalPadding = 8.dp
-                )
-            }
-
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_xml_annotate_expand_files),
-                    summary = stringResource(Res.string.settings_xml_annotate_expand_files_summary),
-                    checked = xmlAnnotateExpandFiles == SettingsRepository.VALUE_TRUE,
-                    onCheckedChange = viewModel::setXmlAnnotateExpandFiles,
-                    verticalPadding = 8.dp
-                )
-            }
-
-            item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    title = stringResource(Res.string.settings_xml_annotate_max_lines),
-                    summary = stringResource(
-                        Res.string.settings_xml_annotate_max_lines_summary,
-                        xmlAnnotateMaxLines
-                    ),
-                    onClick = { showXmlAnnotateMaxLinesDialog = true }
-                )
-            }
-
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SettingsCard {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_xml_annotate_enabled),
+                        summary = stringResource(Res.string.settings_xml_annotate_enabled_summary),
+                        checked = xmlAnnotateEnabled == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setXmlAnnotateEnabled,
+                        verticalPadding = 8.dp
+                    )
+                    GroupDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_apk_export_annotate),
+                        summary = stringResource(Res.string.settings_apk_export_annotate_summary),
+                        checked = apkExportAnnotate == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setApkExportAnnotate,
+                        verticalPadding = 8.dp
+                    )
+                    GroupDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_xml_annotate_expand_files),
+                        summary = stringResource(Res.string.settings_xml_annotate_expand_files_summary),
+                        checked = xmlAnnotateExpandFiles == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setXmlAnnotateExpandFiles,
+                        verticalPadding = 8.dp
+                    )
+                    GroupDivider()
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_xml_annotate_max_lines),
+                        summary = stringResource(
+                            Res.string.settings_xml_annotate_max_lines_summary,
+                            xmlAnnotateMaxLines
+                        ),
+                        onClick = { showXmlAnnotateMaxLinesDialog = true }
+                    )
+                }
             }
 
             item {
                 SettingsSectionLabel(stringResource(Res.string.settings_data))
             }
-
             item {
-                SettingItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.DeleteSweep,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    },
-                    title = stringResource(Res.string.settings_clear_data),
-                    summary = stringResource(Res.string.settings_clear_data_summary),
-                    onClick = { showClearDataConfirm = true }
-                )
-            }
-
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SettingsCard {
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.DeleteSweep,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        title = stringResource(Res.string.settings_clear_data),
+                        summary = stringResource(Res.string.settings_clear_data_summary),
+                        onClick = { showClearDataConfirm = true }
+                    )
+                }
             }
         }
     }
@@ -548,6 +557,17 @@ fun SettingsScreenContent(
         )
     }
 
+    if (showTerminalTypeSheet) {
+        TerminalTypeBottomSheet(
+            currentType = terminalType,
+            onSelect = { type ->
+                viewModel.setTerminalType(type)
+                showTerminalTypeSheet = false
+            },
+            onDismiss = { showTerminalTypeSheet = false }
+        )
+    }
+
     if (showListMotionSheet) {
         ListMotionBottomSheet(
             currentStyle = listMotionStyle,
@@ -595,11 +615,11 @@ private fun ApkSignSchemeSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     SettingsSwitchRow(
-        icon = Icons.Default.Shield,
         title = label,
         checked = checked,
         onCheckedChange = onCheckedChange,
-        verticalPadding = 10.dp
+        verticalPadding = 10.dp,
+        modifier = Modifier.padding(start = 16.dp)
     )
 }
 
@@ -614,20 +634,25 @@ private fun SettingItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         icon()
         Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 20.sp
             )
         }
     }
@@ -637,9 +662,39 @@ private fun SettingItem(
 private fun SettingsSectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 10.dp)
+    )
+}
+
+@Composable
+private fun SettingsCard(
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun GroupDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     )
 }
 
@@ -650,7 +705,7 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector? = null,
-    verticalPadding: Dp = 14.dp,
+    verticalPadding: Dp = 16.dp,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -667,13 +722,21 @@ private fun SettingsSwitchRow(
             )
             Spacer(modifier = Modifier.width(16.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             if (summary.isNotEmpty()) {
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 20.sp
                 )
             }
         }
@@ -803,6 +866,42 @@ private fun UiStyleBottomSheet(
                     text = stringResource(Res.string.settings_ui_style_finder),
                     selected = currentStyle == SettingsRepository.VALUE_UI_FINDER,
                     onClick = { onSelect(SettingsRepository.VALUE_UI_FINDER) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun TerminalTypeBottomSheet(
+    currentType: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("终端类型") },
+        text = {
+            Column {
+                LanguageDialogOption(
+                    text = "跟随系统",
+                    selected = currentType == SettingsRepository.VALUE_TERMINAL_SYSTEM,
+                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_SYSTEM) }
+                )
+                LanguageDialogOption(
+                    text = "命令提示符 (CMD)",
+                    selected = currentType == SettingsRepository.VALUE_TERMINAL_CMD,
+                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_CMD) }
+                )
+                LanguageDialogOption(
+                    text = "PowerShell",
+                    selected = currentType == SettingsRepository.VALUE_TERMINAL_POWERSHELL,
+                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_POWERSHELL) }
                 )
             }
         },

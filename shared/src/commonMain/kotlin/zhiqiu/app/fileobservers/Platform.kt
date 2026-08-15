@@ -42,6 +42,12 @@ expect fun openVideoFile(filePath: String): Boolean
 /** 用系统默认应用打开任意文件（按扩展名自动推断 MIME）。失败时返回 false。 */
 expect fun openFileWithSystem(filePath: String): Boolean
 
+/** 在指定本地路径打开系统终端。FTP/SFTP 等非本地路径或当前平台不支持时返回 false。 */
+expect fun openTerminal(path: String, terminalType: String): Boolean
+
+/** 当前是否为 Windows 平台（仅桌面端有意义，Android 恒为 false）。 */
+expect fun isWindows(): Boolean
+
 /** 接收文件的默认保存目录（默认位于「下载」目录下的 FileObserversReceived）。 */
 expect fun getDefaultReceiveDir(): String
 

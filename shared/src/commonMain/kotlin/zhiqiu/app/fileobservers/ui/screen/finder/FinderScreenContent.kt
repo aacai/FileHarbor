@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,11 @@ import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.openTerminal
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.copied_path_to_clipboard
+import fileobserverskm.shared.generated.resources.open_terminal_failed
+import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
@@ -139,6 +146,9 @@ internal fun FinderScreenContent(
         }
     }
     val toastState = rememberCustomToastState()
+    val clipboard = LocalClipboardManager.current
+    val copiedPathMsg = stringResource(Res.string.copied_path_to_clipboard)
+    val openTerminalFailedMsg = stringResource(Res.string.open_terminal_failed)
     val dispatcher = remember(navigator) {
         FileActionDispatcher(
             panelIndex = PANEL_INDEX,
@@ -163,8 +173,7 @@ internal fun FinderScreenContent(
                     .mapNotNull { PanelStateManager.parsePanelStateSegment(it) }
                     .firstOrNull { it.index == PANEL_INDEX }
                 if (parsed != null) {
-                    if (FileManagerViewModel.isReturningFromArchiveFile && parsed.archivePath != null) {
-                        FileManagerViewModel.isReturningFromArchiveFile = false
+                    if (parsed.isReturningFromArchiveFile && parsed.archivePath != null) {
                         fileManagerViewModel.previewArchive(PANEL_INDEX, parsed.archivePath, parsed.innerPath, parsed.originPath)
                     } else {
                         fileManagerViewModel.navigateTo(PANEL_INDEX, parsed.path)
@@ -176,15 +185,7 @@ internal fun FinderScreenContent(
         }
     }
 
-    // 路径变化时持久化（panel 0；格式与双面板模式一致，含 @active=）
-    LaunchedEffect(panelState.path, panelState.archivePreview) {
-        if (panelState.path.isBlank()) return@LaunchedEffect
-        val segment = PanelStateManager.serializePanelState(PANEL_INDEX, panelState.path, panelState.archivePreview)
-        val state = PanelStateManager.serializeFullState(listOf(segment), PANEL_INDEX)
-        if (state.isNotBlank()) {
-            PanelStateManager.saveState(state)
-        }
-    }
+    // 路径持久化（保存侧）已下移至 FileManagerViewModel：combine(panels, activePanel) 异步写盘。
 
     // 跟踪最近使用（当路径变化且非空时记录）
     LaunchedEffect(panelState.path) {
@@ -333,6 +334,18 @@ internal fun FinderScreenContent(
                                 columnPaths = listOf(segmentPath)
                                 fileManagerViewModel.navigateTo(PANEL_INDEX, segmentPath)
                             }
+                        },
+                        onBreadcrumbLongPress = { segmentPath ->
+                            clipboard.setText(AnnotatedString(segmentPath))
+                            toastState.show(copiedPathMsg)
+                        },
+                        onOpenTerminal = {
+                            val ok = openTerminal(currentPath, settingsRepository.terminalTypeFirst)
+                            if (!ok) toastState.show(openTerminalFailedMsg)
+                        },
+                        onCopyAbsolutePath = {
+                            clipboard.setText(AnnotatedString(currentPath))
+                            toastState.show(copiedPathMsg)
                         },
                         onSearchChange = { query ->
                             fileManagerViewModel.updateSearchQuery(PANEL_INDEX, query)

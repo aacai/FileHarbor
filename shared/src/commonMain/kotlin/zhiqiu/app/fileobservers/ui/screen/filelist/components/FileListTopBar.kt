@@ -6,6 +6,7 @@ import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.close_search
 import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.copy_absolute_path
 import fileobserverskm.shared.generated.resources.dex_search_history
 import fileobserverskm.shared.generated.resources.dex_search_history_empty
 import fileobserverskm.shared.generated.resources.directory_picker_go_up
@@ -14,6 +15,10 @@ import fileobserverskm.shared.generated.resources.editor_regex
 import fileobserverskm.shared.generated.resources.editor_regex_invalid
 import fileobserverskm.shared.generated.resources.file_manager
 import fileobserverskm.shared.generated.resources.menu
+import fileobserverskm.shared.generated.resources.more
+import fileobserverskm.shared.generated.resources.open_terminal_here
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.getPlatform
 import fileobserverskm.shared.generated.resources.search
 import fileobserverskm.shared.generated.resources.search_files
 import fileobserverskm.shared.generated.resources.search_no_results
@@ -63,8 +68,11 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -123,22 +131,40 @@ fun FileListTopBar(
     onSearchClick: () -> Unit,
     onSort: (SortConfig) -> Unit,
     sortConfig: SortConfig,
+    onBreadcrumbClick: (String) -> Unit = {},
+    onBreadcrumbLongPress: (String) -> Unit = {},
+    onOpenTerminal: () -> Unit = {},
+    onCopyAbsolutePath: () -> Unit = {},
 ) {
     var isSortExpanded by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val isDesktop = !getPlatform().name.startsWith("Android")
     val strFileManager = stringResource(Res.string.file_manager)
     val strMenu = stringResource(Res.string.menu)
     val strSearch = stringResource(Res.string.search)
     val strSort = stringResource(Res.string.sort)
+    val strMore = stringResource(Res.string.more)
+    val strOpenTerminal = stringResource(Res.string.open_terminal_here)
+    val strCopyAbsolutePath = stringResource(Res.string.copy_absolute_path)
 
     TopAppBar(
         title = {
-            Text(
-                text = panelState.path.ifBlank { strFileManager },
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            if (panelState.path.isBlank()) {
+                Text(
+                    text = strFileManager,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                PathBreadcrumb(
+                    path = panelState.path,
+                    onSegmentClick = onBreadcrumbClick,
+                    onSegmentLongPress = onBreadcrumbLongPress,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
         navigationIcon = {
             IconButton(onClick = onMenuClick) {
@@ -177,6 +203,40 @@ fun FileListTopBar(
                             isSortExpanded = false
                         }
                     )
+                }
+            }
+            if (isDesktop) {
+                Box {
+                    IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = strMore)
+                    }
+                    DropdownMenu(
+                        expanded = showMoreMenu,
+                        onDismissRequest = { showMoreMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(strCopyAbsolutePath) },
+                            leadingIcon = {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                            },
+                            onClick = {
+                                onCopyAbsolutePath()
+                                showMoreMenu = false
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(strOpenTerminal) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Terminal, contentDescription = null)
+                            },
+                            enabled = !FtpPathUtils.isFtpPath(panelState.path),
+                            onClick = {
+                                onOpenTerminal()
+                                showMoreMenu = false
+                            }
+                        )
+                    }
                 }
             }
         }

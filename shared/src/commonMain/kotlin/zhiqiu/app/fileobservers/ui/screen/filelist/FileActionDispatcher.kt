@@ -31,8 +31,15 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexArchiveContext
+import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import java.io.File
+
+/**
+ * 按面板索引记录最后打开的文件路径（从子页面返回时恢复选中 + 滚动）。
+ * 顶级静态 Map，不受 Voyager push/pop 影响：open* 前写入，FilePanel 在返回后一次性消费并移除。
+ */
+internal val lastOpenedFileByPanel = mutableMapOf<Int, String>()
 
 private fun File.totalSize(): Long =
     if (isFile) length() else walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -109,7 +116,7 @@ class FileActionDispatcher(
         when {
             preview != null && file.isDirectory -> viewModel.openArchiveDirectory(panelIndex, file.path)
             preview != null && !file.isDirectory -> {
-                FileManagerViewModel.isReturningFromArchiveFile = true
+                viewModel.markReturningFromArchive(panelIndex)
                 viewModel.openArchiveFile(panelIndex, file) { resolvedFile ->
                     openResolvedFile(resolvedFile, archiveEntry = file)
                 }
@@ -127,6 +134,8 @@ class FileActionDispatcher(
     }
 
     private fun openResolvedFile(file: FileInfo, archiveEntry: FileInfo? = null) {
+        // 记录最后打开的文件路径，从子页面返回时恢复选中 + 滚动
+        lastOpenedFileByPanel[panelIndex] = file.path
         if (FtpPathUtils.isFtpPath(file.path)) {
             resolveAndOpenFtpFile(file, archiveEntry)
             return
@@ -265,6 +274,7 @@ class FileActionDispatcher(
     private fun isPk8File(file: FileInfo): Boolean = file.name.lowercase().endsWith(".pk8")
 
     fun onSelectionToggle(path: String) = viewModel.toggleFileSelection(panelIndex, path)
+    fun onSelectFileForHighlight(path: String) = viewModel.selectFile(panelIndex, path)
     fun onNavigateUp() = viewModel.navigateUp(panelIndex)
     fun onSwipeSelect(path: String) = viewModel.toggleFileSelectionBySwipe(panelIndex, path)
     fun onRangeSelect(fromPath: String, toPath: String) = viewModel.selectRangeFiles(panelIndex, fromPath, toPath)

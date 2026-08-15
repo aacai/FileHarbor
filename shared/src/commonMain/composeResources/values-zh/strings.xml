@@ -25,6 +25,18 @@
     <string name="back">返回</string>
     <string name="close_search">关闭搜索</string>
 
+    <!-- Path bar / Terminal -->
+    <string name="copied_path_to_clipboard">路径已复制到剪贴板</string>
+    <string name="open_terminal_here">在此打开终端</string>
+    <string name="copy_absolute_path">复制绝对路径</string>
+    <string name="open_terminal_failed">打开终端失败</string>
+    <string name="terminal_type">终端类型</string>
+    <string name="terminal_follow_system">跟随系统</string>
+    <string name="terminal_cmd">命令提示符 (CMD)</string>
+    <string name="terminal_powershell">PowerShell</string>
+    <string name="terminal_only_windows">终端类型仅 Windows 可用</string>
+    <string name="more">更多</string>
+
     <!-- File Search -->
     <string name="search_stop">停止</string>
     <string name="search_searching_progress">正在搜索… 已找到 %1$d 项</string>

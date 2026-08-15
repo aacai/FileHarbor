@@ -31,14 +31,18 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.copied_path_to_clipboard
 import fileobserverskm.shared.generated.resources.ftp_connection_failed
 import fileobserverskm.shared.generated.resources.ftp_unreachable
+import fileobserverskm.shared.generated.resources.open_terminal_failed
 import fileobserverskm.shared.generated.resources.press_back_again_to_exit
 import fileobserverskm.shared.generated.resources.search_scope_archive
 import fileobserverskm.shared.generated.resources.search_scope_archive_inner
@@ -51,6 +55,7 @@ import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.currentTimeMillis
+import zhiqiu.app.fileobservers.openTerminal
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -200,11 +205,15 @@ fun FileListScreenContent(
 ) {
     // Save and restore panel paths across navigation
     // Use file-based state manager because rememberSaveable doesn't work on Desktop
-    var savedPanelState by remember { mutableStateOf(PanelStateManager.loadState()) }
+    // 仅作为「恢复来源」的初始值，恢复 effect 跑完后不再被写回（保存去重由 lastSavedState 负责）
+    val initialSavedState = remember { PanelStateManager.loadState() }
     val panels by viewModel.panels.collectAsState()
     val sortConfig by viewModel.sortConfig.collectAsState()
     val activePanel by viewModel.activePanel.collectAsState()
     val activePanelState = panels.getOrElse(activePanel) { panels.first() }
+    val clipboard = LocalClipboardManager.current
+    val copiedPathMsg = stringResource(Res.string.copied_path_to_clipboard)
+    val openTerminalFailedMsg = stringResource(Res.string.open_terminal_failed)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -226,7 +235,9 @@ fun FileListScreenContent(
     // Load FTP mounts on startup
     LaunchedEffect(Unit) { ftpMountRepository.load() }
 
-    // Create dispatchers for all panels
+    // Create dispatchers for all panels.
+    // 面板数量恒为 2（panels.size 不变），故 dispatchers 不会因面板路径变化而重建，
+    // 从而保留各面板 FileActionDispatcher 内的对话框/选择等会话状态。
     val navigator =
             remember(navCallbacks) {
                 object : FileNavigator {
@@ -274,13 +285,16 @@ fun FileListScreenContent(
     }
 
     LaunchedEffect(Unit) {
+        // 回调内读取最新活动面板，避免首次组合时捕获的旧 activePanel 导致定位到错误面板
         ApkExtractorBus.viewApkAsArchive.collect { path ->
-            viewModel.previewApkAsArchiveByPath(activePanel, path)
+            viewModel.previewApkAsArchiveByPath(viewModel.activePanel.value, path)
         }
     }
 
     LaunchedEffect(Unit) {
-        ApkExtractorBus.locateFile.collect { path -> viewModel.locateFile(activePanel, path) }
+        ApkExtractorBus.locateFile.collect { path ->
+            viewModel.locateFile(viewModel.activePanel.value, path)
+        }
     }
 
     LaunchedEffect(showHiddenFiles) {
@@ -300,14 +314,14 @@ fun FileListScreenContent(
     // Restore saved state on first launch
     LaunchedEffect(Unit) {
         AppLogger.logger.i(tag = "FileListScreen") {
-            "Restore state: paths=[${panels.map { it.path }}], savedState='${savedPanelState.take(100)}...'"
+            "Restore state: paths=[${panels.map { it.path }}], savedState='${initialSavedState.take(100)}...'"
         }
-        val hasSavedState = savedPanelState.isNotBlank()
+        val hasSavedState = initialSavedState.isNotBlank()
         val anyPanelBlank = panels.any { it.path.isBlank() }
 
         if (anyPanelBlank && hasSavedState) {
             AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
-            val parts = savedPanelState.split("\t")
+            val parts = initialSavedState.split("\t")
             val restoredPanels = mutableSetOf<Int>()
             parts.forEach { part ->
                 PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
@@ -316,10 +330,9 @@ fun FileListScreenContent(
                     }
                     restoredPanels.add(parsed.index)
                     // 若刚从压缩包内打开文件返回，则恢复压缩包浏览状态；否则只进入压缩包所在目录
-                    if (FileManagerViewModel.isReturningFromArchiveFile &&
+                    if (parsed.isReturningFromArchiveFile &&
                                     parsed.archivePath != null
                     ) {
-                        FileManagerViewModel.isReturningFromArchiveFile = false
                         viewModel.previewArchive(
                                 parsed.index,
                                 parsed.archivePath,
@@ -331,7 +344,7 @@ fun FileListScreenContent(
                     }
                 }
             }
-            PanelStateManager.parseActivePanel(savedPanelState)?.let { savedActive ->
+            PanelStateManager.parseActivePanel(initialSavedState)?.let { savedActive ->
                 viewModel.setActivePanel(savedActive)
             }
             // For any panel that was NOT restored from saved state, load initial path
@@ -353,54 +366,41 @@ fun FileListScreenContent(
         }
     }
 
-    // Save panel state when it changes (skip FTP paths, they should not be remembered)
-    // 仅在 panels 变化时计算一次路径列表，避免每次重组都重新分配 List
-    val panelPaths = remember(panels) { panels.map { it.path } }
-    // 记忆上一次已写入的状态，状态未变化时跳过写盘，减少 IO
-    var lastSavedState by remember { mutableStateOf("") }
-    LaunchedEffect(panelPaths, activePanel) {
-        val panelSegments =
-                panels.mapIndexed { index, panel ->
-                    if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
-                    PanelStateManager.serializePanelState(
-                            index,
-                            panel.path,
-                            panel.archivePreview
-                    )
-                }
-        val state = PanelStateManager.serializeFullState(panelSegments, activePanel)
-        if (state.isNotBlank() && state != lastSavedState) {
-            AppLogger.logger.i(tag = "FileListScreen") { "Save state: ${state.take(100)}..." }
-            lastSavedState = state
-            savedPanelState = state
-            PanelStateManager.saveState(state)
-        }
-    }
+    // 面板状态持久化（保存侧）已下移至 FileManagerViewModel：combine(panels, activePanel) 异步写盘，
+    // 跳过 FTP 路径、内容未变化时不写。此处仅保留加载侧 initialSavedState。
 
     // 前台刷新见 FileListScreen.Content 中 OnAppResume（silent，保留滚动）
 
     // Android 系统返回 / 手势返回：优先关抽屉 → 清选择 → 上一级 → 再按一次退出
+    // 决策逻辑抽为纯函数 decideBackAction（见 BackKeyLogic.kt），此处仅执行副作用
     PlatformBackHandler {
-        when {
-            drawerState.isOpen -> {
+        val now = currentTimeMillis()
+        when (decideBackAction(
+            drawerOpen = drawerState.isOpen,
+            hasSelection = activePanelState.selectedFiles.isNotEmpty(),
+            canNavigateUp = activePanelState.archivePreview != null ||
+                FileUtils.hasParentPath(activePanelState.path),
+            lastBackPressedAt = lastBackPressedAt,
+            now = now,
+        )) {
+            BackDecision.CloseDrawer -> {
                 scope.launch { drawerState.close() }
+                lastBackPressedAt = 0
             }
-            activePanelState.selectedFiles.isNotEmpty() -> {
+            BackDecision.ClearSelection -> {
                 viewModel.clearSelection(activePanel)
+                lastBackPressedAt = 0
             }
-            activePanelState.archivePreview != null ||
-                FileUtils.hasParentPath(activePanelState.path) -> {
+            BackDecision.NavigateUp -> {
                 viewModel.navigateUp(activePanel)
+                lastBackPressedAt = 0
             }
-            else -> {
-                val now = currentTimeMillis()
-                if (now - lastBackPressedAt <= 2000L) {
-                    finishApp()
-                } else {
-                    lastBackPressedAt = now
-                    viewModel.toastState.show(pressBackAgainMsg)
-                }
+            BackDecision.FinishApp -> finishApp()
+            BackDecision.ShowExitToast -> {
+                lastBackPressedAt = now
+                viewModel.toastState.show(pressBackAgainMsg)
             }
+            BackDecision.Ignore -> Unit
         }
     }
 
@@ -496,6 +496,28 @@ fun FileListScreenContent(
                             onSearchClick = { showFileSearchDialog = true },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
+                            onBreadcrumbClick = { path -> viewModel.navigateTo(activePanel, path) },
+                            onBreadcrumbLongPress = { path ->
+                                clipboard.setText(AnnotatedString(path))
+                                viewModel.toastState.show(
+                                    copiedPathMsg
+                                )
+                            },
+                            onOpenTerminal = {
+                                val ok = openTerminal(
+                                    activePanelState.path,
+                                    settingsRepository.terminalTypeFirst
+                                )
+                                if (!ok) {
+                                    viewModel.toastState.show(
+                                        openTerminalFailedMsg
+                                    )
+                                }
+                            },
+                            onCopyAbsolutePath = {
+                                clipboard.setText(AnnotatedString(activePanelState.path))
+                                viewModel.toastState.show(copiedPathMsg)
+                            },
                     )
                 },
                 bottomBar = { FileListBottomBar(onSync = { viewModel.syncOtherPanelToActive() }) }
@@ -519,60 +541,88 @@ fun FileListScreenContent(
 
                                         when (keyEvent.key) {
                                             Key.Backspace -> {
-                                                if (activePanelState.selectedFiles.isNotEmpty()) {
-                                                    AppLogger.logger.d(tag = "FileListScreen") {
-                                                        "Backspace -> clearSelection"
+                                                // Backspace 仅处理清选择/上一级，不参与退出，避免误退
+                                                when (decideBackAction(
+                                                    drawerOpen = false,
+                                                    hasSelection = activePanelState.selectedFiles.isNotEmpty(),
+                                                    canNavigateUp = true,
+                                                    lastBackPressedAt = 0L,
+                                                    now = 0L,
+                                                    handleDrawer = false,
+                                                    handleExit = false,
+                                                )) {
+                                                    BackDecision.ClearSelection -> {
+                                                        AppLogger.logger.d(tag = "FileListScreen") {
+                                                            "Backspace -> clearSelection"
+                                                        }
+                                                        viewModel.clearSelection(activePanel)
                                                     }
-                                                    viewModel.clearSelection(activePanel)
-                                                } else {
-                                                    AppLogger.logger.d(tag = "FileListScreen") {
-                                                        "Backspace -> navigateUp"
+                                                    BackDecision.NavigateUp -> {
+                                                        AppLogger.logger.d(tag = "FileListScreen") {
+                                                            "Backspace -> navigateUp"
+                                                        }
+                                                        viewModel.navigateUp(activePanel)
                                                     }
-                                                    viewModel.navigateUp(activePanel)
+                                                    else -> Unit
                                                 }
+                                                lastBackPressedAt = 0
                                                 true
                                             }
                                             Key.Back -> {
-                                                if (activePanelState.selectedFiles.isNotEmpty()) {
-                                                    AppLogger.logger.d(tag = "FileListScreen") {
-                                                        "Back -> clearSelection"
+                                                val now = currentTimeMillis()
+                                                when (decideBackAction(
+                                                    drawerOpen = false,
+                                                    hasSelection = activePanelState.selectedFiles.isNotEmpty(),
+                                                    canNavigateUp = activePanelState.archivePreview !=
+                                                        null ||
+                                                        FileUtils.hasParentPath(
+                                                            activePanelState.path
+                                                        ),
+                                                    lastBackPressedAt = lastBackPressedAt,
+                                                    now = now,
+                                                    handleDrawer = false,
+                                                )) {
+                                                    BackDecision.ClearSelection -> {
+                                                        AppLogger.logger.d(tag = "FileListScreen") {
+                                                            "Back -> clearSelection"
+                                                        }
+                                                        viewModel.clearSelection(activePanel)
+                                                        lastBackPressedAt = 0
+                                                        true
                                                     }
-                                                    viewModel.clearSelection(activePanel)
-                                                    true
-                                                } else {
-                                                    val canNavigateUp =
-                                                            activePanelState.archivePreview !=
-                                                                    null ||
-                                                                    FileUtils.hasParentPath(
-                                                                            activePanelState.path
-                                                                    )
-                                                    if (canNavigateUp) {
+                                                    BackDecision.NavigateUp -> {
                                                         AppLogger.logger.d(tag = "FileListScreen") {
                                                             "Back -> navigateUp"
                                                         }
                                                         viewModel.navigateUp(activePanel)
+                                                        lastBackPressedAt = 0
                                                         true
-                                                    } else {
-                                                        val now = currentTimeMillis()
-                                                        if (now - lastBackPressedAt <= 2000L) {
-                                                            AppLogger.logger.d(
-                                                                    tag = "FileListScreen"
-                                                            ) { "Back -> exit app" }
-                                                            false
-                                                        } else {
-                                                            lastBackPressedAt = now
-                                                            viewModel.toastState.show(pressBackAgainMsg)
-                                                            true
-                                                        }
                                                     }
+                                                    BackDecision.FinishApp -> {
+                                                        AppLogger.logger.d(
+                                                                tag = "FileListScreen"
+                                                        ) { "Back -> exit app" }
+                                                        false
+                                                    }
+                                                    BackDecision.ShowExitToast -> {
+                                                        lastBackPressedAt = now
+                                                        viewModel.toastState.show(pressBackAgainMsg)
+                                                        true
+                                                    }
+                                                    else -> false
                                                 }
                                             }
                                             Key.Delete -> {
-                                                AppLogger.logger.d(tag = "FileListScreen") {
-                                                    "Delete -> onBatchDelete"
+                                                // 直接删除当前选中的文件；无选中时不响应，避免误触删除
+                                                if (activePanelState.selectedFiles.isNotEmpty()) {
+                                                    AppLogger.logger.d(tag = "FileListScreen") {
+                                                        "Delete -> onBatchDelete"
+                                                    }
+                                                    dispatchers[activePanel].onBatchDelete()
+                                                    true
+                                                } else {
+                                                    false
                                                 }
-                                                dispatchers[activePanel].onBatchDelete()
-                                                true
                                             }
                                             Key.F5 -> {
                                                 AppLogger.logger.d(tag = "FileListScreen") {
@@ -582,17 +632,31 @@ fun FileListScreenContent(
                                                 true
                                             }
                                             Key.Escape -> {
-                                                if (activePanelState.selectedFiles.isNotEmpty()) {
-                                                    AppLogger.logger.d(tag = "FileListScreen") {
-                                                        "Escape -> clearSelection"
+                                                // Escape 仅处理清选择/上一级，不参与退出，避免误退
+                                                when (decideBackAction(
+                                                    drawerOpen = false,
+                                                    hasSelection = activePanelState.selectedFiles.isNotEmpty(),
+                                                    canNavigateUp = true,
+                                                    lastBackPressedAt = 0L,
+                                                    now = 0L,
+                                                    handleDrawer = false,
+                                                    handleExit = false,
+                                                )) {
+                                                    BackDecision.ClearSelection -> {
+                                                        AppLogger.logger.d(tag = "FileListScreen") {
+                                                            "Escape -> clearSelection"
+                                                        }
+                                                        viewModel.clearSelection(activePanel)
                                                     }
-                                                    viewModel.clearSelection(activePanel)
-                                                } else {
-                                                    AppLogger.logger.d(tag = "FileListScreen") {
-                                                        "Escape -> navigateUp"
+                                                    BackDecision.NavigateUp -> {
+                                                        AppLogger.logger.d(tag = "FileListScreen") {
+                                                            "Escape -> navigateUp"
+                                                        }
+                                                        viewModel.navigateUp(activePanel)
                                                     }
-                                                    viewModel.navigateUp(activePanel)
+                                                    else -> Unit
                                                 }
+                                                lastBackPressedAt = 0
                                                 true
                                             }
                                             Key.DirectionUp -> {

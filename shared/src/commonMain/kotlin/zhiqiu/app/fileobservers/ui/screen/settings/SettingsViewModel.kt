@@ -30,6 +30,7 @@ class SettingsViewModel(
     val apkExportAnnotate: Flow<String> = settingsRepository.apkExportAnnotate
     val xmlAnnotateMaxLines: Flow<String> = settingsRepository.xmlAnnotateMaxLines
     val xmlAnnotateExpandFiles: Flow<String> = settingsRepository.xmlAnnotateExpandFiles
+    val terminalType: Flow<String> = settingsRepository.terminalType
 
     private var isClearingData = false
 
@@ -64,6 +65,10 @@ class SettingsViewModel(
 
     fun setUiStyle(style: String) {
         viewModelScope.launch { settingsRepository.setUiStyle(style) }
+    }
+
+    fun setTerminalType(type: String) {
+        viewModelScope.launch { settingsRepository.setTerminalType(type) }
     }
 
     fun setListMotionStyle(style: String) {

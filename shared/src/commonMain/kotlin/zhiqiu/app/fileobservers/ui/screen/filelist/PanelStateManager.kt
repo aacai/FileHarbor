@@ -10,18 +10,24 @@ internal data class ParsedPanelState(
     val archivePath: String? = null,
     val innerPath: String = "",
     val originPath: String = "",
+    val isReturningFromArchiveFile: Boolean = false,
 )
 
 object PanelStateManager {
     private const val ACTIVE_PREFIX = "@active="
 
-    internal fun serializePanelState(index: Int, path: String, archivePreview: ArchivePreviewState?): String {
+    internal fun serializePanelState(
+        index: Int,
+        path: String,
+        archivePreview: ArchivePreviewState?,
+        isReturningFromArchiveFile: Boolean = false,
+    ): String {
         if (path.isBlank() && archivePreview == null) return ""
         return if (archivePreview != null) {
             val origin = archivePreview.originPath.ifBlank {
                 File(archivePreview.archivePath).parent ?: path
             }
-            "$index|$origin|${archivePreview.archivePath}|${archivePreview.innerPath}|${archivePreview.originPath}"
+            "$index|$origin|${archivePreview.archivePath}|${archivePreview.innerPath}|${archivePreview.originPath}|${if (isReturningFromArchiveFile) 1 else 0}"
         } else {
             if (path.isBlank()) return ""
             "$index|$path||||"
@@ -44,7 +50,8 @@ object PanelStateManager {
         val archivePath = segments.getOrNull(2)?.takeIf { it.isNotBlank() }
         val innerPath = segments.getOrNull(3) ?: ""
         val originPath = segments.getOrNull(4) ?: ""
-        return ParsedPanelState(index, path, archivePath, innerPath, originPath)
+        val isReturningFromArchiveFile = segments.getOrNull(5)?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
+        return ParsedPanelState(index, path, archivePath, innerPath, originPath, isReturningFromArchiveFile)
     }
 
     internal fun parseActivePanel(state: String): Int? {

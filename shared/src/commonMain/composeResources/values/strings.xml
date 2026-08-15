@@ -25,6 +25,18 @@
     <string name="back">Back</string>
     <string name="close_search">Close search</string>
 
+    <!-- Path bar / Terminal -->
+    <string name="copied_path_to_clipboard">Path copied to clipboard</string>
+    <string name="open_terminal_here">Open terminal here</string>
+    <string name="copy_absolute_path">Copy absolute path</string>
+    <string name="open_terminal_failed">Failed to open terminal</string>
+    <string name="terminal_type">Terminal type</string>
+    <string name="terminal_follow_system">Follow system</string>
+    <string name="terminal_cmd">Command Prompt (CMD)</string>
+    <string name="terminal_powershell">PowerShell</string>
+    <string name="terminal_only_windows">Terminal type is only available on Windows</string>
+    <string name="more">More</string>
+
     <!-- File Search -->
     <string name="search_stop">Stop</string>
     <string name="search_searching_progress">Searching… %1$d found</string>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WrapText
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -153,6 +155,15 @@ fun TextEditorTopBar(
                     Icons.Default.Lock,
                     contentDescription = stringResource(Res.string.editor_read_only),
                     tint = if (editorState.isReadOnly) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
+            // 自动换行切换：开启后长行折行显示，无横向滚动；开启时图标高亮为白色（VSCode 语义）
+            IconButton(onClick = { editorViewModel.onEvent(NativeEditorEvent.ToggleWordWrap) }) {
+                Icon(
+                    Icons.Default.WrapText,
+                    contentDescription = "自动换行",
+                    tint = if (editorState.isWordWrap) Color.White
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }

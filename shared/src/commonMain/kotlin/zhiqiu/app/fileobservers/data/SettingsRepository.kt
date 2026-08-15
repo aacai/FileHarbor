@@ -64,6 +64,11 @@ class SettingsRepository {
         const val KEY_LAN_PIN = "lan_pin"
         const val KEY_LAN_LAST_MANUAL_IP = "lan_last_manual_ip"
         const val KEY_LAN_RECEIVE_DIR = "lan_receive_dir"
+        /** 终端类型：桌面端「在此打开终端」使用 CMD 还是 PowerShell（仅 Windows 生效） */
+        const val KEY_TERMINAL_TYPE = "terminal_type"
+        const val VALUE_TERMINAL_SYSTEM = "system"
+        const val VALUE_TERMINAL_CMD = "cmd"
+        const val VALUE_TERMINAL_POWERSHELL = "powershell"
     }
 
     private val _darkMode = MutableStateFlow(VALUE_FOLLOW_SYSTEM)
@@ -172,6 +177,10 @@ class SettingsRepository {
     val lanReceiveDir: Flow<String> = _lanReceiveDir.asStateFlow()
     val lanReceiveDirFirst: String get() = _lanReceiveDir.value
 
+    private val _terminalType = MutableStateFlow(VALUE_TERMINAL_SYSTEM)
+    val terminalType: Flow<String> = _terminalType.asStateFlow()
+    val terminalTypeFirst: String get() = _terminalType.value
+
     fun apkSignSchemeFirst(): ApkSignSchemeConfig = ApkSignSchemeConfig(
         v1Enabled = apkSignV1First,
         v2Enabled = apkSignV2First,
@@ -214,6 +223,7 @@ class SettingsRepository {
         _lanPin.value = lanStore[KEY_LAN_PIN] ?: ""
         _lanLastManualIp.value = lanStore[KEY_LAN_LAST_MANUAL_IP] ?: ""
         _lanReceiveDir.value = lanStore[KEY_LAN_RECEIVE_DIR] ?: getDefaultReceiveDir()
+        _terminalType.value = store[KEY_TERMINAL_TYPE] ?: VALUE_TERMINAL_SYSTEM
     }
 
     suspend fun setDarkMode(mode: String) {
@@ -373,5 +383,14 @@ class SettingsRepository {
     suspend fun setLanReceiveDir(dir: String) {
         _lanReceiveDir.value = dir
         LanSettingsPersistence.save(KEY_LAN_RECEIVE_DIR, dir)
+    }
+
+    suspend fun setTerminalType(type: String) {
+        val value = when (type) {
+            VALUE_TERMINAL_CMD, VALUE_TERMINAL_POWERSHELL -> type
+            else -> VALUE_TERMINAL_SYSTEM
+        }
+        _terminalType.value = value
+        SettingsPersistence.save(KEY_TERMINAL_TYPE, value)
     }
 }

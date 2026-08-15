@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
+import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.empty_dir
 import fileobserverskm.shared.generated.resources.loading
@@ -78,6 +79,13 @@ private data class SavedListScroll(
     val offset: Int,
 )
 
+/**
+ * 按面板索引保存滚动位置（顶级静态 Map，不受 Compose 重组/离场影响）。
+ * Voyager push 新页面时 FileListScreen 整棵组合树离开 composition，
+ * remember 状态会丢失；用顶层 map 保证返回后仍能恢复滚动位置。
+ */
+private val scrollByPanel = mutableMapOf<Int, MutableMap<String, SavedListScroll>>()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilePanel(
@@ -96,7 +104,7 @@ internal fun FilePanel(
     // LazyListState 必须在 AnimatedContent 页内创建：进出目录/APK 时若共用外层 state，
     // 过渡后常出现「一片空白，滑几下才出来」。
     // 同时按 path 缓存滚动，返回上一级时恢复，而不是总回到第一行。
-    val scrollByPath = remember { mutableMapOf<String, SavedListScroll>() }
+    val scrollByPath = remember { scrollByPanel.getOrPut(panelIndex) { mutableMapOf() } }
     val apkIcons by ApkIconRepository.icons.collectAsState()
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
@@ -240,6 +248,21 @@ internal fun FilePanel(
                         )
                     }
                 }
+                // 从子页面（文本编辑器/图片预览等）返回时，恢复选中 + 滚动到刚才打开的文件
+                LaunchedEffect(target.path) {
+                    val pendingPath = lastOpenedFileByPanel.remove(panelIndex) ?: return@LaunchedEffect
+                    var located = false
+                    snapshotFlow {
+                        (panelState.fileListState as? FileListState.Success)
+                            ?.files?.indexOfFirst { it.path == pendingPath } ?: -1
+                    }.collect { index ->
+                        if (!located && index >= 0) {
+                            located = true
+                            pageListState.scrollToItem(index)
+                            dispatcher.onSelectFileForHighlight(pendingPath)
+                        }
+                    }
+                }
                 // 每页自带不透明底 + 裁剪，避免切换时旧文字叠在新 item 上
                 Box(
                     modifier = Modifier
@@ -360,6 +383,7 @@ internal fun FilePanel(
                                             key = { file -> file.path }
                                         ) { file ->
                                             val isSelected = file.path in selectedFiles
+                                            val isLastOpened = file.path == panelState.lastOpenedPath
                                             val dragPaths = remember(file.path, selectedFilesList) {
                                                 if (file.path in selectedFiles) selectedFilesList else listOf(file.path)
                                             }
@@ -402,9 +426,10 @@ internal fun FilePanel(
                                                 { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
                                             }
                                             FileItem(
-                                                fileInfo = file,
-                                                isSelected = isSelected,
-                                                onClick = onFileClick,
+                                            fileInfo = file,
+                                            isSelected = isSelected,
+                                            isLastOpened = isLastOpened,
+                                            onClick = onFileClick,
                                                 onLongClick = onFileLongClick,
                                                 onSwipeSelect = onSwipeSelect,
                                                 modifier = Modifier.animateItem(

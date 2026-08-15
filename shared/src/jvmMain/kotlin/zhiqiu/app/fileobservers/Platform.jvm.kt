@@ -1,6 +1,8 @@
 package zhiqiu.app.fileobservers
 
 import androidx.compose.ui.graphics.ImageBitmap
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
+import zhiqiu.app.fileobservers.platform.resolveTerminalCommand
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image as SkiaImage
 import org.jcodec.api.FrameGrab
@@ -156,3 +158,18 @@ actual fun openFileWithSystem(filePath: String): Boolean {
 actual fun getInstalledApks(): List<InstalledAppInfo> = emptyList()
 
 actual fun hasQueryAllPackagesPermission(): Boolean = true
+
+actual fun openTerminal(path: String, terminalType: String): Boolean {
+    if (FtpPathUtils.isFtpPath(path)) return false
+    val cmd = resolveTerminalCommand(
+        osName = System.getProperty("os.name"),
+        terminalType = terminalType,
+        path = path,
+    ) ?: return false
+    return runCatching {
+        ProcessBuilder(cmd).start().isAlive
+    }.getOrDefault(false)
+}
+
+actual fun isWindows(): Boolean =
+    System.getProperty("os.name").lowercase().contains("win")

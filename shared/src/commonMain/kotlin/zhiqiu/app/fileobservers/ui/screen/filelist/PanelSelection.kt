@@ -12,7 +12,8 @@ internal fun toggleSelection(panel: PanelState, path: String): PanelState {
     return panel.copy(
         selectedFiles = selectedFiles,
         isMultiSelectMode = selectedFiles.isNotEmpty(),
-        swipeAnchorPath = panel.swipeAnchorPath.takeIf { selectedFiles.isNotEmpty() }
+        swipeAnchorPath = panel.swipeAnchorPath.takeIf { selectedFiles.isNotEmpty() },
+        lastOpenedPath = null
     )
 }
 
@@ -53,7 +54,8 @@ internal fun toggleSelectionBySwipe(panel: PanelState, path: String): PanelState
     return panel.copy(
         selectedFiles = selectedFiles,
         swipeAnchorPath = path.takeIf { selectedFiles.isNotEmpty() },
-        isMultiSelectMode = selectedFiles.isNotEmpty()
+        isMultiSelectMode = selectedFiles.isNotEmpty(),
+        lastOpenedPath = null
     )
 }
 
@@ -67,6 +69,7 @@ internal fun selectRange(panel: PanelState, fromPath: String, toPath: String): P
     return panel.copy(
         selectedFiles = files.slice(range).map { it.path }.toSet(),
         isMultiSelectMode = true,
+        lastOpenedPath = null,
     )
 }
 
@@ -75,7 +78,8 @@ internal fun selectAll(panel: PanelState): PanelState {
     val files = (panel.fileListState as? FileListState.Success)?.files ?: return panel
     return panel.copy(
         selectedFiles = files.map { it.path }.toSet(),
-        isMultiSelectMode = true
+        isMultiSelectMode = true,
+        lastOpenedPath = null,
     )
 }
 
@@ -83,7 +87,8 @@ internal fun clearSelection(panel: PanelState): PanelState {
     return panel.copy(
         selectedFiles = emptySet(),
         isMultiSelectMode = false,
-        swipeAnchorPath = null
+        swipeAnchorPath = null,
+        lastOpenedPath = null,
     )
 }
 
@@ -104,6 +109,7 @@ internal fun moveSelection(panel: PanelState, delta: Int): PanelState {
     return panel.copy(
         selectedFiles = setOf(files[nextIndex].path),
         isMultiSelectMode = false,
-        swipeAnchorPath = null
+        swipeAnchorPath = null,
+        lastOpenedPath = null,
     )
 }

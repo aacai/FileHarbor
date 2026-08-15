@@ -56,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
-import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
+import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.LargeFileStrategy
@@ -400,9 +400,6 @@ fun TextEditorScreenContent(
                     remember(isDark) {
                         if (isDark) EditorTheme.dark() else EditorTheme.light()
                     }
-                if (state.isLoading) {
-                    MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())
-                }
 
                 Box(
                     modifier =
@@ -488,6 +485,14 @@ fun TextEditorScreenContent(
                         theme = editorTheme,
                         modifier = Modifier.fillMaxSize(),
                     )
+
+                    if (state.isLoading) {
+                        ProgressOverlay(
+                            title = "正在加载文件…",
+                            showCard = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 NativeSearchReplacePanel(

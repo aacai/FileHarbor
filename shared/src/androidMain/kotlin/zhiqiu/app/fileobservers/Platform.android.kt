@@ -338,3 +338,10 @@ actual fun hasQueryAllPackagesPermission(): Boolean {
         Manifest.permission.QUERY_ALL_PACKAGES
     ) == PackageManager.PERMISSION_GRANTED
 }
+
+actual fun openTerminal(path: String, terminalType: String): Boolean {
+    // Android 无系统终端，统一不支持
+    return false
+}
+
+actual fun isWindows(): Boolean = false
