@@ -136,34 +136,38 @@ internal class RegexSyntaxHighlighter(
             }
             if (matchedString) continue
 
-            // 4. 数字（numEnd > pos 才接受，防止正则空匹配导致 pos 不推进而死循环 / ANR）
-            val numMatch = rules.numberPattern.find(line, pos)
-            if (numMatch != null && numMatch.range.first == pos) {
-                val numEnd = numMatch.range.last + 1
-                if (numEnd > pos) {
-                    tokens.add(Token(pos, numEnd, TokenType.Number))
-                    pos = numEnd
-                    continue
+            // 4. 数字（仅在可能起始字符处调用 find，避免超长行在每个位置都从 pos 扫描余下文本导致 O(n²) 卡死）
+            if (line[pos] == '-' || line[pos].isDigit()) {
+                val numMatch = rules.numberPattern.find(line, pos)
+                if (numMatch != null && numMatch.range.first == pos) {
+                    val numEnd = numMatch.range.last + 1
+                    if (numEnd > pos) {
+                        tokens.add(Token(pos, numEnd, TokenType.Number))
+                        pos = numEnd
+                        continue
+                    }
                 }
             }
 
-            // 5. 标识符（关键字 / 类型名 / 函数名 / 普通标识符）
-            val idMatch = identifierRegex.find(line, pos)
-            if (idMatch != null && idMatch.range.first == pos) {
-                val word = idMatch.value
-                val wordEnd = pos + word.length
-                val afterChar = if (wordEnd < line.length) line[wordEnd] else ' '
+            // 5. 标识符（仅在标识符起始字符处调用 find，避免对纯非 ASCII 超长行造成 O(n²) 扫描）
+            if (isIdentStart(line[pos])) {
+                val idMatch = identifierRegex.find(line, pos)
+                if (idMatch != null && idMatch.range.first == pos) {
+                    val word = idMatch.value
+                    val wordEnd = pos + word.length
+                    val afterChar = if (wordEnd < line.length) line[wordEnd] else ' '
 
-                val type =
-                    when {
-                        word in rules.keywords -> TokenType.Keyword
-                        word in rules.types -> TokenType.Type
-                        afterChar == '(' -> TokenType.Function
-                        else -> TokenType.Plain
-                    }
-                tokens.add(Token(pos, wordEnd, type))
-                pos = wordEnd
-                continue
+                    val type =
+                        when {
+                            word in rules.keywords -> TokenType.Keyword
+                            word in rules.types -> TokenType.Type
+                            afterChar == '(' -> TokenType.Function
+                            else -> TokenType.Plain
+                        }
+                    tokens.add(Token(pos, wordEnd, type))
+                    pos = wordEnd
+                    continue
+                }
             }
 
             // 6. 操作符（支持双字符操作符）
