@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer
 /**
  * 行缓冲区接口。
  */

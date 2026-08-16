@@ -107,13 +107,28 @@ import kotlinx.coroutines.FlowPreview
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.component.HorizontalScrollbar
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SearchMatch
+
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
-
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.BracketMatchResult
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.BracketMatcher
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.BracketPairGuide
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.BracketPairGuides
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.CodeFolding
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.FoldViewport
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.PerformanceMode
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.WordBoundary
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.caretXBeforeScroll
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.isDarkTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.preferHomeLineIfNear
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorCursorState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SearchMatch
 /**
  * 行文本布局结果的稳定容器。用 [Stable] 包装可变 Map，使依赖它的组件（ReadOnlyLine、HandleLayer 等）
  * 在仅光标移动时能被 Compose 跳过重组，避免所有可见行重新测量/布局导致掉帧。

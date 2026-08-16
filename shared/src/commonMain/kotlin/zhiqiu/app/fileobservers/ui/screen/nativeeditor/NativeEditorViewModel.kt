@@ -25,7 +25,19 @@ import okio.buffer
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.ApkXmlRecompiler
 import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.GlobalCrashState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.ChunkedLineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.CodeFolding
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.EditOp
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.ILineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LargeFileStrategy
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.PerformanceMode
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.SyntaxHighlighter
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.UndoManager
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.WordBoundary
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.createSyntaxHighlighter
 
 // 光标镜像去抖窗口（ms）：热路径连续移动光标时合并为最后一次同步进 StateFlow
 private const val CURSOR_MIRROR_SYNC_DELAY_MS = 100L
@@ -938,7 +950,7 @@ class NativeEditorViewModel(
     }
 
     private fun handleLoadFile(path: String) {
-        viewModelScope.launch(GlobalCrashState.handler) {
+        viewModelScope.launch {
             // 先检查文件大小，判断是否需要显示警告
             try {
                 val fileSize = withContext(Dispatchers.IO) {
@@ -1046,7 +1058,7 @@ class NativeEditorViewModel(
         _state.value = _state.value.copy(showLargeFileWarning = null)
 
         if (path != null) {
-            viewModelScope.launch(GlobalCrashState.handler) {
+            viewModelScope.launch {
                 loadFileInternal(path)
             }
         }
@@ -1096,7 +1108,7 @@ class NativeEditorViewModel(
     private fun scheduleFoldRefresh() {
         if (!_state.value.performanceMode.enableCodeFolding) return
         foldJob?.cancel()
-        foldJob = viewModelScope.launch(GlobalCrashState.handler) {
+        foldJob = viewModelScope.launch {
             delay(250)
             refreshFolds(_state.value.content.getLines())
         }
@@ -1319,7 +1331,7 @@ class NativeEditorViewModel(
     }
 
     private fun handleSave() {
-        viewModelScope.launch(GlobalCrashState.handler) { save() }
+        viewModelScope.launch { save() }
     }
 
     private fun handleRenameFile(name: String) {
@@ -1355,7 +1367,7 @@ class NativeEditorViewModel(
     }
 
     private fun handleSaveAs(path: String) {
-        viewModelScope.launch(GlobalCrashState.handler) { saveAs(path) }
+        viewModelScope.launch { saveAs(path) }
     }
 
     private fun handleRecompile() {
@@ -1366,7 +1378,7 @@ class NativeEditorViewModel(
             return
         }
         val content = XmlResourceAnnotator.stripAnnotations(_state.value.content.getText())
-        viewModelScope.launch(GlobalCrashState.handler) {
+        viewModelScope.launch {
             _uiEvents.tryEmit("正在回编译并写回 APK...")
             ApkXmlRecompiler.recompile(apkPath, entryName, content)
                 .onSuccess { _uiEvents.tryEmit("回编译成功，已用 testkey 重新签名") }
@@ -1494,7 +1506,7 @@ class NativeEditorViewModel(
     private fun startIncrementalHighlight(lines: List<String>) {
         val previous = highlightJob
         highlightJob =
-            viewModelScope.launch(GlobalCrashState.handler) {
+            viewModelScope.launch {
                 try {
                     previous?.cancelAndJoin()
                     if (!isActive) return@launch
@@ -1534,7 +1546,7 @@ class NativeEditorViewModel(
         language: EditorLanguage,
         readOnly: Boolean = false,
     ) {
-        viewModelScope.launch(GlobalCrashState.handler) {
+        viewModelScope.launch {
             val newContent = LineBuffer(text)
             val fileSize = text.length.toLong()
             val lineCount = newContent.lineCount

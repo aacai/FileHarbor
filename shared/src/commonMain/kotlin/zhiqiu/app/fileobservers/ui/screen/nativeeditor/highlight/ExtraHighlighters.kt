@@ -1,5 +1,5 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
 /**
  * 非通用（基于正则规则无法优雅表达）语言的语法高亮器集合：Ini / Smali / Log。 它们都实现 [SyntaxHighlighter]，与
  * [RegexSyntaxHighlighter] 可互换使用。
@@ -76,6 +76,170 @@ internal class IniSyntaxHighlighter : SyntaxHighlighter {
             }
         }
         return Pair(tokens, HighlightState())
+    }
+}
+
+/**
+ * TOML 高亮：
+ * - 表头 [table] / [[数组 of tables]] → Type
+ * - 注释 # → Comment（字符串内的 # 不视为注释）
+ * - 键（裸键 / 点分键 a.b.c / 引号键）→ Keyword；= → Operator
+ * - 值：基础串 "..."、字面串 '...'、多行串 """...""")与 '''...''' → String
+ * - 布尔 true/false → Keyword；inf/nan → Number
+ * - 整数（含 0x/0o/0b 与下划线）、浮点、日期时间 → Number
+ * - 数组 [ ]、内联表 { }、逗号 → Operator/Punctuation
+ */
+internal class TomlSyntaxHighlighter : SyntaxHighlighter {
+    private val dateRegex =
+            Regex(
+                    """\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})?)?"""
+            )
+    private val numRegex =
+            Regex(
+                    """[+-]?(?:0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*)(?:\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?"""
+            )
+
+    override fun tokenize(
+            line: String,
+            prevState: HighlightState?,
+    ): Pair<List<Token>, HighlightState> {
+        val tokens = mutableListOf<Token>()
+        val n = line.length
+        var pos = 0
+
+        // 跳过前导空白后判定是否为表头 [..] / [[..]]
+        var sp = pos
+        while (sp < n && line[sp].isWhitespace()) sp++
+        if (sp < n && line[sp] == '[') {
+            val isArray = sp + 1 < n && line[sp + 1] == '['
+            val close = if (isArray) line.indexOf("]]", sp) else line.indexOf(']', sp)
+            if (close >= 0) {
+                val end = if (isArray) close + 2 else close + 1
+                tokens.add(Token(sp, end, TokenType.Type))
+                pos = end
+            }
+        }
+
+        while (pos < n) {
+            val c = line[pos]
+            when {
+                c.isWhitespace() -> {
+                    var e = pos
+                    while (e < n && line[e].isWhitespace()) e++
+                    tokens.add(Token(pos, e, TokenType.Plain))
+                    pos = e
+                }
+                c == '#' -> {
+                    tokens.add(Token(pos, n, TokenType.Comment))
+                    pos = n
+                }
+                c == '"' || c == '\'' -> {
+                    pos = consumeString(line, pos, tokens)
+                }
+                c == '=' || c == '[' || c == ']' || c == '{' || c == '}' || c == ',' -> {
+                    tokens.add(Token(pos, pos + 1, TokenType.Operator))
+                    pos++
+                }
+                c == '.' -> {
+                    tokens.add(Token(pos, pos + 1, TokenType.Punctuation))
+                    pos++
+                }
+                c == '+' || c == '-' -> {
+                    if (pos + 1 < n && line[pos + 1].isDigit()) {
+                        val num = numRegex.find(line, pos)
+                        if (num != null && num.range.first == pos) {
+                            tokens.add(Token(pos, num.range.last + 1, TokenType.Number))
+                            pos = num.range.last + 1
+                        } else {
+                            tokens.add(Token(pos, pos + 1, TokenType.Plain))
+                            pos++
+                        }
+                    } else {
+                        tokens.add(Token(pos, pos + 1, TokenType.Plain))
+                        pos++
+                    }
+                }
+                c.isDigit() -> {
+                    val date = dateRegex.find(line, pos)
+                    if (date != null && date.range.first == pos) {
+                        tokens.add(Token(pos, date.range.last + 1, TokenType.Number))
+                        pos = date.range.last + 1
+                    } else {
+                        val num = numRegex.find(line, pos)
+                        if (num != null && num.range.first == pos) {
+                            tokens.add(Token(pos, num.range.last + 1, TokenType.Number))
+                            pos = num.range.last + 1
+                        } else {
+                            tokens.add(Token(pos, pos + 1, TokenType.Plain))
+                            pos++
+                        }
+                    }
+                }
+                c.isLetter() || c == '_' -> {
+                    var e = pos
+                    while (e < n &&
+                            (line[e].isLetterOrDigit() || line[e] == '_' || line[e] == '-')
+                    ) {
+                        e++
+                    }
+                    val word = line.substring(pos, e)
+                    val type =
+                            when (word) {
+                                "true", "false" -> TokenType.Keyword
+                                else ->
+                                    if (word.equals("inf", ignoreCase = true) ||
+                                            word.equals("nan", ignoreCase = true)
+                                    ) {
+                                        TokenType.Number
+                                    } else {
+                                        TokenType.Keyword
+                                    }
+                            }
+                    tokens.add(Token(pos, e, type))
+                    pos = e
+                }
+                else -> {
+                    tokens.add(Token(pos, pos + 1, TokenType.Plain))
+                    pos++
+                }
+            }
+        }
+        return Pair(tokens, HighlightState())
+    }
+
+    /** 消费引号字符串（含基础/字面/多行三种），返回结束下标。 */
+    private fun consumeString(
+            line: String,
+            start: Int,
+            tokens: MutableList<Token>,
+    ): Int {
+        val n = line.length
+        val quote = line[start]
+        val triple = start + 2 < n && line[start + 1] == quote && line[start + 2] == quote
+        if (triple) {
+            val close = line.indexOf(quote.toString().repeat(3), start + 3)
+            return if (close >= 0) {
+                tokens.add(Token(start, close + 3, TokenType.String))
+                close + 3
+            } else {
+                // 未闭合：尽力把本行剩余当作字符串着色
+                tokens.add(Token(start, n, TokenType.String))
+                n
+            }
+        }
+        var i = start + 1
+        while (i < n) {
+            if (line[i] == '\\' && quote == '"' && i + 1 < n) {
+                i += 2
+            } else if (line[i] == quote) {
+                i++
+                break
+            } else {
+                i++
+            }
+        }
+        tokens.add(Token(start, i, TokenType.String))
+        return i
     }
 }
 
@@ -450,6 +614,7 @@ internal class LogSyntaxHighlighter : SyntaxHighlighter {
 internal fun createSyntaxHighlighter(language: EditorLanguage): SyntaxHighlighter =
         when (language) {
             EditorLanguage.Ini -> IniSyntaxHighlighter()
+            EditorLanguage.Toml -> TomlSyntaxHighlighter()
             EditorLanguage.Smali -> SmaliSyntaxHighlighter()
             EditorLanguage.Log -> LogSyntaxHighlighter()
             EditorLanguage.XML -> XmlSyntaxHighlighter()

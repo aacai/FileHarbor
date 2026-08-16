@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.text
 /**
  * 将反编译得到的 Android XML 格式化为可读文本：
  * - 元素按层级缩进

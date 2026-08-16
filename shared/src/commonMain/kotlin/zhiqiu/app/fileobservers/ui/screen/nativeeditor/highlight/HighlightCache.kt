@@ -1,10 +1,11 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.tokenToColor
 
 /**
  * 行级高亮缓存，避免每次重组都全文重新 tokenize。

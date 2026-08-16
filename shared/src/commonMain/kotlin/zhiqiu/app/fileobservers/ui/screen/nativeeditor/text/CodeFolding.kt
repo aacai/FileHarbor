@@ -1,5 +1,5 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.text
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
 /**
  * 可折叠区间（含起止行，折叠时隐藏 [startLine+1, endLine]）。
  * 对齐 VS Code：图标画在起始行 gutter，点击折叠后首行保留。

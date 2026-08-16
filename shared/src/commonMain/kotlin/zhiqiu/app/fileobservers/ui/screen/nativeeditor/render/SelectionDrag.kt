@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.render
 /**
  * 起选行附近的纵向容差：手指仍落在 [homeLine] 行带 ±30% 行高内时，保持该行，
  * 减轻横滑时轻微抖 Y 误扩邻行；明显拖出该带后仍跟 [rawLine] 跨行扩展。

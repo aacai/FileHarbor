@@ -1,5 +1,6 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.render
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.Token
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.TokenType
 /**
  * 括号对竖条指南（对齐 VS Code `editor.guides.bracketPairs`）。
  *

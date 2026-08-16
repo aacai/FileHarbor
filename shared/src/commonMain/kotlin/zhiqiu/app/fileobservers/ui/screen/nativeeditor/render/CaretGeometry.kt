@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.render
 /**
  * 计算插入符相对行内容的 X 偏移（尚未减去横向滚动）。
  *

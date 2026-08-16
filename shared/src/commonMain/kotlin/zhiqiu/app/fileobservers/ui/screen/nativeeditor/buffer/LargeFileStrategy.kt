@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer
 /**
  * 文件大小等级。
  * 用于根据文件大小选择不同的编辑策略和性能优化方案。

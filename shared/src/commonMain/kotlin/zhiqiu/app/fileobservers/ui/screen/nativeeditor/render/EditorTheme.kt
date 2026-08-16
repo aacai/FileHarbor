@@ -1,9 +1,10 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.render
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.Token
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.TokenType
 
 /** 依据 Material 背景色的红色通道粗略判断当前是否为深色主题（与编辑器明暗主题联动）。 */
 @Composable

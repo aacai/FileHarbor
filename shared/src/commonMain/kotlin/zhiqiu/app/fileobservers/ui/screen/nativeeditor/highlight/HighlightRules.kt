@@ -1,5 +1,5 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
 /** 语言的高亮规则配置。 包含关键字、类型名、注释符号、字符串分隔符和数字正则。 */
 data class HighlightRules(
     val keywords: Set<String>,
@@ -31,6 +31,7 @@ data class HighlightRules(
                 EditorLanguage.SQL -> sqlRules()
                 EditorLanguage.Markdown -> markdownRules()
                 EditorLanguage.PlainText -> plainTextRules()
+                EditorLanguage.Toml -> plainTextRules()
                 // 其余（Ini/Log/Smali 等）由 createSyntaxHighlighter 分流到专用高亮器，
                 // 此处兜底为纯文本，避免直接调用 forLanguage 时穷尽性报错。
                 else -> plainTextRules()

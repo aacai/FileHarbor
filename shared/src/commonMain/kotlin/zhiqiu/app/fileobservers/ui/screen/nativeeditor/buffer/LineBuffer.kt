@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer
 class LineBuffer(
     text: String = "",
 ) : ILineBuffer {

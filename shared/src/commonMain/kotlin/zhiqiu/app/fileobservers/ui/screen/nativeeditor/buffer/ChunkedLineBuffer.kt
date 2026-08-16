@@ -1,9 +1,9 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer
 import androidx.collection.MutableIntLongMap
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.EditOp
 
 /**
  * 分块加载的行缓冲区，用于大文件的按需加载。

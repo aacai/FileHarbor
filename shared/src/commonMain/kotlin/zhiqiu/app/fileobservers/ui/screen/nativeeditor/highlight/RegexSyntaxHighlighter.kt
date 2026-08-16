@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight
 /**
  * 基于正则和规则的通用语法高亮器。 逐行扫描，按优先级匹配：块注释 > 行注释 > 字符串 > 数字 > 关键字/类型 > 函数名 > 操作符 > 标点 > 纯文本。 通过
  * HighlightState 在行间传递块注释状态。

@@ -4,6 +4,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.FoldRegion
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.ILineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.PerformanceMode
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
 
 /**
  * 光标位置的细粒度快照状态（热路径）。

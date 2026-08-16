@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight
 /**
  * 跨行状态，用于跟踪块注释等跨行语法元素。
  * inBlockComment 表示当前是否处于块注释内部。

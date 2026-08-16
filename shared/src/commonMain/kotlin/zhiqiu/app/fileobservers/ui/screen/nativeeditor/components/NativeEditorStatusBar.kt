@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-
 /**
  * 原生编辑器底部状态栏，与 WebView 编辑器的 [EditorStatusBar] 对齐：
  * 显示光标行/列、字符数、编码、语言与只读标记。

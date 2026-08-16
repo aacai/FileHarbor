@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.nativeeditor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.SyntaxHighlighter
 
 /**
  * 编辑器支持的语言枚举。
@@ -28,6 +29,7 @@ enum class EditorLanguage(
     Markdown(listOf("md", "markdown")),
     Log(listOf("log", "logcat")),
     Ini(listOf("ini", "cfg", "conf", "prop", "strings")),
+    Toml(listOf("toml")),
     Smali(listOf("smali")),
     PlainText(listOf("txt")),
     ;
@@ -65,6 +67,7 @@ val EditorLanguage.displayName: String
             EditorLanguage.Markdown -> "Markdown"
             EditorLanguage.Log -> "Log"
             EditorLanguage.Ini -> "INI"
+            EditorLanguage.Toml -> "TOML"
             EditorLanguage.Smali -> "Smali"
             EditorLanguage.PlainText -> "Text"
         }

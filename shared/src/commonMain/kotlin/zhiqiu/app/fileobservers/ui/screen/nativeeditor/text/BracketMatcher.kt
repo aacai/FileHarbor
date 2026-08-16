@@ -1,5 +1,6 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.text
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.Token
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.TokenType
 /**
  * 括号匹配结果（对齐 VS Code `editor.matchBrackets`）。
  * [start*] 为开括号，[end*] 为闭括号。

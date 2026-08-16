@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.text
 /**
  * 单词边界工具：用于「双击选词 / 长按选词」。
  *

@@ -6,8 +6,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.*
-
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightRules
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.RegexSyntaxHighlighter
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorCursorState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 @Preview(name = "Light Theme", showBackground = true)
 @Composable
 fun NativeEditorPreviewLight() {

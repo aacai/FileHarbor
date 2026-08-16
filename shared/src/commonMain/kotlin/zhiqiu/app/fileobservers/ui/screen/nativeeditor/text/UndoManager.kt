@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.text
 /**
  * 一次编辑操作。采用行级增量，避免存储整份文件文本导致大文件 OOM。
  * - [Single]：单行替换（输入 / 编辑某行内容）。连续同行的「插入型」输入会自动合并为一次撤销；删除型不合并。

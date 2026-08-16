@@ -1,5 +1,4 @@
-package zhiqiu.app.fileobservers.ui.screen.nativeeditor
-
+package zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer
 /**
  * GapBuffer 数据结构，用于高效存储文本行。
  */
