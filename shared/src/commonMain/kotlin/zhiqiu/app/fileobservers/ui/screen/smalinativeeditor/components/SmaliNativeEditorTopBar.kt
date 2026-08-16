@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,10 +53,13 @@ import fileobserverskm.shared.generated.resources.editor_save
 import fileobserverskm.shared.generated.resources.editor_search
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.getPlatform
+
+
+
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
-import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -191,13 +194,13 @@ fun SmaliNativeEditorTopBar(
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = showOverflow,
                     onDismissRequest = { showOverflow = false }
                 ) {
                     // 窄屏：资源 ID 注释收到此处
                     if (windowSizeClass == WindowSizeClass.COMPACT && hasApkResources) {
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(stringResource(Res.string.editor_annotate_resources)) },
                             onClick = { showOverflow = false; onToggleAnnotate() },
                             leadingIcon = {
@@ -215,7 +218,7 @@ fun SmaliNativeEditorTopBar(
                         )
                     }
                     if (hasApkResources) {
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(stringResource(Res.string.editor_resource_lookup)) },
                             onClick = { showOverflow = false; onResourceLookup() },
                             leadingIcon = {
@@ -224,24 +227,24 @@ fun SmaliNativeEditorTopBar(
                         )
                     }
                     HorizontalDivider()
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_java_decompile)) },
                         onClick = { showOverflow = false; onDecompileClick() },
                         leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) }
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_decompile_options)) },
                         onClick = { showOverflow = false; onDecompileLongClick() },
                         leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_ir_analysis)) },
                         onClick = { showOverflow = false; onIrAnalysisClick() },
                         leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null) }
                     )
                     // 非大屏桌面：AI 收到此处
                     if (windowSizeClass != WindowSizeClass.EXPANDED || !isDesktop) {
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(stringResource(Res.string.action_ai)) },
                             onClick = { showOverflow = false; onAiClick() },
                             leadingIcon = {
@@ -254,14 +257,14 @@ fun SmaliNativeEditorTopBar(
                         )
                     }
                     HorizontalDivider()
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_go_to_line)) },
                         onClick = { showOverflow = false; onJumpToLine() },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
                         }
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_copy_selection)) },
                         onClick = { showOverflow = false; onCopySelection() },
                         leadingIcon = {

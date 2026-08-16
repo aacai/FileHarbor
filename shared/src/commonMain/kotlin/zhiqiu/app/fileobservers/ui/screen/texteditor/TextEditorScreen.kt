@@ -58,10 +58,10 @@ import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.LargeFileStrategy
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LargeFileStrategy
+
+
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
@@ -69,8 +69,10 @@ import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeSearchRe
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.TranslateResultDialog
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.autoTargetLang
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.detectSourceLang
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.isDarkTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TextEditorTopBar
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
 
 class TextEditorScreen(
     private val filePath: String? = null,

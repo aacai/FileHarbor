@@ -12,8 +12,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +40,8 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+
+
 
 /**
  * ARSC content XML 编辑顶栏：对齐 [TextEditorTopBar] / Smali 编辑页能力
@@ -123,11 +125,11 @@ fun ArscXmlEditorTopBar(
                 IconButton(onClick = { showMoreMenu = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "More")
                 }
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = showMoreMenu,
                     onDismissRequest = { showMoreMenu = false },
                 ) {
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Undo") },
                         onClick = {
                             showMoreMenu = false
@@ -138,7 +140,7 @@ fun ArscXmlEditorTopBar(
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Redo") },
                         onClick = {
                             showMoreMenu = false
@@ -149,7 +151,7 @@ fun ArscXmlEditorTopBar(
                             Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null)
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_search)) },
                         onClick = {
                             showMoreMenu = false
@@ -159,7 +161,7 @@ fun ArscXmlEditorTopBar(
                             Icon(Icons.Default.Search, contentDescription = null)
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Go to Line") },
                         onClick = {
                             showMoreMenu = false

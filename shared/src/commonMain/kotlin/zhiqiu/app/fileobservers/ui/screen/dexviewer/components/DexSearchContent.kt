@@ -56,8 +56,8 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -305,12 +305,12 @@ private fun SearchDialog(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    DropdownMenu(
+                    LiquidGlassDropdownMenu(
                         expanded = showHistory,
                         onDismissRequest = { showHistory = false }
                     ) {
                         if (searchHistory.isEmpty()) {
-                            DropdownMenuItem(
+                            LiquidGlassDropdownMenuItem(
                                 text = {
                                     Text(
                                         stringResource(Res.string.dex_search_history_empty),
@@ -321,7 +321,7 @@ private fun SearchDialog(
                             )
                         } else {
                             searchHistory.take(10).forEach { historyItem ->
-                                DropdownMenuItem(
+                                LiquidGlassDropdownMenuItem(
                                     text = {
                                         Text(
                                             text = historyItem,
@@ -383,13 +383,13 @@ private fun SearchDialog(
                         .clickable { showScopeMenu = true },
                     enabled = false
                 )
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = showScopeMenu,
                     onDismissRequest = { showScopeMenu = false }
                 ) {
                     DexSearchType.entries.forEach { type ->
                         val checked = type in pendingTypes
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

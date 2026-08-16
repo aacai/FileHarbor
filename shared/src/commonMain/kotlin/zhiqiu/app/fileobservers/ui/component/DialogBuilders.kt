@@ -36,8 +36,8 @@ import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.input_name_invalid
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -218,9 +218,9 @@ fun <T> DialogDropdownField(
             ),
             enabled = false
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        LiquidGlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             values.forEach { item ->
-                DropdownMenuItem(
+                LiquidGlassDropdownMenuItem(
                     text = { Text(displayName(item)) },
                     onClick = { onSelect(item); expanded = false }
                 )

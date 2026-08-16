@@ -28,8 +28,8 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -358,7 +358,7 @@ fun ChatMessageBubble(
                                         onClick = { onReadAloud(message.content) },
                                         onLongClick = { ttsMenuExpanded = true }
                                     )
-                                    DropdownMenu(
+                                    LiquidGlassDropdownMenu(
                                         expanded = ttsMenuExpanded,
                                         onDismissRequest = { ttsMenuExpanded = false }
                                     ) {
@@ -366,7 +366,7 @@ fun ChatMessageBubble(
                                             val shortName = model.modelName
                                                 .removePrefix("@cf/")
                                                 .let { if (it.length > 30) it.take(30) + "…" else it }
-                                            DropdownMenuItem(
+                                            LiquidGlassDropdownMenuItem(
                                                 text = {
                                                     Column {
                                                         Text(

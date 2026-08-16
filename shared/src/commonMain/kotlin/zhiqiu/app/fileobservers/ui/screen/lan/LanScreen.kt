@@ -452,5 +452,3 @@ fun LanScreenContent(
         }
     }
 }
-
-

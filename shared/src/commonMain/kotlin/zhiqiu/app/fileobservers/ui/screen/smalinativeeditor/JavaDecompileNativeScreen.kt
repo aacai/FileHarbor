@@ -57,9 +57,9 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ResponsiveTopBarActions
 import zhiqiu.app.fileobservers.ui.component.TopBarItem
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+
+
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
@@ -70,6 +70,8 @@ import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.detectSourceLa
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
 
 /**
  * 原生编辑器版「Java 反编译结果查看」（对应 [zhiqiu.app.fileobservers.ui.screen.smalieditor.JavaDecompileScreen]）。

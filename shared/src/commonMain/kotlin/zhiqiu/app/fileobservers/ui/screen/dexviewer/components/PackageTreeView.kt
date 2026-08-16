@@ -31,8 +31,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -471,11 +471,11 @@ private fun ClassRow(
             )
         }
 
-        DropdownMenu(
+        LiquidGlassDropdownMenu(
             expanded = showDropdown,
             onDismissRequest = { showDropdown = false }
         ) {
-            DropdownMenuItem(
+            LiquidGlassDropdownMenuItem(
                 text = { Text(stringResource(Res.string.dex_select_mode)) },
                 onClick = {
                     showDropdown = false
@@ -489,7 +489,7 @@ private fun ClassRow(
                     )
                 }
             )
-            DropdownMenuItem(
+            LiquidGlassDropdownMenuItem(
                 text = { Text(stringResource(Res.string.dex_delete)) },
                 onClick = {
                     showDropdown = false

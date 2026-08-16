@@ -52,7 +52,7 @@ private val globalError = mutableStateOf<String?>(null)
 fun main() {
     // Dialog/Popup 走独立窗口，不被 KCEF WebView 原生层挡住
     // https://kotlinlang.org/docs/multiplatform/compose-desktop-swing-interoperability.html
-    System.setProperty("compose.layers.type", "WINDOW")
+    // System.setProperty("compose.layers.type", "WINDOW")
 
     // macOS：在创建窗口前设置原生窗口外观为“跟随系统”，
     // 使主窗口标题栏（顶栏）随 macOS 深浅色模式实时切换。

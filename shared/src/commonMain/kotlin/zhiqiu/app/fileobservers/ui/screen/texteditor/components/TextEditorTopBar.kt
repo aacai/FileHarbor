@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WrapText
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,11 +43,14 @@ import fileobserverskm.shared.generated.resources.editor_read_only
 import fileobserverskm.shared.generated.resources.editor_search
 import fileobserverskm.shared.generated.resources.editor_untitled
 import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
+
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.displayName
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,12 +130,12 @@ fun TextEditorTopBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = showLangMenu,
                     onDismissRequest = { showLangMenu = false },
                 ) {
                     EditorLanguage.entries.forEach { lang ->
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(lang.displayName) },
                             onClick = {
                                 showLangMenu = false
@@ -227,11 +230,11 @@ fun TextEditorTopBar(
                         contentDescription = "More",
                     )
                 }
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = showMoreMenu,
                     onDismissRequest = { showMoreMenu = false },
                 ) {
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Undo") },
                         onClick = {
                             showMoreMenu = false
@@ -245,7 +248,7 @@ fun TextEditorTopBar(
                             )
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Redo") },
                         onClick = {
                             showMoreMenu = false
@@ -259,7 +262,7 @@ fun TextEditorTopBar(
                             )
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text(stringResource(Res.string.editor_search)) },
                         onClick = {
                             showMoreMenu = false
@@ -269,7 +272,7 @@ fun TextEditorTopBar(
                             Icon(Icons.Default.Search, contentDescription = null)
                         },
                     )
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Go to Line") },
                         onClick = {
                             showMoreMenu = false

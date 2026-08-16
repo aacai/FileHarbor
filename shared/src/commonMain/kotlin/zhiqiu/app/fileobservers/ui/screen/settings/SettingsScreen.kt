@@ -44,7 +44,6 @@ import fileobserverskm.shared.generated.resources.settings_show_hidden_files_sum
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui_summary
 import fileobserverskm.shared.generated.resources.settings_ui_style
-import fileobserverskm.shared.generated.resources.settings_ui_style_mobile
 import fileobserverskm.shared.generated.resources.settings_ui_style_desktop
 import fileobserverskm.shared.generated.resources.settings_ui_style_finder
 import fileobserverskm.shared.generated.resources.settings_list_motion
@@ -79,7 +78,6 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
@@ -288,9 +286,8 @@ fun SettingsScreenContent(
                         icon = {
                             Icon(
                                 imageVector = when (uiStyle) {
-                                    SettingsRepository.VALUE_UI_DESKTOP -> Icons.Default.Dashboard
                                     SettingsRepository.VALUE_UI_FINDER -> Icons.Default.FolderOpen
-                                    else -> Icons.Default.PhoneIphone
+                                    else -> Icons.Default.Dashboard
                                 },
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -298,9 +295,8 @@ fun SettingsScreenContent(
                         },
                         title = stringResource(Res.string.settings_ui_style),
                         summary = when (uiStyle) {
-                            SettingsRepository.VALUE_UI_DESKTOP -> stringResource(Res.string.settings_ui_style_desktop)
                             SettingsRepository.VALUE_UI_FINDER -> stringResource(Res.string.settings_ui_style_finder)
-                            else -> stringResource(Res.string.settings_ui_style_mobile)
+                            else -> stringResource(Res.string.settings_ui_style_desktop)
                         },
                         onClick = { showUiStyleSheet = true }
                     )
@@ -852,11 +848,6 @@ private fun UiStyleBottomSheet(
         title = { Text(stringResource(Res.string.settings_ui_style)) },
         text = {
             Column {
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_ui_style_mobile),
-                    selected = currentStyle == SettingsRepository.VALUE_UI_MOBILE,
-                    onClick = { onSelect(SettingsRepository.VALUE_UI_MOBILE) }
-                )
                 LanguageDialogOption(
                     text = stringResource(Res.string.settings_ui_style_desktop),
                     selected = currentStyle == SettingsRepository.VALUE_UI_DESKTOP,

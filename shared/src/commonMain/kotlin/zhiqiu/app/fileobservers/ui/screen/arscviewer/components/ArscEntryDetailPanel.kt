@@ -23,8 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -329,11 +329,11 @@ private fun TypeInfoEntryLine(
                 modifier = Modifier
                     .clickable { showMenu = true }
             )
-            DropdownMenu(
+            LiquidGlassDropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false }
             ) {
-                DropdownMenuItem(
+                LiquidGlassDropdownMenuItem(
                     text = { Text("Copy ID: 0x${Integer.toHexString(entry.resourceId)}") },
                     onClick = {
                         showMenu = false
@@ -384,11 +384,11 @@ private fun ContentEntryLine(
                 modifier = Modifier
                     .clickable { showMenu = true }
             )
-            DropdownMenu(
+            LiquidGlassDropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false }
             ) {
-                DropdownMenuItem(
+                LiquidGlassDropdownMenuItem(
                     text = { Text("Copy ID: 0x${Integer.toHexString(entry.resourceId)}") },
                     onClick = {
                         showMenu = false
@@ -403,7 +403,7 @@ private fun ContentEntryLine(
                     }
                 )
                 if (isPathValue) {
-                    DropdownMenuItem(
+                    LiquidGlassDropdownMenuItem(
                         text = { Text("Preview: ${entry.value}") },
                         onClick = {
                             showMenu = false

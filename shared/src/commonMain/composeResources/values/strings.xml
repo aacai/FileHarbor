@@ -248,8 +248,7 @@
     <string name="settings_use_desktop_ui">Desktop mode</string>
     <string name="settings_use_desktop_ui_summary">Use desktop-style file manager layout with toolbar and status bar</string>
     <string name="settings_ui_style">UI style</string>
-    <string name="settings_ui_style_mobile">Mobile</string>
-    <string name="settings_ui_style_desktop">Desktop (dual panel)</string>
+    <string name="settings_ui_style_desktop">Dual panel</string>
     <string name="settings_ui_style_finder">Finder</string>
     <string name="settings_list_motion">Folder animation</string>
     <string name="settings_list_motion_m3">Material 3 (Shared Axis)</string>

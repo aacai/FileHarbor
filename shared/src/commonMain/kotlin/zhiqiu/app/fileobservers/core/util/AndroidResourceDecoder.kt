@@ -10,8 +10,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.XmlPrettyPrinter
-
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.XmlPrettyPrinter
 object AndroidResourceDecoder {
 
     private const val BINARY_XML_MAGIC = 0x00080003

@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
@@ -23,8 +24,8 @@ import zhiqiu.app.fileobservers.ui.component.CustomToastHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalThemeAnimationState
+import zhiqiu.app.fileobservers.ui.navigation.LocaleProvider
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileListScreen
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.RootCrashBoundary
 import zhiqiu.app.fileobservers.ui.theme.FileObserversTheme
 import zhiqiu.app.fileobservers.ui.theme.ThemeAnimationState
 import zhiqiu.app.fileobservers.ui.theme.rememberTitleBarContentInset
@@ -45,6 +46,7 @@ fun App(
     }
 
     val useDesktopUi by settingsRepository.useDesktopUi.collectAsState(initial = SettingsRepository.VALUE_FALSE)
+    val language by settingsRepository.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val coroutineScope = rememberCoroutineScope()
     val animationState = remember(coroutineScope, settingsRepository) {
         ThemeAnimationState(coroutineScope, settingsRepository)
@@ -55,36 +57,35 @@ fun App(
         LocalKeystoreRepository provides keystoreRepository,
         LocalThemeAnimationState provides animationState
     ) {
-        FileObserversTheme(settingsRepository = settingsRepository) {
-            // macOS 桌面端启用透明标题栏后返回顶部内边距（其它平台为 0）。
-            // 外层 Box 用 App 背景色铺满整窗（含标题栏区域），使标题栏颜色=App 背景色；
-            // 内层内容再向下偏移该内边距，避开原生红绿灯按钮。
-            val topInset = rememberTitleBarContentInset()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = topInset)
-                ) {
-                    if (settingsLoaded) {
-                        Navigator(FileListScreen()) { navigator ->
-                            RootCrashBoundary(
-                                modifier = Modifier.fillMaxSize(),
-                                onBack = { if (navigator.canPop) navigator.pop() }
-                            ) {
-                                CurrentScreen()
+        // 跟随设置中的语言：提供 Locale/语言代码，并在语言变化时用 key 重新挂载整棵 UI，
+        // 强制所有已组合的 stringResource 重读新语言，无需手动重进页面。
+        LocaleProvider(languageCode = language) {
+            key(language) {
+                FileObserversTheme(settingsRepository = settingsRepository) {
+                    // macOS 桌面端启用透明标题栏后返回顶部内边距（其它平台为 0）。
+                    // 外层 Box 用 App 背景色铺满整窗（含标题栏区域），使标题栏颜色=App 背景色；
+                    // 内层内容再向下偏移该内边距，避开原生红绿灯按钮。
+                    val topInset = rememberTitleBarContentInset()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = topInset)
+                        ) {
+                            if (settingsLoaded) {
+                                Navigator(FileListScreen()) { CurrentScreen() }
+                            } else {
+                                // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
+                                Box(modifier = Modifier.fillMaxSize())
                             }
+                            // 全局 Toast：必须叠在 Navigator 之后，才能盖住各页面
+                            CustomToastHost()
                         }
-                    } else {
-                        // 设置未加载完成前不渲染文件列表，避免以错误主题短暂显示黑色文本
-                        Box(modifier = Modifier.fillMaxSize())
                     }
-                    // 全局 Toast：必须叠在 Navigator 之后，才能盖住各页面
-                    CustomToastHost()
                 }
             }
         }

@@ -18,11 +18,17 @@ import fileobserverskm.shared.generated.resources.translate_title
 import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -35,7 +41,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +50,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
@@ -54,6 +61,7 @@ import zhiqiu.app.fileobservers.ui.screen.components.DrawerNavigationItem
 import zhiqiu.app.fileobservers.ui.screen.components.DrawerSectionHeader
 import zhiqiu.app.fileobservers.ui.screen.components.FtpMountItem
 import zhiqiu.app.fileobservers.ui.screen.components.ThemeToggleButton
+import zhiqiu.app.fileobservers.ui.theme.rememberTitleBarContentInset
 
 @Composable
 fun AppDrawer(
@@ -84,20 +92,38 @@ fun AppDrawer(
     }
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val strFileManager = stringResource(Res.string.file_manager)
+    val topInset = rememberTitleBarContentInset()
+    val scheme = MaterialTheme.colorScheme
 
     LazyColumn(
-        modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)
+        modifier = modifier.fillMaxWidth().padding(top = topInset, bottom = 16.dp)
     ) {
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = strFileManager,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 ThemeToggleButton(
@@ -107,10 +133,6 @@ fun AppDrawer(
                     }
                 )
             }
-        }
-
-        item {
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         }
 
         // 主功能组
@@ -163,10 +185,6 @@ fun AppDrawer(
             )
         }
 
-        item {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        }
-
         // 工具组
         item { DrawerSectionHeader(text = stringResource(Res.string.drawer_tools)) }
 
@@ -204,10 +222,6 @@ fun AppDrawer(
                 selected = false,
                 onClick = onAboutClick
             )
-        }
-
-        item {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
 
         // FTP 挂载组

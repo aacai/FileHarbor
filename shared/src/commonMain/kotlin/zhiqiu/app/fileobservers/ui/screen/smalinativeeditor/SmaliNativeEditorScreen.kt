@@ -63,9 +63,9 @@ import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+
+
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeSearchReplacePanel
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.TranslateResultDialog
@@ -79,6 +79,8 @@ import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDia
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
 
 data class SmaliNativeEditorScreen(
         val dexPath: String,

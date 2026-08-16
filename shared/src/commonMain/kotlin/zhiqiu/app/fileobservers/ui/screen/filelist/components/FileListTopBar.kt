@@ -117,6 +117,9 @@ import zhiqiu.app.fileobservers.ui.component.DialogTextButton
 import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.screen.filelist.DeepSearchState
 import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassIconButton
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -176,9 +179,12 @@ fun FileListTopBar(
                 Icon(Icons.Default.Search, contentDescription = strSearch)
             }
             Box {
-                IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
-                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
-                }
+                LiquidGlassIconButton(
+                    onClick = { isSortExpanded = !isSortExpanded },
+                    icon = Icons.AutoMirrored.Filled.Sort,
+                    contentDescription = strSort,
+                    size = 48.dp,
+                )
                 // 当前排序指示器
                 if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
                     Box(
@@ -192,9 +198,9 @@ fun FileListTopBar(
                             )
                     )
                 }
-                DropdownMenu(
+                LiquidGlassDropdownMenu(
                     expanded = isSortExpanded,
-                    onDismissRequest = { isSortExpanded = false }
+                    onDismissRequest = { isSortExpanded = false },
                 ) {
                     SortMenuItems(
                         currentConfig = sortConfig,
@@ -207,14 +213,17 @@ fun FileListTopBar(
             }
             if (isDesktop) {
                 Box {
-                    IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = strMore)
-                    }
-                    DropdownMenu(
+                    LiquidGlassIconButton(
+                        onClick = { showMoreMenu = !showMoreMenu },
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = strMore,
+                        size = 48.dp,
+                    )
+                    LiquidGlassDropdownMenu(
                         expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
+                        onDismissRequest = { showMoreMenu = false },
                     ) {
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(strCopyAbsolutePath) },
                             leadingIcon = {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -225,7 +234,7 @@ fun FileListTopBar(
                             }
                         )
                         HorizontalDivider()
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(strOpenTerminal) },
                             leadingIcon = {
                                 Icon(Icons.Default.Terminal, contentDescription = null)
@@ -848,7 +857,7 @@ private fun SortMenuItems(
     val strSize = stringResource(Res.string.sort_by_size)
     val strTime = stringResource(Res.string.sort_by_time)
 
-    DropdownMenuItem(
+    LiquidGlassDropdownMenuItem(
         text = { Text(strName) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.NAME) {
@@ -858,7 +867,7 @@ private fun SortMenuItems(
         },
         trailingIcon = { SortIndicator(currentConfig, SortField.NAME) }
     )
-    DropdownMenuItem(
+    LiquidGlassDropdownMenuItem(
         text = { Text(strSize) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.SIZE) {
@@ -868,7 +877,7 @@ private fun SortMenuItems(
         },
         trailingIcon = { SortIndicator(currentConfig, SortField.SIZE) }
     )
-    DropdownMenuItem(
+    LiquidGlassDropdownMenuItem(
         text = { Text(strTime) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.LAST_MODIFIED) {

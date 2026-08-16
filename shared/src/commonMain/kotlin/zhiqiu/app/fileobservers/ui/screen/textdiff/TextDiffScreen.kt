@@ -94,13 +94,17 @@ import zhiqiu.app.fileobservers.core.diff.SyncSide
 import zhiqiu.app.fileobservers.core.diff.SyncTarget
 import zhiqiu.app.fileobservers.core.diff.buildSideProjections
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+
+
+
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.editorFont
+import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.EditOp
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.editorFont
-import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
 
 private val DELETE_COLOR = Color(0xFFE57373).copy(alpha = 0.32f)
 private val INSERT_COLOR = Color(0xFF81C784).copy(alpha = 0.32f)

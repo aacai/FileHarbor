@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
@@ -175,11 +175,11 @@ internal fun FinderToolbar(
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    DropdownMenu(
+                    LiquidGlassDropdownMenu(
                         expanded = showMoreMenu,
                         onDismissRequest = { showMoreMenu = false }
                     ) {
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(strCopyAbsolutePath) },
                             leadingIcon = {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -190,7 +190,7 @@ internal fun FinderToolbar(
                             }
                         )
                         HorizontalDivider()
-                        DropdownMenuItem(
+                        LiquidGlassDropdownMenuItem(
                             text = { Text(strOpenTerminal) },
                             leadingIcon = {
                                 Icon(Icons.Default.Terminal, contentDescription = null)

@@ -40,8 +40,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.formatSpeed
 import zhiqiu.app.fileobservers.core.util.formatDuration
@@ -369,11 +369,11 @@ private fun DeviceChatContent(
                                     tint = colors.onSurface
                                 )
                             }
-                            DropdownMenu(
+                            LiquidGlassDropdownMenu(
                                 expanded = showMoreMenu,
                                 onDismissRequest = { showMoreMenu = false }
                             ) {
-                                DropdownMenuItem(
+                                LiquidGlassDropdownMenuItem(
                                     text = { Text(stringResource(Res.string.lan_chat_protocol)) },
                                     trailingIcon = {
                                         Text(
@@ -384,7 +384,7 @@ private fun DeviceChatContent(
                                     },
                                     onClick = { showMoreMenu = false }
                                 )
-                                DropdownMenuItem(
+                                LiquidGlassDropdownMenuItem(
                                     text = { Text(stringResource(Res.string.lan_chat_protocol_http)) },
                                     leadingIcon = if (currentProtocol.equals("http", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
@@ -394,7 +394,7 @@ private fun DeviceChatContent(
                                         showMoreMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                LiquidGlassDropdownMenuItem(
                                     text = { Text(stringResource(Res.string.lan_chat_protocol_https)) },
                                     leadingIcon = if (currentProtocol.equals("https", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
@@ -405,7 +405,7 @@ private fun DeviceChatContent(
                                     }
                                 )
                                 HorizontalDivider()
-                                DropdownMenuItem(
+                                LiquidGlassDropdownMenuItem(
                                     text = {
                                         Text(
                                             stringResource(Res.string.lan_chat_clear_conversation, peer.deviceName),
@@ -675,18 +675,18 @@ private fun TextBubbleRow(
                 }
             }
         }
-        DropdownMenu(
+        LiquidGlassDropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {
-            DropdownMenuItem(
+            LiquidGlassDropdownMenuItem(
                 text = { Text(stringResource(Res.string.lan_chat_copy)) },
                 onClick = {
                     showMenu = false
                     onCopy(item.content)
                 }
             )
-            DropdownMenuItem(
+            LiquidGlassDropdownMenuItem(
                 text = {
                     Text(
                         stringResource(Res.string.lan_chat_delete_message),
@@ -737,8 +737,8 @@ private fun AttachmentRow(
                 onOpenFile = onOpenFile
             )
         }
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(
+        LiquidGlassDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            LiquidGlassDropdownMenuItem(
                 text = { Text(stringResource(Res.string.lan_chat_delete_message), color = colors.error) },
                 onClick = { showMenu = false; onDelete() }
             )

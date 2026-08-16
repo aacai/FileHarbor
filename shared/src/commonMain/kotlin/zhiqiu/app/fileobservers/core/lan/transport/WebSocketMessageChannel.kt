@@ -546,4 +546,3 @@ fun LanDevice.toDeviceInfo(): DeviceInfo {
         port = this.port
     )
 }
-

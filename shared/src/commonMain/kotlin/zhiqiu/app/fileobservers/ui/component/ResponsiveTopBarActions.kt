@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -77,12 +77,12 @@ fun ResponsiveTopBarActions(
                     IconButton(onClick = { overflowExpanded = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More")
                     }
-                    DropdownMenu(
+                    LiquidGlassDropdownMenu(
                         expanded = overflowExpanded,
                         onDismissRequest = { overflowExpanded = false },
                     ) {
                         overflow.forEach { item ->
-                            DropdownMenuItem(
+                            LiquidGlassDropdownMenuItem(
                                 leadingIcon = { Icon(item.icon, contentDescription = null) },
                                 text = { Text(item.label) },
                                 enabled = item.enabled,
