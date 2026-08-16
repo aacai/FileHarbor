@@ -12,5 +12,4 @@ interface FileNavigator {
     fun openSoFile(path: String)
     fun openArscFile(path: String)
     fun requestDexMerge(directory: String)
-    fun openVideoFile(path: String)
 }

@@ -9,6 +9,8 @@
     <string name="delete">Delete</string>
     <string name="rename">Rename</string>
     <string name="copy">Copy</string>
+    <string name="copy_current_path">Copy Current Path</string>
+    <string name="open_in_terminal">Open in Terminal</string>
     <string name="move">Move</string>
     <string name="sync_directory">Sync directory</string>
     <string name="details">Details</string>

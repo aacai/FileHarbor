@@ -235,28 +235,6 @@ actual fun uninstallApp(packageName: String): Boolean {
     }.getOrDefault(false)
 }
 
-actual fun openVideoFile(filePath: String): Boolean {
-    val context = _applicationContext ?: return false
-    val file = File(filePath)
-    if (!file.exists()) return false
-
-    return runCatching {
-        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        } else {
-            Uri.fromFile(file)
-        }
-
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "video/*")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
-}
-
 actual fun openFileWithSystem(filePath: String): Boolean {
     val context = _applicationContext ?: return false
     val file = File(filePath)

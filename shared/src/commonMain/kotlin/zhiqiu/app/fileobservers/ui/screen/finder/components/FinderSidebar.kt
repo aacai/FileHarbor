@@ -21,10 +21,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderSpecial
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.DesktopMac
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,12 +47,10 @@ import zhiqiu.app.fileobservers.getHomeDir
 @Composable
 internal fun FinderSidebar(
     currentPath: String,
-    recentPaths: List<String>,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val favorites = rememberFavorites()
-    val locations = rememberLocations()
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -69,26 +65,6 @@ internal fun FinderSidebar(
                     selected = currentPath == item.path,
                     onClick = { onNavigate(item.path) }
                 )
-            }
-            item { SectionHeader("位置") }
-            items(locations) { item ->
-                SidebarItem(
-                    icon = item.icon,
-                    label = item.label,
-                    selected = currentPath == item.path,
-                    onClick = { onNavigate(item.path) }
-                )
-            }
-            if (recentPaths.isNotEmpty()) {
-                item { SectionHeader("最近使用") }
-                items(recentPaths) { path ->
-                    SidebarItem(
-                        icon = Icons.Default.History,
-                        label = File(path).name.ifEmpty { path },
-                        selected = currentPath == path,
-                        onClick = { onNavigate(path) }
-                    )
-                }
             }
         }
     }
@@ -164,11 +140,3 @@ private fun rememberFavorites(): List<SidebarEntry> {
     ).filter { File(it.path).exists() }
 }
 
-@Composable
-private fun rememberLocations(): List<SidebarEntry> {
-    return File.listRoots().mapIndexed { index, root ->
-        val path = root.absolutePath
-        val label = if (File.listRoots().size == 1) "本机磁盘" else "磁盘 ${index + 1}"
-        SidebarEntry(path, label, Icons.Default.Storage)
-    }
-}

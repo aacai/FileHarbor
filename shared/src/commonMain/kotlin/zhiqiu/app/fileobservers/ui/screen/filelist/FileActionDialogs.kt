@@ -16,7 +16,12 @@ import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.openTerminal
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +37,10 @@ import fileobserverskm.shared.generated.resources.batch_rename
 import fileobserverskm.shared.generated.resources.close
 import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.copy
+import fileobserverskm.shared.generated.resources.copy_current_path
+import fileobserverskm.shared.generated.resources.copied_path_to_clipboard
+import fileobserverskm.shared.generated.resources.open_in_terminal
+import fileobserverskm.shared.generated.resources.open_terminal_failed
 import fileobserverskm.shared.generated.resources.delete
 import fileobserverskm.shared.generated.resources.delete_confirm
 import fileobserverskm.shared.generated.resources.delete_selected_confirm
@@ -116,6 +125,10 @@ fun FileActionDialog(
         val strExtract = stringResource(Res.string.archive_extract)
         val strCopy = stringResource(Res.string.copy)
         val strMove = stringResource(Res.string.move)
+        val strCopyCurrentPath = stringResource(Res.string.copy_current_path)
+        val strOpenInTerminal = stringResource(Res.string.open_in_terminal)
+        val strCopiedPath = stringResource(Res.string.copied_path_to_clipboard)
+        val strOpenTerminalFailed = stringResource(Res.string.open_terminal_failed)
         val strSelectedCount = stringResource(Res.string.selected_count, panelState.selectedFiles.size)
         val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
         val isArchivePreview = panelState.archivePreview != null
@@ -128,6 +141,10 @@ fun FileActionDialog(
 
         val archiveFile = dispatcher.isArchiveFile(file.path)
         val previewableArchive = dispatcher.isPreviewableArchive(file.path)
+
+        val isAndroid = getPlatform().name.startsWith("Android")
+        val clipboard = LocalClipboardManager.current
+        val terminalTargetPath = if (file.isDirectory) file.path else (File(file.path).parent ?: file.path)
 
         val actions = buildList {
             add(ActionItem(Icons.Default.Archive, strCompress) {
@@ -178,6 +195,21 @@ fun FileActionDialog(
                 dispatcher.fileDialog = FileDialog.Detail(file)
                 dispatcher.actionFile = null
             })
+            // 复制路径 / 在终端中打开：仅在单选（非多选）时展示，多选无单一“当前路径”可言。
+            if (!isSelectionMode) {
+                add(ActionItem(Icons.Default.ContentCopy, strCopyCurrentPath) {
+                    clipboard.setText(AnnotatedString(file.path))
+                    dispatcher.toastState.show(strCopiedPath)
+                    dispatcher.actionFile = null
+                })
+                if (!isAndroid) {
+                    add(ActionItem(Icons.Default.Terminal, strOpenInTerminal) {
+                        val ok = openTerminal(terminalTargetPath, dispatcher.settingsRepository.terminalTypeFirst)
+                        if (!ok) dispatcher.toastState.show(strOpenTerminalFailed)
+                        dispatcher.actionFile = null
+                    })
+                }
+            }
             // 文本对比：仅在本面板恰好选中 2 个，或左右面板各选中 1 个时显示。
             // 决策逻辑见 CompareAction.kt 的 decideCompareAction，此处只消费结果。
             val otherIndex = if (dispatcher.panelIndex == 0) 1 else 0

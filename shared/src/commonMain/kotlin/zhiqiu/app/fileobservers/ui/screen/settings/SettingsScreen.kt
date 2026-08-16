@@ -319,20 +319,6 @@ fun SettingsScreenContent(
                             onClick = { showTerminalTypeSheet = true }
                         )
                         GroupDivider()
-                    } else {
-                        SettingItem(
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.Terminal,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            title = "终端类型",
-                            summary = "终端类型仅 Windows 可用",
-                            onClick = {}
-                        )
-                        GroupDivider()
                     }
                     SettingItem(
                         icon = {

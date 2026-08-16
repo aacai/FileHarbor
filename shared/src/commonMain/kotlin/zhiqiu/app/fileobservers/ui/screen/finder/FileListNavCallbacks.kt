@@ -24,6 +24,5 @@ data class FileListNavCallbacks(
     val onOpenImageFile: (imagePaths: List<String>, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
-    val onOpenArscFile: (String) -> Unit,
-    val onOpenVideoFile: (String) -> Unit
+    val onOpenArscFile: (String) -> Unit
 )

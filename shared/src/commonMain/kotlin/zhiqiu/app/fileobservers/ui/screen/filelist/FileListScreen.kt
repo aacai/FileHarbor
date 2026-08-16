@@ -168,9 +168,6 @@ class FileListScreen : Screen {
                             onOpenArscFile = { arscPath ->
                                 navigator.push(ArscViewerScreen(arscPath = arscPath))
                             },
-                            onOpenVideoFile = { videoPath ->
-                                zhiqiu.app.fileobservers.openVideoFile(videoPath)
-                            },
                             onOpenDiff = { leftPath, rightPath ->
                                 navigator.push(TextDiffScreen(leftPath = leftPath, rightPath = rightPath))
                             }
@@ -258,7 +255,6 @@ fun FileListScreenContent(
                     override fun requestDexMerge(directory: String) {
                         viewModel.showDexMergeDialog(directory)
                     }
-                    override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
                     override fun openAndroidXml(filePath: String, apkPath: String, entryName: String) =
                             navCallbacks.onOpenAndroidXml(filePath, apkPath, entryName)
                 }

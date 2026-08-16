@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +98,6 @@ internal fun FinderScreenContent(
     val showHiddenFiles by settingsRepository.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val homePath = remember { FileUtils.getExternalStoragePath() }
 
-    val recentPaths = remember { mutableStateListOf<String>() }
     var selectedPath by remember { mutableStateOf<String?>(null) }
     var columnPaths by remember { mutableStateOf(listOf(panelState.path)) }
     val columnStates = remember { mutableStateMapOf<String, FileListState>() }
@@ -142,7 +140,6 @@ internal fun FinderScreenContent(
                 dexMergeDirectory = directory
                 showDexMergeDialog = true
             }
-            override fun openVideoFile(path: String) = navCallbacks.onOpenVideoFile(path)
         }
     }
     val toastState = rememberCustomToastState()
@@ -186,15 +183,6 @@ internal fun FinderScreenContent(
     }
 
     // 路径持久化（保存侧）已下移至 FileManagerViewModel：combine(panels, activePanel) 异步写盘。
-
-    // 跟踪最近使用（当路径变化且非空时记录）
-    LaunchedEffect(panelState.path) {
-        val path = panelState.path
-        if (path.isNotBlank() && path != "/" && path !in recentPaths) {
-            recentPaths.add(0, path)
-            if (recentPaths.size > 8) recentPaths.removeAt(recentPaths.lastIndex)
-        }
-    }
 
     // 接收来自 APK 提取页面的"查看 APK"事件
     LaunchedEffect(Unit) {
@@ -291,7 +279,6 @@ internal fun FinderScreenContent(
                 Box(modifier = Modifier.width(SIDEBAR_WIDTH.dp).fillMaxHeight()) {
                     FinderSidebar(
                         currentPath = currentPath,
-                        recentPaths = recentPaths.toList(),
                         onNavigate = { path ->
                             finderViewModel.recordNavigation(currentPath)
                             selectedPath = null
