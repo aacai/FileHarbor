@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Build
@@ -49,6 +50,7 @@ import zhiqiu.codeeditor.EditorLanguage
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.NativeEditorState
 import zhiqiu.codeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.text.DocumentFormatter
 
 
 
@@ -280,6 +282,21 @@ fun TextEditorTopBar(
                         },
                         leadingIcon = {
                             Icon(Icons.Default.MoreVert, contentDescription = null)
+                        },
+                    )
+                    LiquidGlassDropdownMenuItem(
+                        text = { Text("Format Document") },
+                        onClick = {
+                            showMoreMenu = false
+                            editorViewModel.onEvent(NativeEditorEvent.FormatDocument)
+                        },
+                        // 仅 JSON/XML 有可靠的格式化实现，其余语言不给出可点项
+                        enabled = DocumentFormatter.supports(editorState.language),
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                contentDescription = null,
+                            )
                         },
                     )
                 }
