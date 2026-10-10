@@ -30,3 +30,5 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":shared")
+include(":codeeditor")
+project(":codeeditor").projectDir = file("libs/ComposeCodeEditor")

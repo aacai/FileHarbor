@@ -15,8 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import zhiqiu.app.fileobservers.core.diff.DiffResult
 import zhiqiu.app.fileobservers.core.diff.MyersDiff
 import zhiqiu.app.fileobservers.core.diff.SyncSide
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorState
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 data class DiffUiState(
     val result: DiffResult? = null,

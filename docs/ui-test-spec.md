@@ -13,15 +13,22 @@ shared/src/
   commonTest/                        ← 共享逻辑 + 共享 UI 测试（桌面可运行）
     kotlin/zhiqiu/app/fileobservers/
       ui/screen/
-        nativeeditor/                 ← 已有 Compose UI 测试 (jvmTest)
         smalinativeeditor/            ← 已有 Unit 测试
         filelist/                     ← 已有 Unit 测试
   jvmTest/                           ← 桌面专属测试（含 Skiko 运行时）
     kotlin/zhiqiu/app/fileobservers/
       ui/screen/
-        nativeeditor/                 ← NativeCodeEditorTest (runComposeUiTest)
         filelist/uitest/              ← FileOperationManagerDropTest (纯单元测试)
+        texteditor/                   ← TextEditorScreenTest（编辑器屏幕级 UI 回归）
   uiTest/                            ← 预留 Android 插桩 UI 测试源集（当前为空）
+
+编辑器本体的测试不在本仓库，在 submodule 里：
+
+```
+libs/ComposeCodeEditor/src/
+  commonTest/  ← NativeEditorCoreTest、NativeEditorViewModelTest
+  jvmTest/     ← NativeCodeEditorTest (runComposeUiTest)
+```
 ```
 
 **推荐**：新 UI 测试写在 `commonTest` 中，以便跨平台复用（当前可运行在 JVM 桌面端）。
@@ -169,7 +176,7 @@ JVM 测试运行时需 Skiko 原生库（macOS arm64/x64、Linux、Windows），
 | `core/util/` | `FileSearchEngineIntegrationTest`, `SubstringMatcherTest`, `TranslateProvidersTest`, `XmlResourceAnnotatorTest` |
 | `core/lan/discovery/` | `LanDiscoveryTest`（45KB，网络发现测试） |
 | `ui/screen/lan/` | `TransferProgressLogicTest`（传输进度逻辑） |
-| `ui/screen/nativeeditor/` | 编辑器核心模型测试：BracketGuides, CaretGeometry, CodeFolding, CutSelection, EditorInputRegression, EditorLanguage, EditorTheme, GapBuffer, HighlightCache, LineBuffer, NativeEditorViewModel, Performance, SelectionDrag, SelectionRange, SyntaxHighlighter, UndoManager, WordBoundary（共 17 个） |
+| `libs/ComposeCodeEditor`（submodule，`:codeeditor:jvmTest`） | 编辑器核心模型测试 `NativeEditorCoreTest`（缓冲/高亮/选区/折叠/光标/主题/撤销）与 `NativeEditorViewModelTest` |
 | `ui/screen/smalinativeeditor/` | `DexSmaliEditorSaveChainTest`（保存链回归测试） |
 
 ### jvmTest（7 个文件）— 桌面专属测试

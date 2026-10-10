@@ -179,7 +179,7 @@ java.lang.IllegalArgumentException: offset(24) is out of bounds [0, 23]
 
 ## 6. 修复要点
 
-文件：`shared/.../nativeeditor/NativeCodeEditor.kt` → `HandleLayer.colX`
+文件：`libs/ComposeCodeEditor/.../codeeditor/components/NativeCodeEditor.kt` → `HandleLayer.colX`
 
 **原则：** 光标列必须同时钳制在「当前行文本长度」和「TextLayoutResult.layoutInput.text.length」的较小值；必要时 `runCatching` 兜底，宁可一帧插入符略偏，也不能闪退。
 
@@ -214,8 +214,8 @@ fun colX(line: Int, col: Int): Float? {
 运行：
 
 ```bash
-./gradlew :shared:jvmTest \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeCodeEditorTest"
+./gradlew :codeeditor:jvmTest \
+  --tests "zhiqiu.codeeditor.NativeCodeEditorTest"
 ```
 
 说明：JVM 测试无法 100% 模拟 Android IME，但「变长行 + 光标越界」状态注入能锁住本次真因。
@@ -223,9 +223,9 @@ fun colX(line: Int, col: Int): Float? {
 ### 7.2 ViewModel / 压力测试（可选）
 
 ```bash
-./gradlew :shared:jvmTest \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModelTest" \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorStressTest"
+./gradlew :codeeditor:jvmTest \
+  --tests "zhiqiu.codeeditor.NativeEditorViewModelTest" \
+  --tests "zhiqiu.codeeditor.NativeEditorCoreTest"
 ```
 
 ### 7.3 设备侧「自动输入验收脚本」
@@ -266,10 +266,10 @@ adb push TextView.java /sdcard/Download/TextView.java
 
 | 路径 | 作用 |
 |------|------|
-| `shared/.../nativeeditor/NativeCodeEditor.kt` | `InputLayer` / `HandleLayer.colX` |
-| `shared/.../nativeeditor/EditorCrashScreen.kt` | 全局错误页（协程层） |
+| `libs/ComposeCodeEditor/.../codeeditor/components/NativeCodeEditor.kt` | `InputLayer` / `HandleLayer.colX` |
+| `shared/.../ui/component/EditorCrashScreen.kt` | 全局错误页（协程层） |
 | `shared/.../App.kt` | `RootCrashBoundary` 包裹导航 |
-| `shared/src/jvmTest/.../NativeCodeEditorTest.kt` | Compose UI 回归 |
+| `libs/ComposeCodeEditor/src/jvmTest/.../NativeCodeEditorTest.kt` | Compose UI 回归 |
 | `TextView.java`（仓库根） | 大文件复现样本 |
 | `.trae/specs/fix-editor-input-crash-v3/` | 早期 TextField 方向规格（需与本文真栈对照，勿只信规格） |
 

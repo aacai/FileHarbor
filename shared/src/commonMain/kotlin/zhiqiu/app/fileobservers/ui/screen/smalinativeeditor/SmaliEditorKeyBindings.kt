@@ -2,7 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
+import zhiqiu.codeeditor.components.NativeCodeEditor
 /**
  * Smali 编辑器快捷键解析出的语义动作。
  * 与 Compose 焦点/KeyEvent 构造解耦，便于在单元测试中直接以基础类型断言。

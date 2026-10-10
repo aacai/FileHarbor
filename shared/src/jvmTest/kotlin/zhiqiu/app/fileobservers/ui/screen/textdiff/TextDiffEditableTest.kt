@@ -13,8 +13,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 /**
  * 文本对比页「双侧可编辑」输入层测试（FR-002/FR-003, AC-001/AC-003）。

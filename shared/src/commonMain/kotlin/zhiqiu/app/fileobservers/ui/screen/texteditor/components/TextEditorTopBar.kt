@@ -44,11 +44,11 @@ import fileobserverskm.shared.generated.resources.editor_search
 import fileobserverskm.shared.generated.resources.editor_untitled
 import org.jetbrains.compose.resources.stringResource
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.displayName
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.displayName
+import zhiqiu.codeeditor.EditorLanguage
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorState
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 
 

@@ -57,9 +57,9 @@ import zhiqiu.app.fileobservers.getPlatform
 
 
 import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorState
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

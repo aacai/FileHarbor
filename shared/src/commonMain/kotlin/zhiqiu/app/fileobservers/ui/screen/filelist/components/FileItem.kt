@@ -83,7 +83,7 @@ import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.isDarkTheme
+import zhiqiu.codeeditor.render.isDarkTheme
 
 private const val SWIPE_DIRECTION_THRESHOLD_DP = 20f
 private const val SWIPE_TRIGGER_THRESHOLD_DP = 80f

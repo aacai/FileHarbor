@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 import zhiqiu.app.fileobservers.core.diff.DiffType
 import zhiqiu.app.fileobservers.core.diff.MyersDiff
 import zhiqiu.app.fileobservers.core.diff.SyncSide
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 @OptIn(ExperimentalTestApi::class)
 class TextDiffScreenSwapTest {

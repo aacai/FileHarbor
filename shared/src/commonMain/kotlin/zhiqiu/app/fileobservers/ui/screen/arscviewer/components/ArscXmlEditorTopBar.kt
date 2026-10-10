@@ -37,9 +37,9 @@ import fileobserverskm.shared.generated.resources.arsc_xml_editor_title
 import fileobserverskm.shared.generated.resources.editor_read_only
 import fileobserverskm.shared.generated.resources.editor_search
 import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorState
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 
 

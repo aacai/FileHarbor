@@ -53,21 +53,22 @@ import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscXmlEditorTopBar
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.codeeditor.render.EditorTheme
 
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeEditorStatusBar
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeGoToLineDialog
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeSearchReplacePanel
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.TranslateResultDialog
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.autoTargetLang
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.detectSourceLang
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.isDarkTheme
+import zhiqiu.codeeditor.components.NativeCodeEditor
+import zhiqiu.codeeditor.components.NativeEditorStatusBar
+import zhiqiu.codeeditor.components.NativeGoToLineDialog
+import zhiqiu.codeeditor.components.NativeSearchReplacePanel
+import zhiqiu.codeeditor.components.TranslateResultDialog
+import zhiqiu.codeeditor.components.autoTargetLang
+import zhiqiu.codeeditor.components.detectSourceLang
+import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.EditorLanguage
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 /**
  * ARSC 类型 content XML 全屏编辑页。
@@ -101,7 +102,7 @@ fun ArscXmlEditorScreenContent(
     type: ArscType,
     pkgId: Int,
     onBack: () -> Unit,
-    editorViewModel: NativeEditorViewModel = remember { NativeEditorViewModel() },
+    editorViewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by editorViewModel.state.collectAsState()
     val toastState = rememberCustomToastState()

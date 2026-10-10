@@ -8,7 +8,7 @@
 
 1. **Gradle 直接跑**：`./gradlew <task> --console=plain`，禁止为此再包一层 `.sh`。
 2. **禁止用 `sleep` 等 Gradle**：构建结束看 `BUILD SUCCESSFUL` / `BUILD FAILED` 或 Shell 工具退出码；不要用 `sleep 60` 轮询日志。
-3. **默认跑快测，慢测要点名**：改 `nativeeditor` 后，**不要**默认跑全量 `:shared:jvmTest`，也**不要**把 Compose UI 测试和单元测试混在一趟命令里。
+3. **默认跑快测，慢测要点名**：改编辑器 submodule 后，**不要**默认跑全量 `:shared:jvmTest`，也**不要**把 Compose UI 测试和单元测试混在一趟命令里。
 
 ---
 
@@ -18,34 +18,33 @@
 
 | 层级 | 源码位置 | 典型类 | 耗时 | 何时跑 |
 |------|----------|--------|------|--------|
-| **A. 逻辑单测（默认）** | `shared/src/commonTest/` | `NativeEditorViewModelTest`、`GapBufferTest`、`SelectionRangeTest`、`CutSelectionLogicTest`、`SelectionDragTest` | 通常 **30s～2min** | 每次改 ViewModel / 选区 / GapBuffer / 粘贴撤销 等业务逻辑 |
-| **B. Compose UI 测（慢）** | `shared/src/jvmTest/` | `NativeCodeEditorTest`（`runComposeUiTest`） | 单类常 **3～10min** | 仅当改了 `NativeCodeEditor` 手势、手柄、焦点、InputLayer 等 **UI 交互** 且需要 UI 回归 |
-| **C. 压力测（很慢）** | `shared/src/jvmTest/` | `NativeEditorStressTest` | 数分钟 | 用户明确要求做健壮性/压力验证时再跑 |
+| **A. 逻辑单测（默认）** | `libs/ComposeCodeEditor/src/commonTest/` | `NativeEditorViewModelTest`、`NativeEditorCoreTest`（缓冲/选区/高亮/撤销） | 通常 **30s～2min** | 每次改 ViewModel / 选区 / GapBuffer / 粘贴撤销 等业务逻辑 |
+| **B. Compose UI 测（慢）** | `libs/ComposeCodeEditor/src/jvmTest/` | `NativeCodeEditorTest`（`runComposeUiTest`） | 单类常 **3～10min** | 仅当改了 `NativeCodeEditor` 手势、手柄、焦点、InputLayer 等 **UI 交互** 且需要 UI 回归 |
+| **C. 宿主屏幕测** | `shared/src/jvmTest/` | `TextEditorScreenTest`、`TextDiff*Test` | 单类常 **2～5min** | 改了宿主编辑器屏幕（顶部栏、加载覆盖层、对比同步）时 |
 
-**改完 nativeeditor 的推荐默认命令（复制即用）：**
+**改完编辑器（submodule 内）的推荐默认命令（复制即用）：**
 
 ```bash
-./gradlew :shared:jvmTest --console=plain \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModelTest" \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.GapBufferTest" \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionRangeTest" \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.CutSelectionLogicTest" \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.SelectionDragTest"
+./gradlew :codeeditor:jvmTest --console=plain \
+  --tests "zhiqiu.codeeditor.NativeEditorViewModelTest" \
+  --tests "zhiqiu.codeeditor.NativeEditorCoreTest"
 ```
 
 只改某一类时，用 `--tests` **精确到类或方法**，例如：
 
 ```bash
-./gradlew :shared:jvmTest --console=plain \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModelTest.testSelectionHandle*"
+./gradlew :codeeditor:jvmTest --console=plain \
+  --tests "zhiqiu.codeeditor.NativeEditorViewModelTest.testSelectionHandle*"
 ```
 
 **需要 UI 回归时（单独一趟，给足时间）：**
 
 ```bash
-./gradlew :shared:jvmTest --console=plain \
-  --tests "zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeCodeEditorTest"
+./gradlew :codeeditor:jvmTest --console=plain \
+  --tests "zhiqiu.codeeditor.NativeCodeEditorTest"
 ```
+
+改宿主屏幕时则用 `:shared:jvmTest --tests "zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreenTest"`。
 
 失败时再加 `--stacktrace`，不要默认 `--debug`。
 
@@ -126,7 +125,7 @@ adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
 ---
 
-## 5. nativeeditor 改动后的检查清单
+## 5. 编辑器（codeeditor）改动后的检查清单
 
 按改动类型选，不要全套默认跑：
 
@@ -144,7 +143,7 @@ adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```text
 在本仓库跑 Gradle 时：
 1. 一律 ./gradlew <task> --console=plain，禁止包 sh，禁止 sleep 等构建。
-2. 改 nativeeditor 后默认只跑 commonTest 逻辑单测（NativeEditorViewModelTest 等），约 2 分钟内应结束。
+2. 改编辑器 submodule 后默认只跑 :codeeditor 的 commonTest 逻辑单测（NativeEditorViewModelTest 等），约 2 分钟内应结束。
 3. NativeCodeEditorTest 是 jvmTest 里的 Compose UI 慢测，单类可 10 分钟，禁止与快测混在同一趟无超时限制的命令里。
 4. block_until_ms：快测 120000，NativeCodeEditorTest 600000，assembleDebug 300000。
 5. 失败加 --stacktrace，禁止只 tail 最后几行。

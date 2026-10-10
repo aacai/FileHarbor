@@ -24,9 +24,9 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexEditSession
 
 
 import java.io.File
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.EditorLanguage
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.EditorLanguage
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 data class SmaliNativeEditorState(
     val dexPath: String = "",

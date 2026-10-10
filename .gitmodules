@@ -1,0 +1,3 @@
+[submodule "libs/ComposeCodeEditor"]
+	path = libs/ComposeCodeEditor
+	url = https://github.com/aacai/ComposeCodeEditor.git

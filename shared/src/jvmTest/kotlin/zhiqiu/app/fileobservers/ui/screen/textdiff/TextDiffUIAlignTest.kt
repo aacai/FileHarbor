@@ -11,9 +11,9 @@ import zhiqiu.app.fileobservers.core.diff.MyersDiff
 import zhiqiu.app.fileobservers.core.diff.SyncSide
 import zhiqiu.app.fileobservers.core.diff.SyncTarget
 import zhiqiu.app.fileobservers.core.diff.buildSideProjections
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.buffer.LineBuffer
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 @OptIn(ExperimentalTestApi::class)
 class TextDiffUIAlignTest {

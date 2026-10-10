@@ -94,17 +94,17 @@ import zhiqiu.app.fileobservers.core.diff.SyncSide
 import zhiqiu.app.fileobservers.core.diff.SyncTarget
 import zhiqiu.app.fileobservers.core.diff.buildSideProjections
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.codeeditor.render.EditorTheme
+import zhiqiu.codeeditor.highlight.HighlightCache
 
 
 
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.editorFont
+import zhiqiu.codeeditor.components.editorFont
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.EditOp
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorEvent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.NativeEditorState
+import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
+import zhiqiu.codeeditor.NativeEditorViewModel
 
 private val DELETE_COLOR = Color(0xFFE57373).copy(alpha = 0.32f)
 private val INSERT_COLOR = Color(0xFF81C784).copy(alpha = 0.32f)
@@ -145,8 +145,8 @@ fun TextDiffScreenContent(
         rightPath: String,
         onBack: () -> Unit,
 ) {
-    val leftVm = remember { NativeEditorViewModel() }
-    val rightVm = remember { NativeEditorViewModel() }
+    val leftVm = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) }
+    val rightVm = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) }
     val diffVm = remember(leftVm, rightVm) { TextDiffViewModel(leftVm.state, rightVm.state) }
     val diffListState = rememberLazyListState()
     val ui by diffVm.uiState.collectAsState()
@@ -456,7 +456,7 @@ private fun TooltipAction(
 }
 
 /**
- * 由块同步动作构造对侧单次合并事件：整块一行到位，仅触发一次高亮重建（NFR-001）， 且只压入一个块级 undo 记录（[EditOp.Block]），避免 K 行逐行推送导致的 O(K·n)
+ * 由块同步动作构造对侧单次合并事件：整块一行到位，仅触发一次高亮重建（NFR-001）， 且只压入一个块级 undo 记录（`EditOp.Block`），避免 K 行逐行推送导致的 O(K·n)
  * 卡顿。
  */
 private fun buildSyncBlock(
