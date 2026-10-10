@@ -270,6 +270,8 @@ fun TextEditorTopBar(
                             showMoreMenu = false
                             onOpenSearch()
                         },
+                        // 超大文件降级后编辑器整体停用搜索，这里同步置灰而不是点了没反应
+                        enabled = editorState.performanceMode.enableSearch,
                         leadingIcon = {
                             Icon(Icons.Default.Search, contentDescription = null)
                         },
