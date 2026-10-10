@@ -58,5 +58,6 @@
 
   // 文件保存时只格式化 Kotlin，避免误触
   "files.trimTrailingWhitespace": true,
-  "files.insertFinalNewline": true
+  "files.insertFinalNewline": true,
+  "java.compile.nullAnalysis.mode": "disabled"
 }
