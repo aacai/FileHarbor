@@ -71,6 +71,8 @@ import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorD
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
 import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.text.EditorShortcut
+import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 
@@ -263,6 +265,13 @@ fun JavaDecompileNativeScreenContent(
                                 nativeEditorViewModel.onEvent(
                                         NativeEditorEvent.EnterPressed(line, column)
                                 )
+                            },
+                            onEditorShortcut = { shortcut ->
+                                if (shortcut == EditorShortcut.GoToLine) {
+                                    showGotoLine = true
+                                } else {
+                                    shortcut.toEditorEvent()?.let(nativeEditorViewModel::onEvent)
+                                }
                             },
                             onSelectionStarted =
                                     remember(nativeEditorViewModel) {

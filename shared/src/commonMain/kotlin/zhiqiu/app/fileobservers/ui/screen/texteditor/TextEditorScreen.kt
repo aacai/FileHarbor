@@ -72,8 +72,10 @@ import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TextEditorTopBar
 import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
+import zhiqiu.codeeditor.text.EditorShortcut
 
 class TextEditorScreen(
     private val filePath: String? = null,
@@ -233,8 +235,17 @@ fun TextEditorScreenContent(
                 }
 
                 event.key == Key.Escape -> {
-                    if (viewModel.state.value.isModified) showExitDialog = true else onBack()
-                    true
+                    // 覆盖层（搜索/选区）优先收起，其次才是退出确认
+                    if (viewModel.state.value.isSearchOpen || viewModel.state.value.selection != null) {
+                        viewModel.onEvent(NativeEditorEvent.DismissOverlay)
+                        true
+                    } else if (viewModel.state.value.isModified) {
+                        showExitDialog = true
+                        true
+                    } else {
+                        onBack()
+                        true
+                    }
                 }
 
                 ctrl && event.key == Key.X -> {
@@ -429,6 +440,13 @@ fun TextEditorScreenContent(
                             },
                         onEnterKey = { line, column ->
                             viewModel.onEvent(NativeEditorEvent.EnterPressed(line, column))
+                        },
+                        onEditorShortcut = { shortcut ->
+                            if (shortcut == EditorShortcut.GoToLine) {
+                                showGotoLine = true
+                            } else {
+                                shortcut.toEditorEvent()?.let(viewModel::onEvent)
+                            }
                         },
                         onSelectionStarted =
                             remember(viewModel) {

@@ -80,6 +80,8 @@ import zhiqiu.codeeditor.components.NativeGoToLineDialog
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.text.EditorShortcut
+import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 
@@ -451,7 +453,14 @@ fun SmaliNativeEditorScreenContent(
                                                     true
                                                 }
                                                 SmaliEditorKeyAction.RequestBack -> {
-                                                    handleBack()
+                                                    // 覆盖层（搜索/选区）优先收起，其次才是返回
+                                                    if (state.isSearchOpen || state.selection != null) {
+                                                        nativeEditorViewModel.onEvent(
+                                                                NativeEditorEvent.DismissOverlay,
+                                                        )
+                                                    } else {
+                                                        handleBack()
+                                                    }
                                                     true
                                                 }
                                                 SmaliEditorKeyAction.None -> false
@@ -490,6 +499,15 @@ fun SmaliNativeEditorScreenContent(
                                                 nativeEditorViewModel.onEvent(
                                                         NativeEditorEvent.EnterPressed(line, column)
                                                 )
+                                            },
+                                            onEditorShortcut = { shortcut ->
+                                                if (shortcut == EditorShortcut.GoToLine) {
+                                                    showGotoLineDialog = true
+                                                } else {
+                                                    shortcut.toEditorEvent()?.let(
+                                                            nativeEditorViewModel::onEvent,
+                                                    )
+                                                }
                                             },
                                             onSelectionStarted =
                                                     remember(nativeEditorViewModel) {

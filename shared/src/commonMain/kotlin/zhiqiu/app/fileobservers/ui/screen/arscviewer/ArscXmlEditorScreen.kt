@@ -67,6 +67,8 @@ import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.codeeditor.EditorLanguage
 import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.text.EditorShortcut
+import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 
@@ -239,8 +241,13 @@ fun ArscXmlEditorScreenContent(
                     true
                 }
                 event.key == Key.Escape -> {
-                    requestBack()
-                    true
+                    if (state.isSearchOpen || state.selection != null) {
+                        editorViewModel.onEvent(NativeEditorEvent.DismissOverlay)
+                        true
+                    } else {
+                        requestBack()
+                        true
+                    }
                 }
                 ctrl && event.key == Key.X -> {
                     cutSelection()
@@ -400,6 +407,14 @@ fun ArscXmlEditorScreenContent(
                         },
                     onEnterKey = { line, column ->
                         editorViewModel.onEvent(NativeEditorEvent.EnterPressed(line, column))
+                    },
+                    onEditorShortcut = { shortcut ->
+                        when (shortcut) {
+                            EditorShortcut.GoToLine -> showGotoLine = true
+                            EditorShortcut.Save ->
+                                if (state.isModified && !state.isReadOnly) applyAndBack()
+                            else -> shortcut.toEditorEvent()?.let(editorViewModel::onEvent)
+                        }
                     },
                     onSelectionStarted =
                         remember(editorViewModel) {
