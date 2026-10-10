@@ -485,7 +485,14 @@ fun ArscXmlEditorScreenContent(
                 viewModel = editorViewModel,
             )
 
-            NativeEditorStatusBar(state = state)
+            NativeEditorStatusBar(
+                state = state,
+                onLineSeparatorClick = {
+                    editorViewModel.onEvent(
+                        NativeEditorEvent.LineSeparatorChanged(state.lineSeparator.next),
+                    )
+                },
+            )
         }
     }
 }

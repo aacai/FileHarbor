@@ -521,7 +521,14 @@ fun TextEditorScreenContent(
                     viewModel = viewModel,
                 )
 
-                NativeEditorStatusBar(state = state)
+                NativeEditorStatusBar(
+                    state = state,
+                    onLineSeparatorClick = {
+                        viewModel.onEvent(
+                            NativeEditorEvent.LineSeparatorChanged(state.lineSeparator.next),
+                        )
+                    },
+                )
             }
         }
     }
