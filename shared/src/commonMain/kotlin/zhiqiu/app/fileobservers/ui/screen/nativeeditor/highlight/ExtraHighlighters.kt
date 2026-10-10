@@ -244,6 +244,217 @@ internal class TomlSyntaxHighlighter : SyntaxHighlighter {
 }
 
 /**
+ * YAML 高亮：
+ * - 注释 # → Comment（引号字符串内的 # 不视为注释）
+ * - 文档标记 --- / ...（行首）→ Keyword
+ * - 键：引号外冒号（后随空白或行尾）前的裸键 / 引号键 / 点分键 → Keyword；: → Operator
+ * - 列表项 -（行首，后随空白）→ Operator；块指示符 | / >（行首）→ Keyword
+ * - 值：单/双引号字符串 → String；数字 / 时间戳 → Number；
+ *   布尔 true/false/yes/no/on/off 与 null/Null/NULL/~ → Keyword
+ * - 锚点 &name / 别名 *name → Type；标签 !tag → Annotation
+ */
+internal class YamlSyntaxHighlighter : SyntaxHighlighter {
+    private val boolWords =
+        setOf(
+            "true", "True", "TRUE", "false", "False", "FALSE",
+            "yes", "Yes", "YES", "no", "No", "NO",
+            "on", "On", "ON", "off", "Off", "OFF",
+        )
+    private val nullWords = setOf("null", "Null", "NULL", "~")
+    private val numRegex =
+        Regex(
+            """[-+]?(?:0[xX][0-9A-Fa-f_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][-+]?\d+)?)""",
+        )
+    private val dateRegex =
+        Regex(
+            """\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?""",
+        )
+
+    override fun tokenize(
+        line: String,
+        prevState: HighlightState?,
+    ): Pair<List<Token>, HighlightState> {
+        val tokens = mutableListOf<Token>()
+        val n = line.length
+        var pos = 0
+
+        // 跳过前导空白
+        while (pos < n && line[pos].isWhitespace()) pos++
+        if (pos >= n) return Pair(tokens, HighlightState())
+
+        // 整行/行首注释
+        if (line[pos] == '#') {
+            tokens.add(Token(pos, n, TokenType.Comment))
+            return Pair(tokens, HighlightState())
+        }
+
+        // 文档标记 --- / ...（后随空白或行尾）
+        val mark = line.substring(pos)
+        if ((mark.startsWith("---") || mark.startsWith("...")) &&
+            (mark.length == 3 || mark[3].isWhitespace())
+        ) {
+            tokens.add(Token(pos, pos + 3, TokenType.Keyword))
+            pos += 3
+            return Pair(tokens, HighlightState()).withValueTail(line, pos, tokens)
+        }
+
+        // 列表项 - 与块指示符 | / >（行首，后随空白）
+        if (line[pos] == '-' && (pos + 1 >= n || line[pos + 1].isWhitespace())) {
+            tokens.add(Token(pos, pos + 1, TokenType.Operator))
+            pos++
+            return Pair(tokens, HighlightState()).withValueTail(line, pos, tokens)
+        }
+        if ((line[pos] == '|' || line[pos] == '>') &&
+            (pos + 1 >= n || line[pos + 1].isWhitespace())
+        ) {
+            tokens.add(Token(pos, pos + 1, TokenType.Keyword))
+            pos++
+            return Pair(tokens, HighlightState()).withValueTail(line, pos, tokens)
+        }
+
+        // 键值对：找引号外第一个 ':' 且后随空白或行尾
+        var colon = -1
+        var i = pos
+        var inQuote = false
+        var quote = ' '
+        while (i < n) {
+            val c = line[i]
+            if (inQuote) {
+                if (c == quote) {
+                    if (quote == '\'' && i + 1 < n && line[i + 1] == '\'') {
+                        i += 2 // 单引号内 '' 转义
+                        continue
+                    }
+                    inQuote = false
+                }
+            } else {
+                if (c == '"' || c == '\'') {
+                    quote = c
+                    inQuote = true
+                } else if (c == ':' && (i + 1 >= n || line[i + 1].isWhitespace())) {
+                    colon = i
+                    break
+                }
+            }
+            i++
+        }
+
+        if (colon > pos) {
+            tokens.add(Token(pos, colon, TokenType.Keyword))
+            tokens.add(Token(colon, colon + 1, TokenType.Operator))
+            pos = colon + 1
+        }
+        return Pair(tokens, HighlightState()).withValueTail(line, pos, tokens)
+    }
+
+    /** 解析 `:` 之后/行首的值区域，并处理行尾注释；返回 Pair 结果。 */
+    private fun Pair<List<Token>, HighlightState>.withValueTail(
+        line: String,
+        from: Int,
+        tokens: MutableList<Token>,
+    ): Pair<List<Token>, HighlightState> {
+        val n = line.length
+        var pos = from
+        while (pos < n && line[pos].isWhitespace()) pos++
+        if (pos < n) {
+            val c = line[pos]
+            when {
+                // 注释
+                c == '#' -> tokens.add(Token(pos, n, TokenType.Comment))
+                // 锚点 &name / 别名 *name
+                c == '&' || c == '*' -> {
+                    var end = pos + 1
+                    while (end < n && !line[end].isWhitespace()) end++
+                    tokens.add(Token(pos, end, TokenType.Type))
+                    pos = end
+                }
+                // 标签 !tag
+                c == '!' -> {
+                    var end = pos + 1
+                    while (end < n && !line[end].isWhitespace()) end++
+                    tokens.add(Token(pos, end, TokenType.Annotation))
+                    pos = end
+                }
+                // 字符串（含单引号 '' 转义）
+                c == '"' || c == '\'' -> {
+                    var end = pos + 1
+                    while (end < n) {
+                        if (c == '"' && line[end] == '\\' && end + 1 < n) {
+                            end += 2
+                        } else if (line[end] == c) {
+                            if (c == '\'' && end + 1 < n && line[end + 1] == '\'') {
+                                end += 2
+                            } else {
+                                end++
+                                break
+                            }
+                        } else {
+                            end++
+                        }
+                    }
+                    tokens.add(Token(pos, end, TokenType.String))
+                    pos = end
+                }
+                // 数字 / 时间戳
+                c.isDigit() || c == '+' || c == '-' -> {
+                    val date = dateRegex.find(line, pos)
+                    if (date != null && date.range.first == pos) {
+                        tokens.add(Token(pos, date.range.last + 1, TokenType.Number))
+                        pos = date.range.last + 1
+                    } else {
+                        val num = numRegex.find(line, pos)
+                        if (num != null && num.range.first == pos) {
+                            tokens.add(Token(pos, num.range.last + 1, TokenType.Number))
+                            pos = num.range.last + 1
+                        }
+                    }
+                }
+                // 单词：布尔 / null → Keyword，其余 → Plain
+                c.isLetter() || c == '_' -> {
+                    var end = pos
+                    while (end < n &&
+                        (line[end].isLetterOrDigit() || line[end] == '_' || line[end] == '-')
+                    ) {
+                        end++
+                    }
+                    val word = line.substring(pos, end)
+                    tokens.add(
+                        Token(
+                            pos,
+                            end,
+                            if (word in boolWords || word in nullWords) {
+                                TokenType.Keyword
+                            } else {
+                                TokenType.Plain
+                            },
+                        ),
+                    )
+                    pos = end
+                }
+                // ~ 即 null
+                c == '~' -> {
+                    tokens.add(Token(pos, pos + 1, TokenType.Keyword))
+                    pos++
+                }
+                // 其余（数组/内联集合/特殊字符等）读到注释前
+                else -> {
+                    var end = pos
+                    while (end < n && line[end] != '#') end++
+                    if (end > pos) tokens.add(Token(pos, end, TokenType.Plain))
+                    pos = end
+                }
+            }
+            // 统一处理行尾注释
+            while (pos < n && line[pos].isWhitespace()) pos++
+            if (pos < n && line[pos] == '#') {
+                tokens.add(Token(pos, n, TokenType.Comment))
+            }
+        }
+        return this
+    }
+}
+
+/**
  * Smali（Dalvik 字节码）高亮：
  * - 指令（含 - 的助记符，如 invoke-virtual / const-string）→ Function
  * - .directive 指令（.class/.method/.field 等）→ Keyword
@@ -610,11 +821,12 @@ internal class LogSyntaxHighlighter : SyntaxHighlighter {
     }
 }
 
-/** 根据语言创建对应的语法高亮器：Ini/Smali/Log/XML 使用专用实现，其余走通用正则高亮器。 */
+/** 根据语言创建对应的语法高亮器：Ini/Toml/Yaml/Smali/Log/XML 使用专用实现，其余走通用正则高亮器。 */
 internal fun createSyntaxHighlighter(language: EditorLanguage): SyntaxHighlighter =
         when (language) {
             EditorLanguage.Ini -> IniSyntaxHighlighter()
             EditorLanguage.Toml -> TomlSyntaxHighlighter()
+            EditorLanguage.Yaml -> YamlSyntaxHighlighter()
             EditorLanguage.Smali -> SmaliSyntaxHighlighter()
             EditorLanguage.Log -> LogSyntaxHighlighter()
             EditorLanguage.XML -> XmlSyntaxHighlighter()

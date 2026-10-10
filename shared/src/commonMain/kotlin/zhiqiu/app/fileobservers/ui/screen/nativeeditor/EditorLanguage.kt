@@ -30,6 +30,7 @@ enum class EditorLanguage(
     Log(listOf("log", "logcat")),
     Ini(listOf("ini", "cfg", "conf", "prop", "strings")),
     Toml(listOf("toml")),
+    Yaml(listOf("yml", "yaml")),
     Smali(listOf("smali")),
     PlainText(listOf("txt")),
     ;
@@ -68,6 +69,7 @@ val EditorLanguage.displayName: String
             EditorLanguage.Log -> "Log"
             EditorLanguage.Ini -> "INI"
             EditorLanguage.Toml -> "TOML"
+            EditorLanguage.Yaml -> "YAML"
             EditorLanguage.Smali -> "Smali"
             EditorLanguage.PlainText -> "Text"
         }

@@ -32,6 +32,7 @@ data class HighlightRules(
                 EditorLanguage.Markdown -> markdownRules()
                 EditorLanguage.PlainText -> plainTextRules()
                 EditorLanguage.Toml -> plainTextRules()
+                EditorLanguage.Yaml -> plainTextRules()
                 // 其余（Ini/Log/Smali 等）由 createSyntaxHighlighter 分流到专用高亮器，
                 // 此处兜底为纯文本，避免直接调用 forLanguage 时穷尽性报错。
                 else -> plainTextRules()

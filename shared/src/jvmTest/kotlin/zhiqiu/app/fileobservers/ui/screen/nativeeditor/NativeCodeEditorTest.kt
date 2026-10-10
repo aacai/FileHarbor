@@ -42,10 +42,17 @@ import androidx.compose.ui.text.AnnotatedString
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.NativeCodeEditor
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.computeSuperLongLineSlice
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightRules
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.RegexSyntaxHighlighter
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.caretXBeforeScroll
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.WordBoundary
 import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreenContent
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.caretXBeforeScroll
 
 /**
  * 编辑器交互回归测试：

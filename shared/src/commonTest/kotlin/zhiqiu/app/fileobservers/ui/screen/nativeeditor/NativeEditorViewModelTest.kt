@@ -15,6 +15,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.SearchMatch
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.TokenType
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeEditorViewModelTest {

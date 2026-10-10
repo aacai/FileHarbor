@@ -7,7 +7,29 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.GapBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.components.computeSuperLongLineSlice
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightCache
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightRules
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.HighlightState
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.RegexSyntaxHighlighter
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.Token
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.TokenType
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.highlight.createSyntaxHighlighter
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.BracketPairGuides
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.EditorTheme
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.caretXBeforeScroll
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.preferHomeLineIfNear
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.render.tokenToColor
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.BracketMatcher
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.CodeFolding
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.EditOp
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.FoldKind
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.FoldRegion
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.SelectionRange
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.UndoManager
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.text.WordBoundary
 
 /**
  * 原生编辑器核心逻辑聚合测试（纯逻辑，不含 Compose UI）。
@@ -1147,6 +1169,13 @@ class NativeEditorCoreTest {
     }
 
     @Test
+    fun testYamlExtension() {
+        assertEquals(EditorLanguage.Yaml, EditorLanguage.fromExtension("yml"))
+        assertEquals(EditorLanguage.Yaml, EditorLanguage.fromExtension("yaml"))
+        assertEquals(EditorLanguage.Yaml, EditorLanguage.fromExtension(".yml"))
+    }
+
+    @Test
     fun testPlainTextExtension() {
         assertEquals(EditorLanguage.PlainText, EditorLanguage.fromExtension("txt"))
     }
@@ -1463,6 +1492,33 @@ class NativeEditorCoreTest {
 
         val keywordTokens = tokens.filter { it.type == TokenType.Keyword }
         assertTrue(keywordTokens.size >= 3, "Should have at least 3 keywords: select, from, where")
+    }
+
+    @Test
+    fun testYamlHighlight() {
+        val highlighter = createSyntaxHighlighter(EditorLanguage.Yaml)
+        // 注释
+        val (t1, _) = highlighter.tokenize("# comment", null)
+        assertTrue(t1.filter { it.type == TokenType.Comment }.isNotEmpty())
+        // 键 Keyword、布尔 Keyword、行尾注释
+        val line = "enabled: true # flag"
+        val (t2, _) = highlighter.tokenize(line, null)
+        val keywords = t2.filter { it.type == TokenType.Keyword }
+        assertTrue(keywords.any { line.substring(it.start, it.end) == "enabled" })
+        assertTrue(keywords.any { line.substring(it.start, it.end) == "true" })
+        assertTrue(t2.filter { it.type == TokenType.Comment }.isNotEmpty())
+        // 字符串值
+        val (t3, _) = highlighter.tokenize("name: \"John\"", null)
+        assertTrue(t3.filter { it.type == TokenType.String }.isNotEmpty())
+        // 数字
+        val (t4, _) = highlighter.tokenize("port: 8080", null)
+        assertTrue(t4.filter { it.type == TokenType.Number }.isNotEmpty())
+        // 列表项
+        val (t5, _) = highlighter.tokenize("- item", null)
+        assertTrue(t5.filter { it.type == TokenType.Operator }.isNotEmpty())
+        // null 值
+        val (t6, _) = highlighter.tokenize("key: ~", null)
+        assertTrue(t6.filter { it.type == TokenType.Keyword }.isNotEmpty())
     }
 
     @Test

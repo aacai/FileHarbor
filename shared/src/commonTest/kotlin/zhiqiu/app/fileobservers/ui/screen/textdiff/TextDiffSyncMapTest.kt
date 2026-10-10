@@ -10,7 +10,7 @@ import zhiqiu.app.fileobservers.core.diff.SyncSide
 import zhiqiu.app.fileobservers.core.diff.SyncTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import zhiqiu.app.fileobservers.ui.screen.nativeeditor.NativeEditorState
-import zhiqiu.app.fileobservers.ui.screen.nativeeditor.LineBuffer
+import zhiqiu.app.fileobservers.ui.screen.nativeeditor.buffer.LineBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
