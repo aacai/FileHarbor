@@ -77,6 +77,6 @@ class PathBreadcrumbUiTest {
         onNodeWithText("b").assertExists()
 
         onNodeWithText("a").performClick()
-        assertEquals(listOf("C:\\a\\"), clicks)
+        assertEquals(listOf("C:\\a"), clicks)
     }
 }

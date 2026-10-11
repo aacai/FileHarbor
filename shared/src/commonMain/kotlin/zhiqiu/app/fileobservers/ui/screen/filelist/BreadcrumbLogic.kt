@@ -22,11 +22,11 @@ fun splitPathForBreadcrumb(path: String): List<BreadcrumbSegment> {
     if (winDrive != null) {
         val drive = winDrive.groupValues[1] + "\\"
         val rest = path.removePrefix(winDrive.groupValues[1]).trimStart('/', '\\')
+        val parts = rest.split('\\', '/').filter { it.isNotEmpty() }
         val segs = mutableListOf(BreadcrumbSegment(drive, drive))
-        var acc = drive
-        for (part in rest.split('\\', '/').filter { it.isNotEmpty() }) {
-            acc = acc + part + "\\"
-            segs.add(BreadcrumbSegment(part, acc))
+        parts.forEachIndexed { i, part ->
+            // 前缀不带尾部分隔符：C:\a 而不是 C:\a\，导航与复制出来的路径才和规范写法一致
+            segs.add(BreadcrumbSegment(part, drive + parts.take(i + 1).joinToString("\\")))
         }
         return segs
     }
@@ -48,11 +48,13 @@ fun splitPathForBreadcrumb(path: String): List<BreadcrumbSegment> {
     // Unix
     val norm = path.replace('\\', '/')
     if (norm == "/") return listOf(BreadcrumbSegment("/", "/"))
+    val parts = norm.split('/').filter { it.isNotEmpty() }
     val segs = mutableListOf<BreadcrumbSegment>()
-    var acc = ""
-    for (part in norm.split('/').filter { it.isNotEmpty() }) {
-        acc += "/$part"
-        segs.add(BreadcrumbSegment(part, acc))
+    // 根目录单独成段：否则 "/a/b" 没有任何一段能跳回文件系统根
+    val root = if (norm.startsWith("/")) "/" else ""
+    if (root.isNotEmpty()) segs.add(BreadcrumbSegment(root, root))
+    parts.forEachIndexed { i, part ->
+        segs.add(BreadcrumbSegment(part, root + parts.take(i + 1).joinToString("/")))
     }
     return segs
 }
