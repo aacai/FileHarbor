@@ -54,6 +54,8 @@ import fileobserverskm.shared.generated.resources.editor_unsaved_message
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.data.EditorDocuments
+import zhiqiu.app.fileobservers.data.EditorSessionStore
 import zhiqiu.app.fileobservers.getDefaultWorkDirPath
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
@@ -106,6 +108,18 @@ fun TextEditorScreenContent(
     viewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by viewModel.state.collectAsState()
+
+    // APK 内解出的 XML 按「APK + 条目」记会话：每次解压的临时路径都不一样，按路径存等于每次都是新档
+    val documentId =
+        remember(initialFilePath, sourceApkPath, sourceEntryName) {
+            if (initialFilePath != null) {
+                EditorDocuments.file(initialFilePath, sourceApkPath, sourceEntryName)
+            } else {
+                EditorDocuments.NOTE
+            }
+        }
+    // 恢复指令发出前不能自动落盘，否则空文档会话会覆盖掉刚读出来的那份
+    var sessionRestoreIssued by remember { mutableStateOf(false) }
 
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
@@ -277,11 +291,23 @@ fun TextEditorScreenContent(
 
     LaunchedEffect(initialFilePath, sourceApkPath, sourceEntryName) {
         viewModel.setSourceContext(sourceApkPath, sourceEntryName)
-        // 仅当显式传入文件路径时才加载；无路径（便签态）保持空白，不加载任何文件、不报错
-        if (initialFilePath != null && state.content.lineCount <= 1 && !state.isLoading) {
-            viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath))
+        // 仅当显式传入文件路径时才加载；无路径（便签态）只有草稿可恢复
+        if (state.content.lineCount <= 1 && !state.isLoading) {
+            val restored = EditorSessionStore.peek(documentId)
+            val session = restored?.first
+            val draft = restored?.second
+            when {
+                // 上次离开时有未保存改动：用草稿开路，基线仍是磁盘那份（便签则没有基线）
+                draft != null -> viewModel.loadDraft(draft, initialFilePath ?: "", session)
+
+                initialFilePath != null ->
+                    viewModel.onEvent(NativeEditorEvent.LoadFile(initialFilePath, session))
+            }
         }
+        sessionRestoreIssued = true
     }
+
+    EditorSessionAutosave(viewModel, documentId, enabled = sessionRestoreIssued)
 
     LaunchedEffect(state.selection != null) {
         if (state.selection != null) {

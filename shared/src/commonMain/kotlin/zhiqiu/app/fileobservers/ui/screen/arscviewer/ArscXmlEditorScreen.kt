@@ -65,6 +65,9 @@ import zhiqiu.codeeditor.components.autoTargetLang
 import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.data.EditorDocuments
+import zhiqiu.app.fileobservers.data.EditorSessionStore
+import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorSessionAutosave
 import zhiqiu.codeeditor.EditorLanguage
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.text.EditorShortcut
@@ -271,16 +274,33 @@ fun ArscXmlEditorScreenContent(
         }
     }
 
+    // 生成的 XML 每次进来重排一遍，改的其实是 edits 表：会话只记「上次看到哪」。
+    // filePath 也要进 key，否则解析未完成时拿到空路径，不同 APK 的同名 type 会串到同一档
+    val sessionDocumentId = remember(viewModel.state.value.filePath, pkgId, type.name) {
+        EditorDocuments.arsc(viewModel.state.value.filePath, pkgId, type.name)
+    }
+    var sessionRestoreIssued by remember { mutableStateOf(false) }
+
     // 载入该 type 的 content XML；pkgId 参与 key，避免同名 type 串内容
     LaunchedEffect(type.id, type.name, pkgId) {
+        val session = EditorSessionStore.peek(sessionDocumentId)?.first
         val xml = viewModel.generateTypeContentXml(type)
         editorViewModel.loadContent(
             text = xml,
             fileName = "${type.name}.xml",
             language = EditorLanguage.XML,
             readOnly = false,
+            session = session,
         )
+        sessionRestoreIssued = true
     }
+
+    EditorSessionAutosave(
+        viewModel = editorViewModel,
+        documentId = sessionDocumentId,
+        enabled = sessionRestoreIssued,
+        persistDraft = false,
+    )
 
     LaunchedEffect(Unit) {
         editorViewModel.uiEvents.collect { toastState.show(it) }

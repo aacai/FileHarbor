@@ -55,6 +55,8 @@ import zhiqiu.app.fileobservers.core.util.SmaliCodeHelper
 import zhiqiu.app.fileobservers.core.util.SmaliMember
 import zhiqiu.app.fileobservers.core.util.SmaliMemberType
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.data.EditorDocuments
+import zhiqiu.app.fileobservers.data.EditorSessionStore
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
@@ -76,6 +78,7 @@ import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupD
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SavingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliAiSidePanel
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.SmaliMembersDialog
+import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorSessionAutosave
 import zhiqiu.codeeditor.components.NativeGoToLineDialog
 import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
@@ -237,7 +240,22 @@ fun SmaliNativeEditorScreenContent(
         onNavigateToDecompile(DecompilerUtils.DecompilerType.JADX, currentJadxMode)
     }
 
-    LaunchedEffect(dexPath, className) { viewModel.loadSmaliFromDex(dexPath, className) }
+    // 生成的 smali 没有文本草稿：会话只记「上次看到哪」
+    val sessionDocumentId = remember(dexPath, className) { EditorDocuments.smali(dexPath, className) }
+    var sessionRestoreIssued by remember { mutableStateOf(false) }
+
+    LaunchedEffect(dexPath, className) {
+        val session = EditorSessionStore.peek(sessionDocumentId)?.first
+        viewModel.loadSmaliFromDex(dexPath, className, session)
+        sessionRestoreIssued = true
+    }
+
+    EditorSessionAutosave(
+        viewModel = nativeEditorViewModel,
+        documentId = sessionDocumentId,
+        enabled = sessionRestoreIssued,
+        persistDraft = false,
+    )
 
     // 退出编辑器时确定性释放 dex 编辑会话缓存（大 ClassDef map 与临时目录），
     // 不依赖 ViewModel.onCleared（在 Voyager 导航中不一定触发），避免内存泄漏。

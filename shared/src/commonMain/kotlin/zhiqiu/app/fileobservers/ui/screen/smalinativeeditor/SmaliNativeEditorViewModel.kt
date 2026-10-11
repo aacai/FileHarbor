@@ -25,6 +25,7 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexEditSession
 
 import java.io.File
 import zhiqiu.codeeditor.EditorLanguage
+import zhiqiu.codeeditor.EditorSession
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.NativeEditorViewModel
 
@@ -56,7 +57,12 @@ class SmaliNativeEditorViewModel(
     private var rawSmali: String = ""
     private var resMap: Map<Int, ResourceInfo> = emptyMap()
 
-    fun loadSmaliFromDex(dexPath: String, className: String) {
+    fun loadSmaliFromDex(
+        dexPath: String,
+        className: String,
+        // 上次离开该类时的浏览位置；生成的 smali 另有真相来源（dex 编辑缓存），不带文本草稿
+        session: EditorSession? = null,
+    ) {
         _state.value = _state.value.copy(dexPath = dexPath, className = className)
         viewModelScope.launch {
             val result = runCatching {
@@ -80,7 +86,13 @@ class SmaliNativeEditorViewModel(
                 )
                 val simpleName = className.removePrefix("L").removeSuffix(";").substringAfterLast('/')
                 val display = buildDisplayContent(canAnnotate)
-                nativeViewModel.loadContent(display, "$simpleName.smali", EditorLanguage.Smali, readOnly = false)
+                nativeViewModel.loadContent(
+                    display,
+                    "$simpleName.smali",
+                    EditorLanguage.Smali,
+                    readOnly = false,
+                    session = session,
+                )
                 parseMembers(content)
             }.onFailure {
                 rawSmali = ""

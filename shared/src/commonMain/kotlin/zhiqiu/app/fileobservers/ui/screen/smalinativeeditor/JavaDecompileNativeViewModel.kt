@@ -18,6 +18,7 @@ import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 
 import java.io.File
 import zhiqiu.codeeditor.EditorLanguage
+import zhiqiu.codeeditor.EditorSession
 import zhiqiu.codeeditor.NativeEditorViewModel
 
 /**
@@ -51,7 +52,9 @@ class JavaDecompileNativeViewModel(
         className: String,
         type: DecompilerUtils.DecompilerType,
         jadxMode: DecompilerUtils.JadxMode,
-        apkPath: String? = null
+        apkPath: String? = null,
+        // 上次离开这个类时的浏览位置（只读生成内容，没有草稿可恢复）
+        session: EditorSession? = null,
     ) {
         if (_state.value.isDecompiling) return
         this.apkPath = apkPath
@@ -75,7 +78,7 @@ class JavaDecompileNativeViewModel(
                     rawJavaCode = javaCode,
                     fileName = fileName
                 )
-                applyDisplayContent(showToast = false)
+                applyDisplayContent(showToast = false, session = session)
             }.onFailure { e ->
                 _state.value = _state.value.copy(
                     isDecompiling = false,
@@ -98,7 +101,10 @@ class JavaDecompileNativeViewModel(
         applyDisplayContent(showToast = true)
     }
 
-    private fun applyDisplayContent(showToast: Boolean) {
+    private fun applyDisplayContent(
+        showToast: Boolean,
+        session: EditorSession? = null,
+    ) {
         val state = _state.value
         val raw = state.rawJavaCode ?: return
         if (state.fileName.isBlank()) return
@@ -118,7 +124,13 @@ class JavaDecompileNativeViewModel(
                 raw
             }
 
-            nativeEditorViewModel.loadContent(content, state.fileName, EditorLanguage.Java, readOnly = true)
+            nativeEditorViewModel.loadContent(
+                content,
+                state.fileName,
+                EditorLanguage.Java,
+                readOnly = true,
+                session = session,
+            )
 
             if (showToast) {
                 val message = buildAnnotateToastMessage(state.annotateResources, content, apkPath)

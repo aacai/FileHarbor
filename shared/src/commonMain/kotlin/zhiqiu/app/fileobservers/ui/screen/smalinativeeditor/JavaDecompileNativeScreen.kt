@@ -52,6 +52,8 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.DecompilerUtils
 import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
+import zhiqiu.app.fileobservers.data.EditorDocuments
+import zhiqiu.app.fileobservers.data.EditorSessionStore
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.ResponsiveTopBarActions
@@ -70,6 +72,7 @@ import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
+import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorSessionAutosave
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.text.EditorShortcut
 import zhiqiu.codeeditor.toEditorEvent
@@ -201,9 +204,25 @@ fun JavaDecompileNativeScreenContent(
         }
     }
 
+    // 反编译结果只读，会话只记「上次看到哪」；两种反编译模式内容不同，各记各的
+    val sessionDocumentId =
+        remember(dexPath, className, decompileType, jadxMode) {
+            EditorDocuments.java(dexPath, className, decompileType.name, jadxMode.name)
+        }
+    var sessionRestoreIssued by remember { mutableStateOf(false) }
+
     LaunchedEffect(dexPath, className, apkPath) {
-        viewModel.decompile(dexPath, className, decompileType, jadxMode, apkPath)
+        val session = EditorSessionStore.peek(sessionDocumentId)?.first
+        viewModel.decompile(dexPath, className, decompileType, jadxMode, apkPath, session)
+        sessionRestoreIssued = true
     }
+
+    EditorSessionAutosave(
+        viewModel = nativeEditorViewModel,
+        documentId = sessionDocumentId,
+        enabled = sessionRestoreIssued,
+        persistDraft = false,
+    )
 
     LaunchedEffect(Unit) { nativeEditorViewModel.uiEvents.collect { toastState.show(it) } }
 
