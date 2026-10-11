@@ -3,11 +3,14 @@ package zhiqiu.app.fileobservers.ui.screen.texteditor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import zhiqiu.app.fileobservers.data.EditorSessionStore
+import zhiqiu.codeeditor.EditorSession
 import zhiqiu.codeeditor.NativeEditorState
 import zhiqiu.codeeditor.NativeEditorViewModel
 import zhiqiu.codeeditor.text.SelectionRange
@@ -17,6 +20,44 @@ private const val SESSION_AUTOSAVE_DEBOUNCE_MS = 1_500L
 
 // 超过这个行数就不抄全文：getText() 是主线程 O(n) 拼接，大文件只为记位置不值当
 private const val DRAFT_MAX_LINES = 20_000
+
+/** 一次要写进存储的完整内容；[draft] 为 null 表示这次没有未保存改动。 */
+internal data class SessionWrite(
+    val documentId: String,
+    val session: EditorSession,
+    val draft: String?,
+)
+
+/**
+ * 会话自动保存的节流管线：屏幕只管组合，落盘由此流决定。
+ *
+ * 只在真实编辑/移动光标/改折叠后触发（渐进高亮之类不该惊动存储），去抖 [SESSION_AUTOSAVE_DEBOUNCE_MS]，
+ * 并在落盘前重新确认一次状态——装载中途采到的是空文档，写进去就覆盖了上次的真实位置。
+ */
+@OptIn(FlowPreview::class)
+internal fun sessionWrites(
+    viewModel: NativeEditorViewModel,
+    documentId: String,
+    persistDraft: Boolean,
+): Flow<SessionWrite> =
+    viewModel.state
+        .filter { !it.isLoading && it.error == null && it.showLargeFileWarning == null }
+        .map { it.sessionKey() }
+        .distinctUntilChanged()
+        .debounce(SESSION_AUTOSAVE_DEBOUNCE_MS)
+        .map {
+            val state = viewModel.state.value
+            if (state.isLoading || state.error != null || state.showLargeFileWarning != null) {
+                null
+            } else {
+                SessionWrite(
+                    documentId = documentId,
+                    session = viewModel.currentSession(),
+                    draft = if (persistDraft) state.draftOrNull() else null,
+                )
+            }
+        }
+        .filterNotNull()
 
 /** 会话里值得触发保存的字段；渐进高亮之类的无关刷新不该惊动存储。 */
 private data class SessionKey(
@@ -49,25 +90,15 @@ fun EditorSessionAutosave(
     enabled: Boolean,
     persistDraft: Boolean = true,
 ) {
-    LaunchedEffect(viewModel, documentId, enabled) {
+    LaunchedEffect(viewModel, documentId, enabled, persistDraft) {
         if (!enabled) return@LaunchedEffect
-        viewModel.state
-            .filter { !it.isLoading && it.error == null && it.showLargeFileWarning == null }
-            .map { it.sessionKey() }
-            .distinctUntilChanged()
-            .debounce(SESSION_AUTOSAVE_DEBOUNCE_MS)
-            .collect {
-                val state = viewModel.state.value
-                // 落盘前再确认一次：装载中途采到的是空文档，写进去就覆盖了上次的真实位置
-                if (state.isLoading || state.error != null || state.showLargeFileWarning != null) {
-                    return@collect
-                }
-                EditorSessionStore.store(
-                    documentId = documentId,
-                    session = viewModel.currentSession(),
-                    draft = if (persistDraft) state.draftOrNull() else null,
-                )
-            }
+        sessionWrites(viewModel, documentId, persistDraft).collect {
+            EditorSessionStore.store(
+                documentId = it.documentId,
+                session = it.session,
+                draft = it.draft,
+            )
+        }
     }
 }
 
