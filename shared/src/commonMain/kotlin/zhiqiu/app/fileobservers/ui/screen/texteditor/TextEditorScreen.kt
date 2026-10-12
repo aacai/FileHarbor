@@ -486,6 +486,14 @@ fun TextEditorScreenContent(
                                     viewModel.onEvent(NativeEditorEvent.SelectionUpdated(line, col))
                                 }
                             },
+                        onSelectionBoxChanged =
+                            remember(viewModel) {
+                                { anchorLine, anchorCol, focusLine, focusCol ->
+                                    viewModel.onEvent(
+                                        NativeEditorEvent.SelectionBoxChanged(anchorLine, anchorCol, focusLine, focusCol),
+                                    )
+                                }
+                            },
                         onSelectWord =
                             remember(viewModel) {
                                 { line, col ->

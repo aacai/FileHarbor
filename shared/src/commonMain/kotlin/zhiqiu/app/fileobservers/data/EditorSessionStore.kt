@@ -25,6 +25,8 @@ data class StoredSelection(
     val startCol: Int,
     val endLine: Int,
     val endCol: Int,
+    /** 列（盒）选区。默认值让升级前写下的旧行继续按线性选区解码。 */
+    val columnar: Boolean = false,
 )
 
 @Serializable
@@ -209,7 +211,7 @@ object EditorSessionPolicyCodec {
             cursorColumn = session.cursorColumn,
             selection =
                 session.selection?.let {
-                    StoredSelection(it.startLine, it.startCol, it.endLine, it.endCol)
+                    StoredSelection(it.startLine, it.startCol, it.endLine, it.endCol, it.columnar)
                 },
             collapsedFoldStarts = session.collapsedFoldStarts.sorted(),
             language = session.language?.name,
@@ -226,7 +228,13 @@ object EditorSessionPolicyCodec {
             cursorColumn = entry.cursorColumn,
             selection =
                 entry.selection?.let {
-                    SelectionRange(it.startLine, it.startCol, it.endLine, it.endCol)
+                    SelectionRange(
+                        it.startLine,
+                        it.startCol,
+                        it.endLine,
+                        it.endCol,
+                        it.columnar,
+                    )
                 },
             collapsedFoldStarts = entry.collapsedFoldStarts.toSet(),
             language = languageOf(entry.language),

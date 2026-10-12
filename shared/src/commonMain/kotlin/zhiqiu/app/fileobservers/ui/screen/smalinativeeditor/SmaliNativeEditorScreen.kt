@@ -551,6 +551,20 @@ fun SmaliNativeEditorScreenContent(
                                                             )
                                                         }
                                                     },
+                                            onSelectionBoxChanged =
+                                                    remember(nativeEditorViewModel) {
+                                                        { anchorLine, anchorCol, focusLine, focusCol ->
+                                                            nativeEditorViewModel.onEvent(
+                                                                    NativeEditorEvent
+                                                                            .SelectionBoxChanged(
+                                                                                    anchorLine,
+                                                                                    anchorCol,
+                                                                                    focusLine,
+                                                                                    focusCol
+                                                                            )
+                                                            )
+                                                        }
+                                                    },
                                             onSelectWord = { line, col ->
                                                 nativeEditorViewModel.onEvent(
                                                         NativeEditorEvent.SelectWord(line, col)

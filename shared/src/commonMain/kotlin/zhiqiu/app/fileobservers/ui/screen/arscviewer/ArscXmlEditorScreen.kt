@@ -452,6 +452,19 @@ fun ArscXmlEditorScreenContent(
                                 )
                             }
                         },
+                    onSelectionBoxChanged =
+                        remember(editorViewModel) {
+                            { anchorLine, anchorCol, focusLine, focusCol ->
+                                editorViewModel.onEvent(
+                                    NativeEditorEvent.SelectionBoxChanged(
+                                        anchorLine,
+                                        anchorCol,
+                                        focusLine,
+                                        focusCol,
+                                    ),
+                                )
+                            }
+                        },
                     onSelectWord =
                         remember(editorViewModel) {
                             { line, col ->

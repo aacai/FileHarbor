@@ -50,6 +50,34 @@ class EditorSessionStoreTest {
     }
 
     @Test
+    fun aColumnarSelectionRoundTripsThroughJson() {
+        val session =
+            EditorSession(
+                cursorLine = 4,
+                cursorColumn = 2,
+                selection = SelectionRange(1, 2, 4, 2, columnar = true),
+                lineCount = 40,
+            )
+
+        val back = roundTrip(session)
+
+        assertEquals(session, back, "盒选区不能退化成普通选区")
+        assertEquals(true, back.selection?.columnar)
+    }
+
+    @Test
+    fun aSelectionWrittenBeforeColumnarExistedStillDecodes() {
+        // 升级前落盘的 JSON 没有 columnar 字段，缺省必须按线性选区读回来而不是整条作废
+        val raw =
+            """[{"documentId":"file!/x.txt","selection":{"startLine":3,"startCol":0,"endLine":6,"endCol":9}}]"""
+
+        val entry = EditorSessionPolicyCodec.decode(raw, json).getValue("file!/x.txt")
+        val session = EditorSessionPolicyCodec.toSession(entry)
+
+        assertEquals(SelectionRange(3, 0, 6, 9), session.selection)
+    }
+
+    @Test
     fun anUnknownLanguageNameIsTreatedAsUnsetNotCorrupt() {
         // 库升级后删掉某个模式：不能让整条会话作废，位置照样要回来
         val entry =
