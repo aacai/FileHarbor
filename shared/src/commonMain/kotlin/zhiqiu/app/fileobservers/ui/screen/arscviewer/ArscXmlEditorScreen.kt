@@ -492,6 +492,9 @@ fun ArscXmlEditorScreenContent(
                     onCut = { cutSelection() },
                     onPaste = { pasteSelection() },
                     onPasteText = { pasteText(it) },
+                    onSelectionTyped = {
+                        editorViewModel.onEvent(NativeEditorEvent.PasteSelection(it))
+                    },
                     onSelectAll = {
                         editorViewModel.onEvent(NativeEditorEvent.SelectAll)
                     },

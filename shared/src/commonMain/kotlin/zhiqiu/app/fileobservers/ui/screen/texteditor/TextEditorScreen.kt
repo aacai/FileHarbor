@@ -521,6 +521,9 @@ fun TextEditorScreenContent(
                         onCut = { cutSelection() },
                         onPaste = { pasteSelection() },
                         onPasteText = { pasteText(it) },
+                        onSelectionTyped = {
+                            viewModel.onEvent(NativeEditorEvent.PasteSelection(it))
+                        },
                         onSelectAll = {
                             viewModel.onEvent(NativeEditorEvent.SelectAll)
                         },

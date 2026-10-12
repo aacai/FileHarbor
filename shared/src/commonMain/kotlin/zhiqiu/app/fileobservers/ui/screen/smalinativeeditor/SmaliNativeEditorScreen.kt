@@ -606,6 +606,11 @@ fun SmaliNativeEditorScreenContent(
                                                         NativeEditorEvent.PasteSelection(it)
                                                 )
                                             },
+                                            onSelectionTyped = {
+                                                nativeEditorViewModel.onEvent(
+                                                        NativeEditorEvent.PasteSelection(it)
+                                                )
+                                            },
                                             onSelectAll = {
                                                 nativeEditorViewModel.onEvent(
                                                         NativeEditorEvent.SelectAll
