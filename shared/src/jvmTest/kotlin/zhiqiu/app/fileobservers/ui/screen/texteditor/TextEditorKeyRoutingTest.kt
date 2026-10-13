@@ -3,6 +3,8 @@ package zhiqiu.app.fileobservers.ui.screen.texteditor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -24,6 +26,9 @@ import zhiqiu.codeeditor.NativeEditorViewModel
  * 真宿主屏幕上的按键路由：TextEditorScreenContent 在编辑器外面套了一层
  * focusable + onPreviewKeyEvent（屏幕自己的快捷键），它不能把编辑器识别的按键
  * ——删除选区、在选区上键入——挡在输入层外面。这里用真屏幕走一遍。
+ *
+ * 四个方向键必须逐个生效：屏幕曾经一见选区就把焦点要回外层 Box，此后派发链上根本
+ * 没有输入层，键选区走一步就死（这两条就是那条回归的锁）。
  */
 @OptIn(ExperimentalTestApi::class)
 class TextEditorKeyRoutingTest {
@@ -59,8 +64,11 @@ class TextEditorKeyRoutingTest {
                 viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 1))
                 mainClock.advanceTimeBy(300)
                 awaitIdle()
-                box(field, Key.DirectionDown, Key.DirectionDown)
-                box(field, Key.DirectionRight, Key.DirectionRight)
+                field.assertIsFocused()
+                drawBox(
+                    field,
+                    listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight, Key.DirectionRight),
+                ) { mainClock.advanceTimeBy(300); awaitIdle() }
                 assertEquals("box:0:1-2:3", selectionLabel(viewModel), "Shift+Alt 应画出盒选区")
 
                 field.performKeyInput { pressKey(Key.Backspace) }
@@ -68,9 +76,9 @@ class TextEditorKeyRoutingTest {
                 awaitIdle()
 
                 assertEquals(
-                    listOf("aa", "aa", "aa", ""),
+                    listOf("aa", "bb", "cc", ""),
                     viewModel.state.value.content.getLines(),
-                    "屏幕上按 Backspace 只挖掉 1..3 那一列窗口",
+                    "屏幕上按 Backspace 只挖掉 1..3 那一列窗口，每行留下自己的其余字符",
                 )
             }
         } finally {
@@ -106,17 +114,20 @@ class TextEditorKeyRoutingTest {
                 viewModel.onEvent(NativeEditorEvent.CursorMoved(0, 1))
                 mainClock.advanceTimeBy(300)
                 awaitIdle()
-                box(field, Key.DirectionDown, Key.DirectionDown)
-                box(field, Key.DirectionRight, Key.DirectionRight)
+                drawBox(
+                    field,
+                    listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight, Key.DirectionRight),
+                ) { mainClock.advanceTimeBy(300); awaitIdle() }
+                assertEquals("box:0:1-2:3", selectionLabel(viewModel))
 
                 field.performKeyInput { pressKey(Key.X) }
                 mainClock.advanceTimeBy(300)
                 awaitIdle()
 
                 assertEquals(
-                    listOf("aXa", "aXa", "aXa", ""),
+                    listOf("axa", "bxb", "cxc", ""),
                     viewModel.state.value.content.getLines(),
-                    "在盒选区上键入要按 CodeMirror 的列对齐方式替换整块",
+                    "在盒选区上键入要整块替换掉那一列窗口",
                 )
             }
         } finally {
@@ -125,16 +136,24 @@ class TextEditorKeyRoutingTest {
         }
     }
 
-    private fun box(
-        field: androidx.compose.ui.test.SemanticsNodeInteraction,
-        vararg keys: Key,
+    /**
+     * 一帧一键：每个键单独走一次 performKeyInput，中间泵时钟。
+     * 库侧的盒选用例就是这么发的（KeyboardStep.Box 每次一键），保持一致才可比。
+     */
+    private suspend fun drawBox(
+        field: SemanticsNodeInteraction,
+        keys: List<Key>,
+        settle: suspend () -> Unit,
     ) {
-        field.performKeyInput {
-            withKeyDown(Key.ShiftLeft) {
-                withKeyDown(Key.AltLeft) {
-                    keys.forEach { pressKey(it) }
+        keys.forEach { key ->
+            field.performKeyInput {
+                withKeyDown(Key.ShiftLeft) {
+                    withKeyDown(Key.AltLeft) {
+                        pressKey(key)
+                    }
                 }
             }
+            settle()
         }
     }
 

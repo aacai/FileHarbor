@@ -306,12 +306,6 @@ fun ArscXmlEditorScreenContent(
         editorViewModel.uiEvents.collect { toastState.show(it) }
     }
 
-    LaunchedEffect(state.selection != null) {
-        if (state.selection != null) {
-            runCatching { editorFocusRequester.requestFocus() }
-        }
-    }
-
     if (showDiscardDialog) {
         MessageDialog(
             title = stringResource(Res.string.arsc_unsaved_title),

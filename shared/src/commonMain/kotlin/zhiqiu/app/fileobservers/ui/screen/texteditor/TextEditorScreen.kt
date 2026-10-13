@@ -309,12 +309,6 @@ fun TextEditorScreenContent(
 
     EditorSessionAutosave(viewModel, documentId, enabled = sessionRestoreIssued)
 
-    LaunchedEffect(state.selection != null) {
-        if (state.selection != null) {
-            runCatching { editorFocusRequester.requestFocus() }
-        }
-    }
-
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collect { toastState.show(it) }
     }
