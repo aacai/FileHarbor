@@ -29,6 +29,10 @@ if (gradle.startParameter.taskNames.any { it.endsWith("runPreview") }) {
     project.ext.set("preview", "true")
 }
 
+// dmg 的包名与版本；下面自己重打 dmg 壳时要拼出同一个产物路径，所以只写一处
+val dmgPackageName = "zhiqiu.app.fileobservers"
+val dmgPackageVersion = "1.0.0"
+
 compose.desktop {
     application {
         mainClass = if (project.findProperty("preview") == "true") {
@@ -49,8 +53,8 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "zhiqiu.app.fileobservers"
-            packageVersion = "1.0.0"
+            packageName = dmgPackageName
+            packageVersion = dmgPackageVersion
         }
 
         // release 任务链自带 ProGuard 裁剪；只 shrink 不改名——插件不输出 mapping，
@@ -117,4 +121,41 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
             println("[proguard] 已摘除签名：${jar.name}")
         }
     }
+}
+
+// jpackage 的 dmg 往卷根塞背景图、卷图标、.DS_Store 和 .fseventsd，Applications 还是 Finder alias
+// 而不是软链，开着「显示隐藏文件」的机器上打开就是一片层叠的文件夹。
+// app 镜像已经建好了，最后这层壳自己用 hdiutil 打，卷里只留 app 和 Applications。
+fun registerDmgFromAppImage(binaryDirName: String, taskName: String, createTask: String) =
+    tasks.register<Exec>(taskName) {
+        dependsOn(createTask)
+
+        val appImages = layout.buildDirectory.dir("compose/binaries/$binaryDirName/app").get().asFile
+        val staging = layout.buildDirectory.dir("compose/tmp/${binaryDirName}DmgStaging").get().asFile
+        val dmg = layout.buildDirectory
+            .file("compose/binaries/$binaryDirName/dmg/$dmgPackageName-$dmgPackageVersion.dmg").get().asFile
+
+        inputs.dir(appImages)
+        outputs.file(dmg)
+
+        commandLine(
+            "sh", "-c",
+            """
+            set -eu
+            rm -rf '$staging' '${dmg.parent}'
+            mkdir -p '${dmg.parent}' '${staging.parent}'
+            cp -R '${appImages}/.' '$staging/'
+            ln -s /Applications '$staging/Applications'
+            hdiutil create -volname $dmgPackageName -srcfolder '$staging' -ov -format UDZO -imagekey zlib-level=9 '$dmg'
+            """.trimIndent(),
+        )
+    }
+
+val dmgMain = registerDmgFromAppImage("main", "packageDmgFromAppImage", "createDistributable")
+val dmgRelease = registerDmgFromAppImage("main-release", "packageReleaseDmgFromAppImage", "createReleaseDistributable")
+
+tasks.matching { it.name == "packageDmg" || it.name == "packageReleaseDmg" }.configureEach {
+    // 不关掉它的话，jpackage 会把上面刚打好的那份盖回去。
+    onlyIf { false }
+    dependsOn(if (name == "packageDmg") dmgMain else dmgRelease)
 }
