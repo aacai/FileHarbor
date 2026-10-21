@@ -51,7 +51,6 @@ kotlin {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.apksig)
-                implementation(libs.ktor.server.netty)
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.core)
                 implementation(libs.ktor.server.websockets)
@@ -75,7 +74,6 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.jcodec)
             implementation("javazoom:jlayer:1.0.1")
-            implementation(libs.ktor.server.netty)
             implementation(libs.bouncycastle.prov)
             implementation(libs.bouncycastle.pkix)
         }
