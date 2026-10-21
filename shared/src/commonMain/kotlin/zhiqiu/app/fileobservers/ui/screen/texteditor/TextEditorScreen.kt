@@ -26,8 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -124,7 +122,6 @@ fun TextEditorScreenContent(
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val editorFocusRequester = remember { FocusRequester() }
 
     var showExitDialog by remember { mutableStateOf(false) }
     var showGotoLine by remember { mutableStateOf(false) }
@@ -440,7 +437,6 @@ fun TextEditorScreenContent(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .focusRequester(editorFocusRequester)
                             .focusable()
                             .onPreviewKeyEvent(keyHandler),
                 ) {
