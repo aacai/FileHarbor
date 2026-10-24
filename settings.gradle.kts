@@ -20,6 +20,17 @@ dependencyResolutionManagement {
         mavenCentral()
         maven("https://jogamp.org/deployment/maven")
         maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+        // Tree-sitter 运行时与语法包走 Central 直连：阿里云镜像对这些带 .module 元数据的
+        // KMP 产物间歇性服务失败，Gradle 会报 "Could not find xxx.aar"（同一文件直连始终 200）。
+        exclusiveContent {
+            filter {
+                includeGroup("io.github.tree-sitter")
+                includeGroup("cn.enaium.treesitter")
+            }
+            forRepository {
+                mavenCentral()
+            }
+        }
     }
 }
 

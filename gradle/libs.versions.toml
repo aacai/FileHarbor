@@ -50,6 +50,17 @@ markdownRenderer = "0.43.0"
 okio = "3.18.1"
 bouncycastle = "1.70"
 turbine = "1.2.0"
+# Tree-sitter 运行时（官方 Kotlin 绑定，JVM/Android/Native）与各语法包版本。
+# 语法包版本按 grammar 各自演进，未跟进 ktreesitter 版本号的语言用其自己的最新版。
+ktreesitter = "0.25.1"
+treesitterJava = "0.25.1"
+treesitterKotlin = "0.3.8"
+treesitterXml = "0.7.0"
+treesitterToml = "0.7.0"
+treesitterYaml = "0.7.2"
+# Android 端 tree-sitter：AndroidIDE 的 C 绑定 + 预编 .so（无 Java record，可正常打包）。
+# 仅覆盖其已发版的语法包（kotlin/java/json/xml/python/c/cpp），其余语言回退正则高亮。
+androidTreeSitter = "4.3.1"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -126,6 +137,32 @@ ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk15on", version.ref = "bouncycastle" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk15on", version.ref = "bouncycastle" }
+# ComposeCodeEditor 的 Tree-sitter 真解析高亮（加载失败自动回退正则高亮）
+ktreesitter = { module = "io.github.tree-sitter:ktreesitter", version.ref = "ktreesitter" }
+treesitter-languages-java = { module = "cn.enaium.treesitter:treesitter-languages-java-kmp", version.ref = "treesitterJava" }
+treesitter-languages-kotlin = { module = "cn.enaium.treesitter:treesitter-languages-kotlin-kmp", version.ref = "treesitterKotlin" }
+treesitter-languages-xml = { module = "cn.enaium.treesitter:treesitter-languages-xml-kmp", version.ref = "treesitterXml" }
+treesitter-languages-toml = { module = "cn.enaium.treesitter:treesitter-languages-toml-kmp", version.ref = "treesitterToml" }
+treesitter-languages-yaml = { module = "cn.enaium.treesitter:treesitter-languages-yaml-kmp", version.ref = "treesitterYaml" }
+treesitter-languages-json = { module = "cn.enaium.treesitter:treesitter-languages-json-kmp", version.ref = "ktreesitter" }
+treesitter-languages-python = { module = "cn.enaium.treesitter:treesitter-languages-python-kmp", version.ref = "ktreesitter" }
+treesitter-languages-javascript = { module = "cn.enaium.treesitter:treesitter-languages-javascript-kmp", version.ref = "ktreesitter" }
+treesitter-languages-typescript = { module = "cn.enaium.treesitter:treesitter-languages-typescript-kmp", version.ref = "ktreesitter" }
+treesitter-languages-html = { module = "cn.enaium.treesitter:treesitter-languages-html-kmp", version.ref = "ktreesitter" }
+treesitter-languages-css = { module = "cn.enaium.treesitter:treesitter-languages-css-kmp", version.ref = "ktreesitter" }
+treesitter-languages-c = { module = "cn.enaium.treesitter:treesitter-languages-c-kmp", version.ref = "ktreesitter" }
+treesitter-languages-cpp = { module = "cn.enaium.treesitter:treesitter-languages-cpp-kmp", version.ref = "ktreesitter" }
+treesitter-languages-go = { module = "cn.enaium.treesitter:treesitter-languages-go-kmp", version.ref = "ktreesitter" }
+treesitter-languages-rust = { module = "cn.enaium.treesitter:treesitter-languages-rust-kmp", version.ref = "ktreesitter" }
+treesitter-languages-bash = { module = "cn.enaium.treesitter:treesitter-languages-bash-kmp", version.ref = "ktreesitter" }
+android-tree-sitter = { module = "com.itsaky.androidide.treesitter:android-tree-sitter", version.ref = "androidTreeSitter" }
+android-ts-kotlin = { module = "com.itsaky.androidide.treesitter:tree-sitter-kotlin", version.ref = "androidTreeSitter" }
+android-ts-java = { module = "com.itsaky.androidide.treesitter:tree-sitter-java", version.ref = "androidTreeSitter" }
+android-ts-json = { module = "com.itsaky.androidide.treesitter:tree-sitter-json", version.ref = "androidTreeSitter" }
+android-ts-xml = { module = "com.itsaky.androidide.treesitter:tree-sitter-xml", version.ref = "androidTreeSitter" }
+android-ts-python = { module = "com.itsaky.androidide.treesitter:tree-sitter-python", version.ref = "androidTreeSitter" }
+android-ts-c = { module = "com.itsaky.androidide.treesitter:tree-sitter-c", version.ref = "androidTreeSitter" }
+android-ts-cpp = { module = "com.itsaky.androidide.treesitter:tree-sitter-cpp", version.ref = "androidTreeSitter" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
