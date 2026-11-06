@@ -74,9 +74,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
@@ -97,7 +94,6 @@ import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberAudioRecordPerm
 import zhiqiu.app.fileobservers.core.media.createAudioRecorder
 import zhiqiu.app.fileobservers.domain.model.AttachmentKind
 import zhiqiu.app.fileobservers.domain.model.MessageAttachment
-import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
 import zhiqiu.app.fileobservers.openFileWithSystem
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanOnline
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanPrimary
@@ -129,28 +125,9 @@ import fileobserverskm.shared.generated.resources.lan_chat_protocol_https
  * 局域网设备聊天页（独立会话界面，参考微信/QQ 私聊布局）。
  * 进入：配对页点击某设备。
  */
-class DeviceTransferScreen(
-    private val device: LanDevice
-) : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        DeviceChatContent(
-            peer = device,
-            onBack = {
-                LanViewModelHolder.getViewModel().onEvent(LanEvent.LeaveChat(device.deviceId))
-                navigator.pop()
-            },
-            onOpenImage = { path -> navigator.push(ImagePreviewScreen(imagePaths = listOf(path), initialIndex = 0)) },
-            onOpenFile = { path -> openFileWithSystem(path) }
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DeviceChatContent(
+fun DeviceChatContent(
     peer: LanDevice,
     onBack: () -> Unit,
     onOpenImage: (String) -> Unit,

@@ -110,9 +110,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
@@ -123,21 +120,6 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.isWindows
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
-
-class SettingsScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val settingsRepository = LocalSettingsRepository.current
-        val navigator = LocalNavigator.currentOrThrow
-        val onRecreate = LocalOnRecreate.current
-        SettingsScreenContent(
-            settingsRepository = settingsRepository,
-            onBack = { navigator.pop() },
-            onRecreate = onRecreate
-        )
-    }
-}
 
 @Composable
 fun SettingsScreenContent(
@@ -920,8 +902,6 @@ private fun ListMotionBottomSheet(
         }
     )
 }
-
-
 
 @Composable
 private fun decompileSummary(type: String, jadxMode: String): String {

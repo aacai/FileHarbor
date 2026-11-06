@@ -33,10 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.editor_annotate_resources
@@ -60,7 +56,6 @@ import zhiqiu.app.fileobservers.ui.component.ResponsiveTopBarActions
 import zhiqiu.app.fileobservers.ui.component.TopBarItem
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.codeeditor.render.EditorTheme
-
 
 import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeEditorStatusBar
@@ -86,27 +81,6 @@ import zhiqiu.codeeditor.NativeEditorViewModel
  * [zhiqiu.app.fileobservers.ui.screen.texteditor.components.EditorWebView] + TextEditorViewModel，
  * 其余反编译/资源注释/资源查找逻辑完全一致（复用 [JavaDecompileNativeViewModel]）。
  */
-data class JavaDecompileNativeScreen(
-        val dexPath: String,
-        val className: String,
-        val decompileType: DecompilerUtils.DecompilerType = DecompilerUtils.DecompilerType.JADX,
-        val jadxMode: DecompilerUtils.JadxMode = DecompilerUtils.JadxMode.AUTO
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        JavaDecompileNativeScreenContent(
-                dexPath = dexPath,
-                className = className,
-                decompileType = decompileType,
-                jadxMode = jadxMode,
-                onBack = { navigator.pop() }
-        )
-    }
-}
 
 @Composable
 fun JavaDecompileNativeScreenContent(

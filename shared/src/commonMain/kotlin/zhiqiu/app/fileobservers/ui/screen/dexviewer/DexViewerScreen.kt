@@ -47,10 +47,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexRecentContent
@@ -64,33 +60,11 @@ import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.DexSaveProgressDi
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.components.PackageTreeView
 import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
-import zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.SmaliNativeEditorScreen
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import kotlinx.coroutines.launch
-
-data class DexViewerScreen(
-    val dexFiles: List<String>,
-    val archiveContext: DexArchiveContext? = null
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        DexViewerScreenContent(
-            dexFiles = dexFiles,
-            archiveContext = archiveContext,
-            onBack = { navigator.pop() },
-            onOpenSmaliCode = { dexPath, className ->
-                navigator.push(SmaliNativeEditorScreen(dexPath = dexPath, className = className))
-            }
-        )
-    }
-}
 
 @Composable
 fun DexViewerScreenContent(

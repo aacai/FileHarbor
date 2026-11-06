@@ -38,10 +38,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.editor_cut_done
@@ -61,7 +57,6 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.codeeditor.render.EditorTheme
 import zhiqiu.codeeditor.buffer.LargeFileStrategy
 
-
 import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeEditorStatusBar
 import zhiqiu.codeeditor.components.NativeGoToLineDialog
@@ -76,25 +71,6 @@ import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 import zhiqiu.codeeditor.text.EditorShortcut
-
-class TextEditorScreen(
-    private val filePath: String? = null,
-    private val sourceApkPath: String? = null,
-    private val sourceEntryName: String? = null,
-) : Screen {
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        TextEditorScreenContent(
-            onBack = { navigator.pop() },
-            initialFilePath = filePath,
-            sourceApkPath = sourceApkPath,
-            sourceEntryName = sourceEntryName,
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

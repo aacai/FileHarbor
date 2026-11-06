@@ -31,10 +31,10 @@ val openSourceProjects: List<OpenSourceProject> = listOf(
         url = "https://github.com/ktorio/ktor"
     ),
     OpenSourceProject(
-        name = "Voyager",
-        author = "Adriel Café",
+        name = "Navigation Compose",
+        author = "AndroidX / JetBrains",
         license = "Apache-2.0",
-        url = "https://github.com/adrielcafe/voyager"
+        url = "https://developer.android.com/jetpack/androidx/releases/navigation"
     ),
     OpenSourceProject(
         name = "Coil",

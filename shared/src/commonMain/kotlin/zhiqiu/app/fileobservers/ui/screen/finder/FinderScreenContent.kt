@@ -56,7 +56,6 @@ import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
-import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.ArchiveDialogs
 import zhiqiu.app.fileobservers.ui.screen.filelist.DexActionDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDialog
@@ -65,7 +64,6 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.JksPk8Dialogs
 import zhiqiu.app.fileobservers.ui.screen.filelist.RegularFileActionDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
-import zhiqiu.app.fileobservers.ui.screen.filelist.PanelStateManager
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnData
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnViewContent
 import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderSidebar
@@ -91,7 +89,7 @@ internal fun FinderScreenContent(
     navCallbacks: FileListNavCallbacks,
     ftpMountRepository: FtpMountRepository,
     fileManagerViewModel: FileManagerViewModel,
-    finderViewModel: FinderViewModel = remember { FinderViewModel() }
+    finderViewModel: FinderViewModel,
 ) {
     val panels by fileManagerViewModel.panels.collectAsState()
     val panelState = panels.getOrElse(PANEL_INDEX) { panels.first() }
@@ -99,7 +97,7 @@ internal fun FinderScreenContent(
     val homePath = remember { FileUtils.getExternalStoragePath() }
 
     var selectedPath by remember { mutableStateOf<String?>(null) }
-    var columnPaths by remember { mutableStateOf(listOf(panelState.path)) }
+    val columnPaths = finderViewModel.columnPaths
     val columnStates = remember { mutableStateMapOf<String, FileListState>() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var isSearchFieldFocused by remember { mutableStateOf(false) }
@@ -161,28 +159,10 @@ internal fun FinderScreenContent(
         focusRequester.requestFocus()
     }
 
-    // 恢复持久化的面板路径，避免 ScreenModel 重建后回到主目录
-    LaunchedEffect(Unit) {
-        if (panelState.path.isBlank()) {
-            val saved = PanelStateManager.loadState()
-            if (saved.isNotBlank()) {
-                val parsed = saved.split("\t")
-                    .mapNotNull { PanelStateManager.parsePanelStateSegment(it) }
-                    .firstOrNull { it.index == PANEL_INDEX }
-                if (parsed != null) {
-                    if (parsed.isReturningFromArchiveFile && parsed.archivePath != null) {
-                        fileManagerViewModel.previewArchive(PANEL_INDEX, parsed.archivePath, parsed.innerPath, parsed.originPath)
-                    } else {
-                        fileManagerViewModel.navigateTo(PANEL_INDEX, parsed.path)
-                    }
-                    return@LaunchedEffect
-                }
-            }
-            fileManagerViewModel.navigateTo(PANEL_INDEX, homePath)
-        }
+    // 面板路径由 FileManagerViewModel 一次性 restore；分栏根跟 ViewModel 同寿
+    LaunchedEffect(panelState.path) {
+        finderViewModel.ensureColumnRoot(panelState.path.ifBlank { homePath })
     }
-
-    // 路径持久化（保存侧）已下移至 FileManagerViewModel：combine(panels, activePanel) 异步写盘。
 
     // 接收来自 APK 提取页面的"查看 APK"事件
     LaunchedEffect(Unit) {
@@ -202,10 +182,10 @@ internal fun FinderScreenContent(
     LaunchedEffect(panelState.archivePreview) {
         if (panelState.archivePreview != null) {
             finderViewModel.viewMode = FinderViewModel.ViewMode.LIST
-            columnPaths = listOf(panelState.path)
+            finderViewModel.resetColumnsTo(panelState.path)
         } else if (columnPaths.isNotEmpty() && columnPaths.first() != panelState.path) {
             // 退出压缩包预览后，重置分栏列为当前实际路径
-            columnPaths = listOf(panelState.path)
+            finderViewModel.resetColumnsTo(panelState.path)
         }
     }
 
@@ -258,12 +238,12 @@ internal fun FinderScreenContent(
                         val wasArchive = fileManagerViewModel.panels.value[PANEL_INDEX].archivePreview
                         dispatcher.onFileClick(file)
                         if (file.isDirectory && wasArchive == null && !FileTypeUtils.opensArchiveDirectoryOnClick(file.path)) {
-                            columnPaths = listOf(file.path)
+                            finderViewModel.resetColumnsTo(file.path)
                         }
                     },
                     onNavigateTo = { path ->
                         selectedPath = null
-                        columnPaths = listOf(path)
+                        finderViewModel.resetColumnsTo(path)
                         fileManagerViewModel.navigateTo(PANEL_INDEX, path)
                     },
                     onSelectAll = {
@@ -282,7 +262,7 @@ internal fun FinderScreenContent(
                         onNavigate = { path ->
                             finderViewModel.recordNavigation(currentPath)
                             selectedPath = null
-                            columnPaths = listOf(path)
+                            finderViewModel.resetColumnsTo(path)
                             fileManagerViewModel.navigateTo(PANEL_INDEX, path)
                         }
                     )
@@ -298,14 +278,14 @@ internal fun FinderScreenContent(
                         onBack = {
                             finderViewModel.goBack(currentPath)?.let { target ->
                                 selectedPath = null
-                                columnPaths = listOf(target)
+                                finderViewModel.resetColumnsTo(target)
                                 fileManagerViewModel.navigateTo(PANEL_INDEX, target)
                             }
                         },
                         onForward = {
                             finderViewModel.goForward(currentPath)?.let { target ->
                                 selectedPath = null
-                                columnPaths = listOf(target)
+                                finderViewModel.resetColumnsTo(target)
                                 fileManagerViewModel.navigateTo(PANEL_INDEX, target)
                             }
                         },
@@ -318,7 +298,7 @@ internal fun FinderScreenContent(
                             } else if (segmentPath != currentPath) {
                                 finderViewModel.recordNavigation(currentPath)
                                 selectedPath = null
-                                columnPaths = listOf(segmentPath)
+                                finderViewModel.resetColumnsTo(segmentPath)
                                 fileManagerViewModel.navigateTo(PANEL_INDEX, segmentPath)
                             }
                         },
@@ -342,7 +322,7 @@ internal fun FinderScreenContent(
                             if (panelState.archivePreview == null) {
                                 finderViewModel.viewMode = mode
                                 if (mode == FinderViewModel.ViewMode.COLUMN) {
-                                    columnPaths = listOf(currentPath)
+                                    finderViewModel.resetColumnsTo(currentPath)
                                     loadColumnState(currentPath, showHiddenFiles == SettingsRepository.VALUE_TRUE, columnStates, scope)
                                 }
                             }
@@ -374,7 +354,7 @@ internal fun FinderScreenContent(
                                         dispatcher.onFileClick(file)
                                         // 文件夹导航后更新分栏列
                                         if (file.isDirectory && wasArchive == null && !FileTypeUtils.opensArchiveDirectoryOnClick(file.path)) {
-                                            columnPaths = listOf(file.path)
+                                            finderViewModel.resetColumnsTo(file.path)
                                         }
                                     },
                                     onFileDoubleClick = { file ->
@@ -408,7 +388,7 @@ internal fun FinderScreenContent(
                                     },
                                     onColumnFolderClick = { columnIndex, folderPath ->
                                         // 截断到当前列，添加新列
-                                        columnPaths = columnPaths.subList(0, columnIndex + 1) + folderPath
+                                        finderViewModel.replaceColumnPaths(columnPaths.subList(0, columnIndex + 1) + folderPath)
                                         selectedPath = null
                                         loadColumnState(folderPath, showHiddenFiles == SettingsRepository.VALUE_TRUE, columnStates, scope)
                                     },

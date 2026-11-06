@@ -51,9 +51,6 @@ import androidx.compose.ui.Alignment
 import kotlinx.serialization.Serializable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import org.jetbrains.compose.resources.stringResource
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.ai_settings_title
@@ -69,17 +66,6 @@ import fileobserverskm.shared.generated.resources.ai_settings_debug_mode
 import fileobserverskm.shared.generated.resources.ai_settings_debug_mode_desc
 import fileobserverskm.shared.generated.resources.ai_settings_system_prompt
 import fileobserverskm.shared.generated.resources.ai_settings_system_prompt_desc
-
-class AiSettingsScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        AiSettingsScreenContent(
-            onBack = { navigator.pop() }
-        )
-    }
-}
 
 @Serializable
 data class AiModelConfig(

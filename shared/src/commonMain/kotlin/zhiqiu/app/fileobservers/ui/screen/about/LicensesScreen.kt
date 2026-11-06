@@ -38,24 +38,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 
-class LicensesScreen : Screen {
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val uriHandler = LocalUriHandler.current
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LicensesScreenContent(
+    onBack: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
 
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(Res.string.licenses_title)) },
                     navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
+                        IconButton(onClick = onBack) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.editor_back)
@@ -86,7 +82,6 @@ class LicensesScreen : Screen {
                 }
             }
         }
-    }
 }
 
 @Composable

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 /**
  * 设备类型枚举
  */
+@Serializable
 enum class DeviceType {
     PHONE,
     COMPUTER,

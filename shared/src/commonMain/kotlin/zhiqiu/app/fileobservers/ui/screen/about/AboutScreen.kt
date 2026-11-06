@@ -45,23 +45,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 
-class AboutScreen : Screen {
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-
-        Scaffold(
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AboutScreenContent(
+    onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
+) {
+Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(Res.string.about_title)) },
                     navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
+                        IconButton(onClick = onBack) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.editor_back)
@@ -112,14 +108,13 @@ class AboutScreen : Screen {
                         icon = Icons.Default.Code,
                         title = stringResource(Res.string.about_opensource_licenses),
                         summary = stringResource(Res.string.about_opensource_licenses_summary),
-                        onClick = { navigator.push(LicensesScreen()) }
+                        onClick = onOpenLicenses
                     )
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
             }
         }
-    }
 }
 
 @Composable

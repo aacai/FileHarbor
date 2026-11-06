@@ -70,11 +70,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.diff_ignore_whitespace
 import fileobserverskm.shared.generated.resources.diff_nav_next
@@ -96,8 +91,6 @@ import zhiqiu.app.fileobservers.core.diff.buildSideProjections
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
 import zhiqiu.codeeditor.render.EditorTheme
 import zhiqiu.codeeditor.highlight.HighlightCache
-
-
 
 import zhiqiu.codeeditor.components.editorFont
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.UnsavedChangesDialog
@@ -121,23 +114,6 @@ private val DIFF_INLINE_TEXT_RIGHT = Color(0xFF388E3C) // 深绿色文字
 
 // 行首同步箭头尺寸（gutter 槽位宽度与之一致）
 private val DIFF_SYNC_ARROW_SIZE = 20.dp
-
-class TextDiffScreen(
-        private val leftPath: String,
-        private val rightPath: String,
-) : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        TextDiffScreenContent(
-                leftPath = leftPath,
-                rightPath = rightPath,
-                onBack = { navigator.pop() },
-        )
-    }
-}
 
 @Composable
 fun TextDiffScreenContent(

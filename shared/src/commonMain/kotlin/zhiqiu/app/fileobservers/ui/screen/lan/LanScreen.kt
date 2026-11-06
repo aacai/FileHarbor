@@ -72,9 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
@@ -110,18 +107,6 @@ import fileobserverskm.shared.generated.resources.lan_settings
 /**
  * 局域网配对页：只负责发现附近设备；点击设备进入聊天页。
  */
-class LanScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        LanScreenContent(
-            onBack = { navigator.pop() },
-            onNavigateToSettings = { navigator.push(LanSettingsScreen()) },
-            onOpenDevice = { navigator.push(DeviceTransferScreen(it)) }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,7 +198,6 @@ fun LanScreenContent(
             }
         )
     }
-
 
     Scaffold(
         containerColor = Color.Transparent,

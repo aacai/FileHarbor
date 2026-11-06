@@ -75,9 +75,6 @@
 # jcodec（音视频解码）
 -keep class org.jcodec.** { *; }
 
-# Voyager（导航 / ScreenModel）
--keep class cafe.adriel.voyager.** { *; }
-
 # ---------- 可选依赖（Android 上不存在 / 运行时未用到，仅抑制警告） ----------
 # jadx 引用的 AWT/Swing 图像相关类（Android 上不参与运行）
 -dontwarn java.awt.Graphics2D

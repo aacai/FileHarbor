@@ -85,9 +85,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -103,20 +100,6 @@ import zhiqiu.app.fileobservers.core.ftp.stopFtpForegroundService
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.ui.component.DirectoryPickerDialog
 import zhiqiu.app.fileobservers.ui.component.QrCode
-
-class FtpServerScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val ftpManager = FtpServerManager.instance
-
-        FtpServerScreenContent(
-            onBack = { navigator.pop() },
-            ftpManager = ftpManager
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -70,9 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.ui.screen.ai.components.ChatInputBar
 import zhiqiu.app.fileobservers.ui.screen.ai.components.ChatMessageBubble
@@ -104,18 +101,6 @@ import fileobserverskm.shared.generated.resources.ai_chat_click_to_generate
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.delete
 import fileobserverskm.shared.generated.resources.close
-
-class AiChatScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        AiChatScreenContent(
-            onBack = { navigator.pop() },
-            onSettings = { navigator.push(AiSettingsScreen()) }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

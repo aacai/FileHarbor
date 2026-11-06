@@ -36,38 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscEditActionBar
-import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscXmlEditorScreen
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscType
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscResourceTreeView
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscSearchResultView
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscTabBar
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscTopBar
-
-data class ArscViewerScreen(
-    val arscPath: String
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val viewModel = remember(arscPath) { ArscViewerViewModel() }
-        ArscViewerScreenContent(
-            arscPath = arscPath,
-            viewModel = viewModel,
-            onBack = { navigator.pop() },
-            onOpenXmlEditor = { type, pkgId ->
-                navigator.push(ArscXmlEditorScreen(viewModel = viewModel, type = type, pkgId = pkgId))
-            }
-        )
-    }
-}
 
 @Composable
 fun ArscViewerScreenContent(

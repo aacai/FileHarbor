@@ -43,10 +43,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.SubcomposeAsyncImage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -54,36 +50,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.needsPlatformImageDecoder
 import zhiqiu.app.fileobservers.extractImageThumbnail
-
-data class ImagePreviewScreen(
-    val imagePaths: List<String>,
-    val initialIndex: Int = 0
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val initialPath = imagePaths.getOrNull(initialIndex)
-        // 保持传入顺序（列表已按用户排序）；扩展名过滤失败时回退原列表，避免空白页像「点了没反应」
-        val displayPaths = remember(imagePaths) {
-            val filtered = imagePaths.filter { isImageFileByPath(it) }
-            filtered.ifEmpty { imagePaths }
-        }
-        val startIndex = remember(displayPaths, initialPath, initialIndex) {
-            initialPath?.let { displayPaths.indexOf(it) }?.takeIf { it >= 0 }
-                ?: initialIndex.coerceIn(0, (displayPaths.size - 1).coerceAtLeast(0))
-        }
-        if (displayPaths.isNotEmpty()) {
-            ImagePreviewContent(
-                imagePaths = displayPaths,
-                initialIndex = startIndex,
-                onBack = { navigator.pop() }
-            )
-        }
-    }
-}
 
 private val IMAGE_EXTENSIONS = setOf(
     "jpg", "jpeg", "png", "gif", "bmp", "webp", "svg", "ico",

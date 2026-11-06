@@ -36,10 +36,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.copied_path_to_clipboard
 import fileobserverskm.shared.generated.resources.ftp_connection_failed
@@ -60,136 +58,134 @@ import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.openTerminal
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.AboutRoute
+import zhiqiu.app.fileobservers.ui.navigation.AiChatRoute
+import zhiqiu.app.fileobservers.ui.navigation.ApkExtractorRoute
+import zhiqiu.app.fileobservers.ui.navigation.ArscViewerRoute
+import zhiqiu.app.fileobservers.ui.navigation.DexViewerRoute
+import zhiqiu.app.fileobservers.ui.navigation.FtpServerRoute
+import zhiqiu.app.fileobservers.ui.navigation.ImagePreviewRoute
+import zhiqiu.app.fileobservers.ui.navigation.LanRoute
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.QrScannerRoute
+import zhiqiu.app.fileobservers.ui.navigation.SettingsRoute
+import zhiqiu.app.fileobservers.ui.navigation.SoViewerRoute
+import zhiqiu.app.fileobservers.ui.navigation.TextDiffRoute
+import zhiqiu.app.fileobservers.ui.navigation.TextEditorRoute
+import zhiqiu.app.fileobservers.ui.navigation.TranslateRoute
 import zhiqiu.app.fileobservers.ui.platform.OnAppResume
 import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
 import zhiqiu.app.fileobservers.ui.platform.rememberFinishApp
 import zhiqiu.app.fileobservers.ui.screen.AppDrawer
-import zhiqiu.app.fileobservers.ui.screen.about.AboutScreen
-import zhiqiu.app.fileobservers.ui.screen.ai.AiChatScreen
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorBus
-import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkExtractorScreen
-import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscViewerScreen
-import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreen
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListBottomBar
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListTopBar
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
 import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
 import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
-import zhiqiu.app.fileobservers.ui.screen.ftp.FtpServerScreen
-import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewScreen
-import zhiqiu.app.fileobservers.ui.screen.lan.LanScreen
-import zhiqiu.app.fileobservers.ui.screen.qrscanner.QrScannerScreen
-import zhiqiu.app.fileobservers.ui.screen.settings.SettingsScreen
-import zhiqiu.app.fileobservers.ui.screen.soviewer.SoViewerScreen
-import zhiqiu.app.fileobservers.ui.screen.texteditor.TextEditorScreen
-import zhiqiu.app.fileobservers.ui.screen.textdiff.TextDiffScreen
-import zhiqiu.app.fileobservers.ui.screen.translate.TranslateScreen
+import zhiqiu.app.fileobservers.ui.screen.finder.FinderViewModel
 
-class FileListScreen : Screen {
+/** 文件列表根路由：ViewModel 挂在本 NavBackStackEntry 上，push 子页返回后仍保留。 */
+@Composable
+fun FileListRoute(navController: NavHostController) {
+    val settingsRepository = LocalSettingsRepository.current
+    val uiStyle by
+        settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
+    val viewModel: FileManagerViewModel =
+        viewModel(
+            factory =
+                remember(settingsRepository) {
+                    object : androidx.lifecycle.ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : androidx.lifecycle.ViewModel> create(
+                            modelClass: kotlin.reflect.KClass<T>,
+                            extras: androidx.lifecycle.viewmodel.CreationExtras,
+                        ): T = FileManagerViewModel(settingsRepository = settingsRepository) as T
+                    }
+                },
+        )
+    val finderViewModel: FinderViewModel = viewModel()
+    val ftpMountRepository = viewModel.ftpMountRepository
 
-    @Composable
-    override fun Content() {
-        val settingsRepository = LocalSettingsRepository.current
-        val navigator = LocalNavigator.currentOrThrow
-        val uiStyle by
-                settingsRepository.uiStyle.collectAsState(
-                        initial = SettingsRepository.VALUE_UI_MOBILE
-                )
-        // Voyager 最佳实践：ScreenModel 随 Screen 在导航栈上存活，push/pop 子页不会重建
-        val viewModel = rememberScreenModel { FileManagerViewModel(settingsRepository = settingsRepository) }
-        val ftpMountRepository = viewModel.ftpMountRepository
-
-        val welcomeToast = stringResource(Res.string.welcome_toast)
-        LaunchedEffect(Unit) {
-            if (viewModel.consumeWelcomeToast()) {
-                viewModel.toastState.show(welcomeToast)
-            }
+    val welcomeToast = stringResource(Res.string.welcome_toast)
+    LaunchedEffect(Unit) {
+        if (viewModel.consumeWelcomeToast()) {
+            viewModel.toastState.show(welcomeToast)
         }
+    }
 
-        // 从视频等外部页返回时 ON_RESUME 静默刷新；跳过首次进入，避免与初始加载叠加重扫
-        var skipFirstResume by remember { mutableStateOf(true) }
-        OnAppResume {
-            if (skipFirstResume) {
-                skipFirstResume = false
-            } else {
-                viewModel.refreshAllPanelsOnResume()
-            }
+    var skipFirstResume by remember { mutableStateOf(true) }
+    OnAppResume {
+        if (skipFirstResume) {
+            skipFirstResume = false
+        } else {
+            viewModel.refreshAllPanelsOnResume()
         }
+    }
 
-        val commonNav =
-                remember(navigator) {
-                    FileListNavCallbacks(
-                            onNavigateToSettings = { navigator.push(SettingsScreen()) },
-                            onNavigateToAbout = { navigator.push(AboutScreen()) },
-                            onNavigateToTranslate = { navigator.push(TranslateScreen()) },
-                            onNavigateToFtpServer = { navigator.push(FtpServerScreen()) },
-                            onNavigateToQrScanner = { navigator.push(QrScannerScreen()) },
-                            onNavigateToAiChat = { navigator.push(AiChatScreen()) },
-                            onNavigateToApkExtractor = { navigator.push(ApkExtractorScreen()) },
-                            onNavigateToTextEditor = { navigator.push(TextEditorScreen()) },
-                            onNavigateToLan = { navigator.push(LanScreen()) },
-                            onNavigateToNativeEditor = { filePath ->
-                                navigator.push(TextEditorScreen(filePath = filePath))
-                            },
-                            onOpenTextFile = { filePath ->
-                                navigator.push(TextEditorScreen(filePath = filePath))
-                            },
-                            onOpenAndroidXml = { filePath, apkPath, entryName ->
-                                navigator.push(
-                                    TextEditorScreen(
-                                        filePath = filePath,
-                                        sourceApkPath = apkPath,
-                                        sourceEntryName = entryName,
-                                    )
-                                )
-                            },
-                            onOpenImageFile = { imagePaths, initialIndex ->
-                                navigator.push(
-                                        ImagePreviewScreen(
-                                                imagePaths = imagePaths,
-                                                initialIndex = initialIndex
-                                        )
-                                )
-                            },
-                            onOpenDexViewer = { dexFiles, archiveContext ->
-                                navigator.push(
-                                        DexViewerScreen(
-                                                dexFiles = dexFiles,
-                                                archiveContext = archiveContext
-                                        )
-                                )
-                            },
-                            onOpenSoFile = { soPath ->
-                                navigator.push(SoViewerScreen(soPath = soPath))
-                            },
-                            onOpenArscFile = { arscPath ->
-                                navigator.push(ArscViewerScreen(arscPath = arscPath))
-                            },
-                            onOpenDiff = { leftPath, rightPath ->
-                                navigator.push(TextDiffScreen(leftPath = leftPath, rightPath = rightPath))
-                            }
+    val commonNav =
+        remember(navController) {
+            FileListNavCallbacks(
+                onNavigateToSettings = { navController.navigate(SettingsRoute) },
+                onNavigateToAbout = { navController.navigate(AboutRoute) },
+                onNavigateToTranslate = { navController.navigate(TranslateRoute) },
+                onNavigateToFtpServer = { navController.navigate(FtpServerRoute) },
+                onNavigateToQrScanner = { navController.navigate(QrScannerRoute) },
+                onNavigateToAiChat = { navController.navigate(AiChatRoute) },
+                onNavigateToApkExtractor = { navController.navigate(ApkExtractorRoute) },
+                onNavigateToTextEditor = { navController.navigate(TextEditorRoute()) },
+                onNavigateToLan = { navController.navigate(LanRoute) },
+                onNavigateToNativeEditor = { filePath ->
+                    navController.navigate(TextEditorRoute(filePath = filePath))
+                },
+                onOpenTextFile = { filePath ->
+                    navController.navigate(TextEditorRoute(filePath = filePath))
+                },
+                onOpenAndroidXml = { filePath, apkPath, entryName ->
+                    navController.navigate(
+                        TextEditorRoute(
+                            filePath = filePath,
+                            sourceApkPath = apkPath,
+                            sourceEntryName = entryName,
+                        ),
                     )
-                }
+                },
+                onOpenImageFile = { imagePaths, initialIndex ->
+                    navController.navigate(ImagePreviewRoute.of(imagePaths, initialIndex))
+                },
+                onOpenDexViewer = { dexFiles, archiveContext ->
+                    navController.navigate(DexViewerRoute.of(dexFiles, archiveContext))
+                },
+                onOpenSoFile = { soPath ->
+                    navController.navigate(SoViewerRoute(soPath))
+                },
+                onOpenArscFile = { arscPath ->
+                    navController.navigate(ArscViewerRoute(arscPath))
+                },
+                onOpenDiff = { leftPath, rightPath ->
+                    navController.navigate(TextDiffRoute(leftPath, rightPath))
+                },
+            )
+        }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (uiStyle == SettingsRepository.VALUE_UI_FINDER) {
-                FinderScreenContent(
-                        settingsRepository = settingsRepository,
-                        navCallbacks = commonNav,
-                        ftpMountRepository = ftpMountRepository,
-                        fileManagerViewModel = viewModel,
-                )
-            } else {
-                FileListScreenContent(
-                        settingsRepository = settingsRepository,
-                        navCallbacks = commonNav,
-                        ftpMountRepository = ftpMountRepository,
-                        viewModel = viewModel
-                )
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (uiStyle == SettingsRepository.VALUE_UI_FINDER) {
+            FinderScreenContent(
+                settingsRepository = settingsRepository,
+                navCallbacks = commonNav,
+                ftpMountRepository = ftpMountRepository,
+                fileManagerViewModel = viewModel,
+                finderViewModel = finderViewModel,
+            )
+        } else {
+            FileListScreenContent(
+                settingsRepository = settingsRepository,
+                navCallbacks = commonNav,
+                ftpMountRepository = ftpMountRepository,
+                viewModel = viewModel,
+            )
         }
     }
 }
@@ -202,10 +198,7 @@ fun FileListScreenContent(
         ftpMountRepository: FtpMountRepository,
         viewModel: FileManagerViewModel,
 ) {
-    // Save and restore panel paths across navigation
-    // Use file-based state manager because rememberSaveable doesn't work on Desktop
-    // 仅作为「恢复来源」的初始值，恢复 effect 跑完后不再被写回（保存去重由 lastSavedState 负责）
-    val initialSavedState = remember { PanelStateManager.loadState() }
+    // 面板路径由 FileManagerViewModel 一次性 restore / 持久化，此处不再 LaunchedEffect 重复入口
     val panels by viewModel.panels.collectAsState()
     val sortConfig by viewModel.sortConfig.collectAsState()
     val activePanel by viewModel.activePanel.collectAsState()
@@ -308,64 +301,6 @@ fun FileListScreenContent(
         panels = panels,
         activePanel = activePanel,
     )
-
-    // Restore saved state on first launch
-    LaunchedEffect(Unit) {
-        AppLogger.logger.i(tag = "FileListScreen") {
-            "Restore state: paths=[${panels.map { it.path }}], savedState='${initialSavedState.take(100)}...'"
-        }
-        val hasSavedState = initialSavedState.isNotBlank()
-        val anyPanelBlank = panels.any { it.path.isBlank() }
-
-        if (anyPanelBlank && hasSavedState) {
-            AppLogger.logger.i(tag = "FileListScreen") { "Restoring from saved state" }
-            val parts = initialSavedState.split("\t")
-            val restoredPanels = mutableSetOf<Int>()
-            parts.forEach { part ->
-                PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
-                    AppLogger.logger.i(tag = "FileListScreen") {
-                        "Restore panel ${parsed.index}: path=${parsed.path}, archive=${parsed.archivePath}"
-                    }
-                    restoredPanels.add(parsed.index)
-                    // 若刚从压缩包内打开文件返回，则恢复压缩包浏览状态；否则只进入压缩包所在目录
-                    if (parsed.isReturningFromArchiveFile &&
-                                    parsed.archivePath != null
-                    ) {
-                        viewModel.previewArchive(
-                                parsed.index,
-                                parsed.archivePath,
-                                parsed.innerPath,
-                                parsed.originPath
-                        )
-                    } else {
-                        viewModel.navigateTo(parsed.index, parsed.path)
-                    }
-                }
-            }
-            PanelStateManager.parseActivePanel(initialSavedState)?.let { savedActive ->
-                viewModel.setActivePanel(savedActive)
-            }
-            // For any panel that was NOT restored from saved state, load initial path
-            panels.forEachIndexed { index, panel ->
-                if (index !in restoredPanels) {
-                    val sdcardPath = FileUtils.getExternalStoragePath()
-                    viewModel.navigateTo(index, sdcardPath)
-                }
-            }
-        } else if (anyPanelBlank) {
-            AppLogger.logger.i(tag = "FileListScreen") {
-                "No saved state, loading initial path for all panels"
-            }
-            viewModel.loadInitialPath()
-        } else {
-            AppLogger.logger.i(tag = "FileListScreen") {
-                "Skip restore: all panels already have paths"
-            }
-        }
-    }
-
-    // 面板状态持久化（保存侧）已下移至 FileManagerViewModel：combine(panels, activePanel) 异步写盘，
-    // 跳过 FTP 路径、内容未变化时不写。此处仅保留加载侧 initialSavedState。
 
     // 前台刷新见 FileListScreen.Content 中 OnAppResume（silent，保留滚动）
 

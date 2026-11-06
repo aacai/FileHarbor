@@ -34,10 +34,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.editor_cut_done
@@ -64,9 +60,7 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
-import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreen
 import zhiqiu.codeeditor.render.EditorTheme
-
 
 import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeSearchReplacePanel
@@ -87,39 +81,6 @@ import zhiqiu.codeeditor.text.EditorShortcut
 import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileobservers.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
-
-data class SmaliNativeEditorScreen(
-        val dexPath: String,
-        val className: String,
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val settingsRepository = LocalSettingsRepository.current
-        val decompileType by
-                settingsRepository.decompileType.collectAsState(
-                        initial = SettingsRepository.VALUE_DECOMPILE_JADX
-                )
-        val decompileJadxMode by
-                settingsRepository.decompileJadxMode.collectAsState(
-                        initial = SettingsRepository.VALUE_JADX_MODE_AUTO
-                )
-        SmaliNativeEditorScreenContent(
-                dexPath = dexPath,
-                className = className,
-                onBack = { navigator.pop() },
-                onNavigateToDecompile = { type, mode ->
-                    navigator.push(JavaDecompileNativeScreen(dexPath, className, type, mode))
-                },
-                onNavigateToIrAnalysis = { navigator.push(IrAnalysisScreen(dexPath, className)) },
-                decompileType = decompileType,
-                decompileJadxMode = decompileJadxMode
-        )
-    }
-}
 
 @Composable
 fun SmaliNativeEditorScreenContent(
@@ -258,7 +219,7 @@ fun SmaliNativeEditorScreenContent(
     )
 
     // 退出编辑器时确定性释放 dex 编辑会话缓存（大 ClassDef map 与临时目录），
-    // 不依赖 ViewModel.onCleared（在 Voyager 导航中不一定触发），避免内存泄漏。
+    // 不依赖 ViewModel.onCleared，避免内存泄漏。
     DisposableEffect(dexPath) {
         onDispose { DexParser.clearDexEditContext(dexPath) }
     }

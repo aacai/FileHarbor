@@ -38,10 +38,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.so_discard
@@ -70,22 +66,6 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.soviewer.components.HexEditorPanel
 import zhiqiu.app.fileobservers.ui.screen.soviewer.components.SoTabBar
 import zhiqiu.app.fileobservers.ui.screen.soviewer.components.SoTopBar
-
-data class SoViewerScreen(
-    val soPath: String
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        SoViewerScreenContent(
-            soPath = soPath,
-            onBack = { navigator.pop() }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

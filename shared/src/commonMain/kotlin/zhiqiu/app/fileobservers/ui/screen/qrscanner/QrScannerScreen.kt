@@ -33,9 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import java.net.URI
 
 data class FtpUrlParams(
@@ -68,28 +65,6 @@ fun parseFtpUrl(url: String): FtpUrlParams {
         )
     } catch (_: Exception) {
         FtpUrlParams()
-    }
-}
-
-class QrScannerScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val uriHandler = LocalUriHandler.current
-
-        QrScannerScreenContent(
-            onBack = { navigator.pop() },
-            onUrlScanned = { url ->
-                navigator.pop()
-                if (url.startsWith("ftp://") || url.startsWith("sftp://")) {
-                    // FTP/SFTP URL - the caller will handle opening the add dialog
-                } else {
-                    // HTTP/HTTPS or other URL - open in system browser
-                    uriHandler.openUri(url)
-                }
-            }
-        )
     }
 }
 

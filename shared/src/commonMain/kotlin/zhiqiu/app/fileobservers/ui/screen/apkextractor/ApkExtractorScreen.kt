@@ -62,9 +62,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import zhiqiu.app.fileobservers.InstalledAppInfo
 import zhiqiu.app.fileobservers.core.util.ApkInfo
 import zhiqiu.app.fileobservers.data.SettingsRepository
@@ -73,26 +70,6 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.AppRow
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.ExtractionResultCard
-
-class ApkExtractorScreen : Screen {
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val settingsRepository = LocalSettingsRepository.current
-        ApkExtractorScreenContent(
-            settingsRepository = settingsRepository,
-            onBack = { navigator.pop() },
-            onViewApkAsArchive = { apkPath ->
-                ApkExtractorBus.viewApkAsArchive.tryEmit(apkPath)
-                navigator.pop()
-            },
-            onLocateFile = { filePath ->
-                ApkExtractorBus.locateFile.tryEmit(filePath)
-                navigator.pop()
-            }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

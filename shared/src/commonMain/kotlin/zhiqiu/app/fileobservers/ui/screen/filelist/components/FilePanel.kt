@@ -83,7 +83,7 @@ private data class SavedListScroll(
 
 /**
  * 按面板索引保存滚动位置（顶级静态 Map，不受 Compose 重组/离场影响）。
- * Voyager push 新页面时 FileListScreen 整棵组合树离开 composition，
+ * 导航 push 新页面时 FileList 整棵组合树离开 composition，
  * remember 状态会丢失；用顶层 map 保证返回后仍能恢复滚动位置。
  */
 private val scrollByPanel = mutableMapOf<Int, MutableMap<String, SavedListScroll>>()

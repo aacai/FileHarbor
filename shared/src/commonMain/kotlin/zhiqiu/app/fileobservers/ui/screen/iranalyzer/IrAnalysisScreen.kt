@@ -49,10 +49,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
@@ -66,24 +62,6 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 
 import zhiqiu.app.fileobservers.core.util.IrMethodData
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.components.CfgView
-
-data class IrAnalysisScreen(
-    val dexPath: String,
-    val className: String
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        IrAnalysisScreenContent(
-            dexPath = dexPath,
-            className = className,
-            onBack = { navigator.pop() }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

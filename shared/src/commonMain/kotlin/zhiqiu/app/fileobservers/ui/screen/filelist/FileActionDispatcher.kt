@@ -37,7 +37,7 @@ import java.io.File
 
 /**
  * 按面板索引记录最后打开的文件路径（从子页面返回时恢复选中 + 滚动）。
- * 顶级静态 Map，不受 Voyager push/pop 影响：open* 前写入，FilePanel 在返回后一次性消费并移除。
+ * 顶级静态 Map，不受导航 push/pop 影响：open* 前写入，FilePanel 在返回后一次性消费并移除。
  */
 internal val lastOpenedFileByPanel = mutableMapOf<Int, String>()
 

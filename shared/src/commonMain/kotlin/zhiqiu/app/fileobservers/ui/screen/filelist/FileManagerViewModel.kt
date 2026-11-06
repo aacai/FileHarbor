@@ -1,7 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.apk_info_failed_icon
 import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
@@ -158,7 +158,7 @@ sealed class ApkUiState {
 class FileManagerViewModel(
     val ftpMountRepository: FtpMountRepository = FtpMountRepository(),
     private val settingsRepository: SettingsRepository? = null,
-) : ScreenModel, PanelContextProvider {
+) : ViewModel(), PanelContextProvider {
 
     companion object {
         const val PANEL_LEFT = 0
@@ -168,11 +168,11 @@ class FileManagerViewModel(
     }
 
     /** 供 Dispatcher 等外部挂起任务使用，与 Screen 同生命周期 */
-    val scope: CoroutineScope get() = screenModelScope
+    val scope: CoroutineScope get() = viewModelScope
 
     private var welcomeShown = false
 
-    /** 每个 ScreenModel 实例仅消费一次欢迎 toast */
+    /** 每个 ViewModel 实例仅消费一次欢迎 toast */
     fun consumeWelcomeToast(): Boolean {
         if (welcomeShown) return false
         welcomeShown = true
@@ -283,8 +283,8 @@ class FileManagerViewModel(
         _fileLoadingState.value = FileLoadingState()
     }
 
-    internal val archiveManager = ArchiveTaskManager(screenModelScope, this)
-    internal val fileOpManager = FileOperationManager(screenModelScope, this)
+    internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
+    internal val fileOpManager = FileOperationManager(viewModelScope, this)
 
     val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
     val archiveExitRequest: StateFlow<ArchiveExitRequest?> = archiveManager.archiveExitRequest
@@ -332,7 +332,7 @@ class FileManagerViewModel(
     // 先加载完整信息再弹出详情弹窗，避免先显示空内容再刷新的别扭体验。
     fun loadApkInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
         _apkUiState.value = ApkUiState.LoadingInfo(panelIndex)
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val info = ApkInfo.loadFromFile(file.path)
             if (info != null) {
                 _apkUiState.value = ApkUiState.Info(info, panelIndex)
@@ -361,7 +361,7 @@ class FileManagerViewModel(
     }
 
     fun previewApkAsArchiveByPath(panelIndex: Int, apkPath: String) {
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val info = ApkInfo.loadFromFile(apkPath)
             if (info != null) {
                 _apkUiState.value = ApkUiState.Info(info, panelIndex)
@@ -438,7 +438,7 @@ class FileManagerViewModel(
 
     /** 安装 APK 并统一处理失败 Toast 与关闭详情弹窗（签名校验后的最终安装路径） */
     fun installApkAndFinish(apkPath: String) {
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
                 if (!success) toastState.show(getString(Res.string.toast_install_failed))
@@ -449,7 +449,7 @@ class FileManagerViewModel(
 
     /** APK 安装入口：检查签名 → 已签名且签名不匹配弹三种选择 / 未签名弹警告 / 否则直接安装 */
     fun installApkWithSignatureCheck(apkPath: String) {
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val isSigned = ApkSigner.isApkSigned(apkPath)
             if (isSigned) {
                 val mismatch = checkApkSignatureMatch(apkPath)
@@ -472,7 +472,7 @@ class FileManagerViewModel(
         val state = _apkUiState.value as? ApkUiState.SignatureMismatch ?: return
         val apkPath = state.pendingInstallApk
         dismissSignatureMismatch()
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val success = installApk(apkPath)
             withContext(Dispatchers.Main) {
                 if (!success) toastState.show(getString(Res.string.toast_install_failed))
@@ -486,7 +486,7 @@ class FileManagerViewModel(
         val packageName = state.mismatch.packageName
         val apkPath = state.pendingInstallApk
         dismissSignatureMismatch()
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             uninstallApp(packageName)
             kotlinx.coroutines.delay(1000)
             val success = installApk(apkPath)
@@ -509,7 +509,7 @@ class FileManagerViewModel(
 
         val keystoreInfo = keystoreRepository?.activeKeystore?.value
 
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             if (!inputApk.exists()) {
                 toastState.show(getString(Res.string.error_file_not_found))
                 return@launch
@@ -590,7 +590,7 @@ class FileManagerViewModel(
     ) {
         dismissDexMergeDialog()
         startDexMerge()
-        screenModelScope.launch {
+        viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val outputDir = selectedFiles.first().parent
@@ -749,7 +749,7 @@ class FileManagerViewModel(
         _deepSearchScope.value = scopeRoot
             ?: if (panel.archivePreview == null && !FtpPathUtils.isFtpPath(panel.path)) panel.path else null
 
-        _deepSearchJob = screenModelScope.launch(Dispatchers.IO) {
+        _deepSearchJob = viewModelScope.launch(Dispatchers.IO) {
             val batch = mutableListOf<FileInfo>()
             var lastFlush = 0L
             var lastProgressEmit = 0L
@@ -896,7 +896,7 @@ class FileManagerViewModel(
         entryName: String? = null,
     ) {
         _isDecodingResource.value = true
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val srcFile = File(file.path)
             // 压缩包预览带 archivePath；否则向上查找邻近 .apk，以便用 arsc 解成 @type/name
             val resolvedApk = apkPath?.takeIf { it.isNotBlank() }
@@ -1049,6 +1049,8 @@ class FileManagerViewModel(
     // --- Init ---
     init {
         FtpFileResolver.repository = ftpMountRepository
+        // 必须在持久化监听之前同步恢复，避免 UI 层 LaunchedEffect 重复入口、也避免空白态抢跑
+        restorePanelStateIfNeeded()
 
         _sortConfig
             .onEach { config ->
@@ -1061,7 +1063,7 @@ class FileManagerViewModel(
                     }
                 }
             }
-            .launchIn(screenModelScope)
+            .launchIn(viewModelScope)
 
         _searchQueries
             .debounce(300)
@@ -1073,13 +1075,52 @@ class FileManagerViewModel(
                     searchFiles(panelIndex, query)
                 }
             }
-            .launchIn(screenModelScope)
+            .launchIn(viewModelScope)
 
         setupPanelStatePersistence()
     }
 
     /** 最近一次写入的持久化状态（内容未变化时跳过写盘） */
     private var lastPersistedState = ""
+
+    private var panelStateRestored = false
+
+    /**
+     * 每个 ViewModel 实例只恢复一次：有存档则还原路径/压缩包，否则落到默认根。
+     * 从设置/编辑器等子页返回时若实例仍在，不会再次初始化。
+     */
+    private fun restorePanelStateIfNeeded() {
+        if (panelStateRestored) return
+        panelStateRestored = true
+        if (_panels.value.any { it.path.isNotBlank() }) return
+
+        val saved = PanelStateManager.loadState()
+        if (saved.isBlank()) {
+            AppLogger.logger.i(tag = "FileManagerViewModel") { "No saved panel state, loadInitialPath" }
+            loadInitialPath()
+            return
+        }
+
+        AppLogger.logger.i(tag = "FileManagerViewModel") { "Restoring panels: ${saved.take(100)}..." }
+        lastPersistedState = saved
+        val restored = mutableSetOf<Int>()
+        saved.split("\t").forEach { part ->
+            PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
+                restored.add(parsed.index)
+                if (parsed.isReturningFromArchiveFile && parsed.archivePath != null) {
+                    previewArchive(parsed.index, parsed.archivePath, parsed.innerPath, parsed.originPath)
+                } else {
+                    navigateTo(parsed.index, parsed.path)
+                }
+            }
+        }
+        PanelStateManager.parseActivePanel(saved)?.let { setActivePanel(it) }
+        _panels.value.indices.forEach { index ->
+            if (index !in restored) {
+                navigateTo(index, FileUtils.getExternalStoragePath())
+            }
+        }
+    }
 
     /**
      * 面板状态持久化（保存侧，下移自 UI 层）：
@@ -1107,14 +1148,14 @@ class FileManagerViewModel(
                     }
                 }
             }
-            .launchIn(screenModelScope)
+            .launchIn(viewModelScope)
     }
 
     private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
         AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
         // 列表刷新会清掉「返回高亮」，避免视觉残留
         updatePanel(panelIndex) { it.copy(lastOpenedPath = null) }
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             if (!silent) {
                 updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }
             }
@@ -1150,7 +1191,7 @@ class FileManagerViewModel(
                     val eager = apkPaths.take(EAGER_APK_ICON_PRELOAD)
                     ApkIconRepository.preload(eager)
                     if (apkPaths.size > eager.size) {
-                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), screenModelScope)
+                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), viewModelScope)
                     }
                 }
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
@@ -1177,7 +1218,7 @@ class FileManagerViewModel(
             .map { it.path }
             .toList()
         if (apkPaths.isNotEmpty()) {
-            ApkIconRepository.requestLoad(apkPaths, screenModelScope)
+            ApkIconRepository.requestLoad(apkPaths, viewModelScope)
         }
     }
 
@@ -1237,7 +1278,7 @@ class FileManagerViewModel(
     }
 
     private fun searchFiles(panelIndex: Int, query: String) {
-        screenModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val panel = _panels.value[panelIndex]
             val allFiles = fileOpManager.cache[panel.path]
                 ?: when (panel.fileListState) {

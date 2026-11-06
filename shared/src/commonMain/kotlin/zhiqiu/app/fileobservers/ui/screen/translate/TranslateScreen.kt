@@ -60,9 +60,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.launch
 import zhiqiu.app.fileobservers.core.util.TranslateProvider
 import zhiqiu.app.fileobservers.core.util.TranslateProviders
@@ -84,19 +81,6 @@ import fileobserverskm.shared.generated.resources.translate_swap
 import fileobserverskm.shared.generated.resources.translate_target
 import fileobserverskm.shared.generated.resources.translate_title
 import org.jetbrains.compose.resources.stringResource
-
-class TranslateScreen : Screen {
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val settingsRepository = LocalSettingsRepository.current
-        TranslateScreenContent(
-            onBack = { navigator.pop() },
-            settingsRepository = settingsRepository
-        )
-    }
-}
 
 data class LanguageOption(val code: String, val displayName: String)
 

@@ -31,10 +31,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.arsc_discard
 import fileobserverskm.shared.generated.resources.arsc_unsaved_message
@@ -52,7 +48,6 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.components.ArscXmlEditorTopBar
 
 import zhiqiu.codeeditor.render.EditorTheme
-
 
 import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeEditorStatusBar
@@ -79,25 +74,6 @@ import zhiqiu.codeeditor.NativeEditorViewModel
  * 与 Dex→Smali / 普通 XML 一样走 [NativeCodeEditor]；✓ 应用只回写 Viewer 的 edits，
  * 真正写盘仍在 ArscViewer 顶栏 Save。
  */
-data class ArscXmlEditorScreen(
-    val viewModel: ArscViewerViewModel,
-    val type: ArscType,
-    val pkgId: Int,
-) : Screen {
-
-    override val key = uniqueScreenKey
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        ArscXmlEditorScreenContent(
-            viewModel = viewModel,
-            type = type,
-            pkgId = pkgId,
-            onBack = { navigator.pop() },
-        )
-    }
-}
 
 @Composable
 fun ArscXmlEditorScreenContent(
