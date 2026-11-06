@@ -1,5 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
 
+import zhiqiu.app.fileobservers.core.saf.getSafParentPath
+import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.empty_dir
@@ -510,6 +512,9 @@ private fun folderNavTransition(
 private fun computeParentPath(path: String): String {
     if (FtpPathUtils.isFtpPath(path)) {
         return FtpPathUtils.getParentPath(path) ?: path
+    }
+    if (isSafPath(path)) {
+        return getSafParentPath(path) ?: path
     }
     return File(path).parent ?: path
 }

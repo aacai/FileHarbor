@@ -220,6 +220,12 @@
     <!-- Error -->
     <string name="error_invalid_path">路径无效或不是目录</string>
     <string name="error_no_permission">无权限访问该目录</string>
+
+    <!-- Storage access (SAF) -->
+    <string name="storage_access_title">需要访问文件夹</string>
+    <string name="storage_access_body">FileObservers 需要访问您选择的文件夹，才能在本机浏览、打开、重命名和删除文件。\n\n请先点击「选择文件夹」，通过系统文件选择器授权（推荐）。若需要浏览整块共享存储，也可授予「全部文件访问」权限。</string>
+    <string name="storage_access_choose_folder">选择文件夹</string>
+    <string name="storage_access_all_files">授予全部文件访问</string>
     <string name="error_read_failed">读取失败：%1$s</string>
     <string name="error_file_not_found">文件不存在</string>
     <string name="error_unknown">未知错误</string>

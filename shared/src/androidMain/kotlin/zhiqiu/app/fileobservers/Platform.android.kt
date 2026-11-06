@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import zhiqiu.app.fileobservers.core.saf.getPersistedSafTreeUri
+import zhiqiu.app.fileobservers.core.saf.hasSafTreeAccess
 import zhiqiu.app.fileobservers.core.util.ApkSigner
 import android.media.MediaMetadataRetriever
 import java.io.File
@@ -31,7 +33,15 @@ class AndroidPlatform : Platform {
 
 actual fun getPlatform(): Platform = AndroidPlatform()
 
-actual fun getDefaultStoragePath(): String = Environment.getExternalStorageDirectory().absolutePath
+actual fun getDefaultStoragePath(): String {
+    // 无全部文件访问时，用已持久化的 SAF 树作为浏览根，才能正确管理用户授权目录
+    val hasAllFiles =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    if (!hasAllFiles) {
+        getPersistedSafTreeUri()?.let { return it }
+    }
+    return Environment.getExternalStorageDirectory().absolutePath
+}
 
 actual fun getDefaultWorkDirPath(): String =
     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
@@ -45,11 +55,11 @@ actual fun getDefaultReceiveDir(): String {
 }
 
 actual fun hasStoragePermission(): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        Environment.isExternalStorageManager()
-    } else {
-        true
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Environment.isExternalStorageManager()) return true
+        return hasSafTreeAccess()
     }
+    return true
 }
 
 actual fun installApk(filePath: String): Boolean {
@@ -237,6 +247,21 @@ actual fun uninstallApp(packageName: String): Boolean {
 
 actual fun openFileWithSystem(filePath: String): Boolean {
     val context = _applicationContext ?: return false
+
+    if (filePath.startsWith("content://", ignoreCase = true)) {
+        val uri = Uri.parse(filePath)
+        val mime = context.contentResolver.getType(uri) ?: "*/*"
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
     val file = File(filePath)
     if (!file.exists()) return false
 

@@ -9,6 +9,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
+import zhiqiu.app.fileobservers.core.saf.deleteSafPath
+import zhiqiu.app.fileobservers.core.saf.isSafPath
+import zhiqiu.app.fileobservers.core.saf.renameSafPath
+import zhiqiu.app.fileobservers.core.saf.safDisplayName
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.ftp.FtpProgressCallback
@@ -239,31 +243,49 @@ internal class FileOperationManager(
         if (paths.isEmpty()) return DeleteResult(emptyList(), 0, false)
         _deleteCancelled.value = false
 
-        val allItems = mutableListOf<File>()
-        paths.forEach { p ->
-            val f = File(p)
-            if (f.isDirectory) allItems.addAll(f.walkBottomUp().toList())
-            else allItems.add(f)
+        // SAF 与本地 File 可能混在同一批选中里，必须都删，不能只走一侧
+        data class DeleteWork(val label: String, val delete: () -> Boolean)
+        val works = ArrayList<DeleteWork>()
+        for (p in paths) {
+            if (isSafPath(p)) {
+                works.add(DeleteWork(safDisplayName(p)) { deleteSafPath(p) })
+            } else {
+                val f = File(p)
+                val files = if (f.isDirectory) f.walkBottomUp().toList() else listOf(f)
+                files.forEach { file ->
+                    works.add(
+                        DeleteWork(file.name) {
+                            file.delete() || !file.exists()
+                        },
+                    )
+                }
+            }
         }
-        val total = allItems.size
+
+        val total = works.size
         val step = max(1, total / 100)
         provider.showFileLoading(
             title = getString(Res.string.delete_progress_title),
-            message = if (paths.size == 1) paths.first().substringAfterLast('/')
-            else getString(Res.string.delete_loading_message, paths.size),
+            message =
+                if (paths.size == 1) {
+                    if (isSafPath(paths.first())) safDisplayName(paths.first())
+                    else paths.first().substringAfterLast('/')
+                } else {
+                    getString(Res.string.delete_loading_message, paths.size)
+                },
             progress = 0,
             cancellable = true,
-            cancelLabel = getString(Res.string.cancel)
+            cancelLabel = getString(Res.string.cancel),
         ) { _deleteCancelled.value = true }
 
         val failures = mutableListOf<String>()
         var done = 0
-        for (file in allItems) {
+        for (work in works) {
             if (_deleteCancelled.value) break
-            if (!file.delete() && file.exists()) failures.add(file.name)
+            if (!work.delete()) failures.add(work.label)
             done++
             if (done % step == 0 || done == total) {
-                provider.updateFileLoading(progress = done * 100 / total)
+                provider.updateFileLoading(progress = done * 100 / total.coerceAtLeast(1))
             }
         }
         provider.hideFileLoading()
@@ -304,7 +326,7 @@ internal class FileOperationManager(
     fun deleteFile(panelIndex: Int, path: String) {
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
-            val name = File(path).name
+            val name = if (isSafPath(path)) safDisplayName(path) else File(path).name
             val result = deleteItemsWithProgress(panelIndex, listOf(path))
             if (result.failures.isEmpty()) {
                 provider.toastState.show(getString(Res.string.delete_success_single))
@@ -371,6 +393,19 @@ internal class FileOperationManager(
 
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
+            if (isSafPath(path)) {
+                val newPath =
+                    renameSafPath(path, trimmedName) ?: return@launch
+                cache.remove(panel.path)
+                provider.updatePanel(panelIndex) {
+                    it.copy(
+                        selectedFiles = it.selectedFiles - path + newPath,
+                        swipeAnchorPath = if (it.swipeAnchorPath == path) newPath else it.swipeAnchorPath,
+                    )
+                }
+                provider.loadFiles(panelIndex, panel.path)
+                return@launch
+            }
             val file = File(path)
             val target = File(file.parentFile, trimmedName)
             if (target.exists() || file.name == trimmedName) return@launch

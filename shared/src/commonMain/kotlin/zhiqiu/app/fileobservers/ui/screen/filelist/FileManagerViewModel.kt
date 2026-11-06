@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
+import zhiqiu.app.fileobservers.core.saf.getSafParentPath
+import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
@@ -678,6 +680,11 @@ class FileManagerViewModel(
             }
             return
         }
+        if (isSafPath(path)) {
+            val parent = getSafParentPath(path)
+            if (parent != null) navigateTo(panelIndex, parent)
+            return
+        }
         val parent = File(path).parent
         if (parent != null) navigateTo(panelIndex, parent)
     }
@@ -1119,9 +1126,13 @@ class FileManagerViewModel(
 
             val invalidPathMsg = getString(Res.string.error_invalid_path)
             val result = runCatching {
-                val dir = File(path)
-                require(dir.exists() && dir.isDirectory) { invalidPathMsg }
-                FileUtils.scanDirectory(dir).also { fileOpManager.cache[path] = it }
+                if (isSafPath(path)) {
+                    FileUtils.scanDirectoryPath(path).also { fileOpManager.cache[path] = it }
+                } else {
+                    val dir = File(path)
+                    require(dir.exists() && dir.isDirectory) { invalidPathMsg }
+                    FileUtils.scanDirectory(dir).also { fileOpManager.cache[path] = it }
+                }
             }
             val files = result.getOrNull()
             if (files != null) {

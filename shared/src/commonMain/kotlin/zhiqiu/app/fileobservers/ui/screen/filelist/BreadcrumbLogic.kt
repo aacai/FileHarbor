@@ -17,6 +17,25 @@ data class BreadcrumbSegment(val label: String, val path: String)
 fun splitPathForBreadcrumb(path: String): List<BreadcrumbSegment> {
     if (path.isBlank()) return emptyList()
 
+    // Android SAF content://…：面包屑只保留树根 + 当前名（中间层 URI 构建依赖平台 API）
+    if (path.startsWith("content://", ignoreCase = true)) {
+        if (!path.contains("/document/")) {
+            return listOf(BreadcrumbSegment("SAF", path))
+        }
+        val tree = path.substringBefore("/document/")
+        val docEncoded = path.substringAfterLast("/document/")
+        val decoded =
+            docEncoded
+                .replace("%2F", "/", ignoreCase = true)
+                .replace("%3A", ":", ignoreCase = true)
+                .replace("+", " ")
+        val leaf = decoded.substringAfterLast('/').substringAfterLast(':').ifBlank { "…" }
+        return listOf(
+            BreadcrumbSegment("SAF", tree),
+            BreadcrumbSegment(leaf, path),
+        )
+    }
+
     // Windows 盘符：C:\ 或 C:/
     val winDrive = Regex("""^([a-zA-Z]:)[\\/]?""").find(path)
     if (winDrive != null) {

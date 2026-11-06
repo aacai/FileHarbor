@@ -1,5 +1,8 @@
 package zhiqiu.app.fileobservers.core.util
 
+import zhiqiu.app.fileobservers.core.saf.getSafParentPath
+import zhiqiu.app.fileobservers.core.saf.isSafPath
+import zhiqiu.app.fileobservers.core.saf.scanSafDirectory
 import zhiqiu.app.fileobservers.getDefaultStoragePath
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.File
@@ -22,6 +25,12 @@ object FileUtils {
                 mimeType = resolveMimeType(file)
             )
         } ?: emptyList()
+    }
+
+    /** 本地 File 路径或 SAF content URI。 */
+    fun scanDirectoryPath(path: String): List<FileInfo> {
+        if (isSafPath(path)) return scanSafDirectory(path)
+        return scanDirectory(File(path))
     }
 
     fun resolveMimeType(file: File): String {
@@ -50,6 +59,9 @@ object FileUtils {
     fun hasParentPath(path: String): Boolean {
         if (FtpPathUtils.isFtpPath(path)) {
             return FtpPathUtils.getParentPath(path) != null
+        }
+        if (isSafPath(path)) {
+            return getSafParentPath(path) != null
         }
         return File(path).parent != null
     }
