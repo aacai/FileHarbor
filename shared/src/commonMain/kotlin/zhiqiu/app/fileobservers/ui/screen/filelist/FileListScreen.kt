@@ -94,18 +94,9 @@ fun FileListRoute(navController: NavHostController) {
     val uiStyle by
         settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val viewModel: FileManagerViewModel =
-        viewModel(
-            factory =
-                remember(settingsRepository) {
-                    object : androidx.lifecycle.ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : androidx.lifecycle.ViewModel> create(
-                            modelClass: kotlin.reflect.KClass<T>,
-                            extras: androidx.lifecycle.viewmodel.CreationExtras,
-                        ): T = FileManagerViewModel(settingsRepository = settingsRepository) as T
-                    }
-                },
-        )
+        viewModel {
+            FileManagerViewModel(settingsRepository = settingsRepository)
+        }
     val finderViewModel: FinderViewModel = viewModel()
     val ftpMountRepository = viewModel.ftpMountRepository
 
