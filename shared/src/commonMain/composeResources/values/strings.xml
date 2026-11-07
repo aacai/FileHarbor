@@ -9,9 +9,13 @@
     <string name="delete">Delete</string>
     <string name="rename">Rename</string>
     <string name="copy">Copy</string>
+    <string name="upload">Upload</string>
+    <string name="download">Download</string>
     <string name="copy_current_path">Copy Current Path</string>
     <string name="open_in_terminal">Open in Terminal</string>
     <string name="move">Move</string>
+    <string name="move_upload">Move upload</string>
+    <string name="move_download">Move download</string>
     <string name="sync_directory">Sync directory</string>
     <string name="details">Details</string>
     <string name="search">Search</string>
@@ -89,11 +93,17 @@
     <!-- File transfer -->
     <string name="transfer_copying">Copying</string>
     <string name="transfer_moving">Moving</string>
+    <string name="transfer_uploading">Uploading</string>
+    <string name="transfer_downloading">Downloading</string>
     <string name="transfer_files_count">%1$d files</string>
     <string name="transfer_copy_done">Copy complete</string>
     <string name="transfer_move_done">Move complete</string>
+    <string name="transfer_upload_done">Upload complete</string>
+    <string name="transfer_download_done">Download complete</string>
     <string name="transfer_copy_failed">Copy failed</string>
     <string name="transfer_move_failed">Move failed</string>
+    <string name="transfer_upload_failed">Upload failed</string>
+    <string name="transfer_download_failed">Download failed</string>
     <string name="transfer_failed_single">%1$s: %2$s</string>
     <string name="transfer_failed_multi">%1$d files %2$s: %3$s</string>
     <string name="transfer_ftp_download_failed">FTP download failed</string>

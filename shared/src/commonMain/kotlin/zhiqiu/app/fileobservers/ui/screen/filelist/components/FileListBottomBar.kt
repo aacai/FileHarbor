@@ -51,7 +51,10 @@ fun FileListBottomBar(
     onCopy: () -> Unit = {},
     onMove: () -> Unit = {},
     onRename: () -> Unit = {},
-    onDelete: () -> Unit = {}
+    onDelete: () -> Unit = {},
+    /** 本地↔FTP 时可由调用方换成「上传/下载」等语义文案 */
+    copyLabel: String = stringResource(Res.string.copy),
+    moveLabel: String = stringResource(Res.string.move),
 ) {
     BottomAppBar(
         containerColor = if (selectedCount > 0)
@@ -76,8 +79,8 @@ fun FileListBottomBar(
 
             // 操作按钮组（LazyRow 横向懒加载，窄屏可滚动）
             val actions = listOf(
-                ActionItem("copy", Icons.Default.ContentCopy, stringResource(Res.string.copy), onCopy),
-                ActionItem("move", Icons.Default.DriveFileMove, stringResource(Res.string.move), onMove),
+                ActionItem("copy", Icons.Default.ContentCopy, copyLabel, onCopy),
+                ActionItem("move", Icons.Default.DriveFileMove, moveLabel, onMove),
                 ActionItem("rename", Icons.Default.Edit, stringResource(Res.string.rename), onRename),
                 ActionItem("delete", Icons.Default.Delete, stringResource(Res.string.delete), onDelete, filled = true),
             )

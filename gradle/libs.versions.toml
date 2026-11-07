@@ -61,6 +61,8 @@ treesitterYaml = "0.7.2"
 # Android 端 tree-sitter：AndroidIDE 的 C 绑定 + 预编 .so（无 Java record，可正常打包）。
 # 仅覆盖其已发版的语法包（kotlin/java/json/xml/python/c/cpp），其余语言回退正则高亮。
 androidTreeSitter = "4.3.1"
+kotlin-mcp = "0.16.0"
+kotlinx-io = "0.8.0"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -154,6 +156,9 @@ treesitter-languages-cpp = { module = "cn.enaium.treesitter:treesitter-languages
 treesitter-languages-go = { module = "cn.enaium.treesitter:treesitter-languages-go-kmp", version.ref = "ktreesitter" }
 treesitter-languages-rust = { module = "cn.enaium.treesitter:treesitter-languages-rust-kmp", version.ref = "ktreesitter" }
 treesitter-languages-bash = { module = "cn.enaium.treesitter:treesitter-languages-bash-kmp", version.ref = "ktreesitter" }
+backdrop = { module = "io.github.kashif-mehmood-km:backdrop", version = "0.0.1-alpha02" }
+kotlin-mcp-sdk-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "kotlin-mcp" }
+kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 android-tree-sitter = { module = "com.itsaky.androidide.treesitter:android-tree-sitter", version.ref = "androidTreeSitter" }
 android-ts-kotlin = { module = "com.itsaky.androidide.treesitter:tree-sitter-kotlin", version.ref = "androidTreeSitter" }
 android-ts-java = { module = "com.itsaky.androidide.treesitter:tree-sitter-java", version.ref = "androidTreeSitter" }

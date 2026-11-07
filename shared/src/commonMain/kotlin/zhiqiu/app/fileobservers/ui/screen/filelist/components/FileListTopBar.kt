@@ -119,7 +119,6 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.DeepSearchState
 import zhiqiu.app.fileobservers.core.util.DeepSearchProgress
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
-import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassIconButton
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -150,106 +149,112 @@ fun FileListTopBar(
     val strOpenTerminal = stringResource(Res.string.open_terminal_here)
     val strCopyAbsolutePath = stringResource(Res.string.copy_absolute_path)
 
-    TopAppBar(
-        title = {
-            if (panelState.path.isBlank()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TopAppBar(
+            title = {
                 Text(
                     text = strFileManager,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-            } else {
-                PathBreadcrumb(
-                    path = panelState.path,
-                    onSegmentClick = onBreadcrumbClick,
-                    onSegmentLongPress = onBreadcrumbLongPress,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = onMenuClick) {
-                Icon(Icons.Default.Menu, contentDescription = strMenu)
-            }
-        },
-        actions = {
-            IconButton(onClick = onSearchClick) {
-                Icon(Icons.Default.Search, contentDescription = strSearch)
-            }
-            Box {
-                LiquidGlassIconButton(
-                    onClick = { isSortExpanded = !isSortExpanded },
-                    icon = Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = strSort,
-                    size = 48.dp,
-                )
-                // 当前排序指示器
-                if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(6.dp)
-                            .size(6.dp)
-                            .background(
-                                MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(50)
-                            )
-                    )
+            },
+            navigationIcon = {
+                IconButton(onClick = onMenuClick) {
+                    Icon(Icons.Default.Menu, contentDescription = strMenu)
                 }
-                LiquidGlassDropdownMenu(
-                    expanded = isSortExpanded,
-                    onDismissRequest = { isSortExpanded = false },
-                ) {
-                    SortMenuItems(
-                        currentConfig = sortConfig,
-                        onSortChange = { config ->
-                            onSort(config)
-                            isSortExpanded = false
-                        }
-                    )
+            },
+            actions = {
+                IconButton(onClick = onSearchClick) {
+                    Icon(Icons.Default.Search, contentDescription = strSearch)
                 }
-            }
-            if (isDesktop) {
                 Box {
-                    LiquidGlassIconButton(
-                        onClick = { showMoreMenu = !showMoreMenu },
-                        icon = Icons.Default.MoreVert,
-                        contentDescription = strMore,
-                        size = 48.dp,
-                    )
-                    LiquidGlassDropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false },
-                    ) {
-                        LiquidGlassDropdownMenuItem(
-                            text = { Text(strCopyAbsolutePath) },
-                            leadingIcon = {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            },
-                            onClick = {
-                                onCopyAbsolutePath()
-                                showMoreMenu = false
-                            }
+                    IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
+                    }
+                    // 当前排序指示器
+                    if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(6.dp)
+                                .size(6.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(50)
+                                )
                         )
-                        HorizontalDivider()
-                        LiquidGlassDropdownMenuItem(
-                            text = { Text(strOpenTerminal) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Terminal, contentDescription = null)
-                            },
-                            enabled = !FtpPathUtils.isFtpPath(panelState.path),
-                            onClick = {
-                                onOpenTerminal()
-                                showMoreMenu = false
+                    }
+                    LiquidGlassDropdownMenu(
+                        expanded = isSortExpanded,
+                        onDismissRequest = { isSortExpanded = false },
+                    ) {
+                        SortMenuItems(
+                            currentConfig = sortConfig,
+                            onSortChange = { config ->
+                                onSort(config)
+                                isSortExpanded = false
                             }
                         )
                     }
                 }
+                if (isDesktop) {
+                    Box {
+                        IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = strMore)
+                        }
+                        LiquidGlassDropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false },
+                        ) {
+                            LiquidGlassDropdownMenuItem(
+                                text = { Text(strCopyAbsolutePath) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                },
+                                onClick = {
+                                    onCopyAbsolutePath()
+                                    showMoreMenu = false
+                                }
+                            )
+                            HorizontalDivider()
+                            LiquidGlassDropdownMenuItem(
+                                text = { Text(strOpenTerminal) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Terminal, contentDescription = null)
+                                },
+                                enabled = !FtpPathUtils.isFtpPath(panelState.path),
+                                onClick = {
+                                    onOpenTerminal()
+                                    showMoreMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        if (panelState.path.isNotBlank()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                PathBreadcrumb(
+                    path = panelState.path,
+                    onSegmentClick = onBreadcrumbClick,
+                    onSegmentLongPress = onBreadcrumbLongPress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
             }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            )
         }
-    )
+    }
 }
 
 @Composable

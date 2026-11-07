@@ -41,5 +41,7 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":shared")
+include(":mcpServer")
+include(":headless")
 include(":codeeditor")
 project(":codeeditor").projectDir = file("libs/ComposeCodeEditor")

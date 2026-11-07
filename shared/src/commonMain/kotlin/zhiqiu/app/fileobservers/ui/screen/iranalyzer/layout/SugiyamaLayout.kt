@@ -229,7 +229,7 @@ object SugiyamaLayout {
 
     private fun measureNode(block: BasicBlock, config: LayoutConfig): LayoutNode {
         val lines = block.instructions.size + 1
-        val maxWidthChars = listOf("BB${block.id}")
+        val maxWidthChars = listOf("BB${block.id}  ·  0x${block.startOffset.toString(16)}")
             .plus(block.instructions.map { "${it.opcode} ${it.registers} ${it.extra}".trim() })
             .maxOf { it.length }
 

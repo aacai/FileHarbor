@@ -458,7 +458,32 @@ fun FileListScreenContent(
                             },
                     )
                 },
-                bottomBar = { FileListBottomBar(onSync = { viewModel.syncOtherPanelToActive() }) }
+                bottomBar = {
+                    val otherPanel = 1 - activePanel
+                    val otherPath = panels.getOrNull(otherPanel)?.path.orEmpty()
+                    val transferDir =
+                        if (otherPath.isNotBlank()) {
+                            transferDirection(activePanelState.path, otherPath)
+                        } else {
+                            TransferDirection.Local
+                        }
+                    FileListBottomBar(
+                        selectedCount = activePanelState.selectedFiles.size,
+                        onSync = { viewModel.syncOtherPanelToActive() },
+                        onCopy = { dispatchers[activePanel].onBatchCopy() },
+                        onMove = { dispatchers[activePanel].onBatchMove() },
+                        onRename = {
+                            dispatchers[activePanel].fileDialog =
+                                FileActionDispatcher.FileDialog.BatchRename(
+                                    activePanel,
+                                    activePanelState.selectedFiles.map { java.io.File(it).name },
+                                )
+                        },
+                        onDelete = { dispatchers[activePanel].onBatchDelete() },
+                        copyLabel = stringResource(transferCopyActionLabel(transferDir)),
+                        moveLabel = stringResource(transferMoveActionLabel(transferDir)),
+                    )
+                }
         ) { innerPadding ->
             LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 

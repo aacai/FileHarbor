@@ -95,6 +95,7 @@ kotlin {
             implementation(libs.coil3.compose)
             implementation(libs.coil3.network.ktor)
             implementation(libs.androidx.navigation.compose)
+            implementation(libs.backdrop)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.commons.compress)
             implementation(libs.zstd.jni)

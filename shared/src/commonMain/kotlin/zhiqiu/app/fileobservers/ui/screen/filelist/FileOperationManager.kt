@@ -470,7 +470,9 @@ internal class FileOperationManager(
         if (paths.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             val panel = provider.getPanel(panelIndex)
-            val loadingTitle = getString(if (isCopy) Res.string.transfer_copying else Res.string.transfer_moving)
+            val direction = transferDirection(paths.first(), targetDirectoryPath)
+            val labels = transferProgressCopy(direction, isCopy)
+            val loadingTitle = getString(labels.running)
             val loadingMessage = if (paths.size == 1) paths.first().substringAfterLast('/')
             else getString(Res.string.transfer_files_count, paths.size)
             provider.showFileLoading(title = loadingTitle, message = loadingMessage)
@@ -501,10 +503,10 @@ internal class FileOperationManager(
             selectionTransform?.let { provider.updatePanel(panelIndex, it) }
             provider.reloadFiles(panelIndex, panel.path)
             extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
-            val failedPrefix = getString(if (isCopy) Res.string.transfer_copy_failed else Res.string.transfer_move_failed)
+            val failedPrefix = getString(labels.failed)
             provider.toastState.show(
                 if (failures.isEmpty()) {
-                    getString(if (isCopy) Res.string.transfer_copy_done else Res.string.transfer_move_done)
+                    getString(labels.done)
                 } else if (paths.size == 1 && singleError != null) {
                     getString(Res.string.transfer_failed_single, failedPrefix, singleError!!.message ?: "")
                 } else {
@@ -594,8 +596,10 @@ internal class FileOperationManager(
         if (effectivePaths.isEmpty()) return
 
         scope.launch(Dispatchers.IO) {
+            val direction = transferDirection(effectivePaths.first(), targetDirectoryPath)
+            val labels = transferProgressCopy(direction, isCopy)
             provider.showFileLoading(
-                title = getString(if (isCopy) Res.string.transfer_copying else Res.string.transfer_moving),
+                title = getString(labels.running),
                 message = getString(Res.string.transfer_files_count, effectivePaths.size)
             )
             val failures = mutableListOf<String>()
@@ -627,11 +631,16 @@ internal class FileOperationManager(
             }
 
             val dirName = normTarget.substringAfterLast('/').ifEmpty { normTarget }
-            val failedPrefix = getString(if (isCopy) Res.string.transfer_copy_failed else Res.string.transfer_move_failed)
+            val failedPrefix = getString(labels.failed)
             provider.toastState.show(
                 if (failures.isEmpty()) {
-                    if (isCopy) getString(Res.string.toast_copied_to, dirName)
-                    else getString(Res.string.toast_moved_to, dirName)
+                    when (direction) {
+                        TransferDirection.Upload -> getString(labels.done)
+                        TransferDirection.Download -> getString(labels.done)
+                        else ->
+                            if (isCopy) getString(Res.string.toast_copied_to, dirName)
+                            else getString(Res.string.toast_moved_to, dirName)
+                    }
                 } else {
                     getString(Res.string.transfer_failed_multi, failures.size, failedPrefix, failures.joinToString("、"))
                 }

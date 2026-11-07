@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,8 +68,8 @@ private class BelowAnchorPositionProvider(
 }
 
 /**
- * 自绘下拉菜单：一层圆角底，不用 Material3 [androidx.compose.material3.DropdownMenu]。
- * M3 会 Surface + 内部 Column 叠两层，桌面 Popup 再衬一层底，看起来像灰框套白块。
+ * 同窗 Popup + [GlassSurface]（ClipSync backdrop blur），
+ * 不用 Material3 DropdownMenu 的实心 Surface，避免看起来像纯色块。
  */
 @Composable
 fun LiquidGlassDropdownMenu(
@@ -92,17 +94,19 @@ fun LiquidGlassDropdownMenu(
             dismissOnClickOutside = true,
         ),
     ) {
-        Column(
+        GlassSurface(
             modifier = modifier
                 .width(IntrinsicSize.Max)
-                .widthIn(min = MenuMinWidth)
-                .liquidGlassMenu(
-                    shape = shape,
-                    surfaceTint = glassSurfaceTint(),
-                )
-                .padding(vertical = 8.dp),
-            content = content,
-        )
+                .widthIn(min = MenuMinWidth),
+            shape = shape,
+            surface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            blurRadius = 28.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -144,12 +148,9 @@ fun LiquidGlassDropdownIconButton(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        LiquidGlassIconButton(
-            onClick = { expanded = true },
-            icon = icon,
-            contentDescription = contentDescription,
-            enabled = enabled,
-        )
+        IconButton(onClick = { expanded = true }, enabled = enabled) {
+            Icon(imageVector = icon, contentDescription = contentDescription)
+        }
         LiquidGlassDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },

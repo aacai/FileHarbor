@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.liquidglass.AppBackdropRoot
 import zhiqiu.app.fileobservers.ui.navigation.AppNavHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -57,11 +58,9 @@ fun App(
         LocaleProvider(languageCode = language) {
             FileObserversTheme(settingsRepository = settingsRepository) {
                 val topInset = rememberTitleBarContentInset()
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
+                // 整棵 UI 进 layerBackdrop，下拉菜单 GlassSurface 才能采到真模糊（同 ClipSync）
+                AppBackdropRoot(
+                    modifier = Modifier.background(MaterialTheme.colorScheme.background),
                 ) {
                     Box(
                         modifier =
