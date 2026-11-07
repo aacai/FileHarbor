@@ -1,6 +1,11 @@
 package zhiqiu.app.fileobservers
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.Manifest
@@ -24,6 +29,7 @@ import zhiqiu.app.fileobservers.core.util.ApkSigner
 import android.media.MediaMetadataRetriever
 import java.io.File
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import kotlin.math.max
 import kotlin.math.min
 
@@ -67,6 +73,11 @@ actual fun installApk(filePath: String): Boolean {
     val file = File(filePath)
     if (!file.exists()) return false
 
+    val ext = file.extension.lowercase()
+    if (ext == "apks" || ext == "xapk") {
+        return installSplitContainer(context, file)
+    }
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         if (!context.packageManager.canRequestPackageInstalls()) {
             val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -93,6 +104,123 @@ actual fun installApk(filePath: String): Boolean {
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+}
+
+/**
+ * 安装 .apks / .xapk 容器：解压内部所有 APK，借助 [PackageInstaller] 多包会话安装。
+ * 拆分/增量 APK 无法用单文件 ACTION_VIEW 安装。
+ */
+private fun installSplitContainer(context: Context, container: File): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        try {
+            val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (t: Throwable) {
+        }
+        return false
+    }
+    val tempDir = File(context.cacheDir, "apk_install_" + System.nanoTime())
+    if (!tempDir.mkdirs()) return false
+    val apks = extractContainerApksAndroid(container, tempDir)
+    if (apks.isEmpty()) {
+        tempDir.deleteRecursively()
+        return false
+    }
+    return try {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val sessionId = installer.createSession(params)
+        val session = installer.openSession(sessionId)
+        try {
+            for (apk in apks) {
+                session.openWrite(apk.name, 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+            }
+            val action = "zhiqiu.app.fileobservers.INSTALL_STATUS"
+            val pi = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                Intent(action).setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: Intent?) {
+                    try { context.unregisterReceiver(this) } catch (_: Exception) {
+                    }
+                }
+            }
+            context.registerReceiver(receiver, IntentFilter(action))
+            session.commit(pi.intentSender)
+            true
+        } catch (t: Throwable) {
+            try { session.abandon() } catch (_: Exception) {
+            }
+            false
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    } catch (t: Throwable) {
+        tempDir.deleteRecursively()
+        false
+    }
+}
+
+private fun extractContainerApksAndroid(container: File, tempDir: File): List<File> {
+    val out = mutableListOf<File>()
+    try {
+        ZipFile(container).use { zip ->
+            for (entry in zip.entries()) {
+                if (entry.isDirectory) continue
+                if (entry.name.lowercase().endsWith(".apk")) {
+                    val target = File(tempDir, File(entry.name).name)
+                    zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                    out.add(target)
+                }
+            }
+        }
+    } catch (t: Throwable) {
+        return emptyList()
+    }
+    return out
+}
+
+/**
+ * 容器（.apks/.xapk）解压出 base.apk（没有则取首个 APK）用于读取包名；单 APK 直接返回。
+ */
+private fun resolveBaseApkForAndroid(apkPath: String): File? {
+    val file = File(apkPath)
+    if (!file.exists()) return null
+    val ext = file.extension.lowercase()
+    if (ext != "apks" && ext != "xapk") return file
+    val dir = File(System.getProperty("java.io.tmpdir"), "apkbase_" + System.nanoTime())
+    if (!dir.mkdirs()) return null
+    var base: File? = null
+    try {
+        ZipFile(file).use { zip ->
+            for (entry in zip.entries()) {
+                if (entry.isDirectory) continue
+                if (!entry.name.lowercase().endsWith(".apk")) continue
+                val target = File(dir, File(entry.name).name)
+                zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                if (entry.name.equals("base.apk", ignoreCase = true)) {
+                    base = target
+                    break
+                }
+                if (base == null) base = target
+            }
+        }
+    } catch (t: Throwable) {
+        dir.deleteRecursively()
+        return null
+    }
+    return base ?: run { dir.deleteRecursively(); null }
 }
 
 private var _applicationContext: android.content.Context? = null
@@ -177,13 +305,19 @@ actual fun checkApkSignatureMatch(apkPath: String): SignatureMismatchInfo? {
     val pm = context.packageManager
     val file = File(apkPath)
     if (!file.exists()) return null
+    val baseFile = resolveBaseApkForAndroid(apkPath) ?: file
+    val tempToClean = if (baseFile.absolutePath != apkPath) baseFile.parentFile else null
 
     val apkPackageName = runCatching {
-        pm.getPackageArchiveInfo(apkPath, 0)
-    }.getOrNull()?.packageName ?: return null
+        pm.getPackageArchiveInfo(baseFile.absolutePath, 0)
+    }.getOrNull()?.packageName ?: return null.also { tempToClean?.deleteRecursively() }
 
     // 应用未安装则不存在签名冲突
-    runCatching { pm.getPackageInfo(apkPackageName, 0) }.getOrNull() ?: return null
+    runCatching { pm.getPackageInfo(apkPackageName, 0) }.getOrNull()
+        ?: return null.also { tempToClean?.deleteRecursively() }
+
+    // base apk 临时文件仅用于读取包名；证书比对由 getApkCertFingerprints 自行解压容器，此处可清理
+    tempToClean?.deleteRecursively()
 
     // 取已安装 APK 的实体文件路径（base.apk），用与待安装 APK 完全相同的 ApkVerifier 验签，
     // 避免 PackageManager 签名信息（apkContentsSigners）与 APK 文件验签结果不一致导致误判。

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.apk_install
 import fileobserverskm.shared.generated.resources.archive_compress
 import fileobserverskm.shared.generated.resources.archive_extract
 import fileobserverskm.shared.generated.resources.archive_preview
@@ -123,8 +125,18 @@ fun FileActionDialog(
         val strCompress = stringResource(Res.string.archive_compress)
         val strPreview = stringResource(Res.string.archive_preview)
         val strExtract = stringResource(Res.string.archive_extract)
-        val strCopy = stringResource(Res.string.copy)
-        val strMove = stringResource(Res.string.move)
+        val otherIndex = if (dispatcher.panelIndex == 0) 1 else 0
+        val panelsForTransfer by dispatcher.viewModel.panels.collectAsState()
+        val otherPanelPath = panelsForTransfer.getOrNull(otherIndex)?.path.orEmpty()
+        // 对侧已打开时：本地↔FTP 文案换成上传/下载；对侧空白仍走本地目录选择，保持复制/移动
+        val transferDir =
+            if (otherPanelPath.isNotBlank()) {
+                transferDirection(panelState.path, otherPanelPath)
+            } else {
+                TransferDirection.Local
+            }
+        val strCopy = stringResource(transferCopyActionLabel(transferDir))
+        val strMove = stringResource(transferMoveActionLabel(transferDir))
         val strCopyCurrentPath = stringResource(Res.string.copy_current_path)
         val strOpenInTerminal = stringResource(Res.string.open_in_terminal)
         val strCopiedPath = stringResource(Res.string.copied_path_to_clipboard)
@@ -170,6 +182,13 @@ fun FileActionDialog(
                     dispatcher.actionFile = null
                 })
             }
+
+            if (!isSelectionMode && isAndroid && FileTypeUtils.isInstallableApk(file.name)) {
+                add(ActionItem(Icons.Default.SystemUpdate, stringResource(Res.string.apk_install)) {
+                    dispatcher.viewModel.installApkWithSignatureCheck(file.path)
+                    dispatcher.actionFile = null
+                })
+            }
             add(ActionItem(Icons.Default.Delete, strDelete) {
                 if (isSelectionMode) {
                     if (isArchivePreview) dispatcher.onDeleteSelectedArchiveEntries() else dispatcher.onBatchDelete()
@@ -212,9 +231,7 @@ fun FileActionDialog(
             }
             // 文本对比：仅在本面板恰好选中 2 个，或左右面板各选中 1 个时显示。
             // 决策逻辑见 CompareAction.kt 的 decideCompareAction，此处只消费结果。
-            val otherIndex = if (dispatcher.panelIndex == 0) 1 else 0
-            val panels by dispatcher.viewModel.panels.collectAsState()
-            val otherSel = panels.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
+            val otherSel = panelsForTransfer.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
             decideCompareAction(file.path, panelState.selectedFiles, otherSel)?.let { compareAction ->
                 add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag) {
                     dispatcher.navigator.openDiff(compareAction.left, compareAction.right)

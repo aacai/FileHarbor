@@ -126,6 +126,12 @@ object FileTypeUtils {
 
     fun isApkFile(file: File): Boolean = file.isFile && isApkFile(file.name)
 
+    /** 可直接安装到设备的包文件：普通 APK、拆分/增量包 .apks、APKPure 容器 .xapk（不含不能直接安装的 .aab）。 */
+    fun isInstallableApk(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".apk") || lower.endsWith(".apks") || lower.endsWith(".xapk")
+    }
+
     /** 是否可通过 zip4j 追加写入（zip 系容器，含 apk / apks / xapk） */
     fun isZipWritableArchive(name: String): Boolean {
         val lower = name.lowercase()

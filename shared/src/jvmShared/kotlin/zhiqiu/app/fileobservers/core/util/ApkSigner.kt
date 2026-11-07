@@ -7,6 +7,7 @@ import zhiqiu.app.fileobservers.data.KeystoreInfo
 import zhiqiu.app.fileobservers.data.KeystoreType
 import java.io.File
 import java.io.FileInputStream
+import java.util.zip.ZipFile
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -22,21 +23,12 @@ actual object ApkSigner {
     private const val DEFAULT_PEM_BASE64 = "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVxRENDQTVDZ0F3SUJBZ0lKQUpOdXJMNEg4Z0hmTUEwR0NTcUdTSWIzRFFFQkJRVUFNSUdVTVFzd0NRWUQKVlFRR0V3SlZVekVUTUJFR0ExVUVDQk1LUTJGc2FXWnZjbTVwWVRFV01CUUdBMVVFQnhNTlRXOTFiblJoYVc0ZwpWbWxsZHpFUU1BNEdBMVVFQ2hNSFFXNWtjbTlwWkRFUU1BNEdBMVVFQ3hNSFFXNWtjbTlwWkRFUU1BNEdBMVVFCkF4TUhRVzVrY205cFpERWlNQ0FHQ1NxR1NJYjNEUUVKQVJZVFlXNWtjbTlwWkVCaGJtUnliMmxrTG1OdmJUQWUKRncwd09EQXlNamt3TVRNek5EWmFGdzB6TlRBM01UY3dNVE16TkRaYU1JR1VNUXN3Q1FZRFZRUUdFd0pWVXpFVApNQkVHQTFVRUNCTUtRMkZzYVdadmNtNXBZVEVXTUJRR0ExVUVCeE1OVFc5MWJuUmhhVzRnVm1sbGR6RVFNQTRHCkExVUVDaE1IUVc1a2NtOXBaREVRTUE0R0ExVUVDeE1IUVc1a2NtOXBaREVRTUE0R0ExVUVBeE1IUVc1a2NtOXAKWkRFaU1DQUdDU3FHU0liM0RRRUpBUllUWVc1a2NtOXBaRUJoYm1SeWIybGtMbU52YlRDQ0FTQXdEUVlKS29aSQpodmNOQVFFQkJRQURnZ0VOQURDQ0FRZ0NnZ0VCQU5hVEdRVGV4Z3Nrc2UzSFl1RFoyQ1UrUHMxczZ4M2kvd2FNCnFPaThxTTFyMDNodXB3cW5iT1lPdXcrWk5Wbi8yVDUzcVVQbjZEMUxaTGprL3FMVDVsYng0bWVvRzcreU1MVjQKd2dSRHZreHlHTGhHOVNFVmh2QTRvVTZKd3I0NGY0Nit6NC9LdzlvZTR6REo2cFBRcDhQY1N2TlFJZzFRQ0FjeQo0SUNYRis1cUJUTlo1cWFVN0N5ejhvU2dwR2JJZXBUWU96RUpPbWMzTGk5a0VzQnViVUx4V0JqZi9nT0J6QXpVClJOcHMzY080SkZnWlNBR3pKV1FUVDcvZW1Na29kMGpiOVdkcVZBMkJWTWk3eWdlNTRrZFZNeEhFYTVyM2I5N3MKekk1cDU4aWkwSTU0SmlDVVA1bHlmVHdFL25LWkhabmZtNjQ0b0xJWGY2TWRXMnIrNlI4Q0FRT2pnZnd3Z2ZrdwpIUVlEVlIwT0JCWUVGRWhaQUZZOUp5eEdyaEdHQmFSMEdhd0p5b3dSTUlISkJnTlZIU01FZ2NFd2diNkFGRWhaCkFGWTlKeXhHcmhHR0JhUjBHYXdKeW93Um9ZR2FwSUdYTUlHVU1Rc3dDUVlEVlFRR0V3SlZVekVUTUJFR0ExVUUKQ0JNS1EyRnNhV1p2Y201cFlURVdNQlFHQTFVRUJ4TU5UVzkxYm5SaGFXNGdWbWxsZHpFUU1BNEdBMVVFQ2hNSApRVzVrY205cFpERVFNQTRHQTFVRUN4TUhRVzVrY205cFpERVFNQTRHQTFVRUF4TUhRVzVrY205cFpERWlNQ0FHCkNTcUdTSWIzRFFFSkFSWVRZVzVrY205cFpFQmhibVJ5YjJsa0xtTnZiWUlKQUpOdXJMNEg4Z0hmTUF3R0ExVWQKRXdRRk1BTUJBZjh3RFFZSktvWklodmNOQVFFRkJRQURnZ0VCQUhxdmxvenJVTVJCQlZFWTBOcXJyd0ZiaW5aYQpKNmNWb3NLMFR5SVVGZi9hemdNSldyK2tMZmNIQ0hKc0lHbmx3MjdkcmdRQXZpbEZMQWhMd242Mm9YNnNuYjRZCkxDQk9zVk1SOUZYWUpMWlcyK1RjSWtDUkxYV0cvb2lWSFFHby9yV3VXa0pnVTEzNE5ERUZKQ0pHakRiaUxDcGUKK1pUV0hkY3dhdVRKOXBVYm84RXZIUmtVM2NZZkdtTGFMZmduOWdQK3BXQTdMRlFOdlh3Qm5EYTZzcHBDY2NFWAozMUk4MjhYemdYcEo0TyttREwxL2RCZCtlazhaUFVQMElnZHlabTVNVFlQaHZWcUdDSHp6VHkzc0llSkZ5bXdyCnNCYm1nMk9BVU5MRU1PNm53bW9jU2ROMkNsaXJmeHFDekpPTFNERTRReVM5QkFINkVoWTZVRmNPYUUwPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg=="
 
     actual fun isApkSigned(apkPath: String): Boolean {
-        return runCatching {
-            val apkFile = File(apkPath)
-            if (!apkFile.exists()) return false
-            val verifier = ApkVerifier.Builder(apkFile).build()
-            val result = verifier.verify()
-            result.isVerified
-        }.getOrDefault(false)
+        return runCatching { verifyContainerAware(apkPath)?.isVerified == true }.getOrDefault(false)
     }
 
     actual fun getApkCertFingerprints(apkPath: String): String? {
         return runCatching {
-            val apkFile = File(apkPath)
-            if (!apkFile.exists()) return null
-            val verifier = ApkVerifier.Builder(apkFile).build()
-            val result = verifier.verify()
+            val result = verifyContainerAware(apkPath) ?: return null
             result.signerCertificates
                 .map { cert ->
                     val md = MessageDigest.getInstance("SHA-256")
@@ -49,9 +41,7 @@ actual object ApkSigner {
 
     actual fun getApkSignatureDetails(apkPath: String): ApkSignatureDetails? {
         return runCatching {
-            val apkFile = File(apkPath)
-            if (!apkFile.exists()) return null
-            val result = ApkVerifier.Builder(apkFile).build().verify()
+            val result = verifyContainerAware(apkPath) ?: return null
             if (!result.isVerified) return null
 
             val certificates = result.signerCertificates.map { cert ->
@@ -74,6 +64,55 @@ actual object ApkSigner {
                 certificates = certificates,
             )
         }.getOrNull()
+    }
+
+    /**
+     * 容器（.apks/.xapk）解压出内部所有 .apk 到临时目录；单 APK 直接返回。
+     * 返回（文件列表, 临时目录?）；临时目录在使用后清理。
+     */
+    private fun resolveApkFiles(apkPath: String): Pair<List<File>, File?> {
+        val file = File(apkPath)
+        if (!file.exists()) return emptyList<File>() to null
+        val ext = file.extension.lowercase()
+        if (ext != "apks" && ext != "xapk") return listOf(file) to null
+        val dir = File(System.getProperty("java.io.tmpdir"), "apksig_extract_" + System.nanoTime())
+        if (!dir.mkdirs()) return emptyList<File>() to null
+        val out = mutableListOf<File>()
+        try {
+            ZipFile(file).use { zip ->
+                for (entry in zip.entries()) {
+                    if (entry.isDirectory) continue
+                    if (entry.name.lowercase().endsWith(".apk")) {
+                        val target = File(dir, File(entry.name).name)
+                        zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                        out.add(target)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            dir.deleteRecursively()
+            return emptyList<File>() to null
+        }
+        if (out.isEmpty()) {
+            dir.deleteRecursively()
+            return emptyList<File>() to null
+        }
+        return out to dir
+    }
+
+    private fun verifyContainerAware(apkPath: String): ApkVerifier.Result? {
+        val (files, tempDir) = resolveApkFiles(apkPath)
+        try {
+            if (files.isEmpty()) return null
+            // apksig 旧版本无 setApkFiles：逐 APK 单独验签，拆分包各文件共用同一签名
+            val results = files.map { ApkVerifier.Builder(it).build().verify() }
+            if (results.any { !it.isVerified }) return null
+            return results.first()
+        } catch (t: Throwable) {
+            return null
+        } finally {
+            tempDir?.deleteRecursively()
+        }
     }
 
     actual fun signApk(
