@@ -293,6 +293,14 @@ fun FileActionDialog(
             )
         }
 
+        is FileDialog.BatchProcess -> {
+            BatchProcessDialog(
+                viewModel = dispatcher.viewModel,
+                panelIndex = dialog.panelIndex,
+                onDismiss = { dispatcher.fileDialog = FileDialog.None }
+            )
+        }
+
         is FileDialog.Compress -> {
             val compressSources = remember(dialog) {
                 if (dialog.isSelection) panelState.selectedFiles.map { File(it) }

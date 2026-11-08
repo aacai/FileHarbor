@@ -463,6 +463,7 @@ fun FileListScreenContent(
                         onSync = { viewModel.syncOtherPanelToActive() },
                         onCopy = { dispatchers[activePanel].onBatchCopy() },
                         onMove = { dispatchers[activePanel].onBatchMove() },
+                        onBatchProcess = { dispatchers[activePanel].onBatchProcess() },
                         onRename = {
                             dispatchers[activePanel].fileDialog =
                                 FileActionDispatcher.FileDialog.BatchRename(

@@ -70,6 +70,15 @@ import zhiqiu.app.fileobservers.ui.component.CustomToastState
 import zhiqiu.app.fileobservers.uninstallApp
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import zhiqiu.app.fileobservers.core.batch.BatchSummary
+import zhiqiu.app.fileobservers.core.batch.ConflictStrategy
+import zhiqiu.app.fileobservers.core.batch.CopyProcessor
+import zhiqiu.app.fileobservers.core.batch.MoveProcessor
+import zhiqiu.app.fileobservers.core.batch.OutputMode
+import zhiqiu.app.fileobservers.core.batch.planBatch
+import zhiqiu.app.fileobservers.core.batch.resolveOutputDirectory
+import zhiqiu.app.fileobservers.core.batch.runBatch
 
 data class PanelState(
     val path: String = "",
@@ -90,6 +99,14 @@ data class DexMergeState(
     val directory: String = "",
     val isMerging: Boolean = false,
     val result: String? = null
+)
+
+data class BatchProcessUiState(
+    val running: Boolean = false,
+    val total: Int = 0,
+    val processed: Int = 0,
+    val done: Boolean = false,
+    val summary: BatchSummary? = null,
 )
 
 enum class DeepSearchState { IDLE, SEARCHING, DONE, CANCELLED }
@@ -191,6 +208,10 @@ class FileManagerViewModel(
     val activePanel: StateFlow<Int> = _activePanel.asStateFlow()
 
     private val _isDecodingResource = MutableStateFlow(false)
+
+    private val _batchProcessState = MutableStateFlow<BatchProcessUiState?>(null)
+    val batchProcessState: StateFlow<BatchProcessUiState?> = _batchProcessState.asStateFlow()
+    private val _batchCancel = AtomicBoolean(false)
     val isDecodingResource: StateFlow<Boolean> = _isDecodingResource.asStateFlow()
 
     private val _showHiddenFiles = MutableStateFlow(true)
@@ -1028,6 +1049,45 @@ class FileManagerViewModel(
         fileOpManager.copySelectionToPath(panelIndex, targetDirectoryPath)
     fun moveSelectionToPath(panelIndex: Int, targetDirectoryPath: String) =
         fileOpManager.moveSelectionToPath(panelIndex, targetDirectoryPath)
+
+    // --- 通用批量处理（基于 core.batch 框架，不含任何解密/DRM 逻辑）---
+    fun startBatchProcess(
+        panelIndex: Int,
+        mode: OutputMode,
+        conflict: ConflictStrategy,
+        useMove: Boolean,
+        customDir: String?,
+    ) {
+        val panel = _panels.value[panelIndex]
+        val otherIndex = 1 - panelIndex
+        val otherDir = _panels.value[otherIndex].path
+        val sources = panel.selectedFiles.map { File(it) }
+        if (sources.isEmpty()) { _batchProcessState.value = null; return }
+        val outDir = resolveOutputDirectory(mode, panel.path, otherDir, customDir)
+        val plan = planBatch(sources, outDir, conflict)
+        _batchCancel.set(false)
+        _batchProcessState.value = BatchProcessUiState(running = true, total = plan.items.size, processed = 0)
+        viewModelScope.launch(Dispatchers.IO) {
+            val summary = runBatch(
+                plan,
+                if (useMove) MoveProcessor else CopyProcessor,
+                onItem = { _batchProcessState.update { it?.copy(processed = it.processed + 1) } },
+                shouldCancel = { _batchCancel.get() },
+            )
+            _batchProcessState.update { it?.copy(running = false, done = true, summary = summary) }
+            clearSelection(panelIndex)
+            refreshPanel(panelIndex)
+            if (otherDir.isNotBlank()) refreshPanel(otherIndex)
+        }
+    }
+
+    fun cancelBatchProcess() {
+        _batchCancel.set(true)
+    }
+
+    fun clearBatchProcessState() {
+        _batchProcessState.value = null
+    }
     fun dropFilesOntoPanel(
         targetPanelIndex: Int,
         paths: List<String>,

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Transform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.foundation.layout.RowScope
@@ -52,6 +53,7 @@ fun FileListBottomBar(
     onMove: () -> Unit = {},
     onRename: () -> Unit = {},
     onDelete: () -> Unit = {},
+    onBatchProcess: () -> Unit = {},
     /** 本地↔FTP 时可由调用方换成「上传/下载」等语义文案 */
     copyLabel: String = stringResource(Res.string.copy),
     moveLabel: String = stringResource(Res.string.move),
@@ -82,6 +84,7 @@ fun FileListBottomBar(
                 ActionItem("copy", Icons.Default.ContentCopy, copyLabel, onCopy),
                 ActionItem("move", Icons.Default.DriveFileMove, moveLabel, onMove),
                 ActionItem("rename", Icons.Default.Edit, stringResource(Res.string.rename), onRename),
+                ActionItem("batch", Icons.Default.Transform, "批量处理", onBatchProcess),
                 ActionItem("delete", Icons.Default.Delete, stringResource(Res.string.delete), onDelete, filled = true),
             )
             LazyRow(

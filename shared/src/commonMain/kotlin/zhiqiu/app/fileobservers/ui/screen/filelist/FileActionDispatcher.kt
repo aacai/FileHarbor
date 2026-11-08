@@ -109,6 +109,7 @@ class FileActionDispatcher(
         data class PickDirectory(val paths: List<String>, val isCopy: Boolean, val initialPath: String) : FileDialog()
         data class Detail(val file: FileInfo) : FileDialog()
         data class BatchDelete(val panelIndex: Int, val count: Int, val totalSize: Long) : FileDialog()
+        data class BatchProcess(val panelIndex: Int) : FileDialog()
     }
 
     fun onFileClick(file: FileInfo) {
@@ -322,6 +323,10 @@ class FileActionDispatcher(
         if (info != null) fileDialog = FileDialog.BatchDelete(panelIndex, info.first, info.second)
     }
     fun onBatchRename(template: String) = viewModel.batchRenameFiles(panelIndex, template)
+
+    fun onBatchProcess() {
+        fileDialog = FileDialog.BatchProcess(panelIndex)
+    }
     fun onBatchCopy() {
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
