@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
@@ -82,8 +84,8 @@ fun rememberCustomToastState(): CustomToastState = AppToast.state
 /**
  * 全局 Toast 宿主。
  *
- * 使用全屏 overlay + [AnimatedVisibility]（你们改全局 Popup 之前、Android 上一直能显示的做法）。
- * 必须叠在内容之上：调用处放在 Box 最后，并带 [zIndex]。
+ * 用 [Popup] 叠在对话框之上（详情弹窗也是 Popup，普通 zIndex 盖不住）。
+ * 同时保留一层 in-tree overlay，避免个别平台 Popup 异常时完全没反馈。
  */
 @Composable
 fun CustomToastHost(
@@ -103,17 +105,49 @@ fun CustomToastHost(
         }
     }
 
+    val show = visible && message.isNotBlank()
+    val popupAlignment =
+        when (position) {
+            ToastPosition.Top -> Alignment.TopCenter
+            ToastPosition.Center -> Alignment.Center
+            ToastPosition.Bottom -> Alignment.BottomCenter
+        }
+
+    if (show) {
+        Popup(
+            alignment = popupAlignment,
+            properties =
+                PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false,
+                ),
+        ) {
+            ToastBubble(
+                message = message,
+                modifier =
+                    Modifier.padding(horizontal = 48.dp).then(
+                        when (position) {
+                            ToastPosition.Bottom -> Modifier.padding(bottom = 80.dp)
+                            ToastPosition.Top -> Modifier.padding(top = 48.dp)
+                            ToastPosition.Center -> Modifier
+                        },
+                    ),
+            )
+        }
+    }
+
+    // 兜底：无 Popup 场景仍能在主树里看到
     CustomToast(
         message = message,
-        visible = visible && message.isNotBlank(),
+        visible = show,
         position = position,
         modifier = modifier,
     )
 }
 
 /**
- * 实际绘制层：对齐旧版 Android 路径（Box fillMaxSize + AnimatedVisibility）。
- * 不依赖 Popup（CMP/Android 上 Popup 经常看不到）。
+ * 实际绘制层：主树 overlay（兜底）+ [AnimatedVisibility]。
  */
 @Composable
 fun CustomToast(
@@ -158,22 +192,31 @@ fun CustomToast(
                     }
                 )
         ) {
-            Box(
-                modifier =
-                    Modifier.widthIn(max = 400.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xDD000000))
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = message,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3
-                )
-            }
+            ToastBubble(message = message)
         }
+    }
+}
+
+@Composable
+private fun ToastBubble(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .widthIn(max = 400.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xDD000000))
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = message,
+            color = Color.White,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+        )
     }
 }

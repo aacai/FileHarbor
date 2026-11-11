@@ -135,6 +135,16 @@
     <string name="file_detail_size">大小</string>
     <string name="file_detail_modified">修改时间</string>
     <string name="file_detail_permission">权限</string>
+    <string name="file_detail_permission_edit">点击修改权限</string>
+    <string name="file_detail_permission_owner">所有者</string>
+    <string name="file_detail_permission_group">用户组</string>
+    <string name="file_detail_permission_others">其他人</string>
+    <string name="file_detail_permission_read">读</string>
+    <string name="file_detail_permission_write">写</string>
+    <string name="file_detail_permission_execute">执行</string>
+    <string name="file_detail_permission_apply">应用权限</string>
+    <string name="file_detail_permission_saved">权限已更新</string>
+    <string name="file_detail_permission_failed">权限修改失败</string>
     <string name="file_detail_checksum">校验和 (SHA-256)</string>
     <string name="file_detail_computing">计算中…</string>
     <string name="file_detail_copy">复制</string>

@@ -92,9 +92,20 @@ import fileobserverskm.shared.generated.resources.confirm
 import fileobserverskm.shared.generated.resources.delete
 import fileobserverskm.shared.generated.resources.dex_merge_apk
 import fileobserverskm.shared.generated.resources.dex_merge_desc
+import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.file_detail_modified
 import fileobserverskm.shared.generated.resources.file_detail_path
 import fileobserverskm.shared.generated.resources.file_detail_permission
+import fileobserverskm.shared.generated.resources.file_detail_permission_apply
+import fileobserverskm.shared.generated.resources.file_detail_permission_edit
+import fileobserverskm.shared.generated.resources.file_detail_permission_execute
+import fileobserverskm.shared.generated.resources.file_detail_permission_failed
+import fileobserverskm.shared.generated.resources.file_detail_permission_group
+import fileobserverskm.shared.generated.resources.file_detail_permission_others
+import fileobserverskm.shared.generated.resources.file_detail_permission_owner
+import fileobserverskm.shared.generated.resources.file_detail_permission_read
+import fileobserverskm.shared.generated.resources.file_detail_permission_saved
+import fileobserverskm.shared.generated.resources.file_detail_permission_write
 import fileobserverskm.shared.generated.resources.file_detail_size
 import fileobserverskm.shared.generated.resources.file_detail_type
 import fileobserverskm.shared.generated.resources.keystore_alias
@@ -155,6 +166,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -807,16 +819,22 @@ internal fun FileDetailDialog(
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val isFtp = FtpPathUtils.isFtpPath(fileInfo.path)
+    val toastState = AppToast.state
 
     val strPathLabel = stringResource(Res.string.file_detail_path)
     val strTypeLabel = stringResource(Res.string.file_detail_type)
     val strSizeLabel = stringResource(Res.string.file_detail_size)
     val strModifiedLabel = stringResource(Res.string.file_detail_modified)
     val strPermissionLabel = stringResource(Res.string.file_detail_permission)
+    val strPermissionEditHint = stringResource(Res.string.file_detail_permission_edit)
+    val strPermissionApply = stringResource(Res.string.file_detail_permission_apply)
+    val strPermissionSaved = stringResource(Res.string.file_detail_permission_saved)
+    val strPermissionFailed = stringResource(Res.string.file_detail_permission_failed)
     val strChecksumLabel = stringResource(Res.string.file_detail_checksum)
     val strComputing = stringResource(Res.string.file_detail_computing)
     val strChecksumCompute = stringResource(Res.string.file_detail_checksum_compute)
     val strClickToCopy = stringResource(Res.string.file_detail_click_to_copy)
+    val strCopied = stringResource(Res.string.copied_to_clipboard)
     val strClose = stringResource(Res.string.close)
 
     // 目录总大小：异步计算。LaunchedEffect 在对话框销毁时自动取消，不会泄漏；
@@ -836,8 +854,13 @@ internal fun FileDetailDialog(
     var checksum by remember(fileInfo.path) { mutableStateOf<String?>(null) }
     var isComputingChecksum by remember(fileInfo.path) { mutableStateOf(false) }
 
+    var permissionBits by remember(fileInfo.path) { mutableStateOf(loadPermissionBits(file)) }
+    var editingPermissions by remember(fileInfo.path) { mutableStateOf(false) }
+    var applyingPermissions by remember(fileInfo.path) { mutableStateOf(false) }
+
     fun copyToClipboard(text: String) {
         clipboardManager.setText(AnnotatedString(text))
+        toastState.show(strCopied)
     }
 
     fun computeChecksum() {
@@ -847,6 +870,24 @@ internal fun FileDetailDialog(
             val result = runCatching { HashUtil.sha256File(fileInfo.path) }.getOrNull()
             checksum = result
             isComputingChecksum = false
+        }
+    }
+
+    fun applyPermissions() {
+        if (applyingPermissions) return
+        applyingPermissions = true
+        scope.launch(Dispatchers.IO) {
+            val ok = setPermissionBits(file, permissionBits)
+            withContext(Dispatchers.Main) {
+                applyingPermissions = false
+                if (ok) {
+                    permissionBits = loadPermissionBits(file)
+                    editingPermissions = false
+                    toastState.show(strPermissionSaved)
+                } else {
+                    toastState.show(strPermissionFailed)
+                }
+            }
         }
     }
 
@@ -886,7 +927,26 @@ internal fun FileDetailDialog(
                 value = fileInfo.lastModified.formatDateTimeWithSeconds()
             )
             if (!isFtp && file.exists()) {
-                DetailRow(label = strPermissionLabel, value = filePermissionString(file))
+                DetailRow(
+                    label = strPermissionLabel,
+                    value = formatPermissionBits(permissionBits),
+                    onClick = { editingPermissions = !editingPermissions },
+                )
+                Text(
+                    text = strPermissionEditHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 96.dp, bottom = 4.dp),
+                )
+                AnimatedVisibility(visible = editingPermissions) {
+                    PermissionBitsEditor(
+                        bits = permissionBits,
+                        applying = applyingPermissions,
+                        applyLabel = strPermissionApply,
+                        onBitsChange = { permissionBits = it },
+                        onApply = { applyPermissions() },
+                    )
+                }
             }
             if (!fileInfo.isDirectory && !isFtp) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -934,47 +994,229 @@ private fun DetailRow(
         )
         if (selectable) {
             SelectionContainer(modifier = Modifier.weight(1f)) {
-                Text(text = value, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         } else {
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
-/** 权限展示：优先用 POSIX 完整模式（如 rwxr-xr-x (755)），不可用时退回当前用户访问位。 */
-private fun filePermissionString(file: File): String {
+/** 文件权限位：POSIX 九位；不支持时仅 owner 三位（当前用户）。 */
+private data class FilePermissionBits(
+    val posixSupported: Boolean,
+    val ownerR: Boolean,
+    val ownerW: Boolean,
+    val ownerX: Boolean,
+    val groupR: Boolean = false,
+    val groupW: Boolean = false,
+    val groupX: Boolean = false,
+    val othersR: Boolean = false,
+    val othersW: Boolean = false,
+    val othersX: Boolean = false,
+)
+
+private fun loadPermissionBits(file: File): FilePermissionBits {
     val posix = runCatching { Files.getPosixFilePermissions(file.toPath()) }.getOrNull()
     if (posix != null) {
-        fun bit(p: PosixFilePermission) = if (p in posix) 1 else 0
-        val owner = bit(PosixFilePermission.OWNER_READ) * 4 + bit(PosixFilePermission.OWNER_WRITE) * 2 +
-            bit(PosixFilePermission.OWNER_EXECUTE)
-        val group = bit(PosixFilePermission.GROUP_READ) * 4 + bit(PosixFilePermission.GROUP_WRITE) * 2 +
-            bit(PosixFilePermission.GROUP_EXECUTE)
-        val others = bit(PosixFilePermission.OTHERS_READ) * 4 + bit(PosixFilePermission.OTHERS_WRITE) * 2 +
-            bit(PosixFilePermission.OTHERS_EXECUTE)
-        val sym = buildString {
-            fun char(p: PosixFilePermission, c: Char) { append(if (p in posix) c else '-') }
-            char(PosixFilePermission.OWNER_READ, 'r')
-            char(PosixFilePermission.OWNER_WRITE, 'w')
-            char(PosixFilePermission.OWNER_EXECUTE, 'x')
-            char(PosixFilePermission.GROUP_READ, 'r')
-            char(PosixFilePermission.GROUP_WRITE, 'w')
-            char(PosixFilePermission.GROUP_EXECUTE, 'x')
-            char(PosixFilePermission.OTHERS_READ, 'r')
-            char(PosixFilePermission.OTHERS_WRITE, 'w')
-            char(PosixFilePermission.OTHERS_EXECUTE, 'x')
-        }
-        return "$sym ($owner$group$others)"
+        return FilePermissionBits(
+            posixSupported = true,
+            ownerR = PosixFilePermission.OWNER_READ in posix,
+            ownerW = PosixFilePermission.OWNER_WRITE in posix,
+            ownerX = PosixFilePermission.OWNER_EXECUTE in posix,
+            groupR = PosixFilePermission.GROUP_READ in posix,
+            groupW = PosixFilePermission.GROUP_WRITE in posix,
+            groupX = PosixFilePermission.GROUP_EXECUTE in posix,
+            othersR = PosixFilePermission.OTHERS_READ in posix,
+            othersW = PosixFilePermission.OTHERS_WRITE in posix,
+            othersX = PosixFilePermission.OTHERS_EXECUTE in posix,
+        )
     }
-    return buildString {
-        append(if (file.canRead()) 'r' else '-')
-        append(if (file.canWrite()) 'w' else '-')
-        append(if (file.canExecute()) 'x' else '-')
+    return FilePermissionBits(
+        posixSupported = false,
+        ownerR = file.canRead(),
+        ownerW = file.canWrite(),
+        ownerX = file.canExecute(),
+    )
+}
+
+private fun formatPermissionBits(bits: FilePermissionBits): String {
+    fun triad(r: Boolean, w: Boolean, x: Boolean): String =
+        "${if (r) 'r' else '-'}${if (w) 'w' else '-'}${if (x) 'x' else '-'}"
+    fun oct(r: Boolean, w: Boolean, x: Boolean): Int =
+        (if (r) 4 else 0) + (if (w) 2 else 0) + (if (x) 1 else 0)
+    return if (bits.posixSupported) {
+        val sym = triad(bits.ownerR, bits.ownerW, bits.ownerX) +
+            triad(bits.groupR, bits.groupW, bits.groupX) +
+            triad(bits.othersR, bits.othersW, bits.othersX)
+        val mode = "${oct(bits.ownerR, bits.ownerW, bits.ownerX)}" +
+            "${oct(bits.groupR, bits.groupW, bits.groupX)}" +
+            "${oct(bits.othersR, bits.othersW, bits.othersX)}"
+        "$sym ($mode)"
+    } else {
+        triad(bits.ownerR, bits.ownerW, bits.ownerX)
+    }
+}
+
+private fun setPermissionBits(file: File, bits: FilePermissionBits): Boolean =
+    runCatching {
+        if (bits.posixSupported) {
+            val set = mutableSetOf<PosixFilePermission>()
+            if (bits.ownerR) set += PosixFilePermission.OWNER_READ
+            if (bits.ownerW) set += PosixFilePermission.OWNER_WRITE
+            if (bits.ownerX) set += PosixFilePermission.OWNER_EXECUTE
+            if (bits.groupR) set += PosixFilePermission.GROUP_READ
+            if (bits.groupW) set += PosixFilePermission.GROUP_WRITE
+            if (bits.groupX) set += PosixFilePermission.GROUP_EXECUTE
+            if (bits.othersR) set += PosixFilePermission.OTHERS_READ
+            if (bits.othersW) set += PosixFilePermission.OTHERS_WRITE
+            if (bits.othersX) set += PosixFilePermission.OTHERS_EXECUTE
+            Files.setPosixFilePermissions(file.toPath(), set)
+        } else {
+            // ownerOnly=false：尽量改到对所有人生效；失败再退回仅当前用户
+            val okR = file.setReadable(bits.ownerR, false) || file.setReadable(bits.ownerR)
+            val okW = file.setWritable(bits.ownerW, false) || file.setWritable(bits.ownerW)
+            val okX = file.setExecutable(bits.ownerX, false) || file.setExecutable(bits.ownerX)
+            check(okR && okW && okX)
+        }
+        true
+    }.getOrDefault(false)
+
+@Composable
+private fun PermissionBitsEditor(
+    bits: FilePermissionBits,
+    applying: Boolean,
+    applyLabel: String,
+    onBitsChange: (FilePermissionBits) -> Unit,
+    onApply: () -> Unit,
+) {
+    val ownerLabel = stringResource(Res.string.file_detail_permission_owner)
+    val groupLabel = stringResource(Res.string.file_detail_permission_group)
+    val othersLabel = stringResource(Res.string.file_detail_permission_others)
+    val readLabel = stringResource(Res.string.file_detail_permission_read)
+    val writeLabel = stringResource(Res.string.file_detail_permission_write)
+    val execLabel = stringResource(Res.string.file_detail_permission_execute)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
+    ) {
+        PermissionBitRow(
+            title = ownerLabel,
+            read = bits.ownerR,
+            write = bits.ownerW,
+            execute = bits.ownerX,
+            readLabel = readLabel,
+            writeLabel = writeLabel,
+            execLabel = execLabel,
+            enabled = !applying,
+            onRead = { onBitsChange(bits.copy(ownerR = it)) },
+            onWrite = { onBitsChange(bits.copy(ownerW = it)) },
+            onExecute = { onBitsChange(bits.copy(ownerX = it)) },
+        )
+        if (bits.posixSupported) {
+            PermissionBitRow(
+                title = groupLabel,
+                read = bits.groupR,
+                write = bits.groupW,
+                execute = bits.groupX,
+                readLabel = readLabel,
+                writeLabel = writeLabel,
+                execLabel = execLabel,
+                enabled = !applying,
+                onRead = { onBitsChange(bits.copy(groupR = it)) },
+                onWrite = { onBitsChange(bits.copy(groupW = it)) },
+                onExecute = { onBitsChange(bits.copy(groupX = it)) },
+            )
+            PermissionBitRow(
+                title = othersLabel,
+                read = bits.othersR,
+                write = bits.othersW,
+                execute = bits.othersX,
+                readLabel = readLabel,
+                writeLabel = writeLabel,
+                execLabel = execLabel,
+                enabled = !applying,
+                onRead = { onBitsChange(bits.copy(othersR = it)) },
+                onWrite = { onBitsChange(bits.copy(othersW = it)) },
+                onExecute = { onBitsChange(bits.copy(othersX = it)) },
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            DialogPrimaryButton(
+                label = applyLabel,
+                onClick = onApply,
+                enabled = !applying,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionBitRow(
+    title: String,
+    read: Boolean,
+    write: Boolean,
+    execute: Boolean,
+    readLabel: String,
+    writeLabel: String,
+    execLabel: String,
+    enabled: Boolean,
+    onRead: (Boolean) -> Unit,
+    onWrite: (Boolean) -> Unit,
+    onExecute: (Boolean) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PermissionCheck(readLabel, read, enabled, onRead)
+            PermissionCheck(writeLabel, write, enabled, onWrite)
+            PermissionCheck(execLabel, execute, enabled, onExecute)
+        }
+    }
+}
+
+@Composable
+private fun PermissionCheck(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -1041,6 +1283,7 @@ internal fun ApkInfoDialog(
                 Text(
                     text = apkInfo.appName,
                     style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1049,13 +1292,18 @@ internal fun ApkInfoDialog(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val copiedMsg = stringResource(Res.string.copied_to_clipboard)
+
         // 可复制的字段
         @Composable
         fun CopyableItem(label: String, value: String) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { clipboardManager.setText(AnnotatedString(value)) }
+                    .clickable {
+                        clipboardManager.setText(AnnotatedString(value))
+                        AppToast.state.show(copiedMsg)
+                    }
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1068,6 +1316,7 @@ internal fun ApkInfoDialog(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -1158,12 +1407,17 @@ private fun ApkSignatureDetailsDialog(
     ) {
         val clipboardManager = LocalClipboardManager.current
 
+        val copiedMsg = stringResource(Res.string.copied_to_clipboard)
+
         @Composable
         fun DetailRow(label: String, value: String) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { clipboardManager.setText(AnnotatedString(value)) }
+                    .clickable {
+                        clipboardManager.setText(AnnotatedString(value))
+                        AppToast.state.show(copiedMsg)
+                    }
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.Top
             ) {
@@ -1176,6 +1430,7 @@ private fun ApkSignatureDetailsDialog(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
             }

@@ -135,6 +135,16 @@
     <string name="file_detail_size">Size</string>
     <string name="file_detail_modified">Modified</string>
     <string name="file_detail_permission">Permissions</string>
+    <string name="file_detail_permission_edit">Tap to edit permissions</string>
+    <string name="file_detail_permission_owner">Owner</string>
+    <string name="file_detail_permission_group">Group</string>
+    <string name="file_detail_permission_others">Others</string>
+    <string name="file_detail_permission_read">Read</string>
+    <string name="file_detail_permission_write">Write</string>
+    <string name="file_detail_permission_execute">Execute</string>
+    <string name="file_detail_permission_apply">Apply</string>
+    <string name="file_detail_permission_saved">Permissions updated</string>
+    <string name="file_detail_permission_failed">Failed to change permissions</string>
     <string name="file_detail_checksum">Checksum (SHA-256)</string>
     <string name="file_detail_computing">Calculating…</string>
     <string name="file_detail_copy">Copy</string>

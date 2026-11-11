@@ -44,11 +44,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import zhiqiu.app.fileobservers.getPlatform
-import zhiqiu.app.fileobservers.ui.component.liquidglass.GlassSurface
 import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import kotlinx.coroutines.delay
@@ -100,54 +100,46 @@ fun AppDialog(
     val sizeClass = rememberWindowSizeClass()
     val resolvedWidth = widthFraction
         ?: if (sizeClass == WindowSizeClass.COMPACT) 0.92f else 0.62f
-    val useGlass = !getPlatform().name.startsWith("Android")
+    // 详情等密文弹窗用实色 Surface：玻璃模糊在 Popup 里对比度差，字容易糊在背景上
     AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
-        val body: @Composable () -> Unit = {
-            BoxWithConstraints {
-                Column(
-                    modifier = Modifier
-                        .padding(24.dp)
-                        .heightIn(max = maxHeight)
-                ) {
-                    title()
-                    if (!contextLine.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = contextLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                BoxWithConstraints {
+                    Column(
+                        modifier = Modifier
+                            .padding(24.dp)
+                            .heightIn(max = maxHeight)
+                    ) {
+                        title()
+                        if (!contextLine.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = contextLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            content()
+                        }
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            content = buttons
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
-                        content()
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        content = buttons
-                    )
                 }
-            }
-        }
-        if (useGlass) {
-            GlassSurface(
-                shape = MaterialTheme.shapes.extraLarge,
-                surface = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            ) {
-                body()
-            }
-        } else {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp,
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                body()
             }
         }
     }
@@ -158,6 +150,8 @@ fun ColumnScope.DialogTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis
     )
@@ -442,7 +436,7 @@ internal fun AnimatedDialog(
                                 Modifier
                             }
                         )
-                        .background(Color.Black.copy(alpha = 0.32f))
+                        .background(Color.Black.copy(alpha = 0.48f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
