@@ -39,8 +39,12 @@ import fileobserverskm.shared.generated.resources.apk_target_sdk
 import fileobserverskm.shared.generated.resources.apk_version
 import fileobserverskm.shared.generated.resources.apk_view
 import fileobserverskm.shared.generated.resources.archive_compress
+import fileobserverskm.shared.generated.resources.archive_apk_changed_message
+import fileobserverskm.shared.generated.resources.archive_apk_changed_title
 import fileobserverskm.shared.generated.resources.archive_create_backup
 import fileobserverskm.shared.generated.resources.archive_discard_exit
+import fileobserverskm.shared.generated.resources.archive_resign_exit
+import fileobserverskm.shared.generated.resources.archive_save_only_exit
 import fileobserverskm.shared.generated.resources.archive_format
 import fileobserverskm.shared.generated.resources.archive_method
 import fileobserverskm.shared.generated.resources.archive_output_name
@@ -1800,7 +1804,7 @@ internal fun ArchiveSaveConfirmDialog(
     isApk: Boolean,
     hasDeletedEntries: Boolean = false,
     modifiedFileNames: List<String> = emptyList(),
-    onSave: (createBackup: Boolean) -> Unit,
+    onSave: (createBackup: Boolean, resign: Boolean) -> Unit,
     onDiscard: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -1808,7 +1812,13 @@ internal fun ArchiveSaveConfirmDialog(
 
     AppDialog(
         onDismiss = onCancel,
-        title = { DialogTitle(stringResource(Res.string.archive_unsaved_title)) },
+        title = {
+            DialogTitle(
+                stringResource(
+                    if (isApk) Res.string.archive_apk_changed_title else Res.string.archive_unsaved_title
+                )
+            )
+        },
         buttons = {
             DialogTextButton(
                 label = stringResource(Res.string.archive_discard_exit),
@@ -1817,13 +1827,29 @@ internal fun ArchiveSaveConfirmDialog(
             )
             Spacer(modifier = Modifier.width(8.dp))
             DialogTextButton(label = stringResource(Res.string.cancel), onClick = onCancel)
+            if (isApk) {
+                Spacer(modifier = Modifier.width(8.dp))
+                DialogTextButton(
+                    label = stringResource(Res.string.archive_save_only_exit),
+                    onClick = { onSave(createBackup, false) }
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
-            DialogPrimaryButton(label = stringResource(Res.string.archive_save_exit), onClick = { onSave(createBackup) })
+            DialogPrimaryButton(
+                label = stringResource(
+                    if (isApk) Res.string.archive_resign_exit else Res.string.archive_save_exit
+                ),
+                onClick = { onSave(createBackup, true) }
+            )
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val messageBuilder = StringBuilder()
-            messageBuilder.appendLine(stringResource(Res.string.archive_unsaved_message))
+            messageBuilder.appendLine(
+                stringResource(
+                    if (isApk) Res.string.archive_apk_changed_message else Res.string.archive_unsaved_message
+                )
+            )
 
             if (modifiedFileNames.isNotEmpty()) {
                 messageBuilder.appendLine()
@@ -1836,11 +1862,6 @@ internal fun ArchiveSaveConfirmDialog(
             if (hasDeletedEntries) {
                 messageBuilder.appendLine()
                 messageBuilder.appendLine("有文件被标记为删除。")
-            }
-
-            if (isApk) {
-                messageBuilder.appendLine()
-                messageBuilder.appendLine("APK 修改后需要重新签名才能安装。")
             }
 
             Text(

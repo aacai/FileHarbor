@@ -7,6 +7,7 @@ import zhiqiu.app.fileobservers.ui.component.CustomToastState
 internal interface PanelContextProvider {
     fun getPanel(index: Int): PanelState
     fun updatePanel(index: Int, transform: (PanelState) -> PanelState)
+    fun panelCount(): Int
     fun loadFiles(index: Int, path: String, silent: Boolean = false)
     fun reloadFiles(index: Int, path: String)
     val toastState: CustomToastState

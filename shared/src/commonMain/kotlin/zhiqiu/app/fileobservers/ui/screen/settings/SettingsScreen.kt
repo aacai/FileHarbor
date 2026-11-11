@@ -12,6 +12,8 @@ import fileobserverskm.shared.generated.resources.settings_apk
 import fileobserverskm.shared.generated.resources.apk_extractor_extract_dir
 import fileobserverskm.shared.generated.resources.apk_extractor_extract_dir_summary
 import fileobserverskm.shared.generated.resources.apk_extractor_select_dir
+import fileobserverskm.shared.generated.resources.settings_apk_auto_resign
+import fileobserverskm.shared.generated.resources.settings_apk_auto_resign_summary
 import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme
 import fileobserverskm.shared.generated.resources.settings_apk_sign_scheme_summary
 import fileobserverskm.shared.generated.resources.apk_sign_v1
@@ -142,6 +144,7 @@ fun SettingsScreenContent(
     val apkSignV1 by viewModel.apkSignV1.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV2 by viewModel.apkSignV2.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkSignV3 by viewModel.apkSignV3.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val apkAutoResign by viewModel.apkAutoResign.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val apkExtractDir by viewModel.apkExtractDir.collectAsState(initial = "")
     val xmlAnnotateEnabled by viewModel.xmlAnnotateEnabled.collectAsState(
         initial = SettingsRepository.VALUE_TRUE
@@ -326,6 +329,14 @@ fun SettingsScreenContent(
             }
             item {
                 SettingsCard {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_apk_auto_resign),
+                        summary = stringResource(Res.string.settings_apk_auto_resign_summary),
+                        checked = apkAutoResign == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setApkAutoResign,
+                        verticalPadding = 8.dp
+                    )
+                    GroupDivider()
                     Text(
                         text = stringResource(Res.string.settings_apk_sign_scheme_summary),
                         style = MaterialTheme.typography.bodyMedium,

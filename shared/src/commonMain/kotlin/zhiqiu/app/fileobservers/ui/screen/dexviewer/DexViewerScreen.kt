@@ -11,6 +11,7 @@ import fileobserverskm.shared.generated.resources.dex_delete_success
 import fileobserverskm.shared.generated.resources.dex_save_failed
 import fileobserverskm.shared.generated.resources.dex_save_signing_apk
 import fileobserverskm.shared.generated.resources.dex_save_success
+import fileobserverskm.shared.generated.resources.dex_save_success_apk_deferred
 import fileobserverskm.shared.generated.resources.dex_save_updating_dex
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,7 +94,10 @@ fun DexViewerScreenContent(
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var safeDelete by remember { mutableStateOf(true) }
-    val saveSuccessMsg = stringResource(Res.string.dex_save_success)
+    val isApkArchive = archiveContext?.archivePath?.lowercase()?.endsWith(".apk") == true
+    val saveSuccessMsg = stringResource(
+        if (isApkArchive) Res.string.dex_save_success_apk_deferred else Res.string.dex_save_success
+    )
     val saveFailedMsg = stringResource(Res.string.dex_save_failed)
     val deleteSuccessMsg = stringResource(Res.string.dex_delete_success)
     val deleteFailedMsg = stringResource(Res.string.dex_delete_failed)

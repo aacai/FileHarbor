@@ -48,6 +48,8 @@ class SettingsRepository {
         const val KEY_APK_SIGN_V1 = "apk_sign_v1"
         const val KEY_APK_SIGN_V2 = "apk_sign_v2"
         const val KEY_APK_SIGN_V3 = "apk_sign_v3"
+        /** 退出 APK ZIP 虚拟视图时自动重签名，默认开启 */
+        const val KEY_APK_AUTO_RESIGN = "apk_auto_resign"
         const val KEY_APK_EXTRACT_DIR = "apk_extract_dir"
         /** 查看 APK XML 时为资源引用追加注释，默认开启 */
         const val KEY_XML_ANNOTATE_ENABLED = "xml_annotate_enabled"
@@ -134,6 +136,10 @@ class SettingsRepository {
     val apkSignV3: Flow<String> = _apkSignV3.asStateFlow()
     val apkSignV3First: Boolean get() = _apkSignV3.value == VALUE_TRUE
 
+    private val _apkAutoResign = MutableStateFlow(VALUE_TRUE)
+    val apkAutoResign: Flow<String> = _apkAutoResign.asStateFlow()
+    val apkAutoResignFirst: Boolean get() = _apkAutoResign.value == VALUE_TRUE
+
     private val _apkExtractDir = MutableStateFlow(getDefaultWorkDirPath())
     val apkExtractDir: Flow<String> = _apkExtractDir.asStateFlow()
     val apkExtractDirFirst: String get() = _apkExtractDir.value
@@ -209,6 +215,7 @@ class SettingsRepository {
         _apkSignV1.value = store[KEY_APK_SIGN_V1] ?: VALUE_TRUE
         _apkSignV2.value = store[KEY_APK_SIGN_V2] ?: VALUE_TRUE
         _apkSignV3.value = store[KEY_APK_SIGN_V3] ?: VALUE_TRUE
+        _apkAutoResign.value = store[KEY_APK_AUTO_RESIGN] ?: VALUE_TRUE
         _apkExtractDir.value = store[KEY_APK_EXTRACT_DIR] ?: getDefaultWorkDirPath()
         _xmlAnnotateEnabled.value = store[KEY_XML_ANNOTATE_ENABLED] ?: VALUE_TRUE
         _apkExportAnnotate.value = store[KEY_APK_EXPORT_ANNOTATE] ?: VALUE_TRUE
@@ -314,6 +321,12 @@ class SettingsRepository {
         val value = if (enabled) VALUE_TRUE else VALUE_FALSE
         _apkSignV3.value = value
         SettingsPersistence.save(KEY_APK_SIGN_V3, value)
+    }
+
+    suspend fun setApkAutoResign(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _apkAutoResign.value = value
+        SettingsPersistence.save(KEY_APK_AUTO_RESIGN, value)
     }
 
     suspend fun setApkExtractDir(path: String) {

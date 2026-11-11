@@ -25,6 +25,7 @@ class SettingsViewModel(
     val apkSignV1: Flow<String> = settingsRepository.apkSignV1
     val apkSignV2: Flow<String> = settingsRepository.apkSignV2
     val apkSignV3: Flow<String> = settingsRepository.apkSignV3
+    val apkAutoResign: Flow<String> = settingsRepository.apkAutoResign
     val apkExtractDir: Flow<String> = settingsRepository.apkExtractDir
     val xmlAnnotateEnabled: Flow<String> = settingsRepository.xmlAnnotateEnabled
     val apkExportAnnotate: Flow<String> = settingsRepository.apkExportAnnotate
@@ -92,6 +93,10 @@ class SettingsViewModel(
 
     fun setApkSignV3(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setApkSignV3(enabled) }
+    }
+
+    fun setApkAutoResign(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setApkAutoResign(enabled) }
     }
 
     fun setApkExtractDir(path: String) {

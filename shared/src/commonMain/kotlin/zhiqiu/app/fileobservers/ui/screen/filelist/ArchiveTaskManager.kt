@@ -14,11 +14,14 @@ import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.HashUtil
 import zhiqiu.app.fileobservers.core.util.isImageFile
+import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getTempDir
 import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.archive_apk_auto_resigned
 import fileobserverskm.shared.generated.resources.archive_apk_saved_signed
+import fileobserverskm.shared.generated.resources.archive_apk_saved_unsigned
 import fileobserverskm.shared.generated.resources.archive_compress_done
 import fileobserverskm.shared.generated.resources.archive_compressing
 import fileobserverskm.shared.generated.resources.archive_deleted
@@ -48,9 +51,25 @@ data class ArchivePreviewState(
     val password: String? = null,
     val deletedEntries: Set<String> = emptySet(),
     val extractedEntries: Map<String, ExtractedEntry> = emptyMap(),
-    val tempExtractDir: String = ""
+    val tempExtractDir: String = "",
+    /** XML/DEX 等已原地写回压缩包，退出时需提示（重）签名 */
+    val inPlaceModified: Boolean = false,
+    val inPlaceModifiedNames: Set<String> = emptySet(),
 ) {
-    val hasChanges: Boolean get() = deletedEntries.isNotEmpty() || extractedEntries.values.any { it.hasChanged }
+    val hasChanges: Boolean
+        get() = inPlaceModified ||
+            deletedEntries.isNotEmpty() ||
+            extractedEntries.values.any { it.hasChanged }
+}
+
+/** 编辑器 / DEX 写回 APK 后登记脏状态，由当前 ArchiveTaskManager 消费 */
+object ArchiveInPlaceDirtyBridge {
+    @Volatile
+    var onMarked: ((apkPath: String, entryHint: String) -> Unit)? = null
+
+    fun mark(apkPath: String, entryHint: String = "") {
+        onMarked?.invoke(apkPath, entryHint)
+    }
 }
 
 data class ArchivePasswordRequest(
@@ -99,6 +118,7 @@ data class ArchiveTaskState(
 internal class ArchiveTaskManager(
     private val scope: CoroutineScope,
     private val provider: PanelContextProvider,
+    private val settingsRepository: SettingsRepository? = null,
 ) {
     private val _archiveTaskState = MutableStateFlow<ArchiveTaskState?>(null)
     val archiveTaskState: StateFlow<ArchiveTaskState?> = _archiveTaskState.asStateFlow()
@@ -269,11 +289,28 @@ internal class ArchiveTaskManager(
         val preview = panel.archivePreview ?: return false
         AppLogger.logger.i(tag = "ArchiveManager") { "navigateUpInArchive: panel=$panelIndex, innerPath=${preview.innerPath}" }
         if (preview.innerPath.isBlank()) {
-            AppLogger.logger.i(tag = "ArchiveManager") { "Check changes: deleted=${preview.deletedEntries.size}, extracted=${preview.extractedEntries.size}" }
+            AppLogger.logger.i(tag = "ArchiveManager") {
+                "Check changes: deleted=${preview.deletedEntries.size}, extracted=${preview.extractedEntries.size}, inPlace=${preview.inPlaceModified}"
+            }
             if (preview.hasChanges) {
-                val modifiedFiles = preview.extractedEntries.values
-                    .filter { it.hasChanged }
-                    .map { it.entryPath.substringAfterLast('/') }
+                val isApk = preview.archivePath.lowercase().endsWith(".apk")
+                val autoResign = settingsRepository?.apkAutoResignFirst == true
+                // 自动重签名：不弹窗，提示并保存+签名后退出
+                if (isApk && autoResign) {
+                    confirmArchiveExitSave(
+                        createBackup = false,
+                        resign = true,
+                        autoResigned = true,
+                        panelIndexOverride = panelIndex,
+                    )
+                    return true
+                }
+                val modifiedFiles = (
+                    preview.extractedEntries.values
+                        .filter { it.hasChanged }
+                        .map { it.entryPath.substringAfterLast('/') } +
+                        preview.inPlaceModifiedNames
+                    ).distinct()
                 AppLogger.logger.i(tag = "ArchiveManager") { "Has changes, modifiedFiles=$modifiedFiles" }
                 _archiveExitRequest.value = ArchiveExitRequest(
                     panelIndex = panelIndex,
@@ -292,6 +329,30 @@ internal class ArchiveTaskManager(
         }
     }
 
+    fun markInPlaceModified(apkPath: String, entryHint: String = "") {
+        val target = runCatching { File(apkPath).canonicalPath }.getOrElse { File(apkPath).absolutePath }
+        for (index in 0 until provider.panelCount()) {
+            val preview = provider.getPanel(index).archivePreview ?: continue
+            val previewPath = runCatching { File(preview.archivePath).canonicalPath }
+                .getOrElse { File(preview.archivePath).absolutePath }
+            if (previewPath != target) continue
+            val name = entryHint.substringAfterLast('/').takeIf { it.isNotBlank() }
+            provider.updatePanel(index) { panel ->
+                val current = panel.archivePreview ?: return@updatePanel panel
+                panel.copy(
+                    archivePreview = current.copy(
+                        inPlaceModified = true,
+                        inPlaceModifiedNames = if (name == null) {
+                            current.inPlaceModifiedNames
+                        } else {
+                            current.inPlaceModifiedNames + name
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
     private fun exitArchivePreview(panelIndex: Int) {
         val panel = provider.getPanel(panelIndex)
         val preview = panel.archivePreview ?: return
@@ -304,22 +365,41 @@ internal class ArchiveTaskManager(
         provider.loadFiles(panelIndex, preview.originPath)
     }
 
-    fun confirmArchiveExitSave(createBackup: Boolean = false) {
-        val request = _archiveExitRequest.value ?: return
-        val panelIndex = request.panelIndex
+    fun confirmArchiveExitSave(
+        createBackup: Boolean = false,
+        resign: Boolean = true,
+        autoResigned: Boolean = false,
+        panelIndexOverride: Int? = null,
+    ) {
+        val request = _archiveExitRequest.value
+        val panelIndex = panelIndexOverride ?: request?.panelIndex ?: return
         val preview = provider.getPanel(panelIndex).archivePreview ?: return
         _archiveExitRequest.value = null
 
         val isApk = preview.archivePath.lowercase().endsWith(".apk")
+        val shouldResign = isApk && resign
         val archiveFile = File(preview.archivePath)
 
-        AppLogger.logger.i(tag = "ArchiveManager") { "confirmArchiveExitSave: panel=$panelIndex, archive=${preview.archivePath}, extracted=${preview.extractedEntries.size}" }
+        AppLogger.logger.i(tag = "ArchiveManager") {
+            "confirmArchiveExitSave: panel=$panelIndex, archive=${preview.archivePath}, extracted=${preview.extractedEntries.size}, resign=$shouldResign"
+        }
 
-        startArchiveTask(if (isApk) Res.string.archive_save_signing else Res.string.archive_saving) {
+        val taskTitle = when {
+            shouldResign -> Res.string.archive_save_signing
+            else -> Res.string.archive_saving
+        }
+        startArchiveTask(taskTitle) {
             val updatingTitle = getString(Res.string.archive_updating_modified)
             val removingTitle = getString(Res.string.archive_removing_deleted)
             val signingTitle = getString(Res.string.archive_signing_apk)
-            val savedMsg = getString(if (isApk) Res.string.archive_apk_saved_signed else Res.string.archive_saved)
+            val savedMsg = getString(
+                when {
+                    autoResigned && shouldResign -> Res.string.archive_apk_auto_resigned
+                    shouldResign -> Res.string.archive_apk_saved_signed
+                    isApk -> Res.string.archive_apk_saved_unsigned
+                    else -> Res.string.archive_saved
+                }
+            )
             if (createBackup) {
                 val backupFile = File(archiveFile.parentFile, "${archiveFile.name}.bak")
                 archiveFile.copyTo(backupFile, overwrite = true)
@@ -353,7 +433,7 @@ internal class ArchiveTaskManager(
                 )
             }
 
-            if (isApk) {
+            if (shouldResign) {
                 updateArchiveProgress(signingTitle, -1)
                 signApkFile(archiveFile)
             }
@@ -511,8 +591,16 @@ internal class ArchiveTaskManager(
         provider.getPanel(panelIndex).archivePreview != null
 
     private fun signApkFile(apkFile: File) {
+        val scheme = settingsRepository?.apkSignSchemeFirst()
         val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
-        zhiqiu.app.fileobservers.core.util.ApkSigner.signApk(apkFile.absolutePath, signedApk.absolutePath)
+        zhiqiu.app.fileobservers.core.util.ApkSigner.signApk(
+            inputApk = apkFile.absolutePath,
+            outputApk = signedApk.absolutePath,
+            keystoreInfo = null,
+            v1SigningEnabled = scheme?.v1Enabled ?: true,
+            v2SigningEnabled = scheme?.v2Enabled ?: true,
+            v3SigningEnabled = scheme?.v3Enabled ?: true,
+        )
         val backup = File(apkFile.parentFile, "${apkFile.name}.bak")
         apkFile.renameTo(backup)
         signedApk.renameTo(apkFile)
@@ -570,6 +658,8 @@ internal class ArchiveTaskManager(
                 val files = result.getOrNull()!!
                 val currentPreview = provider.getPanel(panelIndex).archivePreview
                 val preservedDeleted = currentPreview?.deletedEntries ?: emptySet()
+                val preservedInPlace = currentPreview?.inPlaceModified == true
+                val preservedInPlaceNames = currentPreview?.inPlaceModifiedNames ?: emptySet()
                 val tempDir = currentPreview?.tempExtractDir?.takeIf { it.isNotBlank() }
                     ?: File(getTempDir(), "archive_extract_${resolvedPath.hashCode()}").absolutePath
                 File(tempDir).mkdirs()
@@ -597,7 +687,9 @@ internal class ArchiveTaskManager(
                             password = password,
                             deletedEntries = preservedDeleted,
                             extractedEntries = preservedEntries,
-                            tempExtractDir = tempDir
+                            tempExtractDir = tempDir,
+                            inPlaceModified = preservedInPlace,
+                            inPlaceModifiedNames = preservedInPlaceNames,
                         )
                     )
                 }

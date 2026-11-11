@@ -46,7 +46,9 @@ fun ArchiveDialogs(
             isApk = isApk,
             hasDeletedEntries = request.hasDeletedEntries,
             modifiedFileNames = request.modifiedFileNames,
-            onSave = { createBackup -> viewModel.confirmArchiveExitSave(createBackup) },
+            onSave = { createBackup, resign ->
+                viewModel.confirmArchiveExitSave(createBackup = createBackup, resign = resign)
+            },
             onDiscard = { viewModel.confirmArchiveExitDiscard() },
             onCancel = { viewModel.cancelArchiveExit() }
         )

@@ -304,7 +304,9 @@ class FileManagerViewModel(
         _fileLoadingState.value = FileLoadingState()
     }
 
-    internal val archiveManager = ArchiveTaskManager(viewModelScope, this)
+    internal val archiveManager = ArchiveTaskManager(viewModelScope, this, settingsRepository).also { manager ->
+        ArchiveInPlaceDirtyBridge.onMarked = { path, hint -> manager.markInPlaceModified(path, hint) }
+    }
     internal val fileOpManager = FileOperationManager(viewModelScope, this)
 
     val archiveTaskState: StateFlow<ArchiveTaskState?> = archiveManager.archiveTaskState
@@ -319,6 +321,7 @@ class FileManagerViewModel(
             list.toMutableList().apply { this[index] = transform(this[index]) }
         }
     }
+    override fun panelCount(): Int = _panels.value.size
 
     /** 标记该面板刚从压缩包内打开文件（随面板持久化，供重建时恢复压缩包浏览状态） */
     fun markReturningFromArchive(panelIndex: Int) {
@@ -988,8 +991,8 @@ class FileManagerViewModel(
         archiveManager.prepareArchiveImagePreview(panelIndex, selectedEntry, resolvedFile, onReady)
     fun extractAllDexFromArchive(panelIndex: Int, onResult: (String, Map<String, Long>) -> Unit) =
         archiveManager.extractAllDexFromArchive(panelIndex, onResult)
-    fun confirmArchiveExitSave(createBackup: Boolean = false) =
-        archiveManager.confirmArchiveExitSave(createBackup)
+    fun confirmArchiveExitSave(createBackup: Boolean = false, resign: Boolean = true) =
+        archiveManager.confirmArchiveExitSave(createBackup = createBackup, resign = resign)
     fun confirmArchiveExitDiscard() = archiveManager.confirmArchiveExitDiscard()
     fun cancelArchiveExit() = archiveManager.cancelArchiveExit()
     fun deleteArchiveEntry(panelIndex: Int, entryPath: String) =

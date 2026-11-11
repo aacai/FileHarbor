@@ -4,16 +4,21 @@ import java.io.File
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
 
 /**
- * 把编辑后的文本 XML 回编译为二进制 XML，并写回原 APK 对应 entry，随后用 testkey 重新签名。
+ * 把编辑后的文本 XML 回编译为二进制 XML，并写回原 APK 对应 entry。
  *
  * 流程：
  * 1. [BinaryXmlEncoder] 将文本 XML 编码为 Android 二进制 XML 字节；
  * 2. [ArchiveManager.updateZipEntries] 用二进制 XML 替换 APK 内对应 entry；
- * 3. [ApkSigner.signApk] 以默认 testkey 重新签名（v2/v3，无需 zipalign 对齐）。
+ * 3. 可选 [ApkSigner.signApk] 重新签名（应用内编辑默认推迟到退出 ZIP 视图时再签）。
  */
 object ApkXmlRecompiler {
 
-    fun recompile(apkPath: String, entryName: String, textXml: String): Result<Unit> = runCatching {
+    fun recompile(
+        apkPath: String,
+        entryName: String,
+        textXml: String,
+        resign: Boolean = true,
+    ): Result<Unit> = runCatching {
         val bytes = BinaryXmlEncoder.encodeXml(textXml, apkPath)
         val apk = File(apkPath)
         if (!apk.exists()) error("APK 不存在: $apkPath")
@@ -24,25 +29,28 @@ object ApkXmlRecompiler {
         )
         tmpBin.writeBytes(bytes)
 
-        // 复制原始 APK 作为签名输入（签名输出会覆盖 apk 本身）
-        val tmpIn = File(apk.parent, "${apk.nameWithoutExtension}_signin_${System.nanoTime()}.apk")
-        apk.copyTo(tmpIn, overwrite = true)
-
         try {
-            // 用二进制 XML 替换 APK 内对应 entry（原地修改 apk）
             ArchiveManager.updateZipEntries(apk, mapOf(entryName to tmpBin), {}, { false })
-            // 重新签名：tmpIn -> apk
-            ApkSigner.signApk(
-                inputApk = tmpIn.absolutePath,
-                outputApk = apk.absolutePath,
-                keystoreInfo = null,
-                v1SigningEnabled = false,
-                v2SigningEnabled = true,
-                v3SigningEnabled = true,
-            )
+            if (resign) {
+                val signedApk = File(
+                    apk.parentFile,
+                    "${apk.nameWithoutExtension}_sign.${apk.extension}",
+                )
+                ApkSigner.signApk(
+                    inputApk = apk.absolutePath,
+                    outputApk = signedApk.absolutePath,
+                    keystoreInfo = null,
+                    v1SigningEnabled = false,
+                    v2SigningEnabled = true,
+                    v3SigningEnabled = true,
+                )
+                val backup = File(apk.parentFile, "${apk.name}.bak")
+                apk.renameTo(backup)
+                signedApk.renameTo(apk)
+                backup.delete()
+            }
         } finally {
             runCatching { tmpBin.delete() }
-            runCatching { tmpIn.delete() }
         }
     }
 }

@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
-import zhiqiu.app.fileobservers.core.util.ApkSigner
 import zhiqiu.app.fileobservers.core.util.DexBackupManager
 import zhiqiu.app.fileobservers.core.util.DexClassInfo
 import zhiqiu.app.fileobservers.core.util.DexPackageNode
@@ -19,6 +18,7 @@ import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.data.KeystoreInfo
+import zhiqiu.app.fileobservers.ui.screen.filelist.ArchiveInPlaceDirtyBridge
 import java.io.File
 
 data class DexSaveTaskState(
@@ -317,6 +317,7 @@ class DexViewerViewModel : ViewModel() {
 
     fun hasModifications(): Boolean = _state.value.modifiedDexFiles.isNotEmpty()
 
+    @Suppress("UNUSED_PARAMETER")
     fun saveModifications(
         signScheme: ApkSignSchemeConfig,
         keystoreInfo: KeystoreInfo?,
@@ -327,10 +328,6 @@ class DexViewerViewModel : ViewModel() {
         val modified = _state.value.modifiedDexFiles
         if (modified.isEmpty()) {
             onComplete(true)
-            return
-        }
-        if (!signScheme.hasAnyEnabled && _state.value.archiveContext?.archivePath?.lowercase()?.endsWith(".apk") == true) {
-            onComplete(false)
             return
         }
         val archiveContext = _state.value.archiveContext
@@ -351,29 +348,24 @@ class DexViewerViewModel : ViewModel() {
                                 archiveFile = File(archiveContext.archivePath),
                                 replacements = replacements,
                                 onProgress = { zipProgress ->
-                                    val mapped = if (isApk) zipProgress * 65 / 100 else zipProgress
                                     _state.value = _state.value.copy(
                                         saveTask = DexSaveTaskState(
                                             title = updatingDexTitle,
-                                            progress = mapped
+                                            progress = zipProgress
                                         )
                                     )
                                 },
                                 shouldCancel = { false }
                             )
                         }
+                        // APK 签名推迟到退出 ZIP 虚拟视图；此处只写回并标脏
                         if (isApk) {
-                            _state.value = _state.value.copy(
-                                saveTask = DexSaveTaskState(title = signingApkTitle, progress = -1)
-                            )
-                            signApkInPlace(
-                                apkFile = File(archiveContext.archivePath),
-                                signScheme = signScheme,
-                                keystoreInfo = keystoreInfo
-                            )
-                            _state.value = _state.value.copy(
-                                saveTask = DexSaveTaskState(title = signingApkTitle, progress = 100)
-                            )
+                            replacements.keys.forEach { entry ->
+                                ArchiveInPlaceDirtyBridge.mark(archiveContext.archivePath, entry)
+                            }
+                            if (replacements.isEmpty()) {
+                                ArchiveInPlaceDirtyBridge.mark(archiveContext.archivePath)
+                            }
                         }
                     }
                 }
@@ -434,26 +426,6 @@ class DexViewerViewModel : ViewModel() {
         onComplete: (Boolean) -> Unit = {}
     ) {
         saveModifications(signScheme, keystoreInfo, updatingDexTitle, signingApkTitle, onComplete)
-    }
-
-    private fun signApkInPlace(
-        apkFile: File,
-        signScheme: ApkSignSchemeConfig,
-        keystoreInfo: KeystoreInfo?
-    ) {
-        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
-        ApkSigner.signApk(
-            inputApk = apkFile.absolutePath,
-            outputApk = signedApk.absolutePath,
-            keystoreInfo = keystoreInfo,
-            v1SigningEnabled = signScheme.v1Enabled,
-            v2SigningEnabled = signScheme.v2Enabled,
-            v3SigningEnabled = signScheme.v3Enabled
-        )
-        val backup = File(apkFile.parentFile, "${apkFile.name}.bak")
-        apkFile.renameTo(backup)
-        signedApk.renameTo(apkFile)
-        backup.delete()
     }
 
     fun enterSelectionMode(initialClass: DexClassInfo) {

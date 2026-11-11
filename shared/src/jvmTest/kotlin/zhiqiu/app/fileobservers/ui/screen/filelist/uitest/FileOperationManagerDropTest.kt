@@ -39,6 +39,7 @@ class FileOperationManagerDropTest {
 
         override val toastState: CustomToastState get() = _toastState
         override fun getPanel(index: Int): PanelState = panels.getValue(index)
+        override fun panelCount(): Int = panels.size
         override fun cache(): MutableMap<String, List<FileInfo>> = cacheMap
         override fun reloadFiles(index: Int, path: String) {
             reloadCalls += index to path

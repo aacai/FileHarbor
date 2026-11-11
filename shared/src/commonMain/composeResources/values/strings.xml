@@ -196,7 +196,12 @@
     <string name="archive_progress">Progress: %1$d%%</string>
     <string name="archive_unsaved_title">Unsaved Changes</string>
     <string name="archive_unsaved_message">Archive has been modified. Save changes before exiting?</string>
+    <string name="archive_apk_changed_title">APK Changed</string>
+    <string name="archive_apk_changed_message">APK has been modified. Resign it?</string>
+    <string name="archive_apk_auto_resign_hint">Auto-resign is on; saving will resign automatically.</string>
     <string name="archive_save_exit">Save &amp; Exit</string>
+    <string name="archive_resign_exit">Resign &amp; Exit</string>
+    <string name="archive_save_only_exit">Save without signing</string>
     <string name="archive_discard_exit">Discard</string>
     <string name="archive_apk_sign_failed">APK signing failed: %1$s</string>
     <string name="archive_create_backup">Create backup of original file</string>
@@ -211,6 +216,8 @@
     <string name="archive_extracting">Extracting…</string>
     <string name="archive_saved">Archive saved</string>
     <string name="archive_apk_saved_signed">APK saved and signed</string>
+    <string name="archive_apk_saved_unsigned">APK saved (not resigned)</string>
+    <string name="archive_apk_auto_resigned">APK changed and auto-resigned</string>
     <string name="archive_deleted">Deleted from archive</string>
     <string name="archive_compress_done">Compression complete</string>
     <string name="archive_extract_done">Extraction complete</string>
@@ -286,7 +293,9 @@
     <string name="settings_auto_load_all_dex_summary">When opening a DEX file, automatically load all DEX files in the same directory without showing the selection dialog</string>
     <string name="settings_apk">APK</string>
     <string name="settings_apk_sign_scheme">Auto-sign scheme</string>
-    <string name="settings_apk_sign_scheme_summary">Signature schemes used when saving modified DEX back to APK</string>
+    <string name="settings_apk_sign_scheme_summary">Signature schemes used when resigning on exit from APK preview</string>
+    <string name="settings_apk_auto_resign">Auto-resign on exit</string>
+    <string name="settings_apk_auto_resign_summary">When leaving the APK ZIP virtual view with changes, tip and resign automatically; if off, ask whether to resign</string>
     <string name="settings_data">Data</string>
     <string name="settings_clear_data">Clear cached data</string>
     <string name="settings_clear_data_summary">Clear file browser paths, AI chat history, and temp cache</string>
@@ -428,6 +437,7 @@
     <string name="dex_save_exit">Save &amp; Exit</string>
     <string name="dex_discard_exit">Discard</string>
     <string name="dex_save_success">DEX saved</string>
+    <string name="dex_save_success_apk_deferred">DEX written back; resign when leaving APK preview</string>
     <string name="dex_save_failed">Failed to save DEX</string>
     <string name="dex_save_updating_dex">Replacing DEX in archive…</string>
     <string name="dex_save_signing_apk">Signing APK…</string>

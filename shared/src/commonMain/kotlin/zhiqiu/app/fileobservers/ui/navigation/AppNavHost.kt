@@ -174,7 +174,7 @@ fun AppNavHost(
         }
         composable<ArscViewerRoute> { entry ->
             val route = entry.toRoute<ArscViewerRoute>()
-            val vm: ArscViewerViewModel = viewModel(viewModelStoreOwner = entry)
+            val vm: ArscViewerViewModel = viewModel(viewModelStoreOwner = entry) { ArscViewerViewModel() }
             ArscViewerScreenContent(
                 arscPath = route.arscPath,
                 viewModel = vm,
@@ -192,7 +192,7 @@ fun AppNavHost(
                 remember(route.arscPath) {
                     navController.getBackStackEntry(ArscViewerRoute(route.arscPath))
                 }
-            val vm: ArscViewerViewModel = viewModel(viewModelStoreOwner = parentEntry)
+            val vm: ArscViewerViewModel = viewModel(viewModelStoreOwner = parentEntry) { ArscViewerViewModel() }
             val state by vm.state.collectAsState()
             val type =
                 state.packages
