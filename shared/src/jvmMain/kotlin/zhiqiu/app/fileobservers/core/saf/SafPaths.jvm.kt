@@ -13,3 +13,15 @@ actual fun getSafParentPath(path: String): String? = null
 actual fun deleteSafPath(path: String): Boolean = false
 
 actual fun renameSafPath(path: String, newName: String): String? = null
+
+actual fun resolveSafUriForFilePath(filePath: String): String? = null
+
+actual fun buildSafInitialUriForPath(filePath: String): String? = null
+
+actual fun needsSafAuthorization(filePath: String): Boolean = false
+
+actual fun persistSafTreeForFilePath(
+    filePath: String,
+    treeUri: String,
+    asDefaultRoot: Boolean,
+): String? = null

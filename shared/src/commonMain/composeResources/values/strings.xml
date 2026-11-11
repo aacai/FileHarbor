@@ -253,6 +253,11 @@
     <string name="storage_access_body">FileObservers needs access to folders you choose so it can list, open, rename, and delete files on this device.\n\nTap “Choose folder” to grant access via the system file picker (recommended). You can also grant “All files access” if you need to browse the entire shared storage.</string>
     <string name="storage_access_choose_folder">Choose folder</string>
     <string name="storage_access_all_files">Grant all files access</string>
+    <string name="storage_access_android_data_title">Folder access required</string>
+    <string name="storage_access_android_data_body">Android blocks direct access to Android/data and Android/obb. On the next screen, grant the folder with the system picker (usually Android/data or Android/obb).</string>
+    <string name="storage_access_android_data_continue">Grant access</string>
+    <string name="storage_access_android_data_cancelled">Folder access was not granted</string>
+    <string name="storage_access_android_data_failed">Grant failed. Please retry and select Android/data or Android/obb</string>
     <string name="error_read_failed">Failed to read: %1$s</string>
     <string name="error_file_not_found">File does not exist</string>
     <string name="error_unknown">Unknown error</string>

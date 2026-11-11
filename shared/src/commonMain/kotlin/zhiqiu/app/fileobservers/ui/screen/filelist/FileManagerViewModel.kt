@@ -13,6 +13,8 @@ import fileobserverskm.shared.generated.resources.error_invalid_path
 import fileobserverskm.shared.generated.resources.error_no_permission
 import fileobserverskm.shared.generated.resources.error_read_failed
 import fileobserverskm.shared.generated.resources.error_unknown
+import fileobserverskm.shared.generated.resources.storage_access_android_data_cancelled
+import fileobserverskm.shared.generated.resources.storage_access_android_data_failed
 import fileobserverskm.shared.generated.resources.toast_apk_info_failed_detail
 import fileobserverskm.shared.generated.resources.toast_install_failed
 import kotlinx.coroutines.CoroutineScope
@@ -35,9 +37,15 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import zhiqiu.app.fileobservers.SignatureMismatchInfo
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
+import zhiqiu.app.fileobservers.core.saf.buildSafInitialUriForPath
 import zhiqiu.app.fileobservers.core.saf.getSafParentPath
+import zhiqiu.app.fileobservers.core.saf.isRestrictedAndroidStoragePath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
+import zhiqiu.app.fileobservers.core.saf.needsSafAuthorization
+import zhiqiu.app.fileobservers.core.saf.persistSafTreeForFilePath
+import zhiqiu.app.fileobservers.core.saf.resolveSafUriForFilePath
 import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+import zhiqiu.app.fileobservers.ui.component.SafFolderRequest
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileobservers.core.util.ApkInfo
@@ -226,6 +234,10 @@ class FileManagerViewModel(
 
     private val _audioPreviewFile = MutableStateFlow<FileInfo?>(null)
     val audioPreviewFile: StateFlow<FileInfo?> = _audioPreviewFile.asStateFlow()
+
+    /** 进入 Android/data、obb 等受限目录前的 SAF 授权提示。 */
+    private val _safAccessPrompt = MutableStateFlow<SafFolderRequest?>(null)
+    val safAccessPrompt: StateFlow<SafFolderRequest?> = _safAccessPrompt.asStateFlow()
 
     private val _openTextFileEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val openTextFileEvent: SharedFlow<String> = _openTextFileEvent.asSharedFlow()
@@ -681,6 +693,23 @@ class FileManagerViewModel(
 
     fun navigateTo(panelIndex: Int, path: String) {
         AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path" }
+        // Android/data、obb：已有 SAF 树则转 content://；否则弹授权，不硬闯 File API
+        if (!isSafPath(path) && !isFtpPath(path) && isRestrictedAndroidStoragePath(path)) {
+            resolveSafUriForFilePath(path)?.let { safUri ->
+                AppLogger.logger.i(tag = "navigateTo") { "restricted → SAF $safUri" }
+                navigateTo(panelIndex, safUri)
+                return
+            }
+            if (needsSafAuthorization(path)) {
+                _safAccessPrompt.value =
+                    SafFolderRequest(
+                        panelIndex = panelIndex,
+                        targetFilePath = path,
+                        initialUri = buildSafInitialUriForPath(path),
+                    )
+                return
+            }
+        }
         // 有缓存则先秒开列表，避免先闪 Loading；无缓存再进 Loading
         val cached = fileOpManager.cache[path]
         val instantSorted = cached?.let { files ->
@@ -706,6 +735,34 @@ class FileManagerViewModel(
         }
         // 有缓存时后台静默复核；无缓存时正常加载（图标仅在扫描完成后 request，避免双协程重复解包）
         doLoadFiles(panelIndex, path, silent = cached != null)
+    }
+
+    fun dismissSafAccessPrompt() {
+        _safAccessPrompt.value = null
+    }
+
+    /** 系统选目录返回后：持久化树并进入对应 content://。 */
+    fun onSafTreePicked(request: SafFolderRequest, treeUri: String?) {
+        _safAccessPrompt.value = null
+        viewModelScope.launch {
+            if (treeUri.isNullOrBlank()) {
+                toastState.show(getString(Res.string.storage_access_android_data_cancelled))
+                return@launch
+            }
+            val navPath =
+                withContext(Dispatchers.IO) {
+                    persistSafTreeForFilePath(
+                        filePath = request.targetFilePath,
+                        treeUri = treeUri,
+                        asDefaultRoot = false,
+                    )
+                }
+            if (navPath.isNullOrBlank()) {
+                toastState.show(getString(Res.string.storage_access_android_data_failed))
+                return@launch
+            }
+            navigateTo(request.panelIndex, navPath)
+        }
     }
 
     fun navigateUp(panelIndex: Int) {

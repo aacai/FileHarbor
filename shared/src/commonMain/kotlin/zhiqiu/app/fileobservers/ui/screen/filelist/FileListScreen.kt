@@ -706,6 +706,8 @@ fun FileListScreenContent(
             }
         }
 
+        SafAccessPromptHost(viewModel)
+
         if (showFileSearchDialog) {
             val fileSearchUseRegex by viewModel.fileSearchUseRegex.collectAsState()
             val deepSearchResults by viewModel.deepSearchResults.collectAsState()

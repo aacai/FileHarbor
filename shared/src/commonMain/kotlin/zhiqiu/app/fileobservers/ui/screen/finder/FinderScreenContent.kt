@@ -64,6 +64,7 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.JksPk8Dialogs
 import zhiqiu.app.fileobservers.ui.screen.filelist.RegularFileActionDialog
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileNavigator
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileManagerViewModel
+import zhiqiu.app.fileobservers.ui.screen.filelist.SafAccessPromptHost
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnData
 import zhiqiu.app.fileobservers.ui.screen.finder.components.ColumnViewContent
 import zhiqiu.app.fileobservers.ui.screen.finder.components.FinderSidebar
@@ -446,6 +447,8 @@ internal fun FinderScreenContent(
             onDismiss = { showDeleteConfirm = false }
         )
     }
+
+    SafAccessPromptHost(fileManagerViewModel)
 
     // 复用移动模式的 dispatcher 对话框（文件操作、DEX、普通文件、JKS/PK8）
     val keyRepo = zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository.current
