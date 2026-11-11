@@ -16,18 +16,24 @@ internal data class ParsedPanelState(
 object PanelStateManager {
     private const val ACTIVE_PREFIX = "@active="
 
+    /**
+     * 持久化面板路径。
+     * 若当前在压缩包/APK 虚拟视图内，只记包文件**所在目录**（普通路径），
+     * 退出应用后再进不会重新展开虚拟 ZIP/APK 列表。
+     */
     internal fun serializePanelState(
         index: Int,
         path: String,
         archivePreview: ArchivePreviewState?,
-        isReturningFromArchiveFile: Boolean = false,
+        @Suppress("UNUSED_PARAMETER") isReturningFromArchiveFile: Boolean = false,
     ): String {
         if (path.isBlank() && archivePreview == null) return ""
         return if (archivePreview != null) {
-            val origin = archivePreview.originPath.ifBlank {
-                File(archivePreview.archivePath).parent ?: path
-            }
-            "$index|$origin|${archivePreview.archivePath}|${archivePreview.innerPath}|${archivePreview.originPath}|${if (isReturningFromArchiveFile) 1 else 0}"
+            val containingDir = File(archivePreview.archivePath).parent?.takeIf { it.isNotBlank() }
+                ?: archivePreview.originPath.ifBlank { path }
+            if (containingDir.isBlank()) return ""
+            // 故意不写 archivePath/innerPath：冷启动只恢复所在目录
+            "$index|$containingDir||||"
         } else {
             if (path.isBlank()) return ""
             "$index|$path||||"

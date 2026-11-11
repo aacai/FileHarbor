@@ -75,7 +75,7 @@
 - 进入目录：点击/双击文件夹。
 - 返回上级：顶栏/工具栏返回键、快捷键、面板 `..` 项。
 - 压缩包内导航：进入后显示内部条目，逐级向上直到根目录再返回原目录。
-- 路径记忆：路径与压缩包状态用文件持久化（`PanelStateManager`，存于 `getTempDir()/fileobservers_panel_state.txt`），重启后恢复；从压缩包内文件返回时（`isReturningFromArchiveFile`）恢复压缩包浏览状态。**FTP 路径不持久化**。
+- 路径记忆：面板路径用文件持久化（`PanelStateManager`，存于 `getTempDir()/fileobservers_panel_state.txt`），重启后恢复。若退出前停在压缩包/APK 虚拟视图，只恢复该包**所在目录**，不再重新进入虚拟 ZIP/APK 列表。**FTP 路径不持久化**。
 
 ### 2. 排序
 字段：名称 / 大小 / 最后修改时间；同字段重复点击切换升/降序；通过 `_sortConfig` 流实时作用于所有已加载面板；隐藏文件开关变化、加载文件后都会按当前排序重排。（访达分栏列固定「文件夹优先 + 名称升序」。）

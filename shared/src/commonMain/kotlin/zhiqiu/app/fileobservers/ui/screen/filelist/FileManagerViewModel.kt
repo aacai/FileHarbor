@@ -1167,7 +1167,8 @@ class FileManagerViewModel(
     private var panelStateRestored = false
 
     /**
-     * 每个 ViewModel 实例只恢复一次：有存档则还原路径/压缩包，否则落到默认根。
+     * 每个 ViewModel 实例只恢复一次：有存档则还原路径，否则落到默认根。
+     * 若退出前停在压缩包/APK 虚拟视图，只打开该包文件所在目录，不再进虚拟列表。
      * 从设置/编辑器等子页返回时若实例仍在，不会再次初始化。
      */
     private fun restorePanelStateIfNeeded() {
@@ -1188,11 +1189,15 @@ class FileManagerViewModel(
         saved.split("\t").forEach { part ->
             PanelStateManager.parsePanelStateSegment(part)?.let { parsed ->
                 restored.add(parsed.index)
-                if (parsed.isReturningFromArchiveFile && parsed.archivePath != null) {
-                    previewArchive(parsed.index, parsed.archivePath, parsed.innerPath, parsed.originPath)
-                } else {
-                    navigateTo(parsed.index, parsed.path)
-                }
+                // 旧存档可能仍带 archive 段：一律落到包所在目录，不 previewArchive
+                val restorePath =
+                    if (parsed.archivePath != null) {
+                        File(parsed.archivePath).parent?.takeIf { it.isNotBlank() }
+                            ?: parsed.originPath.ifBlank { parsed.path }
+                    } else {
+                        parsed.path
+                    }
+                navigateTo(parsed.index, restorePath)
             }
         }
         PanelStateManager.parseActivePanel(saved)?.let { setActivePanel(it) }
