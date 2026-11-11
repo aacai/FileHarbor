@@ -636,9 +636,12 @@ internal class ArchiveTaskManager(
                         wrongPassword = password != null
                     )
                     provider.updatePanel(panelIndex) {
-                        it.copy(fileListState = FileListState.Error(
-                            if (password != null) wrongMsg else reqMsg
-                        ))
+                        it.copy(
+                            fileListState = FileListState.Error(
+                                if (password != null) wrongMsg else reqMsg
+                            ),
+                            listEpoch = it.listEpoch + 1,
+                        )
                     }
                 } else {
                     provider.toastState.show(failedMsg)
@@ -650,7 +653,8 @@ internal class ArchiveTaskManager(
                                 val hiddenFiltered = if (provider.showHiddenFiles()) files else files.filterNot { f -> f.name.startsWith(".") }
                                 val sorted = zhiqiu.app.fileobservers.core.util.FileUtils.sortFiles(hiddenFiltered, provider.sortConfig().field, provider.sortConfig().order)
                                 if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                            } ?: FileListState.Error(failedMsg)
+                            } ?: FileListState.Error(failedMsg),
+                            listEpoch = it.listEpoch + 1,
                         )
                     }
                 }
@@ -677,6 +681,7 @@ internal class ArchiveTaskManager(
                     it.copy(
                         path = ArchiveManager.archiveDisplayPath(resolvedPath, innerPath),
                         fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),
+                        listEpoch = it.listEpoch + 1,
                         selectedFiles = emptySet(),
                         swipeAnchorPath = null,
                         isMultiSelectMode = false,

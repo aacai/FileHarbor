@@ -259,6 +259,9 @@
     <!-- Settings -->
     <string name="settings_title">设置</string>
     <string name="settings_appearance">外观</string>
+    <string name="settings_editor">编辑器</string>
+    <string name="settings_editor_font">编辑器字体</string>
+    <string name="settings_editor_font_summary">代码编辑器使用的字体。当前：%1$s</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_follow_system">跟随系统</string>
     <string name="settings_language_chinese">简体中文</string>

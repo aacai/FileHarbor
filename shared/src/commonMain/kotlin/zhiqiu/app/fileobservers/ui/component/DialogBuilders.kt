@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.component.liquidglass.GlassSurface
 import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import kotlinx.coroutines.delay
@@ -91,20 +93,16 @@ fun AppDialog(
     buttons: @Composable RowScope.() -> Unit = {},
     widthFraction: Float? = null,
     maxWidth: Dp = 560.dp,
+    /** 可选一行上下文（源路径 / 选中数等），压在标题下 */
+    contextLine: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sizeClass = rememberWindowSizeClass()
     val resolvedWidth = widthFraction
         ?: if (sizeClass == WindowSizeClass.COMPACT) 0.92f else 0.62f
+    val useGlass = !getPlatform().name.startsWith("Android")
     AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-            shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            // 限制对话框最大高度为窗口高度，并把中部内容区放入可收缩的滚动容器，
-            // 保证内容（如展开的分卷设置）再高，标题与底部操作按钮始终可见。
+        val body: @Composable () -> Unit = {
             BoxWithConstraints {
                 Column(
                     modifier = Modifier
@@ -112,6 +110,16 @@ fun AppDialog(
                         .heightIn(max = maxHeight)
                 ) {
                     title()
+                    if (!contextLine.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = contextLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         content()
@@ -123,6 +131,23 @@ fun AppDialog(
                         content = buttons
                     )
                 }
+            }
+        }
+        if (useGlass) {
+            GlassSurface(
+                shape = MaterialTheme.shapes.extraLarge,
+                surface = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            ) {
+                body()
+            }
+        } else {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                body()
             }
         }
     }

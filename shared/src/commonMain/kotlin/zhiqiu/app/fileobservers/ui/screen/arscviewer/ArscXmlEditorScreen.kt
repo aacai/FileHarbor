@@ -60,7 +60,10 @@ import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.data.EditorDocuments
 import zhiqiu.app.fileobservers.data.EditorSessionStore
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.screen.texteditor.ApplyEditorFontSetting
 import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorSessionAutosave
+import zhiqiu.app.fileobservers.ui.screen.texteditor.cycleEditorFont
 import zhiqiu.codeeditor.EditorLanguage
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.text.EditorShortcut
@@ -84,9 +87,11 @@ fun ArscXmlEditorScreenContent(
     editorViewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by editorViewModel.state.collectAsState()
+    ApplyEditorFontSetting(editorViewModel)
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val settingsRepository = LocalSettingsRepository.current
 
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showGotoLine by remember { mutableStateOf(false) }
@@ -493,6 +498,9 @@ fun ArscXmlEditorScreenContent(
                     editorViewModel.onEvent(
                         NativeEditorEvent.LineSeparatorChanged(state.lineSeparator.next),
                     )
+                },
+                onFontFamilyClick = {
+                    cycleEditorFont(editorViewModel, settingsRepository, scope)
                 },
             )
         }

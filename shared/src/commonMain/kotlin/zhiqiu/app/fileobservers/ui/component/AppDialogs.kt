@@ -404,6 +404,7 @@ fun BatchRenameDialog(
     AppDialog(
         onDismiss = onDismiss,
         title = { DialogTitle(stringResource(Res.string.batch_rename)) },
+        contextLine = "${fileNames.size} 个文件",
         buttons = {
             DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
             Spacer(modifier = Modifier.width(8.dp))
@@ -1810,6 +1811,17 @@ internal fun ArchiveSaveConfirmDialog(
 ) {
     var createBackup by remember { mutableStateOf(false) }
 
+    val contextHint = buildString {
+        if (modifiedFileNames.isNotEmpty()) {
+            append(modifiedFileNames.take(3).joinToString("、"))
+            if (modifiedFileNames.size > 3) append(" 等${modifiedFileNames.size}项")
+        }
+        if (hasDeletedEntries) {
+            if (isNotEmpty()) append(" · ")
+            append("含删除")
+        }
+    }.ifBlank { null }
+
     AppDialog(
         onDismiss = onCancel,
         title = {
@@ -1819,6 +1831,7 @@ internal fun ArchiveSaveConfirmDialog(
                 )
             )
         },
+        contextLine = contextHint,
         buttons = {
             DialogTextButton(
                 label = stringResource(Res.string.archive_discard_exit),

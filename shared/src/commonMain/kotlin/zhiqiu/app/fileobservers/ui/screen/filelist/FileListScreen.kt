@@ -1,15 +1,28 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -23,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -97,7 +111,8 @@ fun FileListRoute(navController: NavHostController) {
         viewModel {
             FileManagerViewModel(settingsRepository = settingsRepository)
         }
-    val finderViewModel: FinderViewModel = viewModel()
+    // 桌面端默认 Factory 未实现 create(String, CreationExtras)，必须用 initializer
+    val finderViewModel: FinderViewModel = viewModel { FinderViewModel() }
     val ftpMountRepository = viewModel.ftpMountRepository
 
     val welcomeToast = stringResource(Res.string.welcome_toast)
@@ -425,13 +440,6 @@ fun FileListScreenContent(
                             onSearchClick = { showFileSearchDialog = true },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
-                            onBreadcrumbClick = { path -> viewModel.navigateTo(activePanel, path) },
-                            onBreadcrumbLongPress = { path ->
-                                clipboard.setText(AnnotatedString(path))
-                                viewModel.toastState.show(
-                                    copiedPathMsg
-                                )
-                            },
                             onOpenTerminal = {
                                 val ok = openTerminal(
                                     activePanelState.path,
@@ -449,35 +457,18 @@ fun FileListScreenContent(
                             },
                     )
                 },
-                bottomBar = {
-                    val otherPanel = 1 - activePanel
-                    val otherPath = panels.getOrNull(otherPanel)?.path.orEmpty()
-                    val transferDir =
-                        if (otherPath.isNotBlank()) {
-                            transferDirection(activePanelState.path, otherPath)
-                        } else {
-                            TransferDirection.Local
-                        }
-                    FileListBottomBar(
-                        selectedCount = activePanelState.selectedFiles.size,
-                        onSync = { viewModel.syncOtherPanelToActive() },
-                        onCopy = { dispatchers[activePanel].onBatchCopy() },
-                        onMove = { dispatchers[activePanel].onBatchMove() },
-                        onBatchProcess = { dispatchers[activePanel].onBatchProcess() },
-                        onRename = {
-                            dispatchers[activePanel].fileDialog =
-                                FileActionDispatcher.FileDialog.BatchRename(
-                                    activePanel,
-                                    activePanelState.selectedFiles.map { java.io.File(it).name },
-                                )
-                        },
-                        onDelete = { dispatchers[activePanel].onBatchDelete() },
-                        copyLabel = stringResource(transferCopyActionLabel(transferDir)),
-                        moveLabel = stringResource(transferMoveActionLabel(transferDir)),
-                    )
-                }
         ) { innerPadding ->
             LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+
+            val otherPanel = 1 - activePanel
+            val otherPath = panels.getOrNull(otherPanel)?.path.orEmpty()
+            val transferDir =
+                if (otherPath.isNotBlank()) {
+                    transferDirection(activePanelState.path, otherPath)
+                } else {
+                    TransferDirection.Local
+                }
+            val selectedCount = activePanelState.selectedFiles.size
 
             // 该容器只需占满剩余空间，未使用 BoxWithConstraints 的约束信息，
             // 用普通 Box 避免额外的一次测量/重组测量流程，降低整棵子树的重组开销
@@ -658,23 +649,59 @@ fun FileListScreenContent(
                         activePanelState.archivePreview != null ||
                                 FileUtils.hasParentPath(activePanelState.path)
 
-                // 响应式布局：始终显示双面板，严格平分，无间距避免滑动冲突
-                Row(modifier = Modifier.fillMaxSize()) {
-                    // 始终显示所有面板（双面板模式）
-                    panels.indices.forEach { panelIndex ->
-                        val panelState = panels[panelIndex]
-                        val dispatcher = dispatchers[panelIndex]
+                // 双面板 + 中缝方向暗示；底部浮起操作坞叠在列表上
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        panels.indices.forEach { panelIndex ->
+                            val panelState = panels[panelIndex]
+                            val dispatcher = dispatchers[panelIndex]
 
-                        FilePanel(
+                            FilePanel(
                                 panelIndex = panelIndex,
                                 panelState = panelState,
                                 isActive = activePanel == panelIndex,
                                 isMultiSelectMode = panelState.isMultiSelectMode,
                                 dispatcher = dispatcher,
                                 onActivate = { viewModel.setActivePanel(panelIndex) },
-                                modifier = Modifier.weight(1f) // 严格平分
-                        )
+                                onBreadcrumbClick = { path ->
+                                    viewModel.setActivePanel(panelIndex)
+                                    viewModel.navigateTo(panelIndex, path)
+                                },
+                                onBreadcrumbLongPress = { path ->
+                                    clipboard.setText(AnnotatedString(path))
+                                    viewModel.toastState.show(copiedPathMsg)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (panelIndex == 0) {
+                                DualPaneTransferGutter(
+                                    visible = selectedCount > 0 &&
+                                        activePanelState.path.isNotBlank() &&
+                                        otherPath.isNotBlank(),
+                                    direction = transferDir,
+                                    activeIsLeft = activePanel == 0,
+                                )
+                            }
+                        }
                     }
+                    FileListBottomBar(
+                        selectedCount = selectedCount,
+                        onSync = { viewModel.syncOtherPanelToActive() },
+                        onCopy = { dispatchers[activePanel].onBatchCopy() },
+                        onMove = { dispatchers[activePanel].onBatchMove() },
+                        onBatchProcess = { dispatchers[activePanel].onBatchProcess() },
+                        onRename = {
+                            dispatchers[activePanel].fileDialog =
+                                FileActionDispatcher.FileDialog.BatchRename(
+                                    activePanel,
+                                    activePanelState.selectedFiles.map { java.io.File(it).name },
+                                )
+                        },
+                        onDelete = { dispatchers[activePanel].onBatchDelete() },
+                        copyLabel = stringResource(transferCopyActionLabel(transferDir)),
+                        moveLabel = stringResource(transferMoveActionLabel(transferDir)),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             }
         }
@@ -742,6 +769,51 @@ fun FileListScreenContent(
                         showFileSearchDialog = false
                     }
             )
+        }
+    }
+}
+
+/** 双窗中缝：有选中时可转移时显示方向暗示（本机复制 / 上传 / 下载）。 */
+@Composable
+private fun DualPaneTransferGutter(
+    visible: Boolean,
+    direction: TransferDirection,
+    activeIsLeft: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(28.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (visible) {
+            val icon = when (direction) {
+                TransferDirection.Upload -> Icons.Default.CloudUpload
+                TransferDirection.Download -> Icons.Default.CloudDownload
+                TransferDirection.Local, TransferDirection.Remote ->
+                    if (activeIsLeft) Icons.AutoMirrored.Filled.ArrowForward
+                    else Icons.Default.SwapHoriz
+            }
+            val tint = when (direction) {
+                TransferDirection.Upload, TransferDirection.Download ->
+                    MaterialTheme.colorScheme.tertiary
+                else -> MaterialTheme.colorScheme.primary
+            }
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .background(tint.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }

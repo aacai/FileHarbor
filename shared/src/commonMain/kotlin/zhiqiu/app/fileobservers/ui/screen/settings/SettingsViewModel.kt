@@ -19,6 +19,7 @@ class SettingsViewModel(
     val showHiddenFiles: Flow<String> = settingsRepository.showHiddenFiles
     val uiStyle: Flow<String> = settingsRepository.uiStyle
     val listMotionStyle: Flow<String> = settingsRepository.listMotionStyle
+    val editorFont: Flow<String> = settingsRepository.editorFont
     val decompileType: Flow<String> = settingsRepository.decompileType
     val decompileJadxMode: Flow<String> = settingsRepository.decompileJadxMode
     val autoLoadAllDex: Flow<String> = settingsRepository.autoLoadAllDex
@@ -74,6 +75,10 @@ class SettingsViewModel(
 
     fun setListMotionStyle(style: String) {
         viewModelScope.launch { settingsRepository.setListMotionStyle(style) }
+    }
+
+    fun setEditorFont(fontId: String) {
+        viewModelScope.launch { settingsRepository.setEditorFont(fontId) }
     }
 
     fun setDecompile(type: String, jadxMode: String) {

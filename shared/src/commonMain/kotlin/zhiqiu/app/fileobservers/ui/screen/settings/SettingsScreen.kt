@@ -2,6 +2,9 @@ package zhiqiu.app.fileobservers.ui.screen.settings
 
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.settings_appearance
+import fileobserverskm.shared.generated.resources.settings_editor
+import fileobserverskm.shared.generated.resources.settings_editor_font
+import fileobserverskm.shared.generated.resources.settings_editor_font_summary
 import fileobserverskm.shared.generated.resources.settings_dark_mode
 import fileobserverskm.shared.generated.resources.settings_dark_mode_dark
 import fileobserverskm.shared.generated.resources.settings_dark_mode_follow_system
@@ -114,6 +117,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.TextFields
 import zhiqiu.app.fileobservers.data.ApkSignSchemeConfig
 import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
 import zhiqiu.app.fileobservers.ui.component.InputDialog
@@ -122,6 +126,8 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.isWindows
 import zhiqiu.app.fileobservers.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.codeeditor.components.availableEditorFonts
+import zhiqiu.codeeditor.components.editorFontDisplayName
 
 @Composable
 fun SettingsScreenContent(
@@ -137,6 +143,9 @@ fun SettingsScreenContent(
     val terminalType by viewModel.terminalType.collectAsState(initial = SettingsRepository.VALUE_TERMINAL_SYSTEM)
     val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
+    )
+    val editorFontId by viewModel.editorFont.collectAsState(
+        initial = SettingsRepository.VALUE_EDITOR_FONT_DEFAULT
     )
     val decompileType by viewModel.decompileType.collectAsState(initial = SettingsRepository.VALUE_DECOMPILE_JADX)
     val decompileJadxMode by viewModel.decompileJadxMode.collectAsState(initial = SettingsRepository.VALUE_JADX_MODE_AUTO)
@@ -174,6 +183,7 @@ fun SettingsScreenContent(
     var showUiStyleSheet by remember { mutableStateOf(false) }
     var showTerminalTypeSheet by remember { mutableStateOf(false) }
     var showListMotionSheet by remember { mutableStateOf(false) }
+    var showEditorFontSheet by remember { mutableStateOf(false) }
     var showApkExtractDirDialog by remember { mutableStateOf(false) }
     var showXmlAnnotateMaxLinesDialog by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
@@ -242,6 +252,29 @@ fun SettingsScreenContent(
                             else -> stringResource(Res.string.settings_language_follow_system)
                         },
                         onClick = { showLanguageSheet = true }
+                    )
+                }
+            }
+
+            item {
+                SettingsSectionLabel(stringResource(Res.string.settings_editor))
+            }
+            item {
+                SettingsCard {
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.TextFields,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        title = stringResource(Res.string.settings_editor_font),
+                        summary = stringResource(
+                            Res.string.settings_editor_font_summary,
+                            editorFontDisplayName(editorFontId),
+                        ),
+                        onClick = { showEditorFontSheet = true }
                     )
                 }
             }
@@ -551,6 +584,17 @@ fun SettingsScreenContent(
                 showListMotionSheet = false
             },
             onDismiss = { showListMotionSheet = false }
+        )
+    }
+
+    if (showEditorFontSheet) {
+        EditorFontBottomSheet(
+            currentId = editorFontId,
+            onSelect = { id ->
+                viewModel.setEditorFont(id)
+                showEditorFontSheet = false
+            },
+            onDismiss = { showEditorFontSheet = false }
         )
     }
 
@@ -904,6 +948,35 @@ private fun ListMotionBottomSheet(
                     selected = currentStyle == SettingsRepository.VALUE_LIST_MOTION_IOS,
                     onClick = { onSelect(SettingsRepository.VALUE_LIST_MOTION_IOS) }
                 )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditorFontBottomSheet(
+    currentId: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val fonts = remember { availableEditorFonts() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.settings_editor_font)) },
+        text = {
+            Column {
+                fonts.forEach { option ->
+                    LanguageDialogOption(
+                        text = option.displayName,
+                        selected = currentId == option.id,
+                        onClick = { onSelect(option.id) },
+                    )
+                }
             }
         },
         confirmButton = {

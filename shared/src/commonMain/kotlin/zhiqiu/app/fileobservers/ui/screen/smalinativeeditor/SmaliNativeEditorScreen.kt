@@ -60,6 +60,7 @@ import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import zhiqiu.app.fileobservers.ui.component.rememberUnsavedExitHandler
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.ai.AiViewModelHolder
+import zhiqiu.app.fileobservers.ui.screen.texteditor.ApplyEditorFontSetting
 import zhiqiu.codeeditor.render.EditorTheme
 
 import zhiqiu.codeeditor.components.NativeCodeEditor
@@ -101,6 +102,7 @@ fun SmaliNativeEditorScreenContent(
 ) {
     val state by nativeEditorViewModel.state.collectAsState()
     val smaliState by viewModel.state.collectAsState()
+    ApplyEditorFontSetting(nativeEditorViewModel)
     val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current

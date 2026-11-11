@@ -20,22 +20,28 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +54,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,6 +104,8 @@ internal fun FilePanel(
     isMultiSelectMode: Boolean,
     dispatcher: FileActionDispatcher,
     onActivate: () -> Unit,
+    onBreadcrumbClick: (String) -> Unit = {},
+    onBreadcrumbLongPress: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isSelectionMode = isMultiSelectMode
@@ -107,7 +116,6 @@ internal fun FilePanel(
     // 过渡后常出现「一片空白，滑几下才出来」。
     // 同时按 path 缓存滚动，返回上一级时恢复，而不是总回到第一行。
     val scrollByPath = remember { scrollByPanel.getOrPut(panelIndex) { mutableMapOf() } }
-    val apkIcons by ApkIconRepository.icons.collectAsState()
     val dragDropEnabled = panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
     // 面板高亮从拖拽会话派生：仅当指针悬停在本面板且没有更具体的行级落点时点亮，
@@ -142,13 +150,22 @@ internal fun FilePanel(
         }
     }
 
-    // 列表状态不再是 Loading 时关闭下拉刷新指示器。
-    // 原先在组合体内直接写 isRefreshing，会在每次重组时触发额外重组，
-    // 这里改为用 LaunchedEffect 在状态切换后再写，避免组合期写状态。
-    LaunchedEffect(renderTarget.listState) {
-        if (renderTarget.listState !is FileListState.Loading) {
+    // silent 刷新内容不变时 FileListState 可能 equals，依赖 listEpoch 结束指示器
+    LaunchedEffect(panelState.listEpoch) {
+        if (isRefreshing) {
             isRefreshing = false
         }
+    }
+
+    val paneColor = when {
+        isDragOver -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f)
+        isActive -> MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+    }
+    val railColor = when {
+        isDragOver -> MaterialTheme.colorScheme.tertiary
+        isActive -> MaterialTheme.colorScheme.primary
+        else -> Color.Transparent
     }
 
     Surface(
@@ -173,24 +190,31 @@ internal fun FilePanel(
                     onDrop = dispatcher::onDropFiles,
                 )
             ),
-        color = if (isActive) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = when {
-                isDragOver -> 3.dp
-                isActive -> 1.5.dp
-                else -> 1.dp
-            },
-            color = when {
-                isDragOver -> MaterialTheme.colorScheme.tertiary
-                isActive -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
-        shadowElevation = if (isActive) 2.dp else 0.dp
+        color = paneColor,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // 移除顶部路径显示 section，直接显示文件列表
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(3.dp)
+                    .background(railColor, RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)),
+            )
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            if (panelState.path.isNotBlank()) {
+                PathBreadcrumb(
+                    path = panelState.path,
+                    onSegmentClick = onBreadcrumbClick,
+                    onSegmentLongPress = onBreadcrumbLongPress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                )
+            }
             val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
                 FileInfo(
                     name = "..",
@@ -437,7 +461,7 @@ internal fun FilePanel(
                                                 modifier = Modifier.animateItem(
                                                     fadeInSpec = null,
                                                     fadeOutSpec = null,
-                                                    placementSpec = tween(280, easing = FastOutSlowInEasing),
+                                                    placementSpec = tween(120, easing = FastOutSlowInEasing),
                                                 ),
                                                 dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
                                                 dragPaths = dragPaths,
@@ -447,7 +471,7 @@ internal fun FilePanel(
                                                 onDropOntoArchive = onDropOntoArchive,
                                                 folderDropEnabled = isFolderDropTarget,
                                                 onDropIntoFolder = onDropIntoFolder,
-                                                thumbnail = apkIcons[file.path],
+                                                thumbnail = ApkIconRepository.get(file.path),
                                             )
                                         }
                                     }
@@ -457,8 +481,9 @@ internal fun FilePanel(
                     }
                 }
             }
-        }
-    }
+            } // Column
+        } // Row
+    } // Surface
 }
 
 /**
@@ -476,7 +501,7 @@ private fun folderNavTransition(
 
     return when (style) {
         SettingsRepository.VALUE_LIST_MOTION_IOS -> {
-            val duration = 300
+            val duration = 180
             // 进出都走全宽，旧页完全滑出，不会露出旧 item 文本
             if (goingDeeper) {
                 slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { it } togetherWith
@@ -487,21 +512,21 @@ private fun folderNavTransition(
             }
         }
         else -> {
-            val duration = 240
+            val duration = 120
             if (goingDeeper) {
                 (fadeIn(tween(duration)) + scaleIn(
-                    initialScale = 0.96f,
+                    initialScale = 0.98f,
                     animationSpec = tween(duration, easing = FastOutSlowInEasing),
                 )) togetherWith (fadeOut(tween(duration / 2)) + scaleOut(
-                    targetScale = 1.02f,
+                    targetScale = 1.01f,
                     animationSpec = tween(duration / 2),
                 ))
             } else {
                 (fadeIn(tween(duration)) + scaleIn(
-                    initialScale = 1.02f,
+                    initialScale = 1.01f,
                     animationSpec = tween(duration, easing = FastOutSlowInEasing),
                 )) togetherWith (fadeOut(tween(duration / 2)) + scaleOut(
-                    targetScale = 0.96f,
+                    targetScale = 0.98f,
                     animationSpec = tween(duration / 2),
                 ))
             }

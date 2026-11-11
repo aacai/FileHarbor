@@ -25,6 +25,9 @@ class SettingsRepository {
         const val KEY_LIST_MOTION_STYLE = "list_motion_style"
         const val VALUE_LIST_MOTION_IOS = "ios"
         const val VALUE_LIST_MOTION_M3 = "m3"
+        /** 代码编辑器字体 id（见 ComposeCodeEditor availableEditorFonts） */
+        const val KEY_EDITOR_FONT = "editor_font"
+        const val VALUE_EDITOR_FONT_DEFAULT = "default"
         const val VALUE_FOLLOW_SYSTEM = "follow_system"
         const val VALUE_LIGHT = "light"
         const val VALUE_DARK = "dark"
@@ -115,6 +118,10 @@ class SettingsRepository {
     private val _listMotionStyle = MutableStateFlow(VALUE_LIST_MOTION_M3)
     val listMotionStyle: Flow<String> = _listMotionStyle.asStateFlow()
     val listMotionStyleFirst: String get() = _listMotionStyle.value
+
+    private val _editorFont = MutableStateFlow(VALUE_EDITOR_FONT_DEFAULT)
+    val editorFont: Flow<String> = _editorFont.asStateFlow()
+    val editorFontFirst: String get() = _editorFont.value
 
     private val _workDir = MutableStateFlow("")
     val workDir: Flow<String> = _workDir.asStateFlow()
@@ -210,6 +217,7 @@ class SettingsRepository {
         // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
         _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
         _listMotionStyle.value = store[KEY_LIST_MOTION_STYLE] ?: VALUE_LIST_MOTION_M3
+        _editorFont.value = store[KEY_EDITOR_FONT] ?: VALUE_EDITOR_FONT_DEFAULT
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
         _autoLoadAllDex.value = store[KEY_AUTO_LOAD_ALL_DEX] ?: VALUE_TRUE
         _apkSignV1.value = store[KEY_APK_SIGN_V1] ?: VALUE_TRUE
@@ -267,6 +275,12 @@ class SettingsRepository {
     suspend fun setListMotionStyle(style: String) {
         _listMotionStyle.value = style
         SettingsPersistence.save(KEY_LIST_MOTION_STYLE, style)
+    }
+
+    suspend fun setEditorFont(fontId: String) {
+        val id = fontId.ifBlank { VALUE_EDITOR_FONT_DEFAULT }
+        _editorFont.value = id
+        SettingsPersistence.save(KEY_EDITOR_FONT, id)
     }
 
     suspend fun setDecompileType(type: String) {

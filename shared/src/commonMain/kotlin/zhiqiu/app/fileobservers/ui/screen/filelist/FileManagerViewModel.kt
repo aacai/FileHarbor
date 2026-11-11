@@ -92,6 +92,11 @@ data class PanelState(
     val lastOpenedPath: String? = null,
     /** 从压缩包内打开文件后置位，随面板持久化，重建时恢复压缩包浏览状态 */
     val isReturningFromArchiveFile: Boolean = false,
+    /**
+     * 列表加载完成（成功/失败/空）时递增。
+     * silent 刷新内容不变时 FileListState 可能 equals，用它驱动下拉刷新结束。
+     */
+    val listEpoch: Long = 0,
 )
 
 data class DexMergeState(
@@ -181,7 +186,6 @@ class FileManagerViewModel(
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
         private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
-        private const val EAGER_APK_ICON_PRELOAD = 40
     }
 
     /** 供 Dispatcher 等外部挂起任务使用，与 Screen 同生命周期 */
@@ -677,17 +681,31 @@ class FileManagerViewModel(
 
     fun navigateTo(panelIndex: Int, path: String) {
         AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path" }
+        // 有缓存则先秒开列表，避免先闪 Loading；无缓存再进 Loading
+        val cached = fileOpManager.cache[path]
+        val instantSorted = cached?.let { files ->
+            val filtered = if (_showHiddenFiles.value) files else files.filterNot { f -> f.name.startsWith(".") }
+            val config = _sortConfig.value
+            FileUtils.sortFiles(filtered, config.field, config.order)
+        }
         updatePanel(panelIndex) {
+            val instant = instantSorted?.let { sorted ->
+                if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+            }
             it.copy(
                 path = path,
                 selectedFiles = emptySet(),
                 searchQuery = "",
                 swipeAnchorPath = null,
                 isMultiSelectMode = false,
-                archivePreview = null
+                archivePreview = null,
+                lastOpenedPath = null,
+                fileListState = instant ?: FileListState.Loading,
+                listEpoch = if (instant != null) it.listEpoch + 1 else it.listEpoch,
             )
         }
-        doLoadFiles(panelIndex, path)
+        // 有缓存时后台静默复核；无缓存时正常加载（图标仅在扫描完成后 request，避免双协程重复解包）
+        doLoadFiles(panelIndex, path, silent = cached != null)
     }
 
     fun navigateUp(panelIndex: Int) {
@@ -1122,7 +1140,7 @@ class FileManagerViewModel(
                         val files = panel.fileListState.files
                         val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
                         val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
-                        updatePanel(index) { it.copy(fileListState = FileListState.Success(sorted)) }
+                        updatePanel(index) { it.copy(fileListState = FileListState.Success(sorted), listEpoch = it.listEpoch + 1) }
                     }
                 }
             }
@@ -1216,11 +1234,22 @@ class FileManagerViewModel(
 
     private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
         AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
-        // 列表刷新会清掉「返回高亮」，避免视觉残留
-        updatePanel(panelIndex) { it.copy(lastOpenedPath = null) }
+        // 列表刷新会清掉「返回高亮」，避免视觉残留（已是 null 则不触发多余 emit）
+        updatePanel(panelIndex) {
+            if (it.lastOpenedPath == null) it else it.copy(lastOpenedPath = null)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             if (!silent) {
-                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Loading) }
+                // 若 navigateTo 已用缓存秒开，则不会走到这里
+                updatePanel(panelIndex) { panel ->
+                    if (panel.fileListState is FileListState.Success ||
+                        panel.fileListState is FileListState.Empty
+                    ) {
+                        panel
+                    } else {
+                        panel.copy(fileListState = FileListState.Loading)
+                    }
+                }
             }
 
             if (isFtpPath(path)) {
@@ -1244,21 +1273,10 @@ class FileManagerViewModel(
                 val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
                 val config = _sortConfig.value
                 val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
-                // 先串行预取 APK 图标再展示，避免首帧只有兜底、后续并发写丢刷新
-                val apkPaths = sorted
-                    .asSequence()
-                    .filter { !it.isDirectory && FileTypeUtils.isApkFile(it.name) }
-                    .map { it.path }
-                    .toList()
-                if (apkPaths.isNotEmpty()) {
-                    val eager = apkPaths.take(EAGER_APK_ICON_PRELOAD)
-                    ApkIconRepository.preload(eager)
-                    if (apkPaths.size > eager.size) {
-                        ApkIconRepository.requestLoad(apkPaths.drop(eager.size), viewModelScope)
-                    }
-                }
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                updatePanel(panelIndex) { it.copy(fileListState = state) }
+                // 先出列表，APK 图标后台补；不再阻塞等 preload
+                updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
+                requestApkIcons(sorted)
             } else {
                 val e = result.exceptionOrNull()!!
                 AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
@@ -1269,7 +1287,7 @@ class FileManagerViewModel(
                     is IOException -> readFailedMsg
                     else -> e.message ?: unknownMsg
                 }
-                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg)) }
+                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg), listEpoch = it.listEpoch + 1) }
             }
         }
     }
@@ -1292,19 +1310,19 @@ class FileManagerViewModel(
 
         val match = FTP_PATH_PATTERN.find(path)
         if (match == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpInvalidPath)) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpInvalidPath), listEpoch = it.listEpoch + 1) }
             return
         }
 
         val mountId = match.groupValues[2].toLongOrNull()
         if (mountId == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound)) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound), listEpoch = it.listEpoch + 1) }
             return
         }
 
         val mount = ftpMountRepository.getById(mountId)
         if (mount == null) {
-            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound)) }
+            updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(ftpMountNotFound), listEpoch = it.listEpoch + 1) }
             return
         }
 
@@ -1319,11 +1337,11 @@ class FileManagerViewModel(
                 val config = _sortConfig.value
                 val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-                updatePanel(panelIndex) { it.copy(fileListState = state) }
+                updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
             },
             onFailure = { e ->
                 AppLogger.logger.e(tag = "loadFiles") { "ftp failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
-                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(e.message ?: ftpConnectionFailed)) }
+                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(e.message ?: ftpConnectionFailed), listEpoch = it.listEpoch + 1) }
             }
         )
     }
@@ -1367,7 +1385,7 @@ class FileManagerViewModel(
             val config = _sortConfig.value
             val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
             val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
-            updatePanel(panelIndex) { it.copy(fileListState = state) }
+            updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
         }
     }
 }

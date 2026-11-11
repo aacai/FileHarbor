@@ -67,7 +67,9 @@ import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.DecompilingDialog
 import zhiqiu.app.fileobservers.ui.screen.smalieditor.components.ResourceLookupDialog
+import zhiqiu.app.fileobservers.ui.screen.texteditor.ApplyEditorFontSetting
 import zhiqiu.app.fileobservers.ui.screen.texteditor.EditorSessionAutosave
+import zhiqiu.app.fileobservers.ui.screen.texteditor.cycleEditorFont
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.text.EditorShortcut
 import zhiqiu.codeeditor.toEditorEvent
@@ -97,6 +99,7 @@ fun JavaDecompileNativeScreenContent(
 ) {
     val state by nativeEditorViewModel.state.collectAsState()
     val decompileState by viewModel.state.collectAsState()
+    ApplyEditorFontSetting(nativeEditorViewModel)
     val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
@@ -228,7 +231,14 @@ fun JavaDecompileNativeScreenContent(
                             onResourceLookup = { showResourceLookup = true }
                     )
                 },
-                bottomBar = { NativeEditorStatusBar(state = state) }
+                bottomBar = {
+                    NativeEditorStatusBar(
+                        state = state,
+                        onFontFamilyClick = {
+                            cycleEditorFont(nativeEditorViewModel, settingsRepository, scope)
+                        },
+                    )
+                }
         ) { innerPadding ->
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                 if (decompileState.isDecompiling) {

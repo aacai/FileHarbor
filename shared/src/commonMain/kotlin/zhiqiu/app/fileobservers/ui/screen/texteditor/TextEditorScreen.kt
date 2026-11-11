@@ -65,6 +65,7 @@ import zhiqiu.codeeditor.components.TranslateResultDialog
 import zhiqiu.codeeditor.components.autoTargetLang
 import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.codeeditor.render.isDarkTheme
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileobservers.ui.screen.texteditor.components.TextEditorTopBar
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.toEditorEvent
@@ -82,6 +83,7 @@ fun TextEditorScreenContent(
     viewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by viewModel.state.collectAsState()
+    ApplyEditorFontSetting(viewModel)
 
     // APK 内解出的 XML 按「APK + 条目」记会话：每次解压的临时路径都不一样，按路径存等于每次都是新档
     val documentId =
@@ -98,6 +100,7 @@ fun TextEditorScreenContent(
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val settingsRepository = LocalSettingsRepository.current
 
     var showExitDialog by remember { mutableStateOf(false) }
     var showGotoLine by remember { mutableStateOf(false) }
@@ -530,6 +533,9 @@ fun TextEditorScreenContent(
                         viewModel.onEvent(
                             NativeEditorEvent.LineSeparatorChanged(state.lineSeparator.next),
                         )
+                    },
+                    onFontFamilyClick = {
+                        cycleEditorFont(viewModel, settingsRepository, scope)
                     },
                 )
             }

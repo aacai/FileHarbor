@@ -64,7 +64,7 @@ fun PathBreadcrumb(
             val shape = RoundedCornerShape(8.dp)
             Text(
                 text = seg.label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (isCurrent) {
                     MaterialTheme.colorScheme.onSecondaryContainer

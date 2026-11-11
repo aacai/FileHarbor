@@ -133,8 +133,6 @@ fun FileListTopBar(
     onSearchClick: () -> Unit,
     onSort: (SortConfig) -> Unit,
     sortConfig: SortConfig,
-    onBreadcrumbClick: (String) -> Unit = {},
-    onBreadcrumbLongPress: (String) -> Unit = {},
     onOpenTerminal: () -> Unit = {},
     onCopyAbsolutePath: () -> Unit = {},
 ) {
@@ -236,24 +234,6 @@ fun FileListTopBar(
                 }
             },
         )
-        if (panelState.path.isNotBlank()) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                PathBreadcrumb(
-                    path = panelState.path,
-                    onSegmentClick = onBreadcrumbClick,
-                    onSegmentLongPress = onBreadcrumbLongPress,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-            )
-        }
     }
 }
 
