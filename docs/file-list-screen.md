@@ -1,25 +1,19 @@
 # File List Screen 功能说明
 
-> 描述 `FileListScreen` 及其两种界面形态（移动端双栏 / 访达单栏）的所有功能。改动时请对照本清单逐条核对，遵守末尾「约束」一节，以免丢失功能。
+> 描述 `FileListScreen` 双栏界面的所有功能。改动时请对照本清单逐条核对，遵守末尾「约束」一节，以免丢失功能。
 >
 > 相关文件：
-> - `filelist/FileListScreen.kt`：入口 + 移动端双栏布局 `FileListScreenContent`
-> - `finder/FinderScreenContent.kt`：访达单栏布局
+> - `filelist/FileListScreen.kt`：入口 + 双栏布局 `FileListScreenContent`
 > - `filelist/FileManagerViewModel.kt` / `FileActionDispatcher.kt` / `FileActionDialogs.kt`：共享的文件操作逻辑与弹窗
 > - `screen/AppDrawer.kt`：侧边抽屉
 
-## 界面形态切换（重要）
+## 界面入口
 
-`FileListScreen.Content()` 根据 `settingsRepository.uiStyle` 分发到两套完全不同的界面，**两套都必须保留**：
-
-- `VALUE_UI_FINDER` → `FinderScreenContent`（访达风格：侧边栏 + 单主内容区 + 列表/分栏视图）。
-- 其它（默认 `VALUE_UI_MOBILE`）→ `FileListScreenContent`（移动端双栏文件管理器）。
-
-两套界面**共享同一套** `FileManagerViewModel` / `FileActionDispatcher` / 弹窗逻辑，只是布局与交互不同；访达模式只用 panel 0。
+`FileListScreen.Content()` → `FileListScreenContent`（双栏文件管理器）。
 
 ---
 
-## 一、移动端双栏界面（`FileListScreenContent`）
+## 一、双栏界面（`FileListScreenContent`）
 
 ### 界面布局
 
@@ -41,35 +35,7 @@
 
 ---
 
-## 二、访达单栏界面（`FinderScreenContent`，仅用 panel 0）
-
-### 界面布局
-
-- **左侧边栏 `FinderSidebar`**（固定 180dp）：常用目录 + 最近使用路径（最多 8 条，路径变化时记录）。
-- **顶部工具栏 `FinderToolbar`**：后退/前进（`FinderViewModel` 维护历史）、面包屑（可点任意段跳转，压缩包内点段跳内部目录）、搜索框（实时过滤，聚焦状态会屏蔽部分快捷键）、视图模式切换（列表/分栏）、设置入口。
-- **主内容区**：
-  - **列表视图 `ListViewContent`**：单击选中/进入、双击打开、长按弹操作、滑动连选、拖放。
-  - **分栏视图 `ColumnViewContent`**：多列级联浏览，点子目录截断到当前列再追加新列；每列独立异步加载（`loadColumnState`，文件夹优先再按名称排序）。
-- **底部状态栏 `FinderStatusBar`**：显示当前目录统计与选中项信息。
-
-### 访达特有规则
-
-- **压缩包预览时强制列表视图**并重置分栏列；退出预览后分栏列重置为当前实际路径。
-- 拖放仅在非压缩包、非 FTP 路径下启用。
-- 路径持久化与双栏模式共享同一份（仅 panel 0，见持久化说明）。
-
-### 访达键盘快捷键（`handleFinderKeyEvent`）
-
-- `Cmd/Ctrl+↑`：返回上级；`Cmd/Ctrl+↓`：打开选中项。
-- `Cmd/Ctrl+[` 或 `Cmd/Ctrl+←`：后退；`Cmd/Ctrl+]` 或 `Cmd/Ctrl+→`：前进。
-- `Cmd/Ctrl+A`：全选。
-- `Backspace` / `Escape`：返回上级（搜索框聚焦时 `Backspace` 放行给输入）。
-- `Delete`：删除选中项（弹确认框；搜索框聚焦时放行）。
-- `F5`：刷新当前目录。
-
----
-
-## 三、共享功能清单（两套界面通用）
+## 二、功能清单
 
 ### 1. 目录导航
 - 进入目录：点击/双击文件夹。
@@ -78,11 +44,11 @@
 - 路径记忆：面板路径用文件持久化（`PanelStateManager`，存于 `getTempDir()/fileobservers_panel_state.txt`），重启后恢复。若退出前停在压缩包/APK 虚拟视图，只恢复该包**所在目录**，不再重新进入虚拟 ZIP/APK 列表。**FTP 路径不持久化**。
 
 ### 2. 排序
-字段：名称 / 大小 / 最后修改时间；同字段重复点击切换升/降序；通过 `_sortConfig` 流实时作用于所有已加载面板；隐藏文件开关变化、加载文件后都会按当前排序重排。（访达分栏列固定「文件夹优先 + 名称升序」。）
+字段：名称 / 大小 / 最后修改时间；同字段重复点击切换升/降序；通过 `_sortConfig` 流实时作用于所有已加载面板；隐藏文件开关变化、加载文件后都会按当前排序重排。
 
 ### 3. 搜索（两套，互不冲突）
-- **列表内实时过滤**：顶栏/工具栏输入防抖，按名称过滤当前面板（支持大小写敏感/正则）。
-- **深度搜索 `FileSearchDialog`**（双栏模式顶栏搜索按钮触发）：
+- **列表内实时过滤**：顶栏输入防抖，按名称过滤当前面板（支持大小写敏感/正则）。
+- **深度搜索 `FileSearchDialog`**（顶栏搜索按钮触发）：
   - 来源：本地目录递归、压缩包内递归、FTP 缓存搜索。
   - 支持大小写敏感、正则（非法正则会提示）。
   - 搜索历史最多 20 条，可下拉选择。
@@ -94,7 +60,7 @@
 - 多选：长按（移动端）/ 选中态点击（桌面端）切换。
 - 滑动连选：文件行水平滑动批量选中/取消区间（以 `swipeAnchorPath` 为锚点；Android 禁用垂直滑动触发以免与滚动冲突）。
 - 全选：`Ctrl/Cmd+A`。
-- 键盘移动选中：`↑/↓`（双栏模式）。
+- 键盘移动选中：`↑/↓`。
 - 清除选中：`Backspace`/`Escape`（无选中时用于返回上级）。
 
 ### 5. 基础文件操作（本地 & 跨 FTP）
@@ -110,7 +76,6 @@
 - `filePanelDropTarget`：面板作为放置目标（应用内跨面板复制/移动 + 桌面外部文件管理器拖入）。
 - `fileArchiveDropTarget`：压缩包文件项作为目标 → 把内容**复制写入**压缩包（不移动源文件，仅可写 zip）。
 - 拖拽悬停面板/条目高亮；同面板内拖到自己目录忽略，跨面板/跨 FTP 走复制/移动逻辑。
-- 访达模式：列表/分栏均支持拖放（`onDropFiles`/`onDropFilesToPath`/`onDropFilesOntoArchive`/`onExternalMoveCompleted`），drop 后刷新受影响的列。
 
 ### 7. 压缩包操作
 支持 zip/7z/rar/tar 等可预览格式：
@@ -176,7 +141,7 @@
 
 ---
 
-## 四、侧边抽屉 `AppDrawer`
+## 三、侧边抽屉 `AppDrawer`
 
 - 顶部：标题 + 深浅色切换按钮（`ThemeToggleButton`，带主题切换动画）。
 - **主功能组**：工作目录（跳 `workDir`）、翻译、AI Chat、APK 提取（**仅 Android**）、文本编辑器（`TextEditorScreen`）。
@@ -187,18 +152,17 @@
 
 ## 约束（改动时必须遵守，否则丢功能或崩溃）
 
-1. **两套界面并存**：`uiStyle` 分发的移动双栏与访达单栏都必须保留，共享同一 `FileManagerViewModel`/`FileActionDispatcher`/弹窗，勿把逻辑写死进任一布局。
-2. **双栏并存**：移动模式永远渲染两个 `FilePanel`（`weight(1f)` 平分），任何单栏化改动破坏复制/移动/同步。
-3. **面板状态用文件持久化**：`PanelStateManager` 是恢复状态（尤其 Desktop）的唯一手段，保存时跳过 FTP 路径；两套界面共享同一份持久化（访达只用 panel 0）。
-4. **压缩包改动追踪**：删/改只更新 `ArchivePreviewState`（`deletedEntries`/`extractedEntries`，MD5+大小判 `hasChanged`），回写仅在退出确认时发生，APK 必须重签名；访达进入压缩包预览须强制列表视图。
-5. **三个 DnD `expect` 契约**：`fileItemDragSource`/`filePanelDropTarget`/`fileArchiveDropTarget` 在 android 与 jvm 都需 actual 实现，语义一致。
-6. **复制/移动目标解析**：另一面板为空必须回退 `DirectoryPickerDialog`，不可直接报错；跨 FTP 自动下载/上传显示进度。
-7. **类型分发顺序**：`openResolvedFile` 分支顺序有意义，勿调整。
-8. **两套搜索并存**：列表内过滤与深度搜索独立，勿合并/覆盖。
-9. **激活面板语义**：双栏顶栏/底栏/键盘均作用于 `activePanel`，点击面板/文件都 `setActivePanel`。
-10. **排序流全局生效**：`_sortConfig` 重排所有已加载面板，新加载文件也须按序。
-11. **平台能力隔离**：安装 APK、扫码、APK 提取入口等仅 Android，勿放到 Desktop。
-12. **DEX 自动加载开关**：`settings.autoLoadAllDex` 决定自动聚合或弹选框，保留该开关。
-13. **并发安全**：归档任务互斥；面板读写经 `PanelContextProvider.updatePanel`，勿直接改 `_panels.value`。
-14. **APK 特性四项齐全**：`ApkFeaturesDialog` 的 DEX 合并 / 整包控制流混淆 / 签名 / 反编译四个入口均须保留。
-15. **抽屉入口完整**：主功能组 + 工具组 + FTP 挂载组的所有入口须保留，APK 提取入口仅 Android 显示。
+1. **双栏并存**：永远渲染两个 `FilePanel`（`weight(1f)` 平分），任何单栏化改动破坏复制/移动/同步。
+2. **面板状态用文件持久化**：`PanelStateManager` 是恢复状态（尤其 Desktop）的唯一手段，保存时跳过 FTP 路径。
+3. **压缩包改动追踪**：删/改只更新 `ArchivePreviewState`（`deletedEntries`/`extractedEntries`，MD5+大小判 `hasChanged`），回写仅在退出确认时发生，APK 必须重签名。
+4. **三个 DnD `expect` 契约**：`fileItemDragSource`/`filePanelDropTarget`/`fileArchiveDropTarget` 在 android 与 jvm 都需 actual 实现，语义一致。
+5. **复制/移动目标解析**：另一面板为空必须回退 `DirectoryPickerDialog`，不可直接报错；跨 FTP 自动下载/上传显示进度。
+6. **类型分发顺序**：`openResolvedFile` 分支顺序有意义，勿调整。
+7. **两套搜索并存**：列表内过滤与深度搜索独立，勿合并/覆盖。
+8. **激活面板语义**：顶栏/底栏/键盘均作用于 `activePanel`，点击面板/文件都 `setActivePanel`。
+9. **排序流全局生效**：`_sortConfig` 重排所有已加载面板，新加载文件也须按序。
+10. **平台能力隔离**：安装 APK、扫码、APK 提取入口等仅 Android，勿放到 Desktop。
+11. **DEX 自动加载开关**：`settings.autoLoadAllDex` 决定自动聚合或弹选框，保留该开关。
+12. **并发安全**：归档任务互斥；面板读写经 `PanelContextProvider.updatePanel`，勿直接改 `_panels.value`。
+13. **APK 特性四项齐全**：`ApkFeaturesDialog` 的 DEX 合并 / 整包控制流混淆 / 签名 / 反编译四个入口均须保留。
+14. **抽屉入口完整**：主功能组 + 工具组 + FTP 挂载组的所有入口须保留，APK 提取入口仅 Android 显示。

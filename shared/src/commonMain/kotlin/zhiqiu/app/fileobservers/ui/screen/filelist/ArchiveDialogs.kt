@@ -12,7 +12,7 @@ import zhiqiu.app.fileobservers.ui.component.ArchiveTaskDialog
 
 /**
  * 归档操作相关的统一弹窗渲染：任务进度 / 密码请求 / 退出保存确认。
- * FileListScreen（FileListDialogs）与 FinderScreen 共用，避免同一逻辑两处实现漂移。
+ * FileListScreen（FileListDialogs）共用，避免同一逻辑多处实现漂移。
  */
 @Composable
 fun ArchiveDialogs(

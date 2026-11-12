@@ -48,9 +48,6 @@ import fileobserverskm.shared.generated.resources.settings_show_hidden_files
 import fileobserverskm.shared.generated.resources.settings_show_hidden_files_summary
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui
 import fileobserverskm.shared.generated.resources.settings_use_desktop_ui_summary
-import fileobserverskm.shared.generated.resources.settings_ui_style
-import fileobserverskm.shared.generated.resources.settings_ui_style_desktop
-import fileobserverskm.shared.generated.resources.settings_ui_style_finder
 import fileobserverskm.shared.generated.resources.settings_list_motion
 import fileobserverskm.shared.generated.resources.settings_list_motion_ios
 import fileobserverskm.shared.generated.resources.settings_list_motion_m3
@@ -83,7 +80,6 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Terminal
@@ -139,7 +135,6 @@ fun SettingsScreenContent(
     val darkMode by viewModel.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val language by viewModel.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
-    val uiStyle by viewModel.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val terminalType by viewModel.terminalType.collectAsState(initial = SettingsRepository.VALUE_TERMINAL_SYSTEM)
     val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
@@ -180,7 +175,6 @@ fun SettingsScreenContent(
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDarkModeSheet by remember { mutableStateOf(false) }
     var showDecompileSheet by remember { mutableStateOf(false) }
-    var showUiStyleSheet by remember { mutableStateOf(false) }
     var showTerminalTypeSheet by remember { mutableStateOf(false) }
     var showListMotionSheet by remember { mutableStateOf(false) }
     var showEditorFontSheet by remember { mutableStateOf(false) }
@@ -298,25 +292,6 @@ fun SettingsScreenContent(
                         summary = stringResource(Res.string.settings_auto_load_all_dex_summary),
                         checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
                         onCheckedChange = viewModel::setAutoLoadAllDex
-                    )
-                    GroupDivider()
-                    SettingItem(
-                        icon = {
-                            Icon(
-                                imageVector = when (uiStyle) {
-                                    SettingsRepository.VALUE_UI_FINDER -> Icons.Default.FolderOpen
-                                    else -> Icons.Default.Dashboard
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        title = stringResource(Res.string.settings_ui_style),
-                        summary = when (uiStyle) {
-                            SettingsRepository.VALUE_UI_FINDER -> stringResource(Res.string.settings_ui_style_finder)
-                            else -> stringResource(Res.string.settings_ui_style_desktop)
-                        },
-                        onClick = { showUiStyleSheet = true }
                     )
                     GroupDivider()
                     if (isWindows()) {
@@ -551,17 +526,6 @@ fun SettingsScreenContent(
                 showDecompileSheet = false
             },
             onDismiss = { showDecompileSheet = false }
-        )
-    }
-
-    if (showUiStyleSheet) {
-        UiStyleBottomSheet(
-            currentStyle = uiStyle,
-            onSelect = { style ->
-                viewModel.setUiStyle(style)
-                showUiStyleSheet = false
-            },
-            onDismiss = { showUiStyleSheet = false }
         )
     }
 
@@ -858,37 +822,6 @@ private fun LanguageDialogOption(
             style = MaterialTheme.typography.bodyLarge
         )
     }
-}
-
-@Composable
-private fun UiStyleBottomSheet(
-    currentStyle: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_ui_style)) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_ui_style_desktop),
-                    selected = currentStyle == SettingsRepository.VALUE_UI_DESKTOP,
-                    onClick = { onSelect(SettingsRepository.VALUE_UI_DESKTOP) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_ui_style_finder),
-                    selected = currentStyle == SettingsRepository.VALUE_UI_FINDER,
-                    onClick = { onSelect(SettingsRepository.VALUE_UI_FINDER) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
-        }
-    )
 }
 
 @Composable

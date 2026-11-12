@@ -54,7 +54,7 @@ fun App(
         LocalKeystoreRepository provides keystoreRepository,
         LocalThemeAnimationState provides animationState,
     ) {
-        // Locale 只更新 CompositionLocal，不拆 NavHost，避免 FileList/访达栈被重建
+        // Locale 只更新 CompositionLocal，不拆 NavHost，避免 FileList 栈被重建
         LocaleProvider(languageCode = language) {
             FileObserversTheme(settingsRepository = settingsRepository) {
                 val topInset = rememberTitleBarContentInset()

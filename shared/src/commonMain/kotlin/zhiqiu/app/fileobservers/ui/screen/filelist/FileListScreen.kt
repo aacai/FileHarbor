@@ -97,22 +97,14 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListBottomBar
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileListTopBar
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
-import zhiqiu.app.fileobservers.ui.screen.finder.FileListNavCallbacks
-import zhiqiu.app.fileobservers.ui.screen.finder.FinderScreenContent
-import zhiqiu.app.fileobservers.ui.screen.finder.FinderViewModel
-
 /** 文件列表根路由：ViewModel 挂在本 NavBackStackEntry 上，push 子页返回后仍保留。 */
 @Composable
 fun FileListRoute(navController: NavHostController) {
     val settingsRepository = LocalSettingsRepository.current
-    val uiStyle by
-        settingsRepository.uiStyle.collectAsState(initial = SettingsRepository.VALUE_UI_MOBILE)
     val viewModel: FileManagerViewModel =
         viewModel {
             FileManagerViewModel(settingsRepository = settingsRepository)
         }
-    // 桌面端默认 Factory 未实现 create(String, CreationExtras)，必须用 initializer
-    val finderViewModel: FinderViewModel = viewModel { FinderViewModel() }
     val ftpMountRepository = viewModel.ftpMountRepository
 
     val welcomeToast = stringResource(Res.string.welcome_toast)
@@ -177,22 +169,12 @@ fun FileListRoute(navController: NavHostController) {
         }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (uiStyle == SettingsRepository.VALUE_UI_FINDER) {
-            FinderScreenContent(
-                settingsRepository = settingsRepository,
-                navCallbacks = commonNav,
-                ftpMountRepository = ftpMountRepository,
-                fileManagerViewModel = viewModel,
-                finderViewModel = finderViewModel,
-            )
-        } else {
-            FileListScreenContent(
-                settingsRepository = settingsRepository,
-                navCallbacks = commonNav,
-                ftpMountRepository = ftpMountRepository,
-                viewModel = viewModel,
-            )
-        }
+        FileListScreenContent(
+            settingsRepository = settingsRepository,
+            navCallbacks = commonNav,
+            ftpMountRepository = ftpMountRepository,
+            viewModel = viewModel,
+        )
     }
 }
 

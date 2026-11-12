@@ -19,7 +19,7 @@ expect fun Modifier.fileItemDragSource(
  *
  * 悬停高亮统一由 [FileDragSession.isPanelDropHighlighted] 派生，不再经回调下发：
  * 只有指针真正悬停在本目标上（onEntered）才写悬停状态，拖拽开始/结束等
- * 广播事件不产生高亮；[dropKey] 用于区分多个面板级目标（双面板、访达列）。
+ * 广播事件不产生高亮；[dropKey] 用于区分多个面板级目标。
  */
 @Composable
 expect fun Modifier.filePanelDropTarget(

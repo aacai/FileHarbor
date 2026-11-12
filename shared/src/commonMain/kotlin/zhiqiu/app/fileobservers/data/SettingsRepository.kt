@@ -20,7 +20,8 @@ class SettingsRepository {
         const val KEY_UI_STYLE = "ui_style"
         const val VALUE_UI_MOBILE = "mobile"
         const val VALUE_UI_DESKTOP = "desktop"
-        const val VALUE_UI_FINDER = "finder"
+        /** 旧版访达模式，加载时会迁移为 desktop */
+        private const val VALUE_UI_FINDER_LEGACY = "finder"
         /** 文件列表进/出文件夹动效：iOS 推入 / Material 3 Shared Axis Z */
         const val KEY_LIST_MOTION_STYLE = "list_motion_style"
         const val VALUE_LIST_MOTION_IOS = "ios"
@@ -214,8 +215,15 @@ class SettingsRepository {
         _translateTargetLang.value = store[KEY_TRANSLATE_TARGET_LANG] ?: VALUE_TRANSLATE_TARGET_LANG_DEFAULT
         _translateProvider.value = store[KEY_TRANSLATE_PROVIDER] ?: VALUE_TRANSLATE_PROVIDER_DEFAULT
         _useDesktopUi.value = store[KEY_USE_DESKTOP_UI] ?: VALUE_FALSE
-        // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导
-        _uiStyle.value = store[KEY_UI_STYLE] ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
+        // uiStyle 向后兼容：若未设置则根据旧的 useDesktopUi 推导；旧访达值迁为 desktop
+        val loadedUiStyle = store[KEY_UI_STYLE]
+            ?: if (store[KEY_USE_DESKTOP_UI] == VALUE_TRUE) VALUE_UI_DESKTOP else VALUE_UI_MOBILE
+        _uiStyle.value = if (loadedUiStyle == VALUE_UI_FINDER_LEGACY) VALUE_UI_DESKTOP else loadedUiStyle
+        if (loadedUiStyle == VALUE_UI_FINDER_LEGACY) {
+            SettingsPersistence.save(KEY_UI_STYLE, VALUE_UI_DESKTOP)
+            _useDesktopUi.value = VALUE_TRUE
+            SettingsPersistence.save(KEY_USE_DESKTOP_UI, VALUE_TRUE)
+        }
         _listMotionStyle.value = store[KEY_LIST_MOTION_STYLE] ?: VALUE_LIST_MOTION_M3
         _editorFont.value = store[KEY_EDITOR_FONT] ?: VALUE_EDITOR_FONT_DEFAULT
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()

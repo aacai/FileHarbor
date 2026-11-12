@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 /**
  * 当前进行中的文件拖拽会话（应用内跨面板时携带源面板索引）。
  *
- * 同时是悬停高亮的单一真相：面板/访达列高亮、目录行高亮、压缩包行高亮
+ * 同时是悬停高亮的单一真相：面板高亮、目录行高亮、压缩包行高亮
  * 全部从这里的可观察状态派生，而不是各 target 自持 Boolean。
  * 由此保证任意时刻最多只有一个高亮落点，且该落点就是 drop 的实际去向：
  * - 悬停目录/压缩包行时，行高亮且面板高亮被抑制（更具体的落点优先）；
@@ -23,7 +23,7 @@ internal object FileDragSession {
     var dropHandled: Boolean = false
         private set
 
-    /** 面板/访达列级悬停目标的 key（各 drop target 写入自己的 key） */
+    /** 面板级悬停目标的 key（各 drop target 写入自己的 key） */
     var hoveredPanelKey by mutableStateOf<String?>(null)
         private set
     /** 当前悬停的目录行路径；无效落点也会记录（用于抑制面板高亮） */

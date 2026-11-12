@@ -97,7 +97,7 @@ private fun File.totalSize(): Long =
 /**
  * 渲染 FileActionDispatcher 管理的所有对话框。
  * FileActionDispatcher 只保留状态与操作逻辑，UI 渲染集中在文件列表入口处，
- * 便于与 FileListScreen（FileListDialogs）及 FinderScreen 复用。
+ * 便于与 FileListScreen（FileListDialogs）复用。
  */
 @Composable
 fun FileActionDialogs(
