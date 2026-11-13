@@ -19,7 +19,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import zhiqiu.switcher.PillSwitcher
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -142,7 +142,7 @@ fun LanSettingsScreenContent(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Switch(
+            PillSwitcher(
                 checked = editedPinEnabled,
                 onCheckedChange = { editedPinEnabled = it }
             )

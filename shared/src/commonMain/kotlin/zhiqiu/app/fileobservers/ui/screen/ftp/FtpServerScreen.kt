@@ -66,7 +66,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import zhiqiu.switcher.PillSwitcher
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TopAppBar
@@ -415,7 +415,7 @@ private fun AuthSection(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)
                 )
-                Switch(
+                PillSwitcher(
                     checked = anonymousEnabled,
                     onCheckedChange = ftpManager::setAnonymousEnabled,
                     enabled = !isRunning

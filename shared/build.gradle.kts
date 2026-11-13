@@ -81,6 +81,7 @@ kotlin {
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {
             api(project(":codeeditor"))
+            api(project(":switcher"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
