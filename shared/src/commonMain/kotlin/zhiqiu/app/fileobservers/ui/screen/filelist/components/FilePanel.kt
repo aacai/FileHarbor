@@ -116,13 +116,15 @@ internal fun FilePanel(
     // 过渡后常出现「一片空白，滑几下才出来」。
     // 同时按 path 缓存滚动，返回上一级时恢复，而不是总回到第一行。
     val scrollByPath = remember { scrollByPanel.getOrPut(panelIndex) { mutableMapOf() } }
-    val dragDropEnabled = panelState.archivePreview == null &&
+    // 仅桌面（JVM）启用拖拽；Android / iOS 关闭，避免与触摸手势冲突
+    val isDesktop = remember { getPlatform().name.startsWith("Java") }
+    val dragDropEnabled = isDesktop &&
+        panelState.archivePreview == null &&
         !FtpPathUtils.isFtpPath(panelState.path)
     // 面板高亮从拖拽会话派生：仅当指针悬停在本面板且没有更具体的行级落点时点亮，
     // 保证同一时刻只有一个高亮落点，且它就是 drop 的实际去向
     val isDragOver = dragDropEnabled &&
         FileDragSession.isPanelDropHighlighted("panel:$panelIndex")
-    val isDesktop = remember { !getPlatform().name.startsWith("Android") }
     val windowSizeClass = rememberWindowSizeClass()
     val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED
     val settingsRepository = LocalSettingsRepository.current

@@ -225,10 +225,15 @@ private fun FileItemContent(
     isPendingCompare: Boolean = false,
     isLastOpened: Boolean = false,
 ) {
+    // Android：左滑时用 graphicsLayer 平移行会触发 HWUI prepareTree 栈溢出闪退，
+    // 故移动端不做行位移视觉，仅保留滑动选中；桌面端仍保留拖移反馈。
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { translationX = animatedSwipeOffset }
+            .then(
+                if (isAndroid) Modifier
+                else Modifier.graphicsLayer { translationX = animatedSwipeOffset }
+            )
             .background(rowBackground)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -257,10 +262,12 @@ private fun FileItemContent(
                             }
                         )
                     .pointerInput(currentOnSwipeSelect, isAndroid) {
+                    // Android：横向滑动手势会触发 HWUI prepareTree 栈溢出，整段禁用
+                    if (isAndroid) return@pointerInput
                     val swipeCallback = currentOnSwipeSelect ?: return@pointerInput
                     val directionThreshold = SWIPE_DIRECTION_THRESHOLD_DP.dp.toPx()
                     val triggerThreshold = SWIPE_TRIGGER_THRESHOLD_DP.dp.toPx()
-                    val eventPass = if (isAndroid) PointerEventPass.Main else PointerEventPass.Initial
+                    val eventPass = PointerEventPass.Initial
 
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = eventPass)
@@ -286,7 +293,7 @@ private fun FileItemContent(
                                     totalDragX > directionThreshold && totalDragX > totalDragY * SWIPE_DIRECTION_RATIO -> {
                                         isHorizontal = true
                                     }
-                                    !isAndroid && totalDragY > directionThreshold && totalDragY > totalDragX * SWIPE_DIRECTION_RATIO -> {
+                                    totalDragY > directionThreshold && totalDragY > totalDragX * SWIPE_DIRECTION_RATIO -> {
                                         isVertical = true
                                     }
                                 }
