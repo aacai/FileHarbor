@@ -19,10 +19,13 @@ import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,19 +34,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Wifi
+import zhiqiu.app.fileobservers.ui.m3.AppIcon
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -102,18 +107,18 @@ fun AppDrawer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(scheme.primary.copy(alpha = 0.12f)),
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(scheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Folder,
+                        imageVector = Icons.Outlined.Folder,
                         contentDescription = null,
                         tint = scheme.primary,
                         modifier = Modifier.size(22.dp)
@@ -133,6 +138,10 @@ fun AppDrawer(
                     }
                 )
             }
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = scheme.outlineVariant.copy(alpha = 0.7f)
+            )
         }
 
         // 主功能组
@@ -140,7 +149,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Folder, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.work_dir)) },
                 selected = false,
                 onClick = onWorkDirClick
@@ -149,7 +158,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Translate, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.translate_title)) },
                 selected = false,
                 onClick = onTranslateClick
@@ -158,7 +167,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.SmartToy, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Sms, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.drawer_ai_chat)) },
                 selected = false,
                 onClick = onAiChatClick
@@ -168,7 +177,7 @@ fun AppDrawer(
         if (isAndroid) {
             item {
                 DrawerNavigationItem(
-                    icon = { Icon(Icons.Default.Android, contentDescription = null) },
+                    icon = { AppIcon(Icons.Outlined.Android, contentDescription = null, size = 18.dp) },
                     label = { Text(stringResource(Res.string.apk_extractor_title)) },
                     selected = false,
                     onClick = onApkExtractorClick
@@ -178,7 +187,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Edit, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.quick_text_editor_title)) },
                 selected = false,
                 onClick = onTextEditorClick
@@ -190,7 +199,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Wifi, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Wifi, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.drawer_lan)) },
                 selected = false,
                 onClick = onLanClick
@@ -199,7 +208,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Share, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Share, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.ftp_server_title)) },
                 selected = false,
                 onClick = onFtpServerClick
@@ -208,7 +217,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Settings, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.settings)) },
                 selected = false,
                 onClick = onSettingsClick
@@ -217,7 +226,7 @@ fun AppDrawer(
 
         item {
             DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Info, contentDescription = null) },
+                icon = { AppIcon(Icons.Outlined.Info, contentDescription = null, size = 18.dp) },
                 label = { Text(stringResource(Res.string.about_title)) },
                 selected = false,
                 onClick = onAboutClick
@@ -229,12 +238,20 @@ fun AppDrawer(
 
         if (ftpMounts.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(Res.string.drawer_no_ftp_mounts),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.drawer_no_ftp_mounts),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
             }
         } else {
             items(ftpMounts) { mount ->
@@ -247,12 +264,41 @@ fun AppDrawer(
         }
 
         item {
-            DrawerNavigationItem(
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                label = { Text(stringResource(Res.string.drawer_add_ftp_mount)) },
-                selected = false,
-                onClick = onAddFtpClick
-            )
+            val addShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clip(addShape)
+                    .background(scheme.primaryContainer)
+                    .border(1.dp, scheme.primary.copy(alpha = 0.28f), addShape)
+                    .clickable(onClick = onAddFtpClick)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(scheme.primary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        size = 18.dp
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(Res.string.drawer_add_ftp_mount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.primary,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }

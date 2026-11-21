@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
+import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

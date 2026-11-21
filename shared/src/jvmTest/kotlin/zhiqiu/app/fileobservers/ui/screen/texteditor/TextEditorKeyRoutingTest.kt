@@ -1,6 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
 
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction

@@ -36,23 +36,23 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.formatSpeed
 import zhiqiu.app.fileobservers.core.util.formatDuration
 import zhiqiu.app.fileobservers.core.util.formatHm
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.Scaffold
+import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.TopAppBar
+import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,8 +83,8 @@ import zhiqiu.app.fileobservers.domain.model.MessageType
 import zhiqiu.app.fileobservers.domain.model.TextMessage
 import zhiqiu.app.fileobservers.domain.model.TransferProgress
 import zhiqiu.app.fileobservers.domain.model.TransferStatus
-import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastVariant
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LanChatInputBar
 import zhiqiu.app.fileobservers.ui.screen.lan.components.rememberFilePickerLauncher
 import zhiqiu.app.fileobservers.ui.screen.lan.components.AttachmentBubble
@@ -182,11 +182,11 @@ fun DeviceChatContent(
             recordSeconds = 0
             isRecording = true
         } else {
-            toastState.show("无法开始录音", position = ToastPosition.Top)
+            toastState.show("无法开始录音", variant = OinkToastVariant.Danger)
         }
     }
     val micPermission = rememberAudioRecordPermission { granted ->
-        if (granted) startVoice() else toastState.show("需要录音权限", position = ToastPosition.Top)
+        if (granted) startVoice() else toastState.show("需要录音权限", variant = OinkToastVariant.Danger)
     }
     val finishVoice: (Boolean) -> Unit = { send ->
         val dur = recorder.stop()
@@ -213,7 +213,7 @@ fun DeviceChatContent(
             ))
         } else if (p != null) {
             runCatching { java.io.File(p).delete() }
-            if (send) toastState.show("录音太短", position = ToastPosition.Top)
+            if (send) toastState.show("录音太短", variant = OinkToastVariant.Danger)
         }
     }
 
@@ -252,7 +252,7 @@ fun DeviceChatContent(
     LaunchedEffect(viewModel.effect) {
         viewModel.effect.collectLatest { effect ->
             if (effect is LanEffect.ShowError) {
-                toastState.show(effect.message, position = ToastPosition.Top)
+                toastState.show(effect.message, variant = OinkToastVariant.Danger)
             }
         }
     }

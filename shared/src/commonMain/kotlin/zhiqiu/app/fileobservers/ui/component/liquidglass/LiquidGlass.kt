@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -36,6 +36,12 @@ fun AppBackdropRoot(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (!liquidGlassBackdropSupported) {
+        CompositionLocalProvider(LocalBackdrop provides null) {
+            Box(modifier = modifier.fillMaxSize(), content = content)
+        }
+        return
+    }
     val backdrop = rememberLayerBackdrop()
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Box(

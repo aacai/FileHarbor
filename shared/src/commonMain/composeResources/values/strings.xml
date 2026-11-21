@@ -23,6 +23,7 @@
     <string name="menu">Menu</string>
     <string name="loading">Loading…</string>
     <string name="empty_dir">Empty folder</string>
+    <string name="empty_dir_hint">Nothing here yet</string>
 
     <!-- TopBar -->
     <string name="file_manager">File Manager</string>
@@ -246,7 +247,7 @@
 
     <!-- Error -->
     <string name="error_invalid_path">Invalid path or not a directory</string>
-    <string name="error_no_permission">No permission to access this directory</string>
+    <string name="error_no_permission">No permission for this directory (system paths may need extra access: all-files/Shizuku on Android, or Full Disk Access on desktop)</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">Allow folder access</string>

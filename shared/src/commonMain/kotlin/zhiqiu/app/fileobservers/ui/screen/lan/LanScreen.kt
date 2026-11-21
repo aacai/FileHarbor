@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,24 +35,24 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiFind
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import zhiqiu.app.fileobservers.ui.m3.Card
+import zhiqiu.app.fileobservers.ui.m3.CardDefaults
+import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileobservers.ui.m3.FilledTonalButton
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.IconButton
+import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
+import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
+import zhiqiu.app.fileobservers.ui.m3.Scaffold
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.TextButton
+import zhiqiu.app.fileobservers.ui.m3.TopAppBar
+import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
+import zhiqiu.app.fileobservers.ui.m3.PullToRefreshBox
+import zhiqiu.app.fileobservers.ui.m3.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,8 +76,8 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.domain.model.DeviceType
 import zhiqiu.app.fileobservers.domain.model.FileTransfer
 import zhiqiu.app.fileobservers.domain.model.LanDevice
-import zhiqiu.app.fileobservers.ui.component.ToastPosition
 import zhiqiu.app.fileobservers.ui.screen.lan.components.PinInputDialog
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastVariant
 import zhiqiu.app.fileobservers.ui.screen.lan.components.ReceiveConfirmDialog
 import zhiqiu.app.fileobservers.ui.screen.lan.components.LocalDeviceBanner
 import zhiqiu.app.fileobservers.ui.screen.lan.components.EmptyDiscoveryState
@@ -130,7 +129,7 @@ fun LanScreenContent(
     RequestLanLocalNetworkPermission(permissionTrigger) { granted ->
         permissionGranted = granted
         if (!granted) {
-            toastState.show("需要「本地网络」权限才能搜索附近设备", position = ToastPosition.Top)
+            toastState.show("需要「本地网络」权限才能搜索附近设备", variant = OinkToastVariant.Danger)
         }
     }
 
@@ -158,11 +157,11 @@ fun LanScreenContent(
                 is LanEffect.ShowMessage -> {
                     toastState.show(
                         "${effect.message.senderDevice.deviceName}: ${effect.message.content}",
-                        position = ToastPosition.Bottom
+                        variant = OinkToastVariant.Info,
                     )
                 }
                 is LanEffect.ShowError -> {
-                    toastState.show(effect.message, position = ToastPosition.Top)
+                    toastState.show(effect.message, variant = OinkToastVariant.Danger)
                 }
                 is LanEffect.ShowPinInputDialog -> {
                     pendingSessionId = effect.sessionId
@@ -203,8 +202,7 @@ fun LanScreenContent(
         containerColor = Color.Transparent,
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
+            .background(MaterialTheme.colorScheme.background),
         topBar = {
                 TopAppBar(
                     title = {

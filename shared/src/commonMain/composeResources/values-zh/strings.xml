@@ -23,6 +23,7 @@
     <string name="menu">菜单</string>
     <string name="loading">加载中…</string>
     <string name="empty_dir">空文件夹</string>
+    <string name="empty_dir_hint">这里还没有文件</string>
 
     <!-- TopBar -->
     <string name="file_manager">文件管理器</string>
@@ -246,7 +247,7 @@
 
     <!-- Error -->
     <string name="error_invalid_path">路径无效或不是目录</string>
-    <string name="error_no_permission">无权限访问该目录</string>
+    <string name="error_no_permission">无权限访问该目录（系统路径可能需要额外授权，如 Android 的全部文件访问 / Shizuku，或桌面的完全磁盘访问）</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">需要访问文件夹</string>

@@ -789,6 +789,7 @@ class FileManagerViewModel(
     }
 
     fun setActivePanel(panelIndex: Int) {
+        if (_activePanel.value == panelIndex) return
         _activePanel.value = panelIndex
     }
 

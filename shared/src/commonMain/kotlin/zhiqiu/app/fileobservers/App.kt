@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.liquidglass.AppBackdropRoot
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
 import zhiqiu.app.fileobservers.ui.navigation.AppNavHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -73,7 +74,10 @@ fun App(
                         } else {
                             Box(modifier = Modifier.fillMaxSize())
                         }
-                        CustomToastHost()
+                        OinkToastHost(
+                            state = AppToast.state,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }

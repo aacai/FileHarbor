@@ -28,8 +28,8 @@ LiquidGlassDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
 }
 ```
 
-表格/表单里的 `ExposedDropdownMenuBox` 继续用 Material3。
+表格/表单里的选择器统一用 `OinkSelect` / `OinkCombobox`。
 
-下拉菜单不要用 Material3 `DropdownMenu`（会 Surface + 内部 Column 叠两层），也不要把带 `shadowElevation` 的 `liquidGlass` 套上去。自绘 `Popup` + `liquidGlassMenu`（圆角路径里一次画底，不要阴影层）。
+下拉菜单不要选用自带容器 + 内部 Column 的组件（会叠两层底），也不要把带 `shadowElevation` 的 `liquidGlass` 套上去。自绘 `Popup` + `liquidGlassMenu`（圆角路径里一次画底，不要阴影层）。
 
 桌面无法对菜单背后的列表做真正的 backdrop 高斯模糊（采样会崩）。菜单是一层半透明圆角面板，不是 iOS 那种糊背景。

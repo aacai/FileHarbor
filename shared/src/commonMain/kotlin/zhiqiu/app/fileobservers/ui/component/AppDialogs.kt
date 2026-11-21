@@ -166,21 +166,22 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import zhiqiu.app.fileobservers.ui.m3.AppIcon
+import zhiqiu.app.fileobservers.ui.m3.Checkbox
+import zhiqiu.app.fileobservers.ui.m3.FilledIconButton
+import zhiqiu.app.fileobservers.ui.m3.FilterChip
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.IconButton
+import zhiqiu.app.fileobservers.ui.m3.IconButtonDefaults
+import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
+import zhiqiu.app.fileobservers.ui.m3.Slider
+import zhiqiu.app.fileobservers.ui.m3.SliderDefaults
+import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -227,6 +228,12 @@ import zhiqiu.app.fileobservers.core.archive.SplitMode
 import zhiqiu.app.fileobservers.core.archive.ZipCompressionMethod
 import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import zhiqiu.app.fileobservers.domain.model.FileInfo
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun ActionGridDialog(
@@ -242,38 +249,33 @@ fun ActionGridDialog(
         guardInitialPointerUp = true,
         widthFraction = if (isAndroid) 0.92f else 0.60f,
     ) { interactionEnabled ->
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
-                )
-                actions.chunked(columns).forEach { rowActions ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowActions.forEach { action ->
-                            ActionCell(
-                                icon = action.icon,
-                                label = action.label,
-                                onClick = action.onClick,
-                                enabled = interactionEnabled,
-                                tag = action.testTag,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (rowActions.size < columns) {
-                            repeat(columns - rowActions.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+        OinkDialogPaper {
+            Text(
+                text = title,
+                style = OinkTheme.textStyles.h3,
+                color = OinkTheme.colors.text,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            actions.chunked(columns).forEach { rowActions ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowActions.forEach { action ->
+                        ActionCell(
+                            icon = action.icon,
+                            label = action.label,
+                            onClick = action.onClick,
+                            enabled = interactionEnabled,
+                            tag = action.testTag,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (rowActions.size < columns) {
+                        repeat(columns - rowActions.size) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -298,32 +300,33 @@ private fun ActionCell(
     enabled: Boolean = true,
     tag: String? = null
 ) {
+    val shape = OinkShape(OinkRadii.r2)
+    val c = OinkTheme.colors
     val cellModifier = modifier
         .height(48.dp)
+        .clip(shape)
+        .background(c.fill)
+        .border(OinkMetrics.Hairline, c.line, shape)
         .clickable(enabled = enabled, onClick = onClick)
         .then(if (tag != null) Modifier.semantics { testTag = tag } else Modifier)
-    Surface(
-        modifier = cellModifier,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        shape = MaterialTheme.shapes.medium
-    ) {
+    Box(modifier = cellModifier) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            androidx.compose.material3.Icon(
+            AppIcon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                tint = c.text2,
+                size = 20.dp
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = c.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -350,11 +353,11 @@ private fun ActionRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            androidx.compose.material3.Icon(
+            AppIcon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+                size = 22.dp
             )
             Spacer(modifier = Modifier.width(14.dp))
             Text(
@@ -380,8 +383,11 @@ fun ConfirmDialog(
         title = { DialogTitle(title) },
         buttons = {
             DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
-            Spacer(modifier = Modifier.width(8.dp))
-            DialogTextButton(label = confirmLabel, onClick = onConfirm, isDestructive = isDestructive)
+            if (isDestructive) {
+                DialogTextButton(label = confirmLabel, onClick = onConfirm, isDestructive = true)
+            } else {
+                DialogPrimaryButton(label = confirmLabel, onClick = onConfirm)
+            }
         }
     ) {
         Text(
@@ -2190,14 +2196,8 @@ internal fun AudioPlayerDialog(
         audioPlayer.release()
         onDismiss()
     }) { _ ->
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)
-        ) {
+        OinkDialogPaper(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
             Column(
-                modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -2343,15 +2343,18 @@ internal fun AudioPlayerDialog(
                     }
                 }
 
-                TextButton(
-                    onClick = {
-                        audioPlayer.stop()
-                        audioPlayer.release()
-                        onDismiss()
-                    },
-                    modifier = Modifier.align(Alignment.End)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(text = stringResource(Res.string.close))
+                    DialogTextButton(
+                        label = stringResource(Res.string.close),
+                        onClick = {
+                            audioPlayer.stop()
+                            audioPlayer.release()
+                            onDismiss()
+                        },
+                    )
                 }
             }
         }

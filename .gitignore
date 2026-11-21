@@ -37,4 +37,4 @@ skills-lock.json
 
 # Build output
 desktopApp/bin/
-.spec-flow/
+.spec-flow/key.jks

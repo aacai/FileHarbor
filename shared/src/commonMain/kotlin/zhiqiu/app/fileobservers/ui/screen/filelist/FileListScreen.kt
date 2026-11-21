@@ -20,14 +20,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.rememberDrawerState
+import zhiqiu.app.fileobservers.ui.m3.DrawerValue
+import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.ModalDrawerSheet
+import zhiqiu.app.fileobservers.ui.m3.ModalNavigationDrawer
+import zhiqiu.app.fileobservers.ui.m3.Scaffold
+import zhiqiu.app.fileobservers.ui.m3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -328,11 +328,12 @@ fun FileListScreenContent(
     ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
+            drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
             drawerContent = {
                 ModalDrawerSheet(
                     modifier = Modifier.fillMaxWidth(0.7f).widthIn(max = 400.dp),
-                    drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
-                    drawerContainerColor = MaterialTheme.colorScheme.surface,
+                    drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     drawerTonalElevation = 0.dp,
                 ) {
                     AppDrawer(
@@ -631,9 +632,9 @@ fun FileListScreenContent(
                         activePanelState.archivePreview != null ||
                                 FileUtils.hasParentPath(activePanelState.path)
 
-                // 双面板 + 中缝方向暗示；底部浮起操作坞叠在列表上
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.fillMaxSize()) {
+                // 双面板 + 中缝；底栏用 Column 占位，避免叠在列表上抢手势、滚到底反复微调
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         panels.indices.forEach { panelIndex ->
                             val panelState = panels[panelIndex]
                             val dispatcher = dispatchers[panelIndex]
@@ -682,7 +683,6 @@ fun FileListScreenContent(
                         onDelete = { dispatchers[activePanel].onBatchDelete() },
                         copyLabel = stringResource(transferCopyActionLabel(transferDir)),
                         moveLabel = stringResource(transferMoveActionLabel(transferDir)),
-                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.navigation
 
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +51,7 @@ fun AppNavHost(
     NavHost(
         navController = navController,
         startDestination = FileListRoute,
-        modifier = modifier,
+        modifier = modifier.safeDrawingPadding(),
     ) {
         composable<FileListRoute> {
             FileListRoute(navController = navController)
@@ -58,62 +59,62 @@ fun AppNavHost(
         composable<SettingsRoute> {
             SettingsScreenContent(
                 settingsRepository = settingsRepository,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<AboutRoute> {
             AboutScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onOpenLicenses = { navController.navigate(LicensesRoute) },
             )
         }
         composable<LicensesRoute> {
-            LicensesScreenContent(onBack = { navController.popBackStack() })
+            LicensesScreenContent(onBack = { navController.popBackStackIfPossible() })
         }
         composable<TranslateRoute> {
             TranslateScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 settingsRepository = settingsRepository,
             )
         }
         composable<FtpServerRoute> {
             FtpServerScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 ftpManager = FtpServerManager.instance,
             )
         }
         composable<QrScannerRoute> {
             QrScannerScreenContent(
-                onBack = { navController.popBackStack() },
-                onUrlScanned = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
+                onUrlScanned = { navController.popBackStackIfPossible() },
             )
         }
         composable<AiChatRoute> {
             AiChatScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onSettings = { navController.navigate(AiSettingsRoute) },
             )
         }
         composable<AiSettingsRoute> {
-            AiSettingsScreenContent(onBack = { navController.popBackStack() })
+            AiSettingsScreenContent(onBack = { navController.popBackStackIfPossible() })
         }
         composable<ApkExtractorRoute> {
             ApkExtractorScreenContent(
                 settingsRepository = settingsRepository,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onViewApkAsArchive = { path ->
                     ApkExtractorBus.viewApkAsArchive.tryEmit(path)
-                    navController.popBackStack()
+                    navController.popBackStackIfPossible()
                 },
                 onLocateFile = { path ->
                     ApkExtractorBus.locateFile.tryEmit(path)
-                    navController.popBackStack()
+                    navController.popBackStackIfPossible()
                 },
             )
         }
         composable<LanRoute> {
             LanScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onNavigateToSettings = { navController.navigate(LanSettingsRoute) },
                 onOpenDevice = { device ->
                     navController.navigate(DeviceTransferRoute.of(device))
@@ -122,7 +123,7 @@ fun AppNavHost(
         }
         composable<LanSettingsRoute> {
             LanSettingsScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 settingsRepository = settingsRepository,
             )
         }
@@ -130,7 +131,7 @@ fun AppNavHost(
             val route = entry.toRoute<DeviceTransferRoute>()
             DeviceChatContent(
                 peer = route.device(),
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onOpenImage = { path ->
                     navController.navigate(ImagePreviewRoute.of(listOf(path), 0))
                 },
@@ -140,7 +141,7 @@ fun AppNavHost(
         composable<TextEditorRoute> { entry ->
             val route = entry.toRoute<TextEditorRoute>()
             TextEditorScreenContent(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 initialFilePath = route.filePath.ifBlank { null },
                 sourceApkPath = route.sourceApkPath.ifBlank { null },
                 sourceEntryName = route.sourceEntryName.ifBlank { null },
@@ -151,7 +152,7 @@ fun AppNavHost(
             ImagePreviewContent(
                 imagePaths = route.paths(),
                 initialIndex = route.initialIndex,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<DexViewerRoute> { entry ->
@@ -159,7 +160,7 @@ fun AppNavHost(
             DexViewerScreenContent(
                 dexFiles = route.dexFiles(),
                 archiveContext = route.archiveContext(),
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onOpenSmaliCode = { dexPath, className ->
                     navController.navigate(SmaliEditorRoute(dexPath, className))
                 },
@@ -169,7 +170,7 @@ fun AppNavHost(
             val route = entry.toRoute<SoViewerRoute>()
             SoViewerScreenContent(
                 soPath = route.soPath,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<ArscViewerRoute> { entry ->
@@ -178,7 +179,7 @@ fun AppNavHost(
             ArscViewerScreenContent(
                 arscPath = route.arscPath,
                 viewModel = vm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onOpenXmlEditor = { type, pkgId ->
                     navController.navigate(
                         ArscXmlEditorRoute(arscPath = route.arscPath, typeId = type.id, pkgId = pkgId),
@@ -204,7 +205,7 @@ fun AppNavHost(
                     viewModel = vm,
                     type = type,
                     pkgId = route.pkgId,
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackStackIfPossible() },
                 )
             }
         }
@@ -213,7 +214,7 @@ fun AppNavHost(
             TextDiffScreenContent(
                 leftPath = route.leftPath,
                 rightPath = route.rightPath,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<SmaliEditorRoute> { entry ->
@@ -221,7 +222,7 @@ fun AppNavHost(
             SmaliNativeEditorScreenContent(
                 dexPath = route.dexPath,
                 className = route.className,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
                 onNavigateToDecompile = { type, mode ->
                     navController.navigate(
                         JavaDecompileRoute(
@@ -250,7 +251,7 @@ fun AppNavHost(
                     runCatching {
                         DecompilerUtils.JadxMode.valueOf(route.jadxMode)
                     }.getOrDefault(DecompilerUtils.JadxMode.AUTO),
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<IrAnalysisRoute> { entry ->
@@ -258,7 +259,7 @@ fun AppNavHost(
             IrAnalysisScreenContent(
                 dexPath = route.dexPath,
                 className = route.className,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
     }
