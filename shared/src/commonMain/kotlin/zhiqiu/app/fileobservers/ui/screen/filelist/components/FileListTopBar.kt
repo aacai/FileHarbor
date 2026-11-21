@@ -40,7 +40,6 @@ import fileobserverskm.shared.generated.resources.sort
 import fileobserverskm.shared.generated.resources.sort_by_name
 import fileobserverskm.shared.generated.resources.sort_by_size
 import fileobserverskm.shared.generated.resources.sort_by_time
-import fileobserverskm.shared.generated.resources.sync_directory
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.background
@@ -71,7 +70,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Terminal
@@ -137,7 +135,6 @@ fun FileListTopBar(
     sortConfig: SortConfig,
     onOpenTerminal: () -> Unit = {},
     onCopyAbsolutePath: () -> Unit = {},
-    onSyncClick: () -> Unit = {},
 ) {
     var isSortExpanded by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -149,7 +146,6 @@ fun FileListTopBar(
     val strMore = stringResource(Res.string.more)
     val strOpenTerminal = stringResource(Res.string.open_terminal_here)
     val strCopyAbsolutePath = stringResource(Res.string.copy_absolute_path)
-    val strSyncDirectory = stringResource(Res.string.sync_directory)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         TopAppBar(
@@ -169,9 +165,6 @@ fun FileListTopBar(
                 }
             },
             actions = {
-                IconButton(onClick = onSyncClick) {
-                    Icon(Icons.Default.Sync, contentDescription = strSyncDirectory)
-                }
                 IconButton(onClick = onSearchClick) {
                     Icon(Icons.Default.Search, contentDescription = strSearch)
                 }

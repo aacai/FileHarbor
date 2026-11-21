@@ -101,6 +101,7 @@ class ApkExtractorViewModel : ViewModel() {
         extractDir: String,
         onResult: (success: Boolean, message: String) -> Unit
     ) {
+        zhiqiu.app.fileobservers.crash.CrashReport.setContext("提取 APK：$apkPath")
         viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching {
                 val source = File(apkPath)

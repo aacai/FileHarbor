@@ -112,7 +112,9 @@ object DexParser {
             )
         }
         onProgress(DexParseProgressInfo(phase = "building"))
-        return allClasses.sortedBy { it.name }
+        // 原地排序，避免排序时同时存在新旧两份全量列表抬高峰值内存
+        allClasses.sortBy { it.name }
+        return allClasses
     }
 
     data class DexValidationResult(
@@ -125,10 +127,13 @@ object DexParser {
         val reason: String
     )
 
-    fun validateDexFiles(dexFiles: List<File>): DexValidationResult {
+    fun validateDexFiles(
+        dexFiles: List<File>,
+        onProgress: (validated: Int, total: Int) -> Unit = { _, _ -> },
+    ): DexValidationResult {
         val valid = mutableListOf<File>()
         val failed = mutableListOf<FailedDexFile>()
-        for (file in dexFiles) {
+        for ((index, file) in dexFiles.withIndex()) {
             val result = runCatching {
                 val reader = DexFileReader(file)
                 val fileNode = DexFileNode()
@@ -136,6 +141,7 @@ object DexParser {
             }
             result.onSuccess { valid.add(file) }
                 .onFailure { failed.add(FailedDexFile(file, it.message ?: "Unknown error")) }
+            onProgress(index + 1, dexFiles.size)
         }
         return DexValidationResult(valid, failed)
     }
@@ -145,13 +151,15 @@ object DexParser {
         onClassProgress: (parsed: Int, total: Int) -> Unit = { _, _ -> }
     ): List<DexClassInfo> = runCatching {
         val dex = DexFileFactory.loadDexFile(file, null)
-        val classDefs = dex.classes.toList()
-        val total = classDefs.size
-        classDefs.mapIndexed { index, classDef ->
+        // 不在堆上额外保留一份 ClassDef 引用列表；直接流式构造结果对象
+        val total = dex.classes.count()
+        val classes = ArrayList<DexClassInfo>(total)
+        var index = 0
+        dex.classes.forEach { classDef ->
             if (index == 0 || index == total - 1 || (index and 0x3FF) == 0) {
                 onClassProgress(index + 1, total)
             }
-            DexClassInfo(
+            classes += DexClassInfo(
                 name = classDef.type,
                 dexPath = file.absolutePath,
                 superClass = classDef.superclass,
@@ -173,7 +181,9 @@ object DexParser {
                     )
                 }
             )
+            index++
         }
+        classes
     }.getOrElse { emptyList() }
 
     fun buildPackageTree(classes: List<DexClassInfo>): DexPackageNode {

@@ -286,7 +286,7 @@ fun ActionGridDialog(
                                 modifier = Modifier.weight(1f).then(
                                     if (action.testTag != null) Modifier.semantics { testTag = action.testTag } else Modifier
                                 ),
-                                enabled = interactionEnabled,
+                                enabled = interactionEnabled && action.enabled,
                                 variant = if (action.destructive) OinkButtonVariant.Danger else OinkButtonVariant.Soft,
                                 size = OinkButtonSize.Lg,
                                 leadingIcon = action.icon,
@@ -307,6 +307,7 @@ data class ActionItem(
     val label: String,
     val testTag: String? = null,
     val destructive: Boolean = false,
+    val enabled: Boolean = true,
     val onClick: () -> Unit
 )
 

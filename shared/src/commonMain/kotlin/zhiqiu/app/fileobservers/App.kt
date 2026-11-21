@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.crash.CrashReport
+import zhiqiu.app.fileobservers.crash.CrashReportDialog
+import zhiqiu.app.fileobservers.crash.installCrashHandler
 import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.liquidglass.AppBackdropRoot
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
@@ -38,7 +41,10 @@ fun App(
     // darkMode 仍处于初始的 FOLLOW_SYSTEM，若系统此刻未上报夜间模式，
     // 文件列表会以浅色主题渲染（黑色文本），直到 loadSettings 完成后才切回。
     var settingsLoaded by remember { mutableStateOf(false) }
+    remember { installCrashHandler() }
+    var showCrashReport by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        showCrashReport = CrashReport.hasPending()
         runCatching { settingsRepository.loadSettings() }
         settingsLoaded = true
     }
@@ -78,6 +84,14 @@ fun App(
                             state = AppToast.state,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        if (showCrashReport) {
+                            CrashReportDialog(
+                                onDismiss = {
+                                    CrashReport.clear()
+                                    showCrashReport = false
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import zhiqiu.app.fileobservers.ui.m3.Checkbox
-import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.RadioButton
@@ -47,6 +46,7 @@ import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.DexParser
 import zhiqiu.app.fileobservers.core.structure.SelectionSet
 import zhiqiu.app.fileobservers.core.util.formatFileSize
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonState
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileobservers.ui.component.DialogTextButton
@@ -98,7 +98,8 @@ fun DexFileSelectionDialog(
             DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss, enabled = !isValidating)
             Spacer(modifier = Modifier.width(8.dp))
             DialogPrimaryButton(
-                label = if (isValidating) "" else stringResource(Res.string.dex_select_parse),
+                label = stringResource(Res.string.dex_select_parse),
+                state = if (isValidating) OinkButtonState.Loading else OinkButtonState.Idle,
                 onClick = {
                     scope.launch {
                         isValidating = true
@@ -115,17 +116,7 @@ fun DexFileSelectionDialog(
                     }
                 },
                 enabled = !selection.isEmpty() && !isValidating
-            ) {
-                if (isValidating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(stringResource(Res.string.dex_select_parse))
-                }
-            }
+            )
         }
     ) {
         Text(

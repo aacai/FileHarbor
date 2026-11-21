@@ -421,7 +421,6 @@ fun FileListScreenContent(
                             panelState = activePanelState,
                             onMenuClick = { scope.launch { drawerState.open() } },
                             onSearchClick = { showFileSearchDialog = true },
-                            onSyncClick = { viewModel.syncOtherPanelToActive() },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
                             onOpenTerminal = {
@@ -668,12 +667,11 @@ fun FileListScreenContent(
                             }
                         }
                     }
-                    if (selectedCount > 0) {
-                        FileListBottomBar(
-                            selectedCount = selectedCount,
-                            onCancelSelection = { viewModel.clearSelection(activePanel) },
-                        )
-                    }
+                    FileListBottomBar(
+                        selectedCount = selectedCount,
+                        onSync = { viewModel.syncOtherPanelToActive() },
+                        onCancelSelection = { viewModel.clearSelection(activePanel) },
+                    )
                 }
             }
         }

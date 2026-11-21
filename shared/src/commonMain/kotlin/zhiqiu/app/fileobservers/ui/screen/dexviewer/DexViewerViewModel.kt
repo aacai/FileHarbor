@@ -2,7 +2,11 @@ package zhiqiu.app.fileobservers.ui.screen.dexviewer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,10 +129,10 @@ class DexViewerViewModel : ViewModel() {
 
     companion object {
         /** 解析结果缓存上限：超出按最近最少使用（LRU）淘汰，防止长会话常驻堆无限膨胀触发 GC。 */
-        private const val PARSE_CACHE_MAX = 4
+        private const val PARSE_CACHE_MAX = 1
 
         /** ViewModel 复用缓存上限：相同 dex 集合复用同一实例，避免反复进入时重建 ViewModel 与重分配 Compose 树引发 GC 抖动。 */
-        private const val VM_CACHE_MAX = 4
+        private const val VM_CACHE_MAX = 1
 
         /** 解析结果缓存：以 dex 文件集合为键，避免从 smali 编辑器返回时整树重新解析（reload）。LRU 有界。 */
         private val parseCache = object : LinkedHashMap<String, CachedParseResult>(
@@ -145,7 +149,11 @@ class DexViewerViewModel : ViewModel() {
         ) {
             override fun removeEldestEntry(
                 eldest: MutableMap.MutableEntry<String, DexViewerViewModel>
-            ): Boolean = size > VM_CACHE_MAX
+            ): Boolean {
+                val remove = size > VM_CACHE_MAX
+                if (remove) eldest.value.cancelAll()
+                return remove
+            }
         }
 
         private data class CachedParseResult(
@@ -175,8 +183,14 @@ class DexViewerViewModel : ViewModel() {
     private val _state = MutableStateFlow(DexViewerState())
     val state: StateFlow<DexViewerState> = _state.asStateFlow()
 
+    private var parseJob: Job? = null
     private var lastParsePercent = -1
     private var lastParsePhase = ""
+
+    fun cancelAll() {
+        parseJob?.cancel()
+        parseJob = null
+    }
 
     private fun emitParseProgress(info: DexParseProgressInfo) {
         val percent = computeParsePercent(info)
@@ -217,6 +231,8 @@ class DexViewerViewModel : ViewModel() {
     }
 
     fun setDexFiles(files: List<String>) {
+        parseJob?.cancel()
+        parseJob = null
         _state.value = _state.value.copy(
             dexFiles = files,
             selectedDexFiles = files.toSet()
@@ -268,15 +284,18 @@ class DexViewerViewModel : ViewModel() {
             return
         }
 
+        if (_state.value.isLoading) return
+        parseJob?.cancel()
         lastParsePercent = -1
         lastParsePhase = ""
-        viewModelScope.launch(Dispatchers.IO) {
+        parseJob = viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(isLoading = true, error = null, parseProgress = null)
             runCatching {
                 val files = selectedFiles.map { File(it) }
                 val classes = DexParser.parse(files) { info ->
                     emitParseProgress(info)
                 }
+                currentCoroutineContext().ensureActive()
                 val tree = DexParser.buildPackageTree(classes)
                 val allPackages = mutableListOf<String>()
                 collectAllSearchPackagePaths(tree, "", allPackages)
@@ -294,6 +313,7 @@ class DexViewerViewModel : ViewModel() {
                     selectedSearchPackages = allPackages.toSet()
                 )
             }.onFailure {
+                if (it is CancellationException) return@onFailure
                 _state.value = _state.value.copy(
                     isLoading = false,
                     parseProgress = null,

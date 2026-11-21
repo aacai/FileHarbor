@@ -86,8 +86,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import zhiqiu.applewidgets.kmp.liquid.LiquidGlassScrim
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonState
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
 import zhiqiu.applewidgets.kmp.oink.basic.OinkChip
+import zhiqiu.applewidgets.kmp.oink.basic.OinkProgress
 import zhiqiu.applewidgets.kmp.oink.basic.OinkSwitch
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
@@ -516,6 +518,7 @@ fun RowScope.DialogPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    state: OinkButtonState = OinkButtonState.Idle,
     content: (@Composable () -> Unit)? = null
 ) {
     if (content != null) {
@@ -524,6 +527,7 @@ fun RowScope.DialogPrimaryButton(
             modifier = modifier,
             enabled = enabled,
             variant = OinkButtonVariant.Accent,
+            state = state,
         ) {
             content()
         }
@@ -534,6 +538,7 @@ fun RowScope.DialogPrimaryButton(
             modifier = modifier,
             enabled = enabled,
             variant = OinkButtonVariant.Accent,
+            state = state,
         )
     }
 }
@@ -579,21 +584,18 @@ fun ProgressLoadingDialog(
         }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(message, style = MaterialTheme.typography.bodyMedium)
+            OinkText(message, style = OinkTheme.textStyles.body, color = OinkTheme.colors.text)
             Spacer(Modifier.height(12.dp))
             if (progress in 0..100) {
-                // 有确定进度：用 macOS 风格进度条，去掉冗余的转圈圈
-                MacProgressIndicator(progress = progress / 100f)
+                OinkProgress(progress = progress / 100f)
                 Spacer(Modifier.height(6.dp))
-                Text(
+                OinkText(
                     text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.caption,
+                    color = OinkTheme.colors.accentText,
                 )
             } else {
-                // 不确定进度：macOS 风格滑动条（同样不显示转圈圈）
-                MacProgressIndicator(progress = null)
+                OinkProgress(progress = null)
             }
         }
     }
