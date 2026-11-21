@@ -383,6 +383,7 @@
     <string name="editor_unsaved_changes">Unsaved Changes</string>
     <string name="editor_unsaved_message">File has unsaved changes. Save before leaving?</string>
     <string name="editor_save_exit">Save &amp; Exit</string>
+    <string name="editor_discard_exit">Discard</string>
     <string name="editor_saved">Saved</string>
     <string name="editor_save_failed">Save failed: %1$s</string>
     <string name="editor_go_to_line">Go to Line</string>

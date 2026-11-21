@@ -381,6 +381,7 @@
     <string name="editor_unsaved_changes">未保存的更改</string>
     <string name="editor_unsaved_message">文件有未保存的更改，离开前是否保存？</string>
     <string name="editor_save_exit">保存并退出</string>
+    <string name="editor_discard_exit">放弃</string>
     <string name="editor_saved">已保存</string>
     <string name="editor_save_failed">保存失败：%1$s</string>
     <string name="editor_go_to_line">跳转到行</string>

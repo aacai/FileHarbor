@@ -189,7 +189,7 @@ fun FileActionDialog(
                     dispatcher.actionFile = null
                 })
             }
-            add(ActionItem(Icons.Default.Delete, strDelete) {
+            add(ActionItem(Icons.Default.Delete, strDelete, destructive = true) {
                 if (isSelectionMode) {
                     if (isArchivePreview) dispatcher.onDeleteSelectedArchiveEntries() else dispatcher.onBatchDelete()
                 } else {

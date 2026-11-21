@@ -12,7 +12,11 @@ import java.io.File
  * Android 回退列举（实现细节，common 只认 [tryFallbackListDirectory]）：
  * 1. Shizuku shell `ls`
  * 2. su `ls`
- * 3. 对不可列目录做名探测 / StorageManager 合成（`/`、`/storage`、`/storage/emulated`、`/storage/self`）
+ * 3. 对不可列目录做名探测 / StorageManager 合成
+ *    （`/`、`/storage…`、`/data`、`/data/user`、`/data/data`）
+ *
+ * 说明：完整浏览 `/data` 内容需要 Root（KernelSU/Magisk 给本应用授权，
+ * 或 Shizuku 以 root 启动）。无 Root 时至少能展示常见子目录入口与本应用私有目录。
  */
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     AndroidFallbackFs.listDirectory(path)
@@ -34,42 +38,71 @@ internal object AndroidFallbackFs {
             "sys", "system", "system_dlkm", "system_ext", "vendor", "vendor_dlkm",
         )
 
+    /** `/data` 下常见目录（不可 list 时 exists 探测，与 MT 无 Root 时看到的结构类似）。 */
+    private val WELL_KNOWN_DATA_NAMES =
+        listOf(
+            "adb", "anr", "app", "app-asec", "app-lib", "app-private", "backup",
+            "cache", "dalvik-cache", "data", "data_mirror", "fonts", "gsid",
+            "local", "lost+found", "media", "mediadrm", "misc", "misc_ce", "misc_de",
+            "nativetest", "nativetest64", "nfc", "odm_data", "property", "rollback",
+            "ssh", "system", "system_ce", "system_de", "user", "user_de",
+            "vendor", "vendor_ce", "vendor_de",
+        )
+
     fun listDirectory(path: String): List<FileInfo>? {
         val names = listNames(path) ?: return null
         val parent = File(path)
-        // 仅合成探测的这几层：父不可读时 isDirectory 常为假，仍按目录展示
-        val forceDir = isSyntheticStorageParent(path)
+        // 合成探测层：父不可读时 isDirectory 常为假，仍按目录展示
+        val forceDir = isSyntheticProbeParent(path)
         return names.map { name -> toFileInfo(parent, name, forceDirectory = forceDir) }
     }
 
     private fun listNames(path: String): List<String>? {
+        // /data 系更依赖特权：有 Binder 就先要一次授权，避免一直只靠探测
+        if (needsPrivilegeHint(path)) {
+            ShizukuApkInstaller.requestPermissionIfNeeded()
+        }
         listNamesViaShizuku(path)?.let { return it }
         listNamesViaSu(path)?.let { return it }
         listNamesViaProbe(path)?.let { return it }
-        // 下次刷新有机会：弹出 Shizuku 授权
         ShizukuApkInstaller.requestPermissionIfNeeded()
         return null
     }
 
-    private fun isSyntheticStorageParent(path: String): Boolean {
+    private fun needsPrivilegeHint(path: String): Boolean {
         val n = path.trimEnd('/').ifEmpty { "/" }
-        return n == "/storage" || n == "/storage/emulated" || n == "/storage/self"
+        return n == "/data" || n.startsWith("/data/")
+    }
+
+    private fun isSyntheticProbeParent(path: String): Boolean {
+        val n = path.trimEnd('/').ifEmpty { "/" }
+        return n == "/storage" || n == "/storage/emulated" || n == "/storage/self" ||
+            n == "/data" || n == "/data/user" || n == "/data/user_de" ||
+            n == "/data/data" || n.matches(Regex("""/data/user(?:_de)?/\d+"""))
     }
 
     /**
      * 父目录不可列时的名探测 / 合成：
      * - `/`：已知根项 exists 探测
      * - `/storage`：固定 emulated/self + StorageManager 卷
-     * - `/storage/emulated`：用户 0 等（父不可列但 /0 往往可进）
+     * - `/storage/emulated`：用户 0 等
      * - `/storage/self`：primary
+     * - `/data`：已知子目录 exists 探测
+     * - `/data/user`、`/data/user_de`：用户 id
+     * - `/data/data`、`/data/user/0`：至少本应用包名（无 Root 看不到其它应用）
      */
     private fun listNamesViaProbe(path: String): List<String>? {
         val normalized = path.trimEnd('/').ifEmpty { "/" }
-        return when (normalized) {
-            "/" -> probeRoot()
-            "/storage" -> probeStorage()
-            "/storage/emulated" -> probeStorageEmulated()
-            "/storage/self" -> listOf("primary")
+        return when {
+            normalized == "/" -> probeRoot()
+            normalized == "/storage" -> probeStorage()
+            normalized == "/storage/emulated" -> probeStorageEmulated()
+            normalized == "/storage/self" -> listOf("primary")
+            normalized == "/data" -> probeData()
+            normalized == "/data/user" || normalized == "/data/user_de" -> probeDataUsers(normalized)
+            normalized == "/data/data" ||
+                normalized.matches(Regex("""/data/user(?:_de)?/\d+""")) ->
+                probeAppDataDir(normalized)
             else -> null
         }
     }
@@ -130,6 +163,44 @@ internal object AndroidFallbackFs {
         return names.toList().takeIf { it.isNotEmpty() }
     }
 
+    private fun probeData(): List<String>? {
+        val found =
+            WELL_KNOWN_DATA_NAMES.filter { name ->
+                val f = File("/data", name)
+                runCatching { f.exists() || f.isDirectory || f.isFile }.getOrDefault(false)
+            }
+        Log.i(TAG, "data probe found=${found.size}")
+        return found.takeIf { it.isNotEmpty() }
+    }
+
+    private fun probeDataUsers(parent: String): List<String>? {
+        val names = linkedSetOf("0")
+        for (id in (0..20) + listOf(999)) {
+            val f = File(parent, id.toString())
+            if (runCatching { f.exists() || f.isDirectory }.getOrDefault(false)) {
+                names += id.toString()
+            }
+        }
+        return names.toList()
+    }
+
+    /** 无 Root 时其它应用 data 目录 exists 为 false；至少展示本应用，便于进入。 */
+    private fun probeAppDataDir(parent: String): List<String>? {
+        val ctx = getApplicationContext()
+        val names = linkedSetOf<String>()
+        ctx?.packageName?.let { pkg ->
+            val f = File(parent, pkg)
+            if (runCatching { f.exists() || f.isDirectory }.getOrDefault(false)) {
+                names += pkg
+            } else {
+                // 本应用目录通常一定存在
+                names += pkg
+            }
+        }
+        Log.i(TAG, "app-data probe parent=$parent names=$names")
+        return names.toList().takeIf { it.isNotEmpty() }
+    }
+
     private fun storageVolumePaths(): List<String> {
         val ctx = getApplicationContext() ?: return emptyList()
         return runCatching {
@@ -166,18 +237,32 @@ internal object AndroidFallbackFs {
     }
 
     private fun listNamesViaShizuku(path: String): List<String>? {
-        // 无授权时静默跳过；授权弹窗放到全部回退失败后再请求，避免每次打开 `/` 都打扰
+        // 无授权时静默跳过；/data 等会在 listNames 开头主动要权
         if (!ShizukuApkInstaller.hasPermission()) return null
-        val out =
-            runCatching {
-                ShizukuApkInstaller.execCapture(arrayOf("ls", "-1A", "--", path))
-            }.onFailure { Log.w(TAG, "Shizuku ls failed path=$path", it) }
-                .getOrNull()
-                ?: return null
-        return parseLsNames(out)
+        val quoted = shellSingleQuote(path)
+        val attempts =
+            listOf(
+                arrayOf("ls", "-1A", "--", path),
+                arrayOf("ls", "-1A", path),
+                arrayOf("sh", "-c", "ls -1A -- $quoted"),
+                arrayOf("sh", "-c", "ls -1A $quoted"),
+            )
+        for (cmd in attempts) {
+            val out =
+                runCatching { ShizukuApkInstaller.execCapture(cmd) }
+                    .onFailure { Log.w(TAG, "Shizuku ls failed path=$path cmd=${cmd.joinToString()}", it) }
+                    .getOrNull()
+                    ?: continue
+            parseLsNames(out)?.let {
+                Log.i(TAG, "Shizuku ls ok path=$path count=${it.size}")
+                return it
+            }
+        }
+        return null
     }
 
     private fun listNamesViaSu(path: String): List<String>? {
+        // KernelSU / Magisk / APatch：su 可能只对已授权应用可见
         val suBins =
             arrayOf(
                 "su",
@@ -185,24 +270,40 @@ internal object AndroidFallbackFs {
                 "/system/xbin/su",
                 "/sbin/su",
                 "/debug_ramdisk/su",
+                "/data/adb/ksu/bin/su",
+                "/data/adb/magisk/busybox",
+            )
+        val quoted = shellSingleQuote(path)
+        val scripts =
+            arrayOf(
+                "ls -1A -- $quoted",
+                "ls -1A $quoted",
             )
         for (su in suBins) {
-            val out =
-                runCatching {
-                    val pb =
-                        ProcessBuilder(su, "-c", "ls -1A -- ${shellSingleQuote(path)}")
-                            .redirectErrorStream(true)
-                            .start()
-                    val text = pb.inputStream.bufferedReader().readText()
-                    val code = pb.waitFor()
-                    if (code != 0) {
-                        Log.w(TAG, "su ls exit=$code path=$path out=${text.take(200)}")
-                        return@runCatching null
-                    }
-                    text
-                }.getOrNull()
-            if (out != null) {
-                parseLsNames(out)?.let { return it }
+            for (script in scripts) {
+                val out =
+                    runCatching {
+                        val args =
+                            if (su.endsWith("busybox")) {
+                                arrayOf(su, "sh", "-c", script)
+                            } else {
+                                arrayOf(su, "-c", script)
+                            }
+                        val pb =
+                            ProcessBuilder(*args)
+                                .redirectErrorStream(true)
+                                .start()
+                        val text = pb.inputStream.bufferedReader().readText()
+                        val code = pb.waitFor()
+                        if (code != 0) {
+                            Log.w(TAG, "su ls exit=$code bin=$su path=$path out=${text.take(200)}")
+                            return@runCatching null
+                        }
+                        text
+                    }.getOrNull()
+                if (out != null) {
+                    parseLsNames(out)?.let { return it }
+                }
             }
         }
         return null

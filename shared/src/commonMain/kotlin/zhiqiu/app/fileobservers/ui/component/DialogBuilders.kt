@@ -84,8 +84,12 @@ import fileobserverskm.shared.generated.resources.directory_picker_title
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import zhiqiu.applewidgets.kmp.liquid.LiquidGlassScrim
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
+import zhiqiu.applewidgets.kmp.oink.basic.OinkChip
+import zhiqiu.applewidgets.kmp.oink.basic.OinkSwitch
+import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
 import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
@@ -217,8 +221,14 @@ fun DialogCheckboxRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label, modifier = Modifier.weight(1f))
+        OinkSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(modifier = Modifier.width(10.dp))
+        OinkText(
+            text = label,
+            style = OinkTheme.textStyles.body,
+            color = OinkTheme.colors.text,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -271,38 +281,25 @@ fun <T> DialogSegmentedField(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-        )
+        if (label.isNotBlank()) {
+            OinkText(
+                text = label,
+                style = OinkTheme.textStyles.caption,
+                color = OinkTheme.colors.text2,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             values.forEach { item ->
-                val selected = item == value
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                    ),
-                    modifier = Modifier.clickable { onSelect(item) }
-                ) {
-                    Text(
-                        text = displayName(item),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
+                OinkChip(
+                    label = displayName(item),
+                    selected = item == value,
+                    onClick = { onSelect(item) },
+                )
             }
         }
     }
@@ -432,49 +429,42 @@ internal fun AnimatedDialog(
                 dismissOnBackPress = true
             )
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                        .then(
-                            if (guardInitialPointerUp && !interactionEnabled) {
-                                Modifier.pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        waitForUpOrCancellation()
-                                    }
-                                    interactionEnabled = true
-                                }
-                            } else {
-                                Modifier
+            LiquidGlassScrim(
+                color = OinkTheme.colors.scrim,
+                onClick = { if (interactionEnabled) onDismiss() },
+                modifier = Modifier.then(
+                    if (guardInitialPointerUp && !interactionEnabled) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                waitForUpOrCancellation()
                             }
-                        )
-                        .background(OinkTheme.colors.scrim)
+                            interactionEnabled = true
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedVisibility(
+                    visible = animateVisible,
+                    enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
+                    ),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+                    modifier = Modifier
+                        .fillMaxWidth(widthFraction)
+                        .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            enabled = interactionEnabled,
-                            onClick = onDismiss
-                        ),
-                    contentAlignment = Alignment.Center
+                            onClick = {}
+                        )
                 ) {
-                    AnimatedVisibility(
-                        visible = animateVisible,
-                        enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
-                            initialScale = 0.92f,
-                            animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
-                        ),
-                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
-                        modifier = Modifier
-                            .fillMaxWidth(widthFraction)
-                            .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
-                    ) {
-                        content(interactionEnabled)
-                    }
+                    content(interactionEnabled)
                 }
+            }
         }
 
         LaunchedEffect(animateVisible, guardInitialPointerUp, interactionEnabled) {

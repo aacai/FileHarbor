@@ -421,6 +421,7 @@ fun FileListScreenContent(
                             panelState = activePanelState,
                             onMenuClick = { scope.launch { drawerState.open() } },
                             onSearchClick = { showFileSearchDialog = true },
+                            onSyncClick = { viewModel.syncOtherPanelToActive() },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
                             onOpenTerminal = {
@@ -667,23 +668,12 @@ fun FileListScreenContent(
                             }
                         }
                     }
-                    FileListBottomBar(
-                        selectedCount = selectedCount,
-                        onSync = { viewModel.syncOtherPanelToActive() },
-                        onCopy = { dispatchers[activePanel].onBatchCopy() },
-                        onMove = { dispatchers[activePanel].onBatchMove() },
-                        onBatchProcess = { dispatchers[activePanel].onBatchProcess() },
-                        onRename = {
-                            dispatchers[activePanel].fileDialog =
-                                FileActionDispatcher.FileDialog.BatchRename(
-                                    activePanel,
-                                    activePanelState.selectedFiles.map { java.io.File(it).name },
-                                )
-                        },
-                        onDelete = { dispatchers[activePanel].onBatchDelete() },
-                        copyLabel = stringResource(transferCopyActionLabel(transferDir)),
-                        moveLabel = stringResource(transferMoveActionLabel(transferDir)),
-                    )
+                    if (selectedCount > 0) {
+                        FileListBottomBar(
+                            selectedCount = selectedCount,
+                            onCancelSelection = { viewModel.clearSelection(activePanel) },
+                        )
+                    }
                 }
             }
         }

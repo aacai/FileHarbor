@@ -228,6 +228,13 @@ import zhiqiu.app.fileobservers.core.archive.SplitMode
 import zhiqiu.app.fileobservers.core.archive.ZipCompressionMethod
 import zhiqiu.app.fileobservers.core.media.createAudioPlayer
 import zhiqiu.app.fileobservers.domain.model.FileInfo
+import androidx.compose.material.icons.filled.Close
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonSize
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
+import zhiqiu.applewidgets.kmp.oink.basic.OinkIcon
+import zhiqiu.applewidgets.kmp.oink.basic.OinkIconButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
@@ -250,32 +257,43 @@ fun ActionGridDialog(
         widthFraction = if (isAndroid) 0.92f else 0.60f,
     ) { interactionEnabled ->
         OinkDialogPaper {
-            Text(
-                text = title,
-                style = OinkTheme.textStyles.h3,
-                color = OinkTheme.colors.text,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-            actions.chunked(columns).forEach { rowActions ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowActions.forEach { action ->
-                        ActionCell(
-                            icon = action.icon,
-                            label = action.label,
-                            onClick = action.onClick,
-                            enabled = interactionEnabled,
-                            tag = action.testTag,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (rowActions.size < columns) {
-                        repeat(columns - rowActions.size) {
-                            Spacer(modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OinkText(
+                    text = title,
+                    style = OinkTheme.textStyles.h3,
+                    color = OinkTheme.colors.text,
+                    modifier = Modifier.weight(1f),
+                )
+                OinkIconButton(
+                    icon = Icons.Default.Close,
+                    onClick = onDismiss,
+                    contentDescription = stringResource(Res.string.close),
+                    size = zhiqiu.applewidgets.kmp.oink.basic.OinkButtonSize.Sm,
+                    variant = zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant.Ghost,
+                )
+            }
+            Spacer(modifier = Modifier.height(OinkMetrics.Space3))
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                actions.chunked(columns).forEach { rowActions ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = OinkMetrics.Space2),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowActions.forEach { action ->
+                            OinkButton(
+                                text = action.label,
+                                onClick = { if (interactionEnabled) action.onClick() },
+                                modifier = Modifier.weight(1f).then(
+                                    if (action.testTag != null) Modifier.semantics { testTag = action.testTag } else Modifier
+                                ),
+                                enabled = interactionEnabled,
+                                variant = if (action.destructive) OinkButtonVariant.Danger else OinkButtonVariant.Soft,
+                                size = OinkButtonSize.Lg,
+                                leadingIcon = action.icon,
+                            )
+                        }
+                        if (rowActions.size < columns) {
+                            repeat(columns - rowActions.size) { Spacer(modifier = Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -288,51 +306,9 @@ data class ActionItem(
     val icon: ImageVector,
     val label: String,
     val testTag: String? = null,
+    val destructive: Boolean = false,
     val onClick: () -> Unit
 )
-
-@Composable
-private fun ActionCell(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    tag: String? = null
-) {
-    val shape = OinkShape(OinkRadii.r2)
-    val c = OinkTheme.colors
-    val cellModifier = modifier
-        .height(48.dp)
-        .clip(shape)
-        .background(c.fill)
-        .border(OinkMetrics.Hairline, c.line, shape)
-        .clickable(enabled = enabled, onClick = onClick)
-        .then(if (tag != null) Modifier.semantics { testTag = tag } else Modifier)
-    Box(modifier = cellModifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppIcon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = c.text2,
-                size = 20.dp
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
 
 @Composable
 private fun ActionRow(
