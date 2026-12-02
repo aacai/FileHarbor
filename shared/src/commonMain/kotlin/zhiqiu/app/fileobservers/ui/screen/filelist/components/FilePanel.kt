@@ -3,6 +3,9 @@ package zhiqiu.app.fileobservers.ui.screen.filelist.components
 import zhiqiu.app.fileobservers.core.saf.getSafParentPath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
+import zhiqiu.app.fileobservers.ui.screen.filelist.splitPathForBreadcrumb
+import zhiqiu.applewidgets.kmp.basic.BreadcrumbBar
+import zhiqiu.applewidgets.kmp.theme.AppleWidgetsTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.empty_dir
 import fileobserverskm.shared.generated.resources.empty_dir_hint
@@ -117,7 +120,6 @@ internal fun FilePanel(
     dispatcher: FileActionDispatcher,
     onActivate: () -> Unit,
     onBreadcrumbClick: (String) -> Unit = {},
-    onBreadcrumbLongPress: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isSelectionMode = isMultiSelectMode
@@ -223,14 +225,25 @@ internal fun FilePanel(
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             if (panelState.path.isNotBlank()) {
-                PathBreadcrumb(
-                    path = panelState.path,
-                    onSegmentClick = onBreadcrumbClick,
-                    onSegmentLongPress = onBreadcrumbLongPress,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                // 复用 okui 的 BreadcrumbBar：用现有纯函数拆段，label 展示、path 用于导航
+                val breadcrumbSegments = remember(panelState.path) {
+                    splitPathForBreadcrumb(panelState.path)
+                }
+                // okui 组件默认把非末段染成 accent；这里让各段统一用末段的普通色，
+                // 只在非末段保留可点击性（末段自身不可点）
+                val crumbColors = AppleWidgetsTheme.colorScheme
+                AppleWidgetsTheme(
+                    colors = crumbColors.copy(accent = crumbColors.label),
+                    textStyles = AppleWidgetsTheme.textStyles,
+                ) {
+                    BreadcrumbBar(
+                        items = breadcrumbSegments.map { it.label },
+                        onSelect = { index ->
+                            breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbClick)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 )

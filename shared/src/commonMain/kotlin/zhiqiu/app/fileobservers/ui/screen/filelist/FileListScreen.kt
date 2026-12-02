@@ -650,10 +650,6 @@ fun FileListScreenContent(
                                     viewModel.setActivePanel(panelIndex)
                                     viewModel.navigateTo(panelIndex, path)
                                 },
-                                onBreadcrumbLongPress = { path ->
-                                    clipboard.setText(AnnotatedString(path))
-                                    viewModel.toastState.show(copiedPathMsg)
-                                },
                                 modifier = Modifier.weight(1f),
                             )
                             if (panelIndex == 0) {
