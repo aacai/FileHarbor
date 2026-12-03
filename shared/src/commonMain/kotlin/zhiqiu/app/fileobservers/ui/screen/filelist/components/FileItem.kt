@@ -12,11 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,13 +28,12 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,15 +56,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundLight
-import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundDark
 import coil3.compose.SubcomposeAsyncImage
-import fileobserverskm.shared.generated.resources.Res
-import fileobserverskm.shared.generated.resources.back_to_parent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.formatDateTime
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
@@ -78,8 +70,6 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.extractImageThumbnail
 import zhiqiu.app.fileobservers.extractVideoThumbnail
 import zhiqiu.app.fileobservers.getPlatform
-import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
-import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileArchiveDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.fileItemDragSource
@@ -129,10 +119,13 @@ internal fun FileItem(
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit = { _, _, _ -> },
     thumbnail: ImageBitmap? = null,
+    /** 由面板传入，避免每行再读 WindowSizeClass */
+    showSelectionGutter: Boolean = false,
+    /** 由面板按主题计算一次后传入，避免每行读取系统配置 */
+    selectionBackground: Color,
 ) {
     val isAndroid = remember { getPlatform().name.startsWith("Android") }
     val itemDragEnabled = dragEnabled
-    val isDarkTheme = isSystemInDarkTheme()
 
     var swipeOffset by remember { mutableStateOf(0f) }
     // 行离开组合（懒列表回收）时清掉指向自己的悬停，否则悬停高亮会泄漏
@@ -147,7 +140,6 @@ internal fun FileItem(
         FileDragSession.hoveredFolderPath == fileInfo.path &&
         FileDragSession.hoveredFolderValid
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
-    val selectionBackground = if (isDarkTheme) SelectionBackgroundDark else SelectionBackgroundLight
     val targetBackground = when {
         isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
         isFolderDragOver -> MaterialTheme.colorScheme.tertiaryContainer
@@ -171,8 +163,8 @@ internal fun FileItem(
         label = "fileItemSwipe"
     )
     val contentColor = MaterialTheme.colorScheme.onSurface
-    // 副信息（时间/大小）用更淡的 outline，与文件名拉开层次，减轻紧凑感
-    val metaColor = MaterialTheme.colorScheme.outline
+    // 时间/大小改用 text2（onSurfaceVariant）：暗色下 outline 只有 15% 白，几乎看不清
+    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     FileItemContent(
         fileInfo = fileInfo,
@@ -197,6 +189,7 @@ internal fun FileItem(
         onDropIntoFolder = onDropIntoFolder,
         isPendingCompare = isPendingCompare,
         isLastOpened = isLastOpened,
+        showSelectionGutter = showSelectionGutter,
     )
 }
 
@@ -224,6 +217,7 @@ private fun FileItemContent(
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
     isPendingCompare: Boolean = false,
     isLastOpened: Boolean = false,
+    showSelectionGutter: Boolean = false,
 ) {
     // Android：左滑时用 graphicsLayer 平移行会触发 HWUI prepareTree 栈溢出闪退，
     // 故移动端不做行位移视觉，仅保留滑动选中；桌面端仍保留拖移反馈。
@@ -237,7 +231,7 @@ private fun FileItemContent(
             .background(rowBackground)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            if (rememberWindowSizeClass() == WindowSizeClass.EXPANDED) {
+            if (showSelectionGutter) {
                 Spacer(Modifier.width(SelectionGutterWidth))
             }
             Row(
@@ -261,9 +255,9 @@ private fun FileItemContent(
                                 Modifier
                             }
                         )
-                    .pointerInput(currentOnSwipeSelect, isAndroid) {
-                    // Android：横向滑动手势会触发 HWUI prepareTree 栈溢出，整段禁用
-                    if (isAndroid) return@pointerInput
+                    .pointerInput(currentOnSwipeSelect) {
+                    // Android 只禁用行位移动画，手势本身保留：滑动时靠背景高亮反馈，
+                    // 不会触发 graphicsLayer 平移导致的 HWUI prepareTree 栈溢出。
                     val swipeCallback = currentOnSwipeSelect ?: return@pointerInput
                     val directionThreshold = SWIPE_DIRECTION_THRESHOLD_DP.dp.toPx()
                     val triggerThreshold = SWIPE_TRIGGER_THRESHOLD_DP.dp.toPx()
@@ -333,35 +327,34 @@ private fun FileItemContent(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (fileInfo.name == "..") {
-                ParentDirectoryRow(contentColor = contentColor)
-            } else {
-                FileThumbnail(
-                    fileInfo = fileInfo,
-                    thumbnail = thumbnail,
-                    modifier = Modifier.size(24.dp),
+            FileThumbnail(
+                fileInfo = fileInfo,
+                thumbnail = thumbnail,
+                modifier = Modifier.size(24.dp),
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            if (isPendingCompare) {
+                Icon(
+                    imageVector = Icons.Default.SwapHoriz,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(16.dp),
                 )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                if (isPendingCompare) {
-                    Icon(
-                        imageVector = Icons.Default.SwapHoriz,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = fileInfo.name,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-                        color = if (isLastOpened) MaterialTheme.colorScheme.primary else contentColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = fileInfo.name,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 15.sp),
+                    color = if (isLastOpened) MaterialTheme.colorScheme.primary else contentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                // 「..」只显示文件夹名，不伪造时间/大小副标题
+                if (fileInfo.name != "..") {
                     Text(
                         text = buildString {
                             append(fileInfo.lastModified.formatDateTime())
@@ -370,7 +363,7 @@ private fun FileItemContent(
                                 append(fileInfo.size.formatFileSize())
                             }
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         color = metaColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -380,35 +373,6 @@ private fun FileItemContent(
         }
         }
     }
-}
-
-@Composable
-private fun RowScope.ParentDirectoryRow(
-    contentColor: Color,
-) {
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-    Spacer(modifier = Modifier.width(14.dp))
-    Text(
-        text = stringResource(Res.string.back_to_parent),
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-        color = contentColor.copy(alpha = 0.78f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
-    )
 }
 
 // 图片/视频缩略图内存缓存（APK 走 ApkIconRepository）
@@ -464,7 +428,7 @@ internal fun FileThumbnail(
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
-            imageVector = if (fileInfo.name == "..") Icons.AutoMirrored.Filled.ArrowBack else getFileIcon(fileInfo),
+            imageVector = getFileIcon(fileInfo),
             contentDescription = null,
             tint = if (fileInfo.isDirectory) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -473,7 +437,7 @@ internal fun FileThumbnail(
     }
 
     when {
-        fileInfo.name == ".." || fileInfo.isDirectory -> {
+        fileInfo.isDirectory -> {
             fallbackIcon()
         }
         isApkFile(fileInfo) -> {

@@ -3,10 +3,10 @@ package zhiqiu.app.fileobservers.ui.component.liquidglass
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import zhiqiu.app.fileobservers.ui.m3.Button
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.IconButton
+import zhiqiu.app.fileobservers.ui.m3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape

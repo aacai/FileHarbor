@@ -26,10 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.switcher.PillSwitcher
-import androidx.compose.material3.Text
+import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment

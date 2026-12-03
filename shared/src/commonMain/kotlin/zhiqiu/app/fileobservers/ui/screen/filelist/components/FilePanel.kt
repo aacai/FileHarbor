@@ -3,14 +3,17 @@ package zhiqiu.app.fileobservers.ui.screen.filelist.components
 import zhiqiu.app.fileobservers.core.saf.getSafParentPath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
+import zhiqiu.app.fileobservers.ui.screen.filelist.splitPathForBreadcrumb
+import zhiqiu.applewidgets.kmp.basic.BreadcrumbBar
+import zhiqiu.applewidgets.kmp.theme.AppleWidgetsTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.empty_dir
+import fileobserverskm.shared.generated.resources.empty_dir_hint
 import fileobserverskm.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,8 +23,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,18 +35,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FolderOpen
+import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,11 +64,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import java.io.File
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
@@ -65,6 +79,8 @@ import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import zhiqiu.app.fileobservers.domain.model.FileListState
 import zhiqiu.app.fileobservers.getPlatform
+import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundDark
+import zhiqiu.app.fileobservers.ui.theme.SelectionBackgroundLight
 import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
 import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileobservers.ui.component.LazyColumnScrollbar
@@ -74,7 +90,6 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
-import java.io.File
 
 /** 用于文件夹切换动画的稳定渲染快照（Loading 时保留上一页，避免闪两下） */
 private data class FolderRenderTarget(
@@ -105,12 +120,12 @@ internal fun FilePanel(
     dispatcher: FileActionDispatcher,
     onActivate: () -> Unit,
     onBreadcrumbClick: (String) -> Unit = {},
-    onBreadcrumbLongPress: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isSelectionMode = isMultiSelectMode
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
+    val strEmptyDirHint = stringResource(Res.string.empty_dir_hint)
     var isRefreshing by remember { mutableStateOf(false) }
     // LazyListState 必须在 AnimatedContent 页内创建：进出目录/APK 时若共用外层 state，
     // 过渡后常出现「一片空白，滑几下才出来」。
@@ -127,6 +142,8 @@ internal fun FilePanel(
         FileDragSession.isPanelDropHighlighted("panel:$panelIndex")
     val windowSizeClass = rememberWindowSizeClass()
     val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED
+    // 每行都要用选区色，配置读取放在面板层，避免滚动时每行都查一次系统主题
+    val selectionBackground = if (isSystemInDarkTheme()) SelectionBackgroundDark else SelectionBackgroundLight
     val settingsRepository = LocalSettingsRepository.current
     val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
@@ -159,21 +176,24 @@ internal fun FilePanel(
         }
     }
 
+    // 双窗用同一底色，避免「灰掉不活跃窗」太脏；活跃态只留细色条提示。
+    // 拖放悬停仍用 tertiary 瞬时反馈，与活跃态独立。
     val paneColor = when {
-        isDragOver -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f)
-        isActive -> MaterialTheme.colorScheme.surface
-        else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+        isDragOver -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.22f)
+        else -> MaterialTheme.colorScheme.surface
     }
     val railColor = when {
         isDragOver -> MaterialTheme.colorScheme.tertiary
-        isActive -> MaterialTheme.colorScheme.primary
+        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         else -> Color.Transparent
     }
 
     Surface(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(onActivate, isDesktop) {
+            // 已激活时不必再监听 Press（滚动按下会白跑）；桌面 Enter 仍在未激活时切换
+            .pointerInput(onActivate, isDesktop, isActive) {
+                if (isActive) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -200,23 +220,35 @@ internal fun FilePanel(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(3.dp)
-                    .background(railColor, RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)),
+                    .width(2.dp)
+                    .background(railColor, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)),
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             if (panelState.path.isNotBlank()) {
-                PathBreadcrumb(
-                    path = panelState.path,
-                    onSegmentClick = onBreadcrumbClick,
-                    onSegmentLongPress = onBreadcrumbLongPress,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                // 复用 okui 的 BreadcrumbBar：用现有纯函数拆段，label 展示、path 用于导航
+                val breadcrumbSegments = remember(panelState.path) {
+                    splitPathForBreadcrumb(panelState.path)
+                }
+                // okui 组件默认把非末段染成 accent；这里让各段统一用末段的普通色，
+                // 只在非末段保留可点击性（末段自身不可点）
+                val crumbColors = AppleWidgetsTheme.colorScheme
+                AppleWidgetsTheme(
+                    colors = crumbColors.copy(accent = crumbColors.label),
+                    textStyles = AppleWidgetsTheme.textStyles,
+                ) {
+                    BreadcrumbBar(
+                        items = breadcrumbSegments.map { it.label },
+                        onSelect = { index ->
+                            breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbClick)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 )
             }
+            // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
             val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
                 FileInfo(
                     name = "..",
@@ -225,25 +257,31 @@ internal fun FilePanel(
                     size = 0L,
                     lastModified = 0L,
                     isDirectory = true,
-                    mimeType = ""
+                    mimeType = "",
                 )
             }
             FileItem(
                 fileInfo = parentFileInfo,
                 isSelected = false,
-                onClick = { onActivate(); dispatcher.onNavigateUp() },
+                onClick = {
+                    onActivate()
+                    dispatcher.onNavigateUp()
+                },
                 onLongClick = {},
-                onSwipeSelect = null
+                onSwipeSelect = null,
+                showSelectionGutter = isWideLayout,
+                selectionBackground = selectionBackground,
             )
 
             AnimatedContent(
                 targetState = renderTarget,
                 transitionSpec = {
+                    // 去掉 SizeTransform：目录切换时少一次尺寸动画测量，列表更跟手
                     folderNavTransition(
                         initialPath = initialState.path,
                         targetPath = targetState.path,
                         style = listMotionStyle,
-                    ).using(SizeTransform(clip = true))
+                    )
                 },
                 contentKey = { it.path },
                 modifier = Modifier
@@ -266,7 +304,7 @@ internal fun FilePanel(
                             pageListState.firstVisibleItemIndex,
                             pageListState.firstVisibleItemScrollOffset,
                         )
-                    }.collect { scrollByPath[target.path] = it }
+                    }.distinctUntilChanged().collect { scrollByPath[target.path] = it }
                 }
                 DisposableEffect(target.path) {
                     onDispose {
@@ -309,14 +347,12 @@ internal fun FilePanel(
                             }
                         }
                         is FileListState.Empty -> {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .clickable(onClick = onActivate),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(strEmptyDir, style = MaterialTheme.typography.bodyMedium)
-                            }
+                            EmptyFolderPlaceholder(
+                                title = strEmptyDir,
+                                hint = strEmptyDirHint,
+                                onActivate = onActivate,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                         is FileListState.Error -> {
                             Box(
@@ -454,17 +490,12 @@ internal fun FilePanel(
                                                 { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
                                             }
                                             FileItem(
-                                            fileInfo = file,
-                                            isSelected = isSelected,
-                                            isLastOpened = isLastOpened,
-                                            onClick = onFileClick,
+                                                fileInfo = file,
+                                                isSelected = isSelected,
+                                                isLastOpened = isLastOpened,
+                                                onClick = onFileClick,
                                                 onLongClick = onFileLongClick,
                                                 onSwipeSelect = onSwipeSelect,
-                                                modifier = Modifier.animateItem(
-                                                    fadeInSpec = null,
-                                                    fadeOutSpec = null,
-                                                    placementSpec = tween(120, easing = FastOutSlowInEasing),
-                                                ),
                                                 dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
                                                 dragPaths = dragPaths,
                                                 sourcePanelIndex = panelIndex,
@@ -474,6 +505,8 @@ internal fun FilePanel(
                                                 folderDropEnabled = isFolderDropTarget,
                                                 onDropIntoFolder = onDropIntoFolder,
                                                 thumbnail = ApkIconRepository.get(file.path),
+                                                showSelectionGutter = isWideLayout,
+                                                selectionBackground = selectionBackground,
                                             )
                                         }
                                     }
@@ -532,6 +565,56 @@ private fun folderNavTransition(
                     animationSpec = tween(duration / 2),
                 ))
             }
+        }
+    }
+}
+
+/** 空目录占位：柔和圆形图标底 + 标题/短说明，替代原先干巴巴的单行文字。 */
+@Composable
+private fun EmptyFolderPlaceholder(
+    title: String,
+    hint: String,
+    onActivate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.clickable(onClick = onActivate),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.FolderOpen,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurface.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

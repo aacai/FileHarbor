@@ -1,50 +1,37 @@
 package zhiqiu.app.fileobservers.ui.component
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-private fun macBlue(isDark: Boolean): Color = if (isDark) Color(0xFF0A84FF) else Color(0xFF007AFF)
-private fun macTrack(isDark: Boolean): Color = if (isDark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
+import zhiqiu.applewidgets.kmp.oink.basic.OinkProgress
+import zhiqiu.applewidgets.kmp.oink.basic.OinkProgressColors
+import zhiqiu.applewidgets.kmp.oink.basic.OinkProgressDefaults
+import zhiqiu.applewidgets.kmp.oink.basic.OinkText
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 
 /**
- * macOS 风格进度条。
- * @param progress 0f–1f 为确定进度；传 null 表示不确定进度（滑动动画）。
+ * 兼容旧调用的进度条；实现统一委托给 OinkProgress。
+ * @param progress 0f–1f 为确定进度；传 null 表示不确定进度。
  */
 @Composable
 fun MacProgressIndicator(
@@ -53,46 +40,16 @@ fun MacProgressIndicator(
     trackColor: Color = Color.Unspecified,
     progressColor: Color = Color.Unspecified
 ) {
-    val isDark = isSystemInDarkTheme()
-    val track = if (trackColor == Color.Unspecified) macTrack(isDark) else trackColor
-    val fill = if (progressColor == Color.Unspecified) macBlue(isDark) else progressColor
-    val gradient = Brush.verticalGradient(
-        colors = listOf(fill.copy(alpha = 0.92f), fill)
+    val defaults = OinkProgressDefaults.colors()
+    OinkProgress(
+        modifier = modifier,
+        progress = progress,
+        color = progressColor,
+        colors = OinkProgressColors(
+            track = if (trackColor == Color.Unspecified) defaults.track else trackColor,
+            indicator = if (progressColor == Color.Unspecified) defaults.indicator else progressColor,
+        ),
     )
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track)
-    ) {
-        if (progress != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(50))
-                    .background(gradient)
-            )
-        } else {
-            val transition = rememberInfiniteTransition(label = "progress")
-            val x by transition.animateFloat(
-                0f, 1f,
-                infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart)
-            )
-            val seg = maxWidth * 0.4f
-            val offsetX = -seg + (maxWidth + seg) * x
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(seg)
-                    .offset(x = offsetX)
-                    .clip(RoundedCornerShape(50))
-                    .background(gradient)
-            )
-        }
-    }
 }
 
 /**
@@ -112,9 +69,6 @@ fun ProgressOverlay(
     onCancel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = isSystemInDarkTheme()
-    val blue = macBlue(isDark)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -139,7 +93,7 @@ fun ProgressOverlay(
                     .widthIn(max = 360.dp)
                     .fillMaxWidth(0.82f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(OinkTheme.colors.fill)
                     .padding(24.dp)
             } else {
                 Modifier
@@ -153,21 +107,18 @@ fun ProgressOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    OinkText(
                         text = title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        style = OinkTheme.textStyles.body,
+                        color = OinkTheme.colors.text2,
+                        modifier = Modifier.weight(1f),
                     )
                     if (progress != null) {
                         Spacer(Modifier.width(12.dp))
-                        Text(
+                        OinkText(
                             text = "${progress.times(100).toInt()}%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = blue
+                            style = OinkTheme.textStyles.body,
+                            color = OinkTheme.colors.accentText,
                         )
                     }
                 }
@@ -176,9 +127,11 @@ fun ProgressOverlay(
             MacProgressIndicator(progress = progress)
             if (cancellable) {
                 Spacer(Modifier.height(20.dp))
-                TextButton(onClick = onCancel) {
-                    Text(cancelLabel)
-                }
+                OinkButton(
+                    text = cancelLabel,
+                    onClick = onCancel,
+                    variant = OinkButtonVariant.Ghost,
+                )
             }
         }
     }

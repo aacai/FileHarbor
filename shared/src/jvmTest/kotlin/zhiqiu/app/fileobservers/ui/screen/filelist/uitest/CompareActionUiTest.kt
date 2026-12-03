@@ -2,7 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.filelist.uitest
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag

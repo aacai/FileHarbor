@@ -1,30 +1,29 @@
 package zhiqiu.app.fileobservers.ui.util
 
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 
 /**
- * 窗口尺寸类别
- * 用于响应式布局设计
+ * 窗口尺寸类别，用于响应式布局。
  */
 enum class WindowSizeClass {
-    COMPACT,    // < 600dp，通常为手机竖屏
-    MEDIUM,     // 600dp - 840dp，通常为平板竖屏或大屏手机
-    EXPANDED    // >= 840dp，通常为平板横屏或桌面
+    COMPACT, // < 600dp
+    MEDIUM, // 600dp - 840dp
+    EXPANDED, // >= 840dp
 }
 
 /**
- * 获取当前窗口尺寸类别
- * 使用 Material3 adaptive API 检测窗口宽度
+ * 基于 [LocalWindowInfo] 的窗口宽度判断，不依赖 material3-adaptive。
  */
 @Composable
 fun rememberWindowSizeClass(): WindowSizeClass {
-    val windowAdaptiveInfo = currentWindowAdaptiveInfo()
-    val windowSizeClass = windowAdaptiveInfo.windowSizeClass
-
+    val containerSize = LocalWindowInfo.current.containerSize
+    val widthDp = with(LocalDensity.current) { containerSize.width.toDp() }
     return when {
-        windowSizeClass.isWidthAtLeastBreakpoint(840) -> WindowSizeClass.EXPANDED
-        windowSizeClass.isWidthAtLeastBreakpoint(600) -> WindowSizeClass.MEDIUM
+        widthDp >= 840.dp -> WindowSizeClass.EXPANDED
+        widthDp >= 600.dp -> WindowSizeClass.MEDIUM
         else -> WindowSizeClass.COMPACT
     }
 }

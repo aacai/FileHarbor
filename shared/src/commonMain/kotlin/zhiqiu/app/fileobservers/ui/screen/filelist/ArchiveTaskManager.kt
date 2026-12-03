@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.currentTimeMillis
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.archive.ArchiveManager
+import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.AppLogger
 import zhiqiu.app.fileobservers.core.util.HashUtil
 import zhiqiu.app.fileobservers.core.util.isImageFile
@@ -702,14 +703,49 @@ internal class ArchiveTaskManager(
         }
     }
 
-    private fun extractArchiveEntry(preview: ArchivePreviewState, file: FileInfo, outputFile: File): File {
+    private fun extractArchiveEntry(preview: ArchivePreviewState, file: FileInfo, outputFile: File): File =
+        extractEntryPath(preview, file.path, outputFile)
+
+    private fun extractEntryPath(preview: ArchivePreviewState, entryPath: String, outputFile: File): File {
         ArchiveManager.extractSingleEntry(
             archiveFile = File(preview.archivePath),
-            entryPath = file.path,
+            entryPath = entryPath,
             outputFile = outputFile,
             password = preview.password
         )
         return outputFile
+    }
+
+    /** 把包内条目提取到指定本地目录（用于「复制到另一面板」）。 */
+    fun extractEntriesToDirectory(
+        panelIndex: Int,
+        entryPaths: List<String>,
+        targetDirectory: String,
+        onDone: (() -> Unit)? = null,
+    ) {
+        val preview = provider.getPanel(panelIndex).archivePreview ?: return
+        if (FtpPathUtils.isFtpPath(targetDirectory)) {
+            scope.launch { provider.toastState.show("暂不支持直接提取到 FTP 目录") }
+            return
+        }
+        val allFiles = (provider.getPanel(panelIndex).fileListState as? FileListState.Success)?.files.orEmpty()
+        val entries = entryPaths.mapNotNull { path -> allFiles.firstOrNull { it.path == path } }
+        val target = File(targetDirectory)
+        if (!target.exists()) target.mkdirs()
+        startArchiveTask(Res.string.archive_extracting) {
+            val total = entries.count { !it.isDirectory }
+            var done = 0
+            entries.forEach { entry ->
+                if (entry.isDirectory) return@forEach
+                extractEntryPath(preview, entry.path, File(target, File(entry.path).name))
+                done++
+                updateArchiveProgress("提取 $done/$total", if (total > 0) done * 100 / total else 100)
+            }
+            withContext(Dispatchers.Main) {
+                provider.toastState.show("已提取 $done 个文件到 ${target.name}")
+                onDone?.invoke()
+            }
+        }
     }
 
     private fun startArchiveTask(titleRes: StringResource, block: suspend () -> Unit) {

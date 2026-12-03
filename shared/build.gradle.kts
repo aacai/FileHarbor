@@ -70,6 +70,8 @@ kotlin {
             implementation(libs.cameraXCamera2)
             implementation(libs.cameraXLifecycle)
             implementation(libs.cameraXView)
+            implementation(libs.shizuku.api)
+            implementation(libs.shizuku.provider)
         }
         androidMain.get().dependsOn(jvmShared)
         jvmMain.dependencies {
@@ -82,10 +84,9 @@ kotlin {
         commonMain.dependencies {
             api(project(":codeeditor"))
             api(project(":switcher"))
+            implementation(project(":oink"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.materialIconsExtended)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
@@ -108,7 +109,7 @@ kotlin {
             implementation(libs.baksmali)
             implementation(libs.smali)
             implementation(libs.apk.parser)
-            implementation(libs.vico.compose.m3)
+            implementation(libs.vico.compose)
             implementation(libs.kermit)
             api(libs.compose.webview.multiplatform)
             implementation(libs.minaFtpd)
@@ -119,7 +120,6 @@ kotlin {
             implementation(libs.room3.runtime)
             implementation(libs.sqlite.bundled)
             implementation(libs.multiplatformMarkdownRenderer)
-            implementation(libs.multiplatformMarkdownRendererM3)
             implementation(libs.ktor.server.core)
             implementation(libs.ktor.server.cio)
             implementation(libs.ktor.server.websockets)

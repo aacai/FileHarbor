@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.width
+import zhiqiu.app.fileobservers.ui.m3.AlertDialog
+import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileobservers.ui.m3.IconButton
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.Scaffold
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,6 +44,7 @@ import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.editor_cut_done
 import fileobserverskm.shared.generated.resources.editor_pasted
+import fileobserverskm.shared.generated.resources.editor_discard_exit
 import fileobserverskm.shared.generated.resources.editor_save_exit
 import fileobserverskm.shared.generated.resources.editor_unsaved_changes
 import fileobserverskm.shared.generated.resources.editor_unsaved_message
@@ -51,9 +54,12 @@ import zhiqiu.app.fileobservers.core.util.TranslateUtils
 import zhiqiu.app.fileobservers.data.EditorDocuments
 import zhiqiu.app.fileobservers.data.EditorSessionStore
 import zhiqiu.app.fileobservers.getDefaultWorkDirPath
-import zhiqiu.app.fileobservers.ui.component.ConfirmDialog
+import zhiqiu.app.fileobservers.ui.component.AppDialog
+import zhiqiu.app.fileobservers.ui.component.DialogTextButton
+import zhiqiu.app.fileobservers.ui.component.DialogTitle
 import zhiqiu.app.fileobservers.ui.component.ProgressOverlay
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
+import zhiqiu.app.fileobservers.ui.platform.PlatformBackHandler
 import zhiqiu.codeeditor.render.EditorTheme
 import zhiqiu.codeeditor.buffer.LargeFileStrategy
 
@@ -96,6 +102,8 @@ fun TextEditorScreenContent(
         }
     // 恢复指令发出前不能自动落盘，否则空文档会话会覆盖掉刚读出来的那份
     var sessionRestoreIssued by remember { mutableStateOf(false) }
+    // 放弃/保存退出后禁止再写草稿，否则去抖落盘会把刚清掉的草稿又写回去
+    var suppressSessionPersist by remember { mutableStateOf(false) }
 
     val toastState = rememberCustomToastState()
     val clipboardManager = LocalClipboardManager.current
@@ -104,6 +112,24 @@ fun TextEditorScreenContent(
 
     var showExitDialog by remember { mutableStateOf(false) }
     var showGotoLine by remember { mutableStateOf(false) }
+
+    fun requestExit() {
+        if (viewModel.state.value.isModified) {
+            showExitDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    /** 放弃未保存内容：清会话草稿，下次打开读磁盘原文件。 */
+    suspend fun discardUnsavedSession() {
+        suppressSessionPersist = true
+        EditorSessionStore.store(
+            documentId = documentId,
+            session = viewModel.currentSession(),
+            draft = null,
+        )
+    }
 
     var translateText by remember { mutableStateOf<String?>(null) }
     var translateSourceLang by remember { mutableStateOf("en") }
@@ -229,11 +255,8 @@ fun TextEditorScreenContent(
                     if (viewModel.state.value.isSearchOpen || viewModel.state.value.selection != null) {
                         viewModel.onEvent(NativeEditorEvent.DismissOverlay)
                         true
-                    } else if (viewModel.state.value.isModified) {
-                        showExitDialog = true
-                        true
                     } else {
-                        onBack()
+                        requestExit()
                         true
                     }
                 }
@@ -283,33 +306,63 @@ fun TextEditorScreenContent(
         sessionRestoreIssued = true
     }
 
-    EditorSessionAutosave(viewModel, documentId, enabled = sessionRestoreIssued)
+    EditorSessionAutosave(
+        viewModel,
+        documentId,
+        enabled = sessionRestoreIssued && !suppressSessionPersist,
+    )
 
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collect { toastState.show(it) }
     }
 
+    PlatformBackHandler { requestExit() }
+
     if (showExitDialog) {
-        ConfirmDialog(
-            title = stringResource(Res.string.editor_unsaved_changes),
-            message = stringResource(Res.string.editor_unsaved_message),
-            confirmLabel = stringResource(Res.string.editor_save_exit),
-            onConfirm = {
-                showExitDialog = false
-                scope.launch {
-                    viewModel.save()
-                    onBack()
-                }
+        AppDialog(
+            onDismiss = { showExitDialog = false },
+            title = { DialogTitle(stringResource(Res.string.editor_unsaved_changes)) },
+            buttons = {
+                DialogTextButton(
+                    label = stringResource(Res.string.editor_discard_exit),
+                    onClick = {
+                        showExitDialog = false
+                        scope.launch {
+                            discardUnsavedSession()
+                            onBack()
+                        }
+                    },
+                    isDestructive = true,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                DialogTextButton(
+                    label = stringResource(Res.string.editor_save_exit),
+                    onClick = {
+                        showExitDialog = false
+                        scope.launch {
+                            suppressSessionPersist = true
+                            viewModel.save()
+                            EditorSessionStore.store(
+                                documentId = documentId,
+                                session = viewModel.currentSession(),
+                                draft = null,
+                            )
+                            onBack()
+                        }
+                    },
+                )
             },
-            onDismiss = {
-                showExitDialog = false
-                onBack()
-            },
-        )
+        ) {
+            Text(
+                text = stringResource(Res.string.editor_unsaved_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     state.showLargeFileWarning?.let { warning ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
             title = { Text("大文件警告") },
             text = {
@@ -385,9 +438,7 @@ fun TextEditorScreenContent(
                 TextEditorTopBar(
                     editorState = state,
                     editorViewModel = viewModel,
-                    onBackClick = {
-                        if (state.isModified) showExitDialog = true else onBack()
-                    },
+                    onBackClick = { requestExit() },
                     onSaveClick = {
                         val s = viewModel.state.value
                         if (s.filePath.isBlank()) {

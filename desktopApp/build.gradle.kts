@@ -13,12 +13,12 @@ plugins {
 
 dependencies {
     implementation(projects.shared)
+    implementation(project(":oink"))
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
 
     implementation(libs.compose.uiToolingPreview)
-    implementation(compose.material3)
     implementation(libs.compose.webview.multiplatform.desktop)
     implementation(libs.compose.components.resources)
 }

@@ -789,6 +789,7 @@ class FileManagerViewModel(
     }
 
     fun setActivePanel(panelIndex: Int) {
+        if (_activePanel.value == panelIndex) return
         _activePanel.value = panelIndex
     }
 
@@ -1066,6 +1067,8 @@ class FileManagerViewModel(
         archiveManager.prepareArchiveImagePreview(panelIndex, selectedEntry, resolvedFile, onReady)
     fun extractAllDexFromArchive(panelIndex: Int, onResult: (String, Map<String, Long>) -> Unit) =
         archiveManager.extractAllDexFromArchive(panelIndex, onResult)
+    fun extractArchiveEntriesToDirectory(panelIndex: Int, entryPaths: List<String>, targetDirectory: String, onDone: (() -> Unit)? = null) =
+        archiveManager.extractEntriesToDirectory(panelIndex, entryPaths, targetDirectory, onDone)
     fun confirmArchiveExitSave(createBackup: Boolean = false, resign: Boolean = true) =
         archiveManager.confirmArchiveExitSave(createBackup = createBackup, resign = resign)
     fun confirmArchiveExitDiscard() = archiveManager.confirmArchiveExitDiscard()

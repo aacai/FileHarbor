@@ -23,6 +23,7 @@
     <string name="menu">Menu</string>
     <string name="loading">Loading…</string>
     <string name="empty_dir">Empty folder</string>
+    <string name="empty_dir_hint">Nothing here yet</string>
 
     <!-- TopBar -->
     <string name="file_manager">File Manager</string>
@@ -246,7 +247,7 @@
 
     <!-- Error -->
     <string name="error_invalid_path">Invalid path or not a directory</string>
-    <string name="error_no_permission">No permission to access this directory</string>
+    <string name="error_no_permission">No permission for this directory (system paths may need extra access: all-files/Shizuku on Android, or Full Disk Access on desktop)</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">Allow folder access</string>
@@ -382,6 +383,7 @@
     <string name="editor_unsaved_changes">Unsaved Changes</string>
     <string name="editor_unsaved_message">File has unsaved changes. Save before leaving?</string>
     <string name="editor_save_exit">Save &amp; Exit</string>
+    <string name="editor_discard_exit">Discard</string>
     <string name="editor_saved">Saved</string>
     <string name="editor_save_failed">Save failed: %1$s</string>
     <string name="editor_go_to_line">Go to Line</string>

@@ -46,3 +46,8 @@ include(":headless")
 include(":switcher")
 include(":codeeditor")
 project(":codeeditor").projectDir = file("libs/ComposeCodeEditor")
+
+include(":applewidgets-ui")
+project(":applewidgets-ui").projectDir = file("okui/applewidgets-ui")
+include(":oink")
+project(":oink").projectDir = file("okui/oink")

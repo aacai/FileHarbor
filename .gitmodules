@@ -1,3 +1,6 @@
 [submodule "libs/ComposeCodeEditor"]
 	path = libs/ComposeCodeEditor
 	url = https://github.com/aacai/ComposeCodeEditor.git
+[submodule "okui"]
+	path = okui
+	url = https://github.com/aacai/okui.git

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,14 +69,20 @@ fun LazyColumnScrollbar(
         }
     }
 
-    val layoutInfo = listState.layoutInfo
-    val totalItems = layoutInfo.totalItemsCount
-    val visibleItems = layoutInfo.visibleItemsInfo.size
+    // 用 derivedStateOf：滚动帧里 layoutInfo 一直在变，但显隐布尔不变时
+    // 不重组本组件，从而不连带重跑 content()（否则整表 LazyColumn 跟着每帧重组）。
+    val showScrollbar by remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val visible = info.visibleItemsInfo.size
+            info.totalItemsCount > visible && visible > 0
+        }
+    }
 
     Box(modifier = modifier) {
         content()
 
-        if (totalItems > visibleItems && visibleItems > 0) {
+        if (showScrollbar) {
             ScrollbarView(
                 listState = listState,
                 modifier = Modifier

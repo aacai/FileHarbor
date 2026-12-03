@@ -1,0 +1,7 @@
+# Ignore backup files
+*.bak
+*.backup
+
+# Keep archive in git but ignore empty directories
+!archive/
+archive/**/.gitkeep

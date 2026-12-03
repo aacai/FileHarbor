@@ -14,17 +14,27 @@ import java.nio.file.StandardCopyOption
 object FileUtils {
 
     fun scanDirectory(dir: File): List<FileInfo> {
+        // 可列则直接用；不可列/不存在时再走平台回退（Android `/`、Windows「此电脑」等）
+        if (dir.exists() && dir.isDirectory) {
+            val children = dir.listFiles()
+            if (children != null) {
+                return children.map { file ->
+                    FileInfo(
+                        name = file.name,
+                        path = file.absolutePath,
+                        size = if (file.isDirectory) 0L else file.length(),
+                        lastModified = file.lastModified(),
+                        isDirectory = file.isDirectory,
+                        mimeType = resolveMimeType(file),
+                    )
+                }
+            }
+        }
+        // listFiles()==null 或虚拟根：平台回退；仍失败则无权限（勿当成空目录）
+        val fallback = tryFallbackListDirectory(dir.path)
+        if (fallback != null) return fallback
         if (!dir.exists() || !dir.isDirectory) return emptyList()
-        return dir.listFiles()?.map { file ->
-            FileInfo(
-                name = file.name,
-                path = file.absolutePath,
-                size = if (file.isDirectory) 0L else file.length(),
-                lastModified = file.lastModified(),
-                isDirectory = file.isDirectory,
-                mimeType = resolveMimeType(file)
-            )
-        } ?: emptyList()
+        throw SecurityException("listFiles null: ${dir.absolutePath}")
     }
 
     /** 本地 File 路径或 SAF content URI。 */

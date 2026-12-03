@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import zhiqiu.app.fileobservers.data.KeystoreRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
-import zhiqiu.app.fileobservers.ui.component.CustomToastHost
+import zhiqiu.app.fileobservers.crash.CrashReport
+import zhiqiu.app.fileobservers.crash.CrashReportDialog
+import zhiqiu.app.fileobservers.crash.installCrashHandler
+import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.ui.component.liquidglass.AppBackdropRoot
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
 import zhiqiu.app.fileobservers.ui.navigation.AppNavHost
 import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
@@ -37,7 +41,10 @@ fun App(
     // darkMode 仍处于初始的 FOLLOW_SYSTEM，若系统此刻未上报夜间模式，
     // 文件列表会以浅色主题渲染（黑色文本），直到 loadSettings 完成后才切回。
     var settingsLoaded by remember { mutableStateOf(false) }
+    remember { installCrashHandler() }
+    var showCrashReport by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        showCrashReport = CrashReport.hasPending()
         runCatching { settingsRepository.loadSettings() }
         settingsLoaded = true
     }
@@ -73,7 +80,18 @@ fun App(
                         } else {
                             Box(modifier = Modifier.fillMaxSize())
                         }
-                        CustomToastHost()
+                        OinkToastHost(
+                            state = AppToast.state,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (showCrashReport) {
+                            CrashReportDialog(
+                                onDismiss = {
+                                    CrashReport.clear()
+                                    showCrashReport = false
+                                },
+                            )
+                        }
                     }
                 }
             }

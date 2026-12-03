@@ -26,6 +26,7 @@ import androidx.core.content.FileProvider
 import zhiqiu.app.fileobservers.core.saf.getPersistedSafTreeUri
 import zhiqiu.app.fileobservers.core.saf.hasSafTreeAccess
 import zhiqiu.app.fileobservers.core.util.ApkSigner
+import zhiqiu.app.fileobservers.core.util.ShizukuApkInstaller
 import android.media.MediaMetadataRetriever
 import java.io.File
 import java.security.MessageDigest
@@ -78,6 +79,11 @@ actual fun installApk(filePath: String): Boolean {
         return installSplitContainer(context, file)
     }
 
+    // 有 Shizuku 权限时优先会话安装（免系统确认框）；未授权会顺带弹出授权请求
+    if (ShizukuApkInstaller.tryInstall(listOf(file))) {
+        return true
+    }
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         if (!context.packageManager.canRequestPackageInstalls()) {
             val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -111,6 +117,18 @@ actual fun installApk(filePath: String): Boolean {
  * 拆分/增量 APK 无法用单文件 ACTION_VIEW 安装。
  */
 private fun installSplitContainer(context: Context, container: File): Boolean {
+    val tempDir = File(context.cacheDir, "apk_install_" + System.nanoTime())
+    if (!tempDir.mkdirs()) return false
+    val apks = extractContainerApksAndroid(container, tempDir)
+    if (apks.isEmpty()) {
+        tempDir.deleteRecursively()
+        return false
+    }
+    // 拆分包同样优先 Shizuku；失败再走本应用 PackageInstaller（可能仍需用户确认）
+    if (ShizukuApkInstaller.tryInstall(apks)) {
+        tempDir.deleteRecursively()
+        return true
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         !context.packageManager.canRequestPackageInstalls()
     ) {
@@ -122,12 +140,6 @@ private fun installSplitContainer(context: Context, container: File): Boolean {
             context.startActivity(intent)
         } catch (t: Throwable) {
         }
-        return false
-    }
-    val tempDir = File(context.cacheDir, "apk_install_" + System.nanoTime())
-    if (!tempDir.mkdirs()) return false
-    val apks = extractContainerApksAndroid(container, tempDir)
-    if (apks.isEmpty()) {
         tempDir.deleteRecursively()
         return false
     }
@@ -227,6 +239,7 @@ private var _applicationContext: android.content.Context? = null
 
 fun initPlatformContext(context: android.content.Context) {
     _applicationContext = context.applicationContext
+    ShizukuApkInstaller.init()
 }
 
 fun getApplicationContext(): android.content.Context? = _applicationContext

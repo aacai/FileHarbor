@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.DexParser
+import zhiqiu.app.fileobservers.crash.CrashReport
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.formatFileSize
 import zhiqiu.app.fileobservers.data.KeystoreInfo
@@ -159,7 +160,7 @@ fun FileActionDialog(
         val terminalTargetPath = if (file.isDirectory) file.path else (File(file.path).parent ?: file.path)
 
         val actions = buildList {
-            add(ActionItem(Icons.Default.Archive, strCompress) {
+            add(ActionItem(Icons.Default.Archive, strCompress, enabled = !isArchivePreview) {
                 dispatcher.fileDialog = if (isSelectionMode) FileDialog.Compress(dispatcher.panelIndex, null, true)
                 else FileDialog.Compress(dispatcher.panelIndex, file, false)
                 dispatcher.actionFile = null
@@ -182,6 +183,12 @@ fun FileActionDialog(
                     dispatcher.actionFile = null
                 })
             }
+            if (isArchivePreview && !canExtractSelection) {
+                add(ActionItem(Icons.Default.Unarchive, strExtract, enabled = false) {})
+            }
+            if (isArchivePreview) {
+                add(ActionItem(Icons.Default.Visibility, strPreview, enabled = false) {})
+            }
 
             if (!isSelectionMode && isAndroid && FileTypeUtils.isInstallableApk(file.name)) {
                 add(ActionItem(Icons.Default.SystemUpdate, stringResource(Res.string.apk_install)) {
@@ -189,7 +196,7 @@ fun FileActionDialog(
                     dispatcher.actionFile = null
                 })
             }
-            add(ActionItem(Icons.Default.Delete, strDelete) {
+            add(ActionItem(Icons.Default.Delete, strDelete, destructive = true) {
                 if (isSelectionMode) {
                     if (isArchivePreview) dispatcher.onDeleteSelectedArchiveEntries() else dispatcher.onBatchDelete()
                 } else {
@@ -197,32 +204,39 @@ fun FileActionDialog(
                 }
                 dispatcher.actionFile = null
             })
-            add(ActionItem(Icons.Default.Edit, if (isSelectionMode) strBatchRename else strRename) {
+            add(ActionItem(Icons.Default.Edit, if (isSelectionMode) strBatchRename else strRename, enabled = !isArchivePreview) {
                 if (isSelectionMode) dispatcher.fileDialog = FileDialog.BatchRename(dispatcher.panelIndex, panelState.selectedFiles.map { File(it).name })
                 else dispatcher.fileDialog = FileDialog.Rename(dispatcher.panelIndex, file)
                 dispatcher.actionFile = null
             })
             add(ActionItem(Icons.Default.ContentCopy, strCopy) {
-                if (isSelectionMode) dispatcher.onBatchCopy() else dispatcher.onCopyFile(file.path)
+                if (isArchivePreview) {
+                    val entries = if (isSelectionMode) panelState.selectedFiles.toList() else listOf(file.path)
+                    dispatcher.onCopyArchiveEntriesToOtherPanel(entries)
+                } else if (isSelectionMode) {
+                    dispatcher.onBatchCopy()
+                } else {
+                    dispatcher.onCopyFile(file.path)
+                }
                 dispatcher.actionFile = null
             })
-            add(ActionItem(Icons.Default.DriveFileMove, strMove) {
+            add(ActionItem(Icons.Default.DriveFileMove, strMove, enabled = !isArchivePreview) {
                 if (isSelectionMode) dispatcher.onBatchMove() else dispatcher.onMoveFile(file.path)
                 dispatcher.actionFile = null
             })
-            add(ActionItem(Icons.Default.Info, strDetails) {
+            add(ActionItem(Icons.Default.Info, strDetails, enabled = !isArchivePreview) {
                 dispatcher.fileDialog = FileDialog.Detail(file)
                 dispatcher.actionFile = null
             })
             // 复制路径 / 在终端中打开：仅在单选（非多选）时展示，多选无单一“当前路径”可言。
             if (!isSelectionMode) {
-                add(ActionItem(Icons.Default.ContentCopy, strCopyCurrentPath) {
+                add(ActionItem(Icons.Default.ContentCopy, strCopyCurrentPath, enabled = !isArchivePreview) {
                     clipboard.setText(AnnotatedString(file.path))
                     dispatcher.toastState.show(strCopiedPath)
                     dispatcher.actionFile = null
                 })
                 if (!isAndroid) {
-                    add(ActionItem(Icons.Default.Terminal, strOpenInTerminal) {
+                    add(ActionItem(Icons.Default.Terminal, strOpenInTerminal, enabled = !isArchivePreview) {
                         val ok = openTerminal(terminalTargetPath, dispatcher.settingsRepository.terminalTypeFirst)
                         if (!ok) dispatcher.toastState.show(strOpenTerminalFailed)
                         dispatcher.actionFile = null
@@ -233,7 +247,7 @@ fun FileActionDialog(
             // 决策逻辑见 CompareAction.kt 的 decideCompareAction，此处只消费结果。
             val otherSel = panelsForTransfer.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
             decideCompareAction(file.path, panelState.selectedFiles, otherSel)?.let { compareAction ->
-                add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag) {
+                add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag, enabled = !isArchivePreview) {
                     dispatcher.navigator.openDiff(compareAction.left, compareAction.right)
                     dispatcher.actionFile = null
                 })
@@ -384,39 +398,58 @@ fun FileActionDialog(
 @Composable
 fun DexActionDialog(dispatcher: FileActionDispatcher) {
     val autoLoadAllDex by dispatcher.settingsRepository.autoLoadAllDex.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    var autoLoadProgress by remember { mutableStateOf(-1) }
     val scope = rememberCoroutineScope()
 
     dispatcher.dexActionFile?.let { file ->
-        fun autoLoadAndOpenDex(dir: String) {
+        fun autoLoadAndOpenDex(dir: String, alreadyLocked: Boolean = false) {
+            if (!alreadyLocked && dispatcher.isAutoLoadingDex) return
+            CrashReport.setContext("自动加载 DEX：$dir")
             scope.launch {
                 dispatcher.isAutoLoadingDex = true
-                val result = withContext(Dispatchers.IO) {
-                    val files = DexParser.findDexFilesInDirectory(dir)
-                    DexParser.validateDexFiles(files)
-                }
-                dispatcher.isAutoLoadingDex = false
-                if (result.validFiles.isNotEmpty()) {
-                    dispatcher.openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
-                } else if (result.failedFiles.isNotEmpty()) {
-                    dispatcher.dexDirectoryPath = dir
-                    dispatcher.showDexSelectionDialog = true
+                try {
+                    autoLoadProgress = 0
+                    val result = withContext(Dispatchers.IO) {
+                        val files = DexParser.findDexFilesInDirectory(dir)
+                        DexParser.validateDexFiles(files) { done, total ->
+                            autoLoadProgress = if (total > 0) done * 100 / total else 100
+                        }
+                    }
+                    if (result.validFiles.isNotEmpty()) {
+                        dispatcher.openDexViewerFiles(result.validFiles.map { it.absolutePath }, dir)
+                    } else if (result.failedFiles.isNotEmpty()) {
+                        dispatcher.dexDirectoryPath = dir
+                        dispatcher.showDexSelectionDialog = true
+                    }
+                } finally {
+                    dispatcher.isAutoLoadingDex = false
+                    autoLoadProgress = -1
                 }
             }
         }
 
         ActionGridDialog(
             title = file.name,
-            columns = 1,
+            columns = 2,
             actions = listOf(
                 ActionItem(
                     icon = Icons.Default.Code,
                     label = stringResource(Res.string.dex_action_viewer),
                     onClick = {
+                        if (dispatcher.isAutoLoadingDex) return@ActionItem
                         if (autoLoadAllDex == SettingsRepository.VALUE_TRUE) {
                             dispatcher.dexActionFile = null
                             if (dispatcher.dexFromArchive) {
+                                CrashReport.setContext("从压缩包自动加载 DEX：${file.name}")
+                                dispatcher.isAutoLoadingDex = true
+                                autoLoadProgress = 0
                                 dispatcher.viewModel.extractAllDexFromArchive(dispatcher.panelIndex) { dir, _ ->
-                                    autoLoadAndOpenDex(dir)
+                                    if (dir.isBlank()) {
+                                        dispatcher.isAutoLoadingDex = false
+                                        autoLoadProgress = -1
+                                    } else {
+                                        autoLoadAndOpenDex(dir, alreadyLocked = true)
+                                    }
                                 }
                             } else {
                                 autoLoadAndOpenDex(file.parent ?: file.absolutePath)
@@ -474,7 +507,8 @@ fun DexActionDialog(dispatcher: FileActionDispatcher) {
     if (dispatcher.isAutoLoadingDex) {
         ProgressLoadingDialog(
             title = "",
-            message = stringResource(Res.string.dex_parsing)
+            message = stringResource(Res.string.dex_parsing),
+            progress = autoLoadProgress,
         )
     }
 

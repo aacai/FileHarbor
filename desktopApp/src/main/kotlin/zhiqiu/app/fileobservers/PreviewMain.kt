@@ -1,8 +1,11 @@
 package zhiqiu.app.fileobservers
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.safeDrawingPadding
+import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.applewidgets.kmp.oink.theme.OinkAccent
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import zhiqiu.applewidgets.kmp.oink.theme.oinkDarkColors
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -27,8 +30,8 @@ fun main() = application {
         title = "Native Editor Preview",
         state = WindowState(width = 1000.dp, height = 720.dp)
     ) {
-        MaterialTheme {
-            Surface(modifier = Modifier.fillMaxSize()) {
+        OinkTheme(colors = oinkDarkColors(OinkAccent.Blue)) {
+            Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 NativeEditorPreviewContent(theme = EditorTheme.dark())
             }
         }

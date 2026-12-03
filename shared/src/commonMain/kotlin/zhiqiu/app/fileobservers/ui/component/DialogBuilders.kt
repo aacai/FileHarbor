@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,30 +27,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.input_name_invalid
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.material3.Checkbox
+import zhiqiu.app.fileobservers.ui.m3.Checkbox
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
+import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
+import zhiqiu.app.fileobservers.ui.m3.OutlinedTextFieldDefaults
+import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
+import zhiqiu.app.fileobservers.ui.m3.LocalContentColor
+import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.m3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +75,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.HorizontalDivider
+import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import androidx.compose.ui.text.style.TextAlign
 import fileobserverskm.shared.generated.resources.directory_picker_empty
 import fileobserverskm.shared.generated.resources.directory_picker_go_up
@@ -85,6 +84,38 @@ import fileobserverskm.shared.generated.resources.directory_picker_title
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import zhiqiu.applewidgets.kmp.liquid.LiquidGlassScrim
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonState
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
+import zhiqiu.applewidgets.kmp.oink.basic.OinkChip
+import zhiqiu.applewidgets.kmp.oink.basic.OinkProgress
+import zhiqiu.applewidgets.kmp.oink.basic.OinkSwitch
+import zhiqiu.applewidgets.kmp.oink.basic.OinkText
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+
+/**
+ * Oink 对话框纸面：超椭圆 r5、发丝线边框、扁平无阴影（对齐 okui [OinkDialog]）。
+ */
+@Composable
+fun OinkDialogPaper(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = OinkTheme.colors
+    val shape = OinkShape(OinkRadii.r5)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(c.surface)
+            .border(OinkMetrics.Hairline, c.line, shape)
+            .padding(24.dp),
+        content = content,
+    )
+}
 
 @Composable
 fun AppDialog(
@@ -100,45 +131,33 @@ fun AppDialog(
     val sizeClass = rememberWindowSizeClass()
     val resolvedWidth = widthFraction
         ?: if (sizeClass == WindowSizeClass.COMPACT) 0.92f else 0.62f
-    // 详情等密文弹窗用实色 Surface：玻璃模糊在 Popup 里对比度差，字容易糊在背景上
+    val c = OinkTheme.colors
     AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-            shadowElevation = 12.dp,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            ) {
-                BoxWithConstraints {
-                    Column(
-                        modifier = Modifier
-                            .padding(24.dp)
-                            .heightIn(max = maxHeight)
-                    ) {
-                        title()
-                        if (!contextLine.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = contextLine,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            content()
-                        }
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            content = buttons
+        CompositionLocalProvider(LocalContentColor provides c.text) {
+            BoxWithConstraints {
+                OinkDialogPaper(modifier = Modifier.heightIn(max = maxHeight)) {
+                    title()
+                    if (!contextLine.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = contextLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.text2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        content()
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = buttons,
+                    )
                 }
             }
         }
@@ -149,8 +168,8 @@ fun AppDialog(
 fun ColumnScope.DialogTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        style = OinkTheme.textStyles.h3,
+        color = OinkTheme.colors.text,
         fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis
@@ -204,8 +223,14 @@ fun DialogCheckboxRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label, modifier = Modifier.weight(1f))
+        OinkSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(modifier = Modifier.width(10.dp))
+        OinkText(
+            text = label,
+            style = OinkTheme.textStyles.body,
+            color = OinkTheme.colors.text,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -258,38 +283,25 @@ fun <T> DialogSegmentedField(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-        )
+        if (label.isNotBlank()) {
+            OinkText(
+                text = label,
+                style = OinkTheme.textStyles.caption,
+                color = OinkTheme.colors.text2,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             values.forEach { item ->
-                val selected = item == value
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                    ),
-                    modifier = Modifier.clickable { onSelect(item) }
-                ) {
-                    Text(
-                        text = displayName(item),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
+                OinkChip(
+                    label = displayName(item),
+                    selected = item == value,
+                    onClick = { onSelect(item) },
+                )
             }
         }
     }
@@ -347,12 +359,10 @@ fun InputDialog(
         buttons = {
             if (negativeLabel != null) {
                 DialogTextButton(label = negativeLabel, onClick = onDismiss)
-                Spacer(modifier = Modifier.width(8.dp))
             } else {
                 DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
-                Spacer(modifier = Modifier.width(8.dp))
             }
-            DialogTextButton(
+            DialogPrimaryButton(
                 label = positiveLabel,
                 onClick = { if (error == null) onConfirm(value.trim()) },
                 enabled = error == null
@@ -421,49 +431,42 @@ internal fun AnimatedDialog(
                 dismissOnBackPress = true
             )
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                        .then(
-                            if (guardInitialPointerUp && !interactionEnabled) {
-                                Modifier.pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        waitForUpOrCancellation()
-                                    }
-                                    interactionEnabled = true
-                                }
-                            } else {
-                                Modifier
+            LiquidGlassScrim(
+                color = OinkTheme.colors.scrim,
+                onClick = { if (interactionEnabled) onDismiss() },
+                modifier = Modifier.then(
+                    if (guardInitialPointerUp && !interactionEnabled) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                waitForUpOrCancellation()
                             }
-                        )
-                        .background(Color.Black.copy(alpha = 0.48f))
+                            interactionEnabled = true
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedVisibility(
+                    visible = animateVisible,
+                    enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
+                    ),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+                    modifier = Modifier
+                        .fillMaxWidth(widthFraction)
+                        .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            enabled = interactionEnabled,
-                            onClick = onDismiss
-                        ),
-                    contentAlignment = Alignment.Center
+                            onClick = {}
+                        )
                 ) {
-                    AnimatedVisibility(
-                        visible = animateVisible,
-                        enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
-                            initialScale = 0.92f,
-                            animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
-                        ),
-                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
-                        modifier = Modifier
-                            .fillMaxWidth(widthFraction)
-                            .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
-                    ) {
-                        content(interactionEnabled)
-                    }
+                    content(interactionEnabled)
                 }
+            }
         }
 
         LaunchedEffect(animateVisible, guardInitialPointerUp, interactionEnabled) {
@@ -487,13 +490,12 @@ fun RowScope.DialogTextButton(
     isDestructive: Boolean = false,
     enabled: Boolean = true
 ) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(
-            text = label,
-            color = if (isDestructive && enabled) MaterialTheme.colorScheme.error
-            else Color.Unspecified
-        )
-    }
+    OinkButton(
+        text = label,
+        onClick = onClick,
+        enabled = enabled,
+        variant = if (isDestructive) OinkButtonVariant.Danger else OinkButtonVariant.Soft,
+    )
 }
 
 @Composable
@@ -502,9 +504,12 @@ fun RowScope.DialogOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(onClick = onClick, modifier = modifier) {
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    OinkButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        variant = OinkButtonVariant.Outline,
+    )
 }
 
 @Composable
@@ -513,10 +518,28 @@ fun RowScope.DialogPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    state: OinkButtonState = OinkButtonState.Idle,
     content: (@Composable () -> Unit)? = null
 ) {
-    Button(onClick = onClick, modifier = modifier, enabled = enabled) {
-        if (content != null) content() else Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (content != null) {
+        OinkButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            variant = OinkButtonVariant.Accent,
+            state = state,
+        ) {
+            content()
+        }
+    } else {
+        OinkButton(
+            text = label,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            variant = OinkButtonVariant.Accent,
+            state = state,
+        )
     }
 }
 
@@ -561,21 +584,18 @@ fun ProgressLoadingDialog(
         }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(message, style = MaterialTheme.typography.bodyMedium)
+            OinkText(message, style = OinkTheme.textStyles.body, color = OinkTheme.colors.text)
             Spacer(Modifier.height(12.dp))
             if (progress in 0..100) {
-                // 有确定进度：用 macOS 风格进度条，去掉冗余的转圈圈
-                MacProgressIndicator(progress = progress / 100f)
+                OinkProgress(progress = progress / 100f)
                 Spacer(Modifier.height(6.dp))
-                Text(
+                OinkText(
                     text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.caption,
+                    color = OinkTheme.colors.accentText,
                 )
             } else {
-                // 不确定进度：macOS 风格滑动条（同样不显示转圈圈）
-                MacProgressIndicator(progress = null)
+                OinkProgress(progress = null)
             }
         }
     }
@@ -600,11 +620,11 @@ fun MessageDialog(
             if (dismissLabel != null) {
                 DialogTextButton(label = dismissLabel, onClick = onDismiss)
             }
-            DialogTextButton(
-                label = confirmLabel,
-                onClick = onConfirm,
-                isDestructive = destructive
-            )
+            if (destructive) {
+                DialogTextButton(label = confirmLabel, onClick = onConfirm, isDestructive = true)
+            } else {
+                DialogPrimaryButton(label = confirmLabel, onClick = onConfirm)
+            }
         }
     ) {
         Text(

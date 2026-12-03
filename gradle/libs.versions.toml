@@ -21,8 +21,6 @@ room3 = "2.8.4"
 sqlite = "2.6.2"
 ktor = "3.1.0"
 
-material3 = "1.11.0-alpha07"
-material3Adaptive = "1.3.0-beta02"
 materialIconsExtended = "1.7.3"
 androidx-navigation = "2.9.2"
 commonsCompress = "1.28.0"
@@ -63,6 +61,7 @@ treesitterYaml = "0.7.2"
 androidTreeSitter = "4.3.1"
 kotlin-mcp = "0.16.0"
 kotlinx-io = "0.8.0"
+shizuku = "13.1.5"
 
 [libraries]
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
@@ -85,8 +84,6 @@ androidx-lifecycle-viewmodelCompose = { module = "org.jetbrains.androidx.lifecyc
 androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
-compose-material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "material3Adaptive" }
 compose-materialIconsExtended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
@@ -108,7 +105,7 @@ baksmali = { module = "org.smali:baksmali", version.ref = "baksmali" }
 smali = { module = "org.smali:smali", version.ref = "smali" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
-vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
+vico-compose = { module = "com.patrykandpatrick.vico:compose", version.ref = "vico" }
 jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
 compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
 compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
@@ -123,7 +120,6 @@ cameraXLifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = 
 cameraXView = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
 cameraXScanning = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
 multiplatformMarkdownRenderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
-multiplatformMarkdownRendererM3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 room3-runtime = { module = "androidx.room:room-runtime", version.ref = "room3" }
 room3-compiler = { module = "androidx.room:room-compiler", version.ref = "room3" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
@@ -169,6 +165,8 @@ android-ts-c = { module = "com.itsaky.androidide.treesitter:tree-sitter-c", vers
 android-ts-cpp = { module = "com.itsaky.androidide.treesitter:tree-sitter-cpp", version.ref = "androidTreeSitter" }
 android-ts-log = { module = "com.itsaky.androidide.treesitter:tree-sitter-log", version.ref = "androidTreeSitter" }
 android-ts-properties = { module = "com.itsaky.androidide.treesitter:tree-sitter-properties", version.ref = "androidTreeSitter" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

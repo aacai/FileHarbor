@@ -106,7 +106,12 @@ class FileActionDispatcher(
         data class BatchRename(val panelIndex: Int, val names: List<String>) : FileDialog()
         data class Compress(val panelIndex: Int, val file: FileInfo?, val isSelection: Boolean) : FileDialog()
         data class Extract(val panelIndex: Int, val file: FileInfo?, val isSelection: Boolean) : FileDialog()
-        data class PickDirectory(val paths: List<String>, val isCopy: Boolean, val initialPath: String) : FileDialog()
+        data class PickDirectory(
+            val paths: List<String>,
+            val isCopy: Boolean,
+            val initialPath: String,
+            val isArchiveEntries: Boolean = false,
+        ) : FileDialog()
         data class Detail(val file: FileInfo) : FileDialog()
         data class BatchDelete(val panelIndex: Int, val count: Int, val totalSize: Long) : FileDialog()
         data class BatchProcess(val panelIndex: Int) : FileDialog()
@@ -293,6 +298,21 @@ class FileActionDispatcher(
             viewModel.copyFileToOtherPanel(panelIndex, path)
         }
     }
+    fun onCopyArchiveEntriesToOtherPanel(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val otherPanelPath = viewModel.panels.value[1 - panelIndex].path
+        if (otherPanelPath.isBlank()) {
+            fileDialog = FileDialog.PickDirectory(
+                paths = paths,
+                isCopy = true,
+                initialPath = localPickerInitialPath(),
+                isArchiveEntries = true,
+            )
+        } else {
+            viewModel.extractArchiveEntriesToDirectory(panelIndex, paths, otherPanelPath)
+        }
+    }
+
     fun onMoveFile(path: String) {
         val otherIndex = 1 - panelIndex
         val otherPanelPath = viewModel.panels.value[otherIndex].path
@@ -357,6 +377,11 @@ class FileActionDispatcher(
 
     fun confirmDirectoryPicker(targetPath: String) {
         (fileDialog as? FileDialog.PickDirectory)?.let { request ->
+            if (request.isArchiveEntries) {
+                viewModel.extractArchiveEntriesToDirectory(panelIndex, request.paths, targetPath)
+                fileDialog = FileDialog.None
+                return
+            }
             if (request.isCopy) {
                 if (request.paths.size == 1) {
                     viewModel.copyFileToPath(panelIndex, request.paths.first(), targetPath)
