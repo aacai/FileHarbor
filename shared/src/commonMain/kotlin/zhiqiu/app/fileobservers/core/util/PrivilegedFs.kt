@@ -12,3 +12,17 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
  * @return 成功列举的条目；无法回退时返回 null（调用方应视为无权限，勿当成空目录）。
  */
 expect fun tryFallbackListDirectory(path: String): List<FileInfo>?
+
+/**
+ * 当目录不可列时，给出平台相关的诊断标记，供 UI 展示准确提示。
+ *
+ * @return `ROOT_ONLY`：目录属于 root 且当前用户无 POSIX 读权限；
+ *         `TCC`：Unix 权限正常但被系统隐私限制拦截；其他情况返回 null。
+ */
+expect fun describePermissionProblem(path: String): String?
+
+/**
+ * 返回一条用户可复制到终端执行的命令，用于以 root 启动桌面应用。
+ * 移动端返回 null。
+ */
+expect fun rootLaunchCommand(): String?

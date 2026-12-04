@@ -1,8 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +18,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import zhiqiu.app.fileobservers.ui.m3.Checkbox
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +45,10 @@ fun ArscSearchResultView(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BasicText(
+                text = "No results",
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+            )
         }
         return
     }
@@ -86,35 +88,30 @@ fun ArscSearchResultView(
                     Icon(
                         imageVector = if (entry.isModified) Icons.Default.CheckCircle else Icons.Default.Description,
                         contentDescription = null,
-                        tint = if (entry.isModified) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.tertiary,
+                        tint = if (entry.isModified) OinkTheme.colors.danger
+                        else OinkTheme.colors.accent,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        BasicText(
                             text = entry.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.Monospace,
+                            style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        BasicText(
                             text = entry.value,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (entry.isModified) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = OinkTheme.textStyles.caption.copy(color = if (entry.isModified) OinkTheme.colors.danger
+                            else OinkTheme.colors.text2, fontFamily = FontFamily.Monospace),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    BasicText(
                         text = "0x${Integer.toHexString(entry.resourceId)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                     )
                 }
             }

@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +19,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -174,20 +173,18 @@ private fun ArscPackageRow(
         Icon(
             imageVector = if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = OinkTheme.colors.accent,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = displayName,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium)
         )
-        Text(
+        BasicText(
             text = "$childCount",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
@@ -196,7 +193,7 @@ private fun ArscPackageRow(
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = OinkTheme.colors.text2
         )
     }
 }
@@ -218,21 +215,18 @@ private fun ArscTypeRow(
         Icon(
             imageVector = if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = OinkTheme.colors.accent,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = type.name,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
         )
-        Text(
+        BasicText(
             text = "${type.entries.size}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
@@ -241,7 +235,7 @@ private fun ArscTypeRow(
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = OinkTheme.colors.text2
         )
     }
 }
@@ -274,21 +268,19 @@ private fun ArscTypeSubItemRow(
             imageVector = iconVector,
             contentDescription = null,
             tint = when (subTab) {
-                ArscDetailSubTab.TYPE_INFO -> MaterialTheme.colorScheme.onSurfaceVariant
-                ArscDetailSubTab.TYPE_CONTENT -> MaterialTheme.colorScheme.primary
+                ArscDetailSubTab.TYPE_INFO -> OinkTheme.colors.text2
+                ArscDetailSubTab.TYPE_CONTENT -> OinkTheme.colors.accent
             },
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            color = when (subTab) {
-                ArscDetailSubTab.TYPE_INFO -> MaterialTheme.colorScheme.onSurfaceVariant
-                ArscDetailSubTab.TYPE_CONTENT -> MaterialTheme.colorScheme.primary
-            },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.body.copy(color = when (subTab) {
+                ArscDetailSubTab.TYPE_INFO -> OinkTheme.colors.text2
+                ArscDetailSubTab.TYPE_CONTENT -> OinkTheme.colors.accent
+            }, fontFamily = FontFamily.Monospace)
         )
     }
 }

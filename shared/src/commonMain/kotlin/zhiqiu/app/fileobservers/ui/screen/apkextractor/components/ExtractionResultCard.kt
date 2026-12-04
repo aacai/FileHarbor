@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.apkextractor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +14,7 @@ import zhiqiu.app.fileobservers.ui.m3.FilledTonalButton
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,24 +38,22 @@ fun ExtractionResultCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        color = OinkTheme.colors.well,
         tonalElevation = 6.dp,
         shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    BasicText(
                         text = file.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
+                    BasicText(
                         text = file.parent ?: filePath,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -64,7 +62,7 @@ fun ExtractionResultCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(Res.string.close),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        tint = OinkTheme.colors.text
                     )
                 }
             }
@@ -74,7 +72,10 @@ fun ExtractionResultCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 FilledTonalButton(onClick = onLocate) {
-                    Text(stringResource(Res.string.apk_extractor_locate))
+                    BasicText(
+                        text = stringResource(Res.string.apk_extractor_locate),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         }

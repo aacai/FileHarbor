@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.about_title
 import fileobserverskm.shared.generated.resources.apk_extractor_title
@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +49,6 @@ import zhiqiu.app.fileobservers.ui.m3.AppIcon
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -125,11 +125,10 @@ fun AppDrawer(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
+                BasicText(
                     text = strFileManager,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold)
                 )
                 ThemeToggleButton(
                     isDark = isDark,
@@ -150,7 +149,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Folder, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.work_dir)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.work_dir),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onWorkDirClick
             )
@@ -159,7 +161,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Translate, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.translate_title)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.translate_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onTranslateClick
             )
@@ -168,7 +173,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Sms, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.drawer_ai_chat)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.drawer_ai_chat),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onAiChatClick
             )
@@ -178,7 +186,10 @@ fun AppDrawer(
             item {
                 DrawerNavigationItem(
                     icon = { AppIcon(Icons.Outlined.Android, contentDescription = null, size = 18.dp) },
-                    label = { Text(stringResource(Res.string.apk_extractor_title)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.apk_extractor_title),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     selected = false,
                     onClick = onApkExtractorClick
                 )
@@ -188,7 +199,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Edit, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.quick_text_editor_title)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.quick_text_editor_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onTextEditorClick
             )
@@ -200,7 +214,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Wifi, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.drawer_lan)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.drawer_lan),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onLanClick
             )
@@ -209,7 +226,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Share, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.ftp_server_title)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.ftp_server_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onFtpServerClick
             )
@@ -218,7 +238,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Settings, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.settings)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.settings),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onSettingsClick
             )
@@ -227,7 +250,10 @@ fun AppDrawer(
         item {
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Info, contentDescription = null, size = 18.dp) },
-                label = { Text(stringResource(Res.string.about_title)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.about_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 selected = false,
                 onClick = onAboutClick
             )
@@ -246,10 +272,9 @@ fun AppDrawer(
                         .background(scheme.surfaceContainerHigh)
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.drawer_no_ftp_mounts),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = scheme.onSurfaceVariant)
                     )
                 }
             }
@@ -291,11 +316,9 @@ fun AppDrawer(
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.drawer_add_ftp_mount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.primary,
-                    fontWeight = FontWeight.Medium
+                    style = OinkTheme.textStyles.body.copy(color = scheme.primary, fontWeight = FontWeight.Medium)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

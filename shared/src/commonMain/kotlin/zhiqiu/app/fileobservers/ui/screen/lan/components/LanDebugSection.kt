@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -22,8 +23,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import zhiqiu.app.fileobservers.ui.m3.Card
 import zhiqiu.app.fileobservers.ui.m3.CardDefaults
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +94,7 @@ fun LanDebugSection(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+            containerColor = OinkTheme.colors.well.copy(alpha = 0.4f)
         ),
         shape = RoundedCornerShape(12.dp)
     ) {
@@ -110,20 +109,19 @@ fun LanDebugSection(
                 Icon(
                     imageVector = Icons.Default.BugReport,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = OinkTheme.colors.text2,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_debug_info),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.Medium).copy(color = OinkTheme.colors.text2)
                 )
                 Spacer(Modifier.weight(1f))
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "折叠" else "展开",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = OinkTheme.colors.text2,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -138,34 +136,30 @@ fun LanDebugSection(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(
+                    BasicText(
                         text = "本机IP: ${networkDebugInfo.localIp.ifBlank { "未获取" }} | UDP: ${networkDebugInfo.udpPort} | HTTP: ${networkDebugInfo.httpPort}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                     Spacer(Modifier.height(4.dp))
                     
-                    Text(
+                    BasicText(
                         text = "网络接口: ${networkDebugInfo.networkInterfaceName.ifBlank { "未知" }} | 广播: ${networkDebugInfo.broadcastAddress.ifBlank { "未知" }}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                     Spacer(Modifier.height(4.dp))
                     
-                    Text(
+                    BasicText(
                         text = "HTTP服务: ${if (networkDebugInfo.httpServerRunning) "运行中" else "未运行"} | 组播锁: ${if (networkDebugInfo.multicastLockAcquired) "已获取" else "未获取"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                     Spacer(Modifier.height(8.dp))
 
-                    Text(
+                    BasicText(
                         text = "阶段: ${discoveryPhase.name} | 已发现: $deviceCount | 扫描轮次: ${networkDebugInfo.scanRound}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = when (discoveryPhase) {
-                            LanDiscoveryPhase.Failed -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        style = OinkTheme.textStyles.caption.copy(color = when (discoveryPhase) {
+                            LanDiscoveryPhase.Failed -> OinkTheme.colors.danger
+                            else -> OinkTheme.colors.text2
+                        })
                     )
                     Spacer(Modifier.height(8.dp))
 
@@ -173,33 +167,29 @@ fun LanDebugSection(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                containerColor = OinkTheme.colors.dangerSoft.copy(alpha = 0.3f)
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
+                                BasicText(
                                     text = "错误提示",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error
+                                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                Text(
+                                BasicText(
                                     text = networkDebugInfo.lastError,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.dangerText)
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Text(
+                                BasicText(
                                     text = "解决建议:",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error
+                                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                Text(
+                                BasicText(
                                     text = getSolutionSuggestion(networkDebugInfo),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.dangerText)
                                 )
                             }
                         }
@@ -207,10 +197,9 @@ fun LanDebugSection(
                     }
 
                     if (debugLogs.isNotEmpty()) {
-                        Text(
+                        BasicText(
                             text = "最近日志 (${debugLogs.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
                         )
                         Spacer(Modifier.height(4.dp))
                         Column(
@@ -218,7 +207,7 @@ fun LanDebugSection(
                                 .fillMaxWidth()
                                 .height(120.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                                .background(OinkTheme.colors.well.copy(alpha = 0.3f))
                                 .padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -230,10 +219,9 @@ fun LanDebugSection(
                     }
 
                     if (errorLogs.isNotEmpty()) {
-                        Text(
+                        BasicText(
                             text = "最近错误 (${errorLogs.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                         )
                         Spacer(Modifier.height(4.dp))
                         Column(
@@ -264,30 +252,24 @@ private fun DebugLogItem(log: DiscoveryLog) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top
     ) {
-        Text(
+        BasicText(
             text = formatTimestamp(log.timestamp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            fontSize = 10.sp,
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2.copy(alpha = 0.7f), fontSize = 10.sp),
             maxLines = 1
         )
         Spacer(Modifier.width(4.dp))
-        Text(
+        BasicText(
             text = "[${log.category.name}]",
-            style = MaterialTheme.typography.labelSmall,
-            color = categoryColor,
-            fontSize = 10.sp,
+            style = OinkTheme.textStyles.micro.copy(color = categoryColor, fontSize = 10.sp),
             maxLines = 1
         )
         Spacer(Modifier.width(4.dp))
-        Text(
+        BasicText(
             text = log.message,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 11.sp,
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text, fontSize = 11.sp),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -300,7 +282,7 @@ private fun DebugErrorItem(error: DiscoveryLog) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f))
+            .background(OinkTheme.colors.dangerSoft.copy(alpha = 0.3f))
     ) {
         Row(
             modifier = Modifier
@@ -309,26 +291,22 @@ private fun DebugErrorItem(error: DiscoveryLog) {
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            BasicText(
                 text = formatTimestamp(error.timestamp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
-                fontSize = 10.sp
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.dangerText.copy(alpha = 0.7f), fontSize = 10.sp)
             )
             Spacer(Modifier.width(6.dp))
-            Text(
+            BasicText(
                 text = error.message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                fontSize = 11.sp,
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.dangerText, fontSize = 11.sp),
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                overflow = TextOverflow.Ellipsis
             )
             Icon(
                 imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f),
+                tint = OinkTheme.colors.dangerText.copy(alpha = 0.6f),
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -345,11 +323,9 @@ private fun DebugErrorItem(error: DiscoveryLog) {
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     error.details.forEach { (key, value) ->
-                        Text(
+                        BasicText(
                             text = "$key: $value",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
-                            fontSize = 10.sp
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.dangerText.copy(alpha = 0.8f), fontSize = 10.sp)
                         )
                     }
                 }

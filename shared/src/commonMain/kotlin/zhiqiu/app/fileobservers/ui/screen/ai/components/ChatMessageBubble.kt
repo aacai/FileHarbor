@@ -1,8 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,9 +31,7 @@ import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,14 +108,13 @@ fun ChatMessageBubble(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                color = OinkTheme.colors.accentTint.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
+                BasicText(
                     text = message.content,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText)
                 )
             }
         }
@@ -148,7 +146,7 @@ fun ChatMessageBubble(
                                     modifier = Modifier
                                         .size(120.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .background(OinkTheme.colors.accentSoft)
                                 ) {
                                     AsyncImage(
                                         model = imageUrl,
@@ -176,7 +174,7 @@ fun ChatMessageBubble(
                                         bottomEnd = 4.dp
                                     )
                                 )
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(OinkTheme.colors.accent)
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             if (message.content.isEmpty() && message.isStreaming) {
@@ -184,21 +182,19 @@ fun ChatMessageBubble(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
+                                        color = OinkTheme.colors.onAccent
                                     )
                                     Spacer(modifier = Modifier.size(6.dp))
-                                    Text(
+                                    BasicText(
                                         text = stringResource(Res.string.ai_chat_sending),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onPrimary
+                                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.onAccent)
                                     )
                                 }
                             } else {
                                 SelectionContainer {
-                                    Text(
+                                    BasicText(
                                         text = message.content,
-                                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                                        color = MaterialTheme.colorScheme.onPrimary
+                                        style = OinkTheme.textStyles.body.copy(lineHeight = 22.sp).copy(color = OinkTheme.colors.onAccent)
                                     )
                                 }
                             }
@@ -260,7 +256,7 @@ fun ChatMessageBubble(
                                     modifier = Modifier
                                         .size(200.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .background(OinkTheme.colors.well)
                                 ) {
                                     AsyncImage(
                                         model = imageUrl,
@@ -279,7 +275,7 @@ fun ChatMessageBubble(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .background(OinkTheme.colors.well.copy(alpha = 0.5f))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -288,39 +284,38 @@ fun ChatMessageBubble(
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text(
+                            BasicText(
                                 text = stringResource(Res.string.ai_chat_thinking),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                             )
                         }
                     } else if (message.content.isNotEmpty()) {
                         val typography = markdownTypography(
-                            h1 = MaterialTheme.typography.headlineLarge.copy(
+                            h1 = OinkTheme.textStyles.h2.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = OinkTheme.colors.text
                             ),
-                            h2 = MaterialTheme.typography.headlineMedium.copy(
+                            h2 = OinkTheme.textStyles.h3.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = OinkTheme.colors.text
                             ),
-                            h3 = MaterialTheme.typography.headlineSmall.copy(
+                            h3 = OinkTheme.textStyles.h4.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = OinkTheme.colors.text
                             ),
-                            text = MaterialTheme.typography.bodyLarge.copy(
+                            text = OinkTheme.textStyles.bodyLarge.copy(
                                 lineHeight = 24.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = OinkTheme.colors.text
                             ),
-                            code = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface
+                            code = OinkTheme.textStyles.body.copy(
+                                color = OinkTheme.colors.text
                             ),
-                            paragraph = MaterialTheme.typography.bodyLarge.copy(
+                            paragraph = OinkTheme.textStyles.bodyLarge.copy(
                                 lineHeight = 24.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = OinkTheme.colors.text
                             ),
-                            quote = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            quote = OinkTheme.textStyles.bodyLarge.copy(
+                                color = OinkTheme.colors.text2
                             )
                         )
                         SelectionContainer {
@@ -339,8 +334,8 @@ fun ChatMessageBubble(
                                 ActionButton(
                                     icon = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
                                     description = if (copied) stringResource(Res.string.ai_chat_copied) else stringResource(Res.string.ai_chat_copy),
-                                    tint = if (copied) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (copied) OinkTheme.colors.accent
+                                    else OinkTheme.colors.text2,
                                     onClick = {
                                         if (!copied) {
                                             clipboardManager.setText(AnnotatedString(message.content))
@@ -369,14 +364,13 @@ fun ChatMessageBubble(
                                             LiquidGlassDropdownMenuItem(
                                                 text = {
                                                     Column {
-                                                        Text(
+                                                        BasicText(
                                                             text = shortName,
-                                                            style = MaterialTheme.typography.bodyMedium
+                                                            style = OinkTheme.textStyles.body
                                                         )
-                                                        Text(
+                                                        BasicText(
                                                             text = model.providerName,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                                         )
                                                     }
                                                 },
@@ -391,7 +385,7 @@ fun ChatMessageBubble(
                                                             Icons.Default.Check,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(16.dp),
-                                                            tint = MaterialTheme.colorScheme.primary
+                                                            tint = OinkTheme.colors.accent
                                                         )
                                                     }
                                                 } else null
@@ -437,7 +431,7 @@ fun ChatMessageBubble(
 private fun ActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tint: Color = OinkTheme.colors.text2,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {

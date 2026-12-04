@@ -1,9 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,11 +27,10 @@ fun DexSaveProgressDialog(
                 progress = progress / 100f,
                 modifier = Modifier.fillMaxWidth()
             )
-            Text(
+            BasicText(
                 text = stringResource(Res.string.archive_progress, progress),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         } else {
             MacProgressIndicator(progress = null, modifier = Modifier.fillMaxWidth())

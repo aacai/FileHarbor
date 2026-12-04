@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +36,12 @@ fun DrawerSectionHeader(
                 .background(scheme.primary.copy(alpha = 0.75f))
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
+            style = OinkTheme.textStyles.caption.copy(
                 letterSpacing = 0.4.sp,
                 fontWeight = FontWeight.SemiBold,
-            ),
-            color = scheme.onSurfaceVariant
+            ).copy(color = scheme.onSurfaceVariant)
         )
     }
 }

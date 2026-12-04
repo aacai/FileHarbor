@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,8 +24,6 @@ import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextField
 import zhiqiu.app.fileobservers.ui.m3.TextFieldDefaults
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
@@ -79,7 +78,7 @@ fun TextEditorTopBar(
                     value = draft,
                     onValueChange = { draft = it },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                    textStyle = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions =
                         KeyboardActions(
@@ -90,8 +89,8 @@ fun TextEditorTopBar(
                         ),
                     colors =
                         TextFieldDefaults.colors(
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = OinkTheme.colors.card,
+                            focusedContainerColor = OinkTheme.colors.card,
                         ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -102,18 +101,16 @@ fun TextEditorTopBar(
                     } else {
                         editorState.fileName
                     }
-                Text(
+                BasicText(
                     text = if (editorState.isModified) "$label *" else label,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp,
-                    modifier =
-                        if (isUntitled) {
+                    modifier = if (isUntitled) {
                             Modifier.clickable { editingTitle = true }
                         } else {
                             Modifier
                         },
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },
@@ -126,10 +123,9 @@ fun TextEditorTopBar(
             // 语法解析语言选择：允许手动覆盖按扩展名推断的高亮语言
             Box {
                 TextButton(onClick = { showLangMenu = true }) {
-                    Text(
+                    BasicText(
                         text = editorState.language.displayName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
                 LiquidGlassDropdownMenu(
@@ -138,7 +134,10 @@ fun TextEditorTopBar(
                 ) {
                     EditorLanguage.entries.forEach { lang ->
                         LiquidGlassDropdownMenuItem(
-                            text = { Text(lang.displayName) },
+                            text = { BasicText(
+                                text = lang.displayName,
+                                style = OinkTheme.textStyles.body
+                            ) },
                             onClick = {
                                 showLangMenu = false
                                 editorViewModel.onEvent(NativeEditorEvent.LanguageChanged(lang))
@@ -159,8 +158,8 @@ fun TextEditorTopBar(
                 Icon(
                     Icons.Default.Lock,
                     contentDescription = stringResource(Res.string.editor_read_only),
-                    tint = if (editorState.isReadOnly) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    tint = if (editorState.isReadOnly) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             // 自动换行切换：开启后长行折行显示，无横向滚动；开启时图标高亮为白色（VSCode 语义）
@@ -169,7 +168,7 @@ fun TextEditorTopBar(
                     Icons.Default.WrapText,
                     contentDescription = "自动换行",
                     tint = if (editorState.isWordWrap) Color.White
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             IconButton(onClick = onOpenSearch) {
@@ -186,8 +185,8 @@ fun TextEditorTopBar(
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
                     contentDescription = "Undo",
-                    tint = if (editorState.canUndo) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    tint = if (editorState.canUndo) OinkTheme.colors.text
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             IconButton(
@@ -197,8 +196,8 @@ fun TextEditorTopBar(
                 Icon(
                     Icons.AutoMirrored.Filled.Redo,
                     contentDescription = "Redo",
-                    tint = if (editorState.canRedo) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    tint = if (editorState.canRedo) OinkTheme.colors.text
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             // 回编译：仅当本文件来自 APK 内二进制 XML 时可用，
@@ -213,16 +212,16 @@ fun TextEditorTopBar(
                 Icon(
                     Icons.Default.Build,
                     contentDescription = "回编译",
-                    tint = if (canRecompile) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    tint = if (canRecompile) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             IconButton(onClick = onSaveClick, enabled = editorState.isModified) {
                 Icon(
                     Icons.Default.Save,
                     contentDescription = "Save",
-                    tint = if (editorState.isModified) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    tint = if (editorState.isModified) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f),
                 )
             }
             Box {
@@ -237,7 +236,10 @@ fun TextEditorTopBar(
                     onDismissRequest = { showMoreMenu = false },
                 ) {
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Undo") },
+                        text = { BasicText(
+                            text = "Undo",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             editorViewModel.onEvent(NativeEditorEvent.Undo)
@@ -251,7 +253,10 @@ fun TextEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Redo") },
+                        text = { BasicText(
+                            text = "Redo",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             editorViewModel.onEvent(NativeEditorEvent.Redo)
@@ -265,7 +270,10 @@ fun TextEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_search)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_search),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             onOpenSearch()
@@ -277,7 +285,10 @@ fun TextEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Go to Line") },
+                        text = { BasicText(
+                            text = "Go to Line",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             onGoToLine()
@@ -287,7 +298,10 @@ fun TextEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Format Document") },
+                        text = { BasicText(
+                            text = "Format Document",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             editorViewModel.onEvent(NativeEditorEvent.FormatDocument)
@@ -305,7 +319,7 @@ fun TextEditorTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = OinkTheme.colors.card,
         ),
     )
 }

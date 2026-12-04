@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,8 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -57,28 +56,19 @@ fun PathBreadcrumb(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    tint = OinkTheme.colors.text2.copy(alpha = 0.55f),
                 )
             }
             val isCurrent = index == segments.lastIndex
             val shape = RoundedCornerShape(8.dp)
-            Text(
+            BasicText(
                 text = seg.label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (isCurrent) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(shape)
                     .then(
                         if (isCurrent) {
                             Modifier.background(
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                OinkTheme.colors.well.copy(alpha = 0.85f),
                                 shape,
                             )
                         } else {
@@ -90,6 +80,13 @@ fun PathBreadcrumb(
                         onLongClick = { onSegmentLongPress(seg.path) },
                     )
                     .padding(horizontal = 8.dp, vertical = 5.dp),
+                style = OinkTheme.textStyles.caption.copy(color = if (isCurrent) {
+                    OinkTheme.colors.text
+                } else {
+                    OinkTheme.colors.text2
+                }, fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

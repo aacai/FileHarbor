@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_parse_error
 import fileobserverskm.shared.generated.resources.dex_parsing
@@ -17,13 +17,12 @@ import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -379,10 +378,10 @@ private fun DexBrowseContent(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_parse_error, error),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
                 )
             }
         }

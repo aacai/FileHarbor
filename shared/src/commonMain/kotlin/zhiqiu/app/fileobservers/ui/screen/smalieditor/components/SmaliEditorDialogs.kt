@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.dex_decompile_error
@@ -29,8 +30,6 @@ import androidx.compose.material.icons.filled.Code
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.FilterChip
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,12 +70,15 @@ fun UnsavedChangesDialog(
             DialogTextButton(label = stringResource(Res.string.smali_save_exit), onClick = onSaveAndExit)
         }
     ) {
-        Text(stringResource(Res.string.smali_unsaved_message))
+        BasicText(
+            text = stringResource(Res.string.smali_unsaved_message),
+            style = OinkTheme.textStyles.body
+        )
         modifiedItems.forEach { name ->
-            Text(
+            BasicText(
                 text = "• $name",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 6.dp),
+                style = OinkTheme.textStyles.body
             )
         }
     }
@@ -91,7 +93,10 @@ fun SavingDialog() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.width(16.dp))
-            Text(stringResource(Res.string.editor_saved))
+            BasicText(
+                text = stringResource(Res.string.editor_saved),
+                style = OinkTheme.textStyles.body
+            )
         }
     }
 }
@@ -119,13 +124,13 @@ fun SmaliCodeMenuDialog(
             "Copy Selection" to onCopySelection,
             "Go to Line" to onJumpToLine
         ).forEach { (label, action) ->
-            Text(
+            BasicText(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { action() }
-                    .padding(vertical = 10.dp)
+                    .padding(vertical = 10.dp),
+                style = OinkTheme.textStyles.body
             )
         }
     }
@@ -143,7 +148,10 @@ fun DecompileErrorDialog(
             DialogTextButton(label = stringResource(Res.string.ok), onClick = onDismiss)
         }
     ) {
-        SelectionContainer { Text(error) }
+        SelectionContainer { BasicText(
+            text = error,
+            style = OinkTheme.textStyles.body
+        ) }
     }
 }
 
@@ -233,10 +241,9 @@ fun SmaliMembersDialog(
         },
         content = {
             if (members.isEmpty()) {
-                Text(
+                BasicText(
                     text = "No fields or methods found",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                 )
             } else {
                 Column {
@@ -292,7 +299,11 @@ private fun SmaliMemberFilterChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, maxLines = 1) }
+        label = { BasicText(
+            text = label,
+            style = OinkTheme.textStyles.body,
+            maxLines = 1
+        ) }
     )
 }
 
@@ -302,7 +313,7 @@ private fun SmaliMemberRow(
     onClick: () -> Unit
 ) {
     val isField = member.type == SmaliMemberType.FIELD
-    val labelColor = if (isField) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+    val labelColor = if (isField) OinkTheme.colors.accent else OinkTheme.colors.accent
     val displayName = if (member.descriptor.isBlank()) member.name else "${member.name}${member.descriptor}"
 
     Row(
@@ -312,15 +323,14 @@ private fun SmaliMemberRow(
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            if (isField) "F" else "M",
-            style = MaterialTheme.typography.labelSmall,
-            color = labelColor
+        BasicText(
+            text = if (isField) "F" else "M",
+            style = OinkTheme.textStyles.micro.copy(color = labelColor)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = displayName,
-            style = MaterialTheme.typography.bodyMedium,
+            style = OinkTheme.textStyles.body,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -343,19 +353,19 @@ private fun DecompileOption(
         Icon(
             imageVector = Icons.Default.Code,
             contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = OinkTheme.colors.text2
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.bodyLarge
         )
         if (selected) {
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = OinkTheme.colors.accent
             )
         }
     }

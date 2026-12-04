@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.app.fileobservers.core.saf.getSafParentPath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
@@ -29,6 +29,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,8 +51,7 @@ import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -149,7 +150,7 @@ internal fun FilePanel(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
     // 不透明页底，切换时旧列表文字不会透到新页上
-    val pageBackground = MaterialTheme.colorScheme.surfaceContainerLow
+    val pageBackground = OinkTheme.colors.surface
 
     // Loading 时保留上一页，等 Success/Empty/Error 再切一次，避免「Loading + 结果」闪两下
     var renderTarget by remember {
@@ -179,12 +180,12 @@ internal fun FilePanel(
     // 双窗用同一底色，避免「灰掉不活跃窗」太脏；活跃态只留细色条提示。
     // 拖放悬停仍用 tertiary 瞬时反馈，与活跃态独立。
     val paneColor = when {
-        isDragOver -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.22f)
-        else -> MaterialTheme.colorScheme.surface
+        isDragOver -> OinkTheme.colors.accentTint.copy(alpha = 0.22f)
+        else -> OinkTheme.colors.surface
     }
     val railColor = when {
-        isDragOver -> MaterialTheme.colorScheme.tertiary
-        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        isDragOver -> OinkTheme.colors.accent
+        isActive -> OinkTheme.colors.accent.copy(alpha = 0.55f)
         else -> Color.Transparent
     }
 
@@ -245,7 +246,7 @@ internal fun FilePanel(
                     )
                 }
                 HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    color = OinkTheme.colors.line.copy(alpha = 0.35f),
                 )
             }
             // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
@@ -343,7 +344,10 @@ internal fun FilePanel(
                                     .clickable(onClick = onActivate),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(strLoading, style = MaterialTheme.typography.bodyMedium)
+                                BasicText(
+                                    text = strLoading,
+                                    style = OinkTheme.textStyles.body
+                                )
                             }
                         }
                         is FileListState.Empty -> {
@@ -361,7 +365,12 @@ internal fun FilePanel(
                                     .clickable(onClick = onActivate),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(state.message, color = MaterialTheme.colorScheme.error)
+                                SelectionContainer {
+                                    BasicText(
+                                        text = state.message,
+                                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                                    )
+                                }
                             }
                         }
                         is FileListState.Success -> {
@@ -603,17 +612,13 @@ private fun EmptyFolderPlaceholder(
                     modifier = Modifier.size(34.dp),
                 )
             }
-            Text(
+            BasicText(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onSurface.copy(alpha = 0.88f),
-                textAlign = TextAlign.Center,
+                style = OinkTheme.textStyles.h4.copy(color = scheme.onSurface.copy(alpha = 0.88f), textAlign = TextAlign.Center)
             )
-            Text(
+            BasicText(
                 text = hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
-                textAlign = TextAlign.Center,
+                style = OinkTheme.textStyles.body.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.78f), textAlign = TextAlign.Center)
             )
         }
     }

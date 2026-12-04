@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.dex_merge_new_file
@@ -27,10 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import zhiqiu.app.fileobservers.ui.m3.Checkbox
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.RadioButton
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,10 +118,9 @@ fun DexFileSelectionDialog(
             )
         }
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.dex_select_found, dexFiles.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(12.dp))
         LazyColumn(modifier = Modifier.height(300.dp)) {
@@ -149,15 +147,14 @@ fun DexFileSelectionDialog(
                         }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    BasicText(
                         text = file.name,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = OinkTheme.textStyles.body
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    Text(
+                    BasicText(
                         text = fileSize.formatFileSize(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
             }
@@ -180,15 +177,13 @@ private fun DexValidationErrorDialog(
         LazyColumn(modifier = Modifier.height(200.dp)) {
             items(failedFiles) { failed ->
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(
+                    BasicText(
                         text = failed.file.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
                     )
-                    Text(
+                    BasicText(
                         text = failed.reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
             }
@@ -235,18 +230,16 @@ fun DexMergeDialog(
             )
         }
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.dex_merge_select),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(8.dp))
 
         if (dexFiles.size < 2) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.dex_merge_no_selection),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
             )
         } else {
             LazyColumn(modifier = Modifier.height(200.dp)) {
@@ -272,9 +265,9 @@ fun DexMergeDialog(
                             }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        BasicText(
                             text = "${file.name} (${file.length().formatFileSize()})",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = OinkTheme.textStyles.body
                         )
                     }
                 }
@@ -288,7 +281,10 @@ fun DexMergeDialog(
             ) {
                 RadioButton(selected = replaceSource, onClick = { replaceSource = true })
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(Res.string.dex_merge_replace))
+                BasicText(
+                    text = stringResource(Res.string.dex_merge_replace),
+                    style = OinkTheme.textStyles.body
+                )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -296,7 +292,10 @@ fun DexMergeDialog(
             ) {
                 RadioButton(selected = !replaceSource, onClick = { replaceSource = false })
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(Res.string.dex_merge_new_file))
+                BasicText(
+                    text = stringResource(Res.string.dex_merge_new_file),
+                    style = OinkTheme.textStyles.body
+                )
             }
 
             if (!replaceSource) {
@@ -304,7 +303,10 @@ fun DexMergeDialog(
                 OutlinedTextField(
                     value = outputName,
                     onValueChange = { outputName = it },
-                    label = { Text(stringResource(Res.string.dex_merge_output_name)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.dex_merge_output_name),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -312,7 +314,10 @@ fun DexMergeDialog(
 
             errorMsg?.let {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                BasicText(
+                    text = it,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
+                )
             }
         }
     }

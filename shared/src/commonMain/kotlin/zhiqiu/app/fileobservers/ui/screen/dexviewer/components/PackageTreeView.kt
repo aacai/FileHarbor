@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_delete
 import fileobserverskm.shared.generated.resources.dex_select_mode
@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,8 +35,6 @@ import androidx.compose.material.icons.filled.Remove
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -290,12 +289,12 @@ private fun CompactCheck(
     onClick: () -> Unit
 ) {
     val borderColor = when {
-        checked || indeterminate -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.outline
+        checked || indeterminate -> OinkTheme.colors.accent
+        else -> OinkTheme.colors.line2
     }
     val fillColor = when {
-        checked || indeterminate -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.surface
+        checked || indeterminate -> OinkTheme.colors.accent
+        else -> OinkTheme.colors.surface
     }
     Box(
         modifier = Modifier
@@ -310,13 +309,13 @@ private fun CompactCheck(
             indeterminate -> Icon(
                 imageVector = Icons.Default.Remove,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = OinkTheme.colors.onAccent,
                 modifier = Modifier.size(12.dp)
             )
             checked -> Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = OinkTheme.colors.onAccent,
                 modifier = Modifier.size(12.dp)
             )
         }
@@ -336,7 +335,10 @@ private fun LoadMoreRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(onClick = onClick) {
-            Text(stringResource(Res.string.dex_tree_load_more, remaining))
+            BasicText(
+                text = stringResource(Res.string.dex_tree_load_more, remaining),
+                style = OinkTheme.textStyles.body
+            )
         }
     }
 }
@@ -355,9 +357,9 @@ internal fun PackageRow(
     onLongPressSelect: () -> Unit
 ) {
     val selectedBg = if (isSelectionMode && selectionState != PackageSelectionState.NONE) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        OinkTheme.colors.accentSoft.copy(alpha = 0.35f)
     } else {
-        MaterialTheme.colorScheme.surface
+        OinkTheme.colors.surface
     }
     Row(
         modifier = Modifier
@@ -385,28 +387,26 @@ internal fun PackageRow(
         Icon(
             imageVector = if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = OinkTheme.colors.accent,
             modifier = Modifier
                 .size(20.dp)
                 .clickable(onClick = onToggle)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = displayName,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium)
         )
-        Text(
+        BasicText(
             text = "$childCount",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = OinkTheme.colors.text2,
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = if (expanded) 90f else 0f }
@@ -429,9 +429,9 @@ private fun ClassRow(
 ) {
     var showDropdown by remember { mutableStateOf(false) }
     val selectedBg = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        OinkTheme.colors.accentSoft.copy(alpha = 0.45f)
     } else {
-        MaterialTheme.colorScheme.surface
+        OinkTheme.colors.surface
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -460,14 +460,13 @@ private fun ClassRow(
             Icon(
                 imageVector = Icons.Default.Description,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = OinkTheme.colors.accent,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            BasicText(
                 text = "${simpleClassName(cls.name)}.class",
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace
+                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace)
             )
         }
 
@@ -476,7 +475,10 @@ private fun ClassRow(
             onDismissRequest = { showDropdown = false }
         ) {
             LiquidGlassDropdownMenuItem(
-                text = { Text(stringResource(Res.string.dex_select_mode)) },
+                text = { BasicText(
+                    text = stringResource(Res.string.dex_select_mode),
+                    style = OinkTheme.textStyles.body
+                ) },
                 onClick = {
                     showDropdown = false
                     onEnterSelection()
@@ -490,7 +492,10 @@ private fun ClassRow(
                 }
             )
             LiquidGlassDropdownMenuItem(
-                text = { Text(stringResource(Res.string.dex_delete)) },
+                text = { BasicText(
+                    text = stringResource(Res.string.dex_delete),
+                    style = OinkTheme.textStyles.body
+                ) },
                 onClick = {
                     showDropdown = false
                     onRequestDelete()

@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.translate
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,13 +38,11 @@ import zhiqiu.app.fileobservers.ui.m3.menuAnchor
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.app.fileobservers.ui.m3.SegmentedButton
 import zhiqiu.app.fileobservers.ui.m3.SegmentedButtonDefaults
 import zhiqiu.app.fileobservers.ui.m3.SingleChoiceSegmentedButtonRow
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TextField
 import zhiqiu.app.fileobservers.ui.m3.TextFieldDefaults
@@ -135,7 +134,10 @@ fun TranslateScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.translate_title)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.translate_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "back")
@@ -278,11 +280,14 @@ fun TranslateScreenContent(
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = OinkTheme.colors.onAccent
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text(stringResource(Res.string.translate_action))
+                    BasicText(
+                        text = stringResource(Res.string.translate_action),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         }
@@ -309,7 +314,10 @@ private fun LanguageSelector(
             value = selected.displayName,
             onValueChange = {},
             readOnly = true,
-            label = { Text(label) },
+            label = { BasicText(
+                text = label,
+                style = OinkTheme.textStyles.body
+            ) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -322,7 +330,10 @@ private fun LanguageSelector(
         ) {
             languages.forEach { lang ->
                 DropdownMenuItem(
-                    text = { Text(lang.displayName) },
+                    text = { BasicText(
+                        text = lang.displayName,
+                        style = OinkTheme.textStyles.body
+                    ) },
                     onClick = {
                         onSelected(lang)
                         expanded = false
@@ -340,10 +351,9 @@ private fun ProviderSelector(
     onSelected: (TranslateProvider) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.translate_service),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(4.dp))
         SingleChoiceSegmentedButtonRow(
@@ -356,7 +366,10 @@ private fun ProviderSelector(
                     selected = provider.id == selected.id,
                     onClick = { onSelected(provider) },
                     shape = SegmentedButtonDefaults.itemShape(index, providers.size),
-                    label = { Text(provider.displayName) },
+                    label = { BasicText(
+                        text = provider.displayName,
+                        style = OinkTheme.textStyles.body
+                    ) },
                     modifier = Modifier.widthIn(min = 72.dp)
                 )
             }
@@ -378,28 +391,32 @@ private fun SourceCard(
         title = stringResource(Res.string.translate_source),
         actions = {
             if (hasContent) {
-                TextButton(onClick = onClear) { Text(stringResource(Res.string.translate_clear)) }
+                TextButton(onClick = onClear) { BasicText(
+                    text = stringResource(Res.string.translate_clear),
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         }
     ) {
         TextField(
             value = text,
             onValueChange = onTextChange,
-            placeholder = { Text(stringResource(Res.string.translate_input_hint)) },
+            placeholder = { BasicText(
+                text = stringResource(Res.string.translate_input_hint),
+                style = OinkTheme.textStyles.body
+            ) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp),
-            textStyle = MaterialTheme.typography.bodyLarge,
+            textStyle = OinkTheme.textStyles.bodyLarge,
             colors = transparentTextFieldColors(),
             maxLines = 12
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        BasicText(
             text = stringResource(Res.string.translate_chars, charCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.End
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.End)
         )
     }
 }
@@ -418,7 +435,10 @@ private fun TargetCard(
         title = stringResource(Res.string.translate_result),
         actions = {
             if (hasContent && error == null) {
-                TextButton(onClick = onCopy) { Text(stringResource(Res.string.translate_copy)) }
+                TextButton(onClick = onCopy) { BasicText(
+                    text = stringResource(Res.string.translate_copy),
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         }
     ) {
@@ -430,26 +450,22 @@ private fun TargetCard(
         ) {
             when {
                 isLoading -> ProgressOverlay(progress = null)
-                error != null -> Text(
+                error != null -> BasicText(
                     text = error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger, textAlign = TextAlign.Center)
                 )
                 hasContent -> SelectionContainer {
-                    Text(
+                    BasicText(
                         text = text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        style = OinkTheme.textStyles.bodyLarge
                     )
                 }
-                else -> Text(
+                else -> BasicText(
                     text = stringResource(Res.string.translate_result_placeholder),
-                    color = MaterialTheme.colorScheme.outline,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.line2, textAlign = TextAlign.Center)
                 )
             }
         }
@@ -467,7 +483,7 @@ private fun TranslationCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            containerColor = OinkTheme.colors.well.copy(alpha = 0.6f)
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -475,10 +491,9 @@ private fun TranslationCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 actions()
@@ -494,6 +509,6 @@ private fun transparentTextFieldColors() = TextFieldDefaults.colors(
     unfocusedContainerColor = Color.Transparent,
     focusedContainerColor = Color.Transparent,
     unfocusedIndicatorColor = Color.Transparent,
-    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+    focusedIndicatorColor = OinkTheme.colors.accent,
     disabledContainerColor = Color.Transparent
 )

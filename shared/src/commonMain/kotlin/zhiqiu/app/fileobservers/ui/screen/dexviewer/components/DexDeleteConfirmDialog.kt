@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.dex_delete
@@ -27,9 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -88,10 +87,9 @@ fun DexDeleteConfirmDialog(
             )
         }
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.dex_delete_confirm_message, selectedCount),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -102,14 +100,13 @@ fun DexDeleteConfirmDialog(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_delete_safe),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge
                 )
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_delete_safe_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
             PillSwitcher(
@@ -129,25 +126,22 @@ fun DexDeleteConfirmDialog(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(
+                        BasicText(
                             text = stringResource(Res.string.dex_delete_refs_scanning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
                 references.isEmpty() -> {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.dex_delete_refs_none),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent)
                     )
                 }
                 else -> {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.dex_delete_refs_found, references.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     val visible = references.take(MAX_VISIBLE_REFS)
@@ -157,23 +151,21 @@ fun DexDeleteConfirmDialog(
                             .heightIn(max = 200.dp)
                     ) {
                         items(visible, key = { "${it.fromClassName}_${it.reason}" }) { ref ->
-                            Text(
+                            BasicText(
                                 text = "• ${ref.fromClassName}  (${ref.reason})",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(vertical = 2.dp)
+                                modifier = Modifier.padding(vertical = 2.dp),
+                                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
                             )
                         }
                         if (references.size > MAX_VISIBLE_REFS) {
                             item {
-                                Text(
+                                BasicText(
                                     text = stringResource(
                                         Res.string.dex_delete_refs_more,
                                         references.size - MAX_VISIBLE_REFS
                                     ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp)
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                 )
                             }
                         }

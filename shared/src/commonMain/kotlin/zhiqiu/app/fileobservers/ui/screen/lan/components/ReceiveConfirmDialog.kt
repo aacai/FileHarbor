@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,9 +44,9 @@ fun ReceiveConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_receive_title),
-                style = MaterialTheme.typography.headlineSmall
+                style = OinkTheme.textStyles.h4
             )
         },
         text = {
@@ -55,24 +54,21 @@ fun ReceiveConfirmDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_receive_source_device),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
 
-                Text(
+                BasicText(
                     text = fileTransfer.sourceDevice.deviceName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.text)
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_receive_file_info),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
 
                 Column(
@@ -82,15 +78,13 @@ fun ReceiveConfirmDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        BasicText(
                             text = stringResource(Res.string.lan_receive_file_name),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                         )
-                        Text(
+                        BasicText(
                             text = fileTransfer.fileName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                         )
                     }
 
@@ -98,15 +92,13 @@ fun ReceiveConfirmDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        BasicText(
                             text = stringResource(Res.string.lan_receive_file_size),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                         )
-                        Text(
+                        BasicText(
                             text = fileTransfer.fileSize.formatFileSize(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                         )
                     }
                 }
@@ -119,9 +111,9 @@ fun ReceiveConfirmDialog(
                     onDismiss()
                 }
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_receive_accept),
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.accent)
                 )
             }
         },
@@ -132,9 +124,9 @@ fun ReceiveConfirmDialog(
                     onDismiss()
                 }
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_receive_reject),
-                    color = MaterialTheme.colorScheme.error
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
                 )
             }
         }

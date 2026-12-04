@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.component
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -17,9 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import zhiqiu.app.fileobservers.ui.m3.Button
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -84,23 +83,24 @@ actual fun StorageAccessGate(content: @Composable () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.storage_access_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
+        BasicText(
             text = stringResource(Res.string.storage_access_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(28.dp))
         Button(
             onClick = { treeLauncher.launch(null) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(Res.string.storage_access_choose_folder))
+            BasicText(
+                text = stringResource(Res.string.storage_access_choose_folder),
+                style = OinkTheme.textStyles.body
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedButton(
@@ -122,7 +122,10 @@ actual fun StorageAccessGate(content: @Composable () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(Res.string.storage_access_all_files))
+            BasicText(
+                text = stringResource(Res.string.storage_access_all_files),
+                style = OinkTheme.textStyles.body
+            )
         }
     }
 }

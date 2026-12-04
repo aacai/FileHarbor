@@ -1,15 +1,14 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -351,14 +350,13 @@ fun ArscXmlEditorScreenContent(
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = OinkTheme.colors.surface,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.arsc_xml_edit_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                 )
             }
 

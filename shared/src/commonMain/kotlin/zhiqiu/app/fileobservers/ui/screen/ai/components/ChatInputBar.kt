@@ -1,9 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
-
+import androidx.compose.ui.graphics.Color
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,10 +32,8 @@ import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.IconButtonDefaults
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextFieldDefaults
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +94,7 @@ fun ChatInputBar(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(OinkTheme.colors.well)
                     ) {
                         AsyncImage(
                             model = imageUrl,
@@ -111,7 +111,7 @@ fun ChatInputBar(
                                 .align(Alignment.TopEnd)
                                 .size(24.dp)
                                 .background(
-                                    MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                    OinkTheme.colors.danger.copy(alpha = 0.8f),
                                     CircleShape
                                 )
                         ) {
@@ -119,7 +119,7 @@ fun ChatInputBar(
                                 Icons.Default.Close,
                                 contentDescription = stringResource(Res.string.image_picker_remove_image),
                                 modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onError
+                                tint = Color.White
                             )
                         }
                     }
@@ -148,23 +148,22 @@ fun ChatInputBar(
                         }
                     },
                 placeholder = {
-                    Text(
+                    BasicText(
                         text = when {
                             isOptimizingPrompt -> stringResource(Res.string.ai_chat_optimizing_prompt)
                             isSearching -> stringResource(Res.string.ai_chat_searching)
                             webSearchEnabled -> stringResource(Res.string.ai_chat_web_search_enabled)
                             else -> stringResource(Res.string.ai_chat_send_message)
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2.copy(alpha = 0.6f))
                     )
                 },
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = if (webSearchEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    unfocusedBorderColor = if (webSearchEnabled) OinkTheme.colors.accent.copy(alpha = 0.5f) else OinkTheme.colors.line2.copy(alpha = 0.2f),
+                    focusedBorderColor = OinkTheme.colors.accent.copy(alpha = 0.5f),
+                    unfocusedContainerColor = OinkTheme.colors.well.copy(alpha = 0.3f),
+                    focusedContainerColor = OinkTheme.colors.well.copy(alpha = 0.3f)
                 ),
                 leadingIcon = {
                     Row(
@@ -179,7 +178,7 @@ fun ChatInputBar(
                                     Icons.Default.Image,
                                     contentDescription = stringResource(Res.string.ai_chat_send_message),
                                     modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    tint = OinkTheme.colors.text2.copy(alpha = 0.6f)
                                 )
                             }
                         }
@@ -191,8 +190,8 @@ fun ChatInputBar(
                                 Icons.Default.Language,
                                 contentDescription = "联网搜索",
                                 modifier = Modifier.size(20.dp),
-                                tint = if (webSearchEnabled) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                tint = if (webSearchEnabled) OinkTheme.colors.accent
+                                else OinkTheme.colors.text2.copy(alpha = 0.6f)
                             )
                         }
                     }
@@ -210,7 +209,7 @@ fun ChatInputBar(
                                     if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = if (expanded) "收起输入框" else "展开输入框",
                                     modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    tint = OinkTheme.colors.text2.copy(alpha = 0.7f)
                                 )
                             }
                         }
@@ -243,14 +242,14 @@ private fun OptimizeButton(
     onClick: () -> Unit
 ) {
     val containerColor = if (enabled || isOptimizing) {
-        MaterialTheme.colorScheme.tertiaryContainer
+        OinkTheme.colors.accentTint
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        OinkTheme.colors.well
     }
     val contentColor = if (enabled || isOptimizing) {
-        MaterialTheme.colorScheme.onTertiaryContainer
+        OinkTheme.colors.accentText
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        OinkTheme.colors.text2
     }
     IconButton(
         onClick = onClick,
@@ -258,8 +257,8 @@ private fun OptimizeButton(
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            disabledContainerColor = OinkTheme.colors.well,
+            disabledContentColor = OinkTheme.colors.text2
         ),
         modifier = Modifier
             .padding(end = 2.dp)
@@ -289,18 +288,18 @@ private fun SendButton(
     onClick: () -> Unit
 ) {
     val containerColor = if (enabled) {
-        MaterialTheme.colorScheme.primary
+        OinkTheme.colors.accent
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        OinkTheme.colors.well
     }
     IconButton(
         onClick = onClick,
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = OinkTheme.colors.onAccent,
+            disabledContainerColor = OinkTheme.colors.well,
+            disabledContentColor = OinkTheme.colors.text2
         ),
         modifier = Modifier
             .padding(end = 4.dp)
@@ -311,7 +310,7 @@ private fun SendButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary
+                color = OinkTheme.colors.onAccent
             )
         } else {
             Icon(

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,9 +16,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhotoLibrary
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.ModalBottomSheet
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -60,13 +59,13 @@ fun ImagePickerSheet(
                     imageVector = Icons.Default.PhotoLibrary,
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = OinkTheme.colors.text
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.image_picker_pick_from_gallery),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.bodyLarge
                 )
             }
 
@@ -85,13 +84,13 @@ fun ImagePickerSheet(
                     imageVector = Icons.Default.CameraAlt,
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = OinkTheme.colors.text
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.image_picker_take_photo),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.bodyLarge
                 )
             }
         }

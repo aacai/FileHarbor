@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_viewer_title
 import org.jetbrains.compose.resources.stringResource
@@ -10,8 +11,6 @@ import androidx.compose.material.icons.filled.SaveAlt
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -24,7 +23,10 @@ fun DexTopBar(
     saveEnabled: Boolean = false
 ) {
     TopAppBar(
-        title = { Text(stringResource(Res.string.dex_viewer_title)) },
+        title = { BasicText(
+            text = stringResource(Res.string.dex_viewer_title),
+            style = OinkTheme.textStyles.body
+        ) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -35,13 +37,13 @@ fun DexTopBar(
                 Icon(
                     Icons.Default.SaveAlt,
                     contentDescription = "Save",
-                    tint = if (saveEnabled) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    tint = if (saveEnabled) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f)
                 )
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = OinkTheme.colors.surface
         )
     )
 }

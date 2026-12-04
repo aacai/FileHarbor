@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,14 +14,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Button
 import zhiqiu.app.fileobservers.ui.m3.ButtonDefaults
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -80,13 +79,13 @@ fun LanSettingsScreenContent(
     var editedPinEnabled by remember { mutableStateOf(pinEnabled == SettingsRepository.VALUE_TRUE) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = OinkTheme.colors.surface,
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.lan_settings_title),
-                        style = MaterialTheme.typography.titleLarge
+                        style = OinkTheme.textStyles.h3
                     )
                 },
                 navigationIcon = {
@@ -98,7 +97,7 @@ fun LanSettingsScreenContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = OinkTheme.colors.surface
                 )
             )
         }
@@ -110,10 +109,9 @@ fun LanSettingsScreenContent(
                 .padding(16.dp)
         ) {
             // 设备名称
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_settings_device_name),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -121,23 +119,24 @@ fun LanSettingsScreenContent(
             OutlinedTextField(
                 value = editedDeviceName,
                 onValueChange = { editedDeviceName = it },
-                placeholder = { Text(stringResource(Res.string.lan_settings_device_name_hint)) },
+                placeholder = { BasicText(
+                    text = stringResource(Res.string.lan_settings_device_name_hint),
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // PIN 保护开关
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_settings_pin),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
             )
 
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_settings_pin_summary),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -150,10 +149,9 @@ fun LanSettingsScreenContent(
             if (editedPinEnabled) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_settings_pin_set),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -165,28 +163,32 @@ fun LanSettingsScreenContent(
                             editedPin = input
                         }
                     },
-                    placeholder = { Text(stringResource(Res.string.lan_settings_pin_hint)) },
+                    placeholder = { BasicText(
+                        text = stringResource(Res.string.lan_settings_pin_hint),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             // 文件保存路径
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_recv_dir_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
             )
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_recv_dir_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = editedReceiveDir,
                 onValueChange = { editedReceiveDir = it },
-                placeholder = { Text(getDefaultReceiveDir()) },
+                placeholder = { BasicText(
+                    text = getDefaultReceiveDir(),
+                    style = OinkTheme.textStyles.body
+                ) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -194,7 +196,10 @@ fun LanSettingsScreenContent(
             val pathScope = rememberCoroutineScope()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { editedReceiveDir = getDefaultReceiveDir() }) {
-                    Text(stringResource(Res.string.lan_recv_dir_default))
+                    BasicText(
+                        text = stringResource(Res.string.lan_recv_dir_default),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
                 OutlinedButton(onClick = {
                     val dir = editedReceiveDir.trim()
@@ -203,22 +208,27 @@ fun LanSettingsScreenContent(
                         LanViewModelHolder.current()?.setReceiveDirectory(dir)
                     }
                 }) {
-                    Text(stringResource(Res.string.lan_recv_dir_apply))
+                    BasicText(
+                        text = stringResource(Res.string.lan_recv_dir_apply),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
                 OutlinedButton(onClick = {
                     val dir = editedReceiveDir.trim()
                     if (dir.isNotEmpty()) openFileWithSystem(dir)
                 }) {
-                    Text(stringResource(Res.string.lan_recv_dir_open))
+                    BasicText(
+                        text = stringResource(Res.string.lan_recv_dir_open),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
 
             // 聊天记录
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
+            BasicText(
                 text = stringResource(Res.string.lan_chat_clear_all),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text)
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -228,12 +238,15 @@ fun LanSettingsScreenContent(
             Button(
                 onClick = { showClearAll = true },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.error
+                    containerColor = OinkTheme.colors.dangerSoft,
+                    contentColor = OinkTheme.colors.danger
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(Res.string.lan_chat_clear_all))
+                BasicText(
+                    text = stringResource(Res.string.lan_chat_clear_all),
+                    style = OinkTheme.textStyles.body
+                )
             }
 
             if (showClearAll) {

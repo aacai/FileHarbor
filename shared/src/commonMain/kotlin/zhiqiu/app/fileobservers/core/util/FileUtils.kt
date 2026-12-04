@@ -34,7 +34,8 @@ object FileUtils {
         val fallback = tryFallbackListDirectory(dir.path)
         if (fallback != null) return fallback
         if (!dir.exists() || !dir.isDirectory) return emptyList()
-        throw SecurityException("listFiles null: ${dir.absolutePath}")
+        val diagnostic = describePermissionProblem(dir.path).orEmpty()
+        throw SecurityException("listFiles null: ${dir.absolutePath};diagnostic=$diagnostic")
     }
 
     /** 本地 File 路径或 SAF content URI。 */

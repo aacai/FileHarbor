@@ -11,6 +11,9 @@ import fileobserverskm.shared.generated.resources.error_ftp_invalid_path
 import fileobserverskm.shared.generated.resources.error_ftp_mount_not_found
 import fileobserverskm.shared.generated.resources.error_invalid_path
 import fileobserverskm.shared.generated.resources.error_no_permission
+import fileobserverskm.shared.generated.resources.error_no_permission_root_only
+import fileobserverskm.shared.generated.resources.error_no_permission_root_only_cmd
+import fileobserverskm.shared.generated.resources.error_no_permission_tcc
 import fileobserverskm.shared.generated.resources.error_read_failed
 import fileobserverskm.shared.generated.resources.error_unknown
 import fileobserverskm.shared.generated.resources.storage_access_android_data_cancelled
@@ -60,6 +63,7 @@ import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.ResourceIdResolver
+import zhiqiu.app.fileobservers.core.util.rootLaunchCommand
 import zhiqiu.app.fileobservers.core.util.SortConfig
 import zhiqiu.app.fileobservers.core.util.XmlResourceAnnotator
 import zhiqiu.app.fileobservers.core.util.isImageFile
@@ -1348,7 +1352,24 @@ class FileManagerViewModel(
                 val readFailedMsg = getString(Res.string.error_read_failed, e.message ?: "")
                 val unknownMsg = getString(Res.string.error_unknown)
                 val msg = when (e) {
-                    is SecurityException -> getString(Res.string.error_no_permission)
+                    is SecurityException -> {
+                        val diagnostic = e.message
+                            ?.substringAfter("diagnostic=", "")
+                            ?.substringBefore(";")
+                            .orEmpty()
+                        when (diagnostic) {
+                            "ROOT_ONLY" -> {
+                                val command = rootLaunchCommand()
+                                if (command.isNullOrBlank()) {
+                                    getString(Res.string.error_no_permission_root_only)
+                                } else {
+                                    getString(Res.string.error_no_permission_root_only_cmd, command)
+                                }
+                            }
+                            "TCC" -> getString(Res.string.error_no_permission_tcc)
+                            else -> getString(Res.string.error_no_permission)
+                        }
+                    }
                     is IOException -> readFailedMsg
                     else -> e.message ?: unknownMsg
                 }

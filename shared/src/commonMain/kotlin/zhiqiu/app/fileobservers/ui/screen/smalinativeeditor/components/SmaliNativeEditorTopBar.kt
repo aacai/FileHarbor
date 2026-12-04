@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -23,8 +24,6 @@ import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -92,13 +91,12 @@ fun SmaliNativeEditorTopBar(
 
     TopAppBar(
         title = {
-            Text(
+            BasicText(
                 text = if (editorState.isModified) "${editorState.fileName} *" else editorState.fileName,
-                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.clickable(onClick = onTitleClick),
+                style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontSize = 14.sp,
-                modifier = Modifier.clickable(onClick = onTitleClick)
+                overflow = TextOverflow.Ellipsis
             )
         },
         navigationIcon = {
@@ -118,8 +116,8 @@ fun SmaliNativeEditorTopBar(
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
                     contentDescription = stringResource(Res.string.action_undo),
-                    tint = if (editorState.canUndo) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(0.38f)
+                    tint = if (editorState.canUndo) OinkTheme.colors.text
+                    else OinkTheme.colors.text.copy(0.38f)
                 )
             }
             IconButton(
@@ -129,23 +127,23 @@ fun SmaliNativeEditorTopBar(
                 Icon(
                     Icons.AutoMirrored.Filled.Redo,
                     contentDescription = stringResource(Res.string.action_redo),
-                    tint = if (editorState.canRedo) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(0.38f)
+                    tint = if (editorState.canRedo) OinkTheme.colors.text
+                    else OinkTheme.colors.text.copy(0.38f)
                 )
             }
             IconButton(onClick = onSaveClick, enabled = editorState.isModified) {
                 Icon(
                     Icons.Default.Save,
                     contentDescription = stringResource(Res.string.editor_save),
-                    tint = if (editorState.isModified) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    tint = if (editorState.isModified) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f)
                 )
             }
             IconButton(onClick = onOpenSearch) {
                 Icon(
                     Icons.Default.Search,
                     contentDescription = stringResource(Res.string.editor_search),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = OinkTheme.colors.text
                 )
             }
 
@@ -154,8 +152,8 @@ fun SmaliNativeEditorTopBar(
                 Icon(
                     Icons.Default.Lock,
                     contentDescription = stringResource(Res.string.editor_read_only),
-                    tint = if (editorState.isReadOnly) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    tint = if (editorState.isReadOnly) OinkTheme.colors.accent
+                    else OinkTheme.colors.text.copy(alpha = 0.38f)
                 )
             }
 
@@ -166,9 +164,9 @@ fun SmaliNativeEditorTopBar(
                         Icons.Default.Comment,
                         contentDescription = stringResource(Res.string.editor_annotate_resources),
                         tint = when {
-                            !annotateEnabled -> MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                            annotateResources -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurface
+                            !annotateEnabled -> OinkTheme.colors.text.copy(0.38f)
+                            annotateResources -> OinkTheme.colors.accent
+                            else -> OinkTheme.colors.text
                         }
                     )
                 }
@@ -180,7 +178,7 @@ fun SmaliNativeEditorTopBar(
                     Icon(
                         Icons.Default.AutoAwesome,
                         contentDescription = stringResource(Res.string.action_ai),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = OinkTheme.colors.accent
                     )
                 }
             }
@@ -191,7 +189,7 @@ fun SmaliNativeEditorTopBar(
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = stringResource(Res.string.action_more),
-                        tint = MaterialTheme.colorScheme.onSurface
+                        tint = OinkTheme.colors.text
                     )
                 }
                 LiquidGlassDropdownMenu(
@@ -201,16 +199,19 @@ fun SmaliNativeEditorTopBar(
                     // 窄屏：资源 ID 注释收到此处
                     if (windowSizeClass == WindowSizeClass.COMPACT && hasApkResources) {
                         LiquidGlassDropdownMenuItem(
-                            text = { Text(stringResource(Res.string.editor_annotate_resources)) },
+                            text = { BasicText(
+                                text = stringResource(Res.string.editor_annotate_resources),
+                                style = OinkTheme.textStyles.body
+                            ) },
                             onClick = { showOverflow = false; onToggleAnnotate() },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Comment,
                                     contentDescription = null,
                                     tint = when {
-                                        !annotateEnabled -> MaterialTheme.colorScheme.onSurface.copy(0.38f)
-                                        annotateResources -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.onSurface
+                                        !annotateEnabled -> OinkTheme.colors.text.copy(0.38f)
+                                        annotateResources -> OinkTheme.colors.accent
+                                        else -> OinkTheme.colors.text
                                     }
                                 )
                             },
@@ -219,7 +220,10 @@ fun SmaliNativeEditorTopBar(
                     }
                     if (hasApkResources) {
                         LiquidGlassDropdownMenuItem(
-                            text = { Text(stringResource(Res.string.editor_resource_lookup)) },
+                            text = { BasicText(
+                                text = stringResource(Res.string.editor_resource_lookup),
+                                style = OinkTheme.textStyles.body
+                            ) },
                             onClick = { showOverflow = false; onResourceLookup() },
                             leadingIcon = {
                                 Icon(Icons.Default.Translate, contentDescription = null)
@@ -228,44 +232,62 @@ fun SmaliNativeEditorTopBar(
                     }
                     HorizontalDivider()
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_java_decompile)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_java_decompile),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = { showOverflow = false; onDecompileClick() },
                         leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) }
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_decompile_options)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_decompile_options),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = { showOverflow = false; onDecompileLongClick() },
                         leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_ir_analysis)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_ir_analysis),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = { showOverflow = false; onIrAnalysisClick() },
                         leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null) }
                     )
                     // 非大屏桌面：AI 收到此处
                     if (windowSizeClass != WindowSizeClass.EXPANDED || !isDesktop) {
                         LiquidGlassDropdownMenuItem(
-                            text = { Text(stringResource(Res.string.action_ai)) },
+                            text = { BasicText(
+                                text = stringResource(Res.string.action_ai),
+                                style = OinkTheme.textStyles.body
+                            ) },
                             onClick = { showOverflow = false; onAiClick() },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.AutoAwesome,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = OinkTheme.colors.accent
                                 )
                             }
                         )
                     }
                     HorizontalDivider()
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_go_to_line)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_go_to_line),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = { showOverflow = false; onJumpToLine() },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
                         }
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_copy_selection)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_copy_selection),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = { showOverflow = false; onCopySelection() },
                         leadingIcon = {
                             Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -275,7 +297,7 @@ fun SmaliNativeEditorTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = OinkTheme.colors.card
         )
     )
 }

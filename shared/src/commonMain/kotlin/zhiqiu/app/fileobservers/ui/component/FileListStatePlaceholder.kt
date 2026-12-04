@@ -1,9 +1,9 @@
 package zhiqiu.app.fileobservers.ui.component
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.fillMaxSize
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,21 +30,32 @@ fun FileListStatePlaceholder(
     loadingText: String = "加载中…",
     errorText: (String) -> String = { "错误：$it" },
     emptyText: String = "文件夹为空",
-    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    textStyle: TextStyle = OinkTheme.textStyles.body,
     content: @Composable (files: List<FileInfo>) -> Unit,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
             is FileListState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(loadingText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = textStyle)
+                BasicText(
+                    text = loadingText,
+                    style = textStyle.copy(color = OinkTheme.colors.text2)
+                )
             }
 
             is FileListState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(errorText(state.message), color = MaterialTheme.colorScheme.error, style = textStyle)
+                SelectionContainer {
+                    BasicText(
+                        text = errorText(state.message),
+                        style = textStyle.copy(color = OinkTheme.colors.danger)
+                    )
+                }
             }
 
             is FileListState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = textStyle)
+                BasicText(
+                    text = emptyText,
+                    style = textStyle.copy(color = OinkTheme.colors.text2)
+                )
             }
 
             is FileListState.Success -> content(state.files)

@@ -21,6 +21,10 @@ import java.io.File
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     AndroidFallbackFs.listDirectory(path)
 
+actual fun describePermissionProblem(path: String): String? = null
+
+actual fun rootLaunchCommand(): String? = null
+
 internal object AndroidFallbackFs {
     private const val TAG = "FallbackFs"
 

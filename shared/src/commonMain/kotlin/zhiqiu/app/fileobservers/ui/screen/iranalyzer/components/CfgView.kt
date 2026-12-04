@@ -1,10 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.iranalyzer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -215,7 +215,7 @@ fun CfgView(
 private fun CfgLegend(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = OinkTheme.colors.surface.copy(alpha = 0.92f),
         shape = RoundedCornerShape(10.dp),
         tonalElevation = 1.dp,
         shadowElevation = 2.dp
@@ -247,10 +247,9 @@ private fun LegendRow(color: Color, label: String, dashed: Boolean = false) {
             )
         }
         Spacer(Modifier.width(6.dp))
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
         )
     }
 }

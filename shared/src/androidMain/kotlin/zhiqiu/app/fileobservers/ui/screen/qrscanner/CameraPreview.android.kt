@@ -1,15 +1,14 @@
 package zhiqiu.app.fileobservers.ui.screen.qrscanner
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,13 +137,12 @@ actual fun CameraPreview(
 
             QrScanOverlay(modifier = Modifier.fillMaxSize())
 
-            Text(
+            BasicText(
                 text = stringResource(Res.string.qr_scan_point_camera),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 32.dp)
+                    .padding(top = 32.dp),
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.onAccent)
             )
         }
     } else {
@@ -152,10 +150,9 @@ actual fun CameraPreview(
             modifier = modifier,
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.qr_scan_permission_required),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
     }

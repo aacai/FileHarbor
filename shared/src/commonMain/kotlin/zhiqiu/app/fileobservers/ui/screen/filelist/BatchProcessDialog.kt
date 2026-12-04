@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,6 @@ import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.RadioButton
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -51,18 +51,33 @@ fun BatchProcessDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             when {
-                state?.running == true -> TextButton(onClick = { viewModel.cancelBatchProcess() }) { Text("取消") }
+                state?.running == true -> TextButton(onClick = { viewModel.cancelBatchProcess() }) { BasicText(
+                    text = "取消",
+                    style = OinkTheme.textStyles.body
+                ) }
                 state?.done == true -> TextButton(onClick = {
                     viewModel.clearBatchProcessState()
                     onDismiss()
-                }) { Text("完成") }
+                }) { BasicText(
+                    text = "完成",
+                    style = OinkTheme.textStyles.body
+                ) }
                 else -> TextButton(onClick = {
                     viewModel.startBatchProcess(panelIndex, mode, conflict, useMove, customDir.ifBlank { null })
-                }) { Text("开始") }
+                }) { BasicText(
+                    text = "开始",
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
-        title = { Text("批量处理") },
+        dismissButton = { TextButton(onClick = onDismiss) { BasicText(
+            text = "关闭",
+            style = OinkTheme.textStyles.body
+        ) } },
+        title = { BasicText(
+            text = "批量处理",
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column(
                 modifier = Modifier
@@ -74,7 +89,10 @@ fun BatchProcessDialog(
                 if (state?.running == true || state?.done == true) {
                     val s = state
                     if (s != null) {
-                        Text("进度：${s.processed} / ${s.total}")
+                        BasicText(
+                            text = "进度：${s.processed} / ${s.total}",
+                            style = OinkTheme.textStyles.body
+                        )
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
@@ -82,12 +100,18 @@ fun BatchProcessDialog(
                             val sum: BatchSummary? = s.summary
                             if (sum != null) {
                                 val cancelText = if (sum.cancelled) "（已取消）" else ""
-                                Text("成功：${sum.succeeded}　失败：${sum.failed}$cancelText")
+                                BasicText(
+                                    text = "成功：${sum.succeeded}　失败：${sum.failed}$cancelText",
+                                    style = OinkTheme.textStyles.body
+                                )
                             }
                         }
                     }
                 } else {
-                    Text("输出目标")
+                    BasicText(
+                        text = "输出目标",
+                        style = OinkTheme.textStyles.body
+                    )
                     listOf(
                         OutputMode.OTHER_PANEL to "对侧面板目录",
                         OutputMode.CURRENT_DIR to "当前目录",
@@ -95,7 +119,10 @@ fun BatchProcessDialog(
                     ).forEach { (m, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = mode == m, onClick = { mode = m })
-                            Text(label)
+                            BasicText(
+                                text = label,
+                                style = OinkTheme.textStyles.body
+                            )
                         }
                     }
                     if (mode == OutputMode.CUSTOM) {
@@ -103,12 +130,18 @@ fun BatchProcessDialog(
                         OutlinedTextField(
                             value = customDir,
                             onValueChange = { customDir = it },
-                            label = { Text("目标目录路径") },
+                            label = { BasicText(
+                                text = "目标目录路径",
+                                style = OinkTheme.textStyles.body
+                            ) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("冲突策略")
+                    BasicText(
+                        text = "冲突策略",
+                        style = OinkTheme.textStyles.body
+                    )
                     listOf(
                         ConflictStrategy.SKIP to "跳过",
                         ConflictStrategy.OVERWRITE to "覆盖",
@@ -116,16 +149,25 @@ fun BatchProcessDialog(
                     ).forEach { (c, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = conflict == c, onClick = { conflict = c })
-                            Text(label)
+                            BasicText(
+                                text = label,
+                                style = OinkTheme.textStyles.body
+                            )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = !useMove, onClick = { useMove = false })
-                        Text("复制")
+                        BasicText(
+                            text = "复制",
+                            style = OinkTheme.textStyles.body
+                        )
                         Spacer(Modifier.width(16.dp))
                         RadioButton(selected = useMove, onClick = { useMove = true })
-                        Text("移动")
+                        BasicText(
+                            text = "移动",
+                            style = OinkTheme.textStyles.body
+                        )
                     }
                 }
             }

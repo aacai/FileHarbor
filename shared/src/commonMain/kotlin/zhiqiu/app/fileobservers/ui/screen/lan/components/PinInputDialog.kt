@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import zhiqiu.app.fileobservers.ui.m3.AlertDialog
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,15 +50,18 @@ fun PinInputDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = stringResource(Res.string.lan_pin_verify_title))
+            BasicText(
+                text = stringResource(Res.string.lan_pin_verify_title),
+                style = OinkTheme.textStyles.body
+            )
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.lan_pin_verify_desc),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = OinkTheme.textStyles.body
                 )
                 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -73,8 +75,14 @@ fun PinInputDialog(
                             showError = false
                         }
                     },
-                    label = { Text(stringResource(Res.string.lan_pin_code)) },
-                    placeholder = { Text(stringResource(Res.string.lan_pin_placeholder)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.lan_pin_code),
+                        style = OinkTheme.textStyles.body
+                    ) },
+                    placeholder = { BasicText(
+                        text = stringResource(Res.string.lan_pin_placeholder),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     isError = showError || errorMessage != null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -87,10 +95,9 @@ fun PinInputDialog(
                 // 显示错误信息
                 val displayError = errorMessage ?: if (showError) stringResource(Res.string.lan_pin_error_length) else null
                 if (displayError != null) {
-                    Text(
+                    BasicText(
                         text = displayError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                     )
                 }
             }
@@ -105,12 +112,18 @@ fun PinInputDialog(
                     }
                 }
             ) {
-                Text(stringResource(Res.string.confirm))
+                BasicText(
+                    text = stringResource(Res.string.confirm),
+                    style = OinkTheme.textStyles.body
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )

@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.component
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
@@ -10,7 +11,6 @@ import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +84,10 @@ fun ResponsiveTopBarActions(
                         overflow.forEach { item ->
                             LiquidGlassDropdownMenuItem(
                                 leadingIcon = { Icon(item.icon, contentDescription = null) },
-                                text = { Text(item.label) },
+                                text = { BasicText(
+                                    text = item.label,
+                                    style = OinkTheme.textStyles.body
+                                ) },
                                 enabled = item.enabled,
                                 onClick = {
                                     overflowExpanded = false

@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.about
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.about_app
 import fileobserverskm.shared.generated.resources.about_opensource_licenses
@@ -12,6 +12,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,10 +32,8 @@ import androidx.compose.material.icons.filled.Folder
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -55,7 +54,10 @@ fun AboutScreenContent(
 Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(Res.string.about_title)) },
+                    title = { BasicText(
+                        text = stringResource(Res.string.about_title),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
@@ -81,18 +83,16 @@ Scaffold(
                 ) {
                     AppLogo()
                     Spacer(modifier = Modifier.height(20.dp))
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall
+                        style = OinkTheme.textStyles.h4
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.about_app),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 40.dp)
+                        modifier = Modifier.padding(horizontal = 40.dp),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center)
                     )
                 }
 
@@ -101,7 +101,7 @@ Scaffold(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = OinkTheme.colors.raised,
                     tonalElevation = 1.dp
                 ) {
                     AboutItemRow(
@@ -155,7 +155,7 @@ private fun AboutItemRow(
     ) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+            color = OinkTheme.colors.accentSoft
         ) {
             Box(
                 modifier = Modifier.size(40.dp),
@@ -164,27 +164,26 @@ private fun AboutItemRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = OinkTheme.colors.accentText,
                     modifier = Modifier.size(22.dp)
                 )
             }
         }
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            BasicText(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge
+                style = OinkTheme.textStyles.bodyLarge
             )
-            Text(
+            BasicText(
                 text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = OinkTheme.colors.text2
         )
     }
 }

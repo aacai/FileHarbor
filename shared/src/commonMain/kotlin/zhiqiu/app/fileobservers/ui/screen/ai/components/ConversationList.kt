@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,7 @@ import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.Checkbox
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.NavigationDrawerItem
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,9 +48,15 @@ fun ConversationList(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("删除对话") },
+            title = { BasicText(
+                text = "删除对话",
+                style = OinkTheme.textStyles.body
+            ) },
             text = {
-                Text("确定删除选中的 ${selectedIds.size} 个对话吗？此操作不可恢复。")
+                BasicText(
+                    text = "确定删除选中的 ${selectedIds.size} 个对话吗？此操作不可恢复。",
+                    style = OinkTheme.textStyles.body
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -60,11 +65,17 @@ fun ConversationList(
                     isSelectionMode = false
                     showDeleteConfirm = false
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    BasicText(
+                        text = "删除",
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
+                TextButton(onClick = { showDeleteConfirm = false }) { BasicText(
+                    text = "取消",
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         )
     }
@@ -76,11 +87,10 @@ fun ConversationList(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            BasicText(
                 text = if (isSelectionMode) "已选 ${selectedIds.size} 项" else "对话列表",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
             )
             if (isSelectionMode) {
                 TextButton(
@@ -88,33 +98,41 @@ fun ConversationList(
                         isSelectionMode = false
                         selectedIds = emptySet()
                     }
-                ) { Text("取消") }
+                ) { BasicText(
+                    text = "取消",
+                    style = OinkTheme.textStyles.body
+                ) }
                 TextButton(
                     onClick = { showDeleteConfirm = true },
                     enabled = selectedIds.isNotEmpty()
                 ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    BasicText(
+                        text = "删除",
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                    )
                 }
             } else {
                 if (sortedConversations.isNotEmpty()) {
-                    TextButton(onClick = { isSelectionMode = true }) { Text("选择") }
+                    TextButton(onClick = { isSelectionMode = true }) { BasicText(
+                        text = "选择",
+                        style = OinkTheme.textStyles.body
+                    ) }
                 }
                 IconButton(onClick = onNewConversation) {
                     Icon(
                         Icons.Default.Add,
                         contentDescription = "新建对话",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = OinkTheme.colors.accent
                     )
                 }
             }
         }
 
         if (sortedConversations.isEmpty()) {
-            Text(
+            BasicText(
                 text = "暂无对话，点击 + 新建",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         } else {
             sortedConversations.forEach { conversation ->
@@ -162,16 +180,15 @@ fun ConversationList(
                         },
                         label = {
                             Column {
-                                Text(
+                                BasicText(
                                     text = conversation.title,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = OinkTheme.textStyles.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
+                                BasicText(
                                     text = "${conversation.messages.size} 条消息",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                 )
                             }
                         },

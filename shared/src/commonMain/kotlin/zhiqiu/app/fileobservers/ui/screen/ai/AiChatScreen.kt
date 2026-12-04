@@ -1,10 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.ai
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,13 +44,11 @@ import zhiqiu.app.fileobservers.ui.m3.DrawerValue
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.ModalDrawerSheet
 import zhiqiu.app.fileobservers.ui.m3.ModalNavigationDrawer
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
@@ -157,16 +156,28 @@ fun AiChatScreenContent(
     if (showSettingsHint) {
         AlertDialog(
             onDismissRequest = { showSettingsHint = false },
-            title = { Text(stringResource(Res.string.ai_chat_no_models)) },
-            text = { Text(stringResource(Res.string.ai_chat_add_model_hint)) },
+            title = { BasicText(
+                text = stringResource(Res.string.ai_chat_no_models),
+                style = OinkTheme.textStyles.body
+            ) },
+            text = { BasicText(
+                text = stringResource(Res.string.ai_chat_add_model_hint),
+                style = OinkTheme.textStyles.body
+            ) },
             confirmButton = {
                 TextButton(onClick = {
                     showSettingsHint = false
                     onSettings()
-                }) { Text(stringResource(Res.string.ai_chat_go_settings)) }
+                }) { BasicText(
+                    text = stringResource(Res.string.ai_chat_go_settings),
+                    style = OinkTheme.textStyles.body
+                ) }
             },
             dismissButton = {
-                TextButton(onClick = { showSettingsHint = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { showSettingsHint = false }) { BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         )
     }
@@ -187,11 +198,15 @@ fun AiChatScreenContent(
 
         AlertDialog(
             onDismissRequest = { pendingDeleteMessage = null },
-            title = { Text(stringResource(Res.string.ai_chat_delete_message)) },
+            title = { BasicText(
+                text = stringResource(Res.string.ai_chat_delete_message),
+                style = OinkTheme.textStyles.body
+            ) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        if (canDeletePair) stringResource(Res.string.ai_chat_delete_confirm) else stringResource(Res.string.ai_chat_delete_confirm)
+                    BasicText(
+                        text = if (canDeletePair) stringResource(Res.string.ai_chat_delete_confirm) else stringResource(Res.string.ai_chat_delete_confirm),
+                        style = OinkTheme.textStyles.body
                     )
                     if (canDeletePair) {
                         TextButton(
@@ -203,7 +218,10 @@ fun AiChatScreenContent(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(stringResource(Res.string.ai_chat_delete_single))
+                            BasicText(
+                                text = stringResource(Res.string.ai_chat_delete_single),
+                                style = OinkTheme.textStyles.body
+                            )
                         }
                         TextButton(
                             onClick = {
@@ -214,9 +232,9 @@ fun AiChatScreenContent(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                stringResource(Res.string.ai_chat_delete_pair, pairCount),
-                                color = MaterialTheme.colorScheme.error
+                            BasicText(
+                                text = stringResource(Res.string.ai_chat_delete_pair, pairCount),
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
                             )
                         }
                     }
@@ -230,12 +248,18 @@ fun AiChatScreenContent(
                         }
                         pendingDeleteMessage = null
                     }) {
-                        Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                        BasicText(
+                            text = stringResource(Res.string.delete),
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                        )
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteMessage = null }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { pendingDeleteMessage = null }) { BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                ) }
             }
         )
     }
@@ -294,7 +318,7 @@ fun AiChatScreenContent(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = OinkTheme.colors.surface,
             topBar = {
                 TopAppBar(
                     title = {
@@ -330,7 +354,7 @@ fun AiChatScreenContent(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = OinkTheme.colors.surface
                     )
                 )
             },
@@ -439,7 +463,7 @@ private fun ModelSelectorChip(
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        color = OinkTheme.colors.well.copy(alpha = 0.6f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -464,16 +488,15 @@ private fun ModelSelectorChip(
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
+            BasicText(
                 text = modelName,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text)
             )
             Icon(
                 Icons.Default.ArrowDropDown,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = OinkTheme.colors.text2
             )
         }
     }
@@ -528,37 +551,34 @@ private fun WelcomeScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text(
+        BasicText(
             text = stringResource(Res.string.ai_chat_hello),
-            style = MaterialTheme.typography.headlineSmall.copy(
+            style = OinkTheme.textStyles.h4.copy(
                 fontWeight = FontWeight.SemiBold
-            ),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
+            ).copy(color = OinkTheme.colors.text, textAlign = TextAlign.Center)
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
+        BasicText(
             text = if (hasExistingModels) stringResource(Res.string.ai_chat_how_can_help) else stringResource(Res.string.ai_chat_add_model_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center)
         )
 
         if (hasExistingModels) {
             Spacer(modifier = Modifier.height(32.dp))
 
             if (suggestions.isEmpty() && isGeneratingSuggestions) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ai_chat_generating_suggestions),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center)
                 )
             } else if (suggestions.isEmpty()) {
                 TextButton(onClick = onRefreshSuggestions) {
-                    Text(stringResource(Res.string.ai_chat_click_to_generate))
+                    BasicText(
+                        text = stringResource(Res.string.ai_chat_click_to_generate),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             } else {
                 // 2 列卡片网格
@@ -587,7 +607,7 @@ private fun WelcomeScreen(
                     Icon(
                         Icons.Default.Refresh,
                         contentDescription = "刷新推荐",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = OinkTheme.colors.text2
                     )
                 }
             }
@@ -620,10 +640,9 @@ private fun FollowUpSuggestionsBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ai_chat_you_may_also_ask),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
             if (!isLoading && suggestions.isNotEmpty()) {
                 IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
@@ -631,7 +650,7 @@ private fun FollowUpSuggestionsBar(
                         Icons.Default.Refresh,
                         contentDescription = stringResource(Res.string.ai_chat_batch_change),
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = OinkTheme.colors.text2
                     )
                 }
             }
@@ -640,10 +659,9 @@ private fun FollowUpSuggestionsBar(
         Spacer(modifier = Modifier.height(8.dp))
 
         if (isLoading) {
-            Text(
+            BasicText(
                 text = "正在生成推荐...",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         } else {
             FlowRow(
@@ -669,17 +687,16 @@ private fun FollowUpSuggestionChip(
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = OinkTheme.colors.well.copy(alpha = 0.5f),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+            OinkTheme.colors.line2.copy(alpha = 0.12f)
         )
     ) {
-        Text(
+        BasicText(
             text = text,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
         )
     }
 }
@@ -695,10 +712,10 @@ private fun SuggestionCard(
             .height(88.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = OinkTheme.colors.surface,
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+            OinkTheme.colors.line2.copy(alpha = 0.15f)
         )
     ) {
         Column(
@@ -709,7 +726,7 @@ private fun SuggestionCard(
                 modifier = Modifier
                     .size(28.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                        color = OinkTheme.colors.accentSoft.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(8.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -718,19 +735,17 @@ private fun SuggestionCard(
                     item.icon,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = OinkTheme.colors.accent
                 )
             }
             Column {
-                Text(
+                BasicText(
                     text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
+                    style = OinkTheme.textStyles.label.copy(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
-                    lineHeight = 18.sp
+                    ).copy(color = OinkTheme.colors.text, lineHeight = 18.sp),
+                    maxLines = 3
                 )
             }
         }
@@ -746,16 +761,18 @@ fun ModelSelectionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.ai_chat_select_model)) },
+        title = { BasicText(
+            text = stringResource(Res.string.ai_chat_select_model),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 if (models.isEmpty()) {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.ai_chat_no_models),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                     )
                 } else {
                     models.forEachIndexed { index, config ->
@@ -765,9 +782,9 @@ fun ModelSelectionDialog(
                                 .clickable { onSelect(index) },
                             shape = RoundedCornerShape(12.dp),
                             color = if (index == selectedIndex) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                                OinkTheme.colors.accentSoft.copy(alpha = 0.4f)
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                OinkTheme.colors.surface
                             }
                         ) {
                             Row(
@@ -794,14 +811,13 @@ fun ModelSelectionDialog(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    BasicText(
                                         text = config.modelName,
-                                        style = MaterialTheme.typography.bodyMedium
+                                        style = OinkTheme.textStyles.body
                                     )
-                                    Text(
+                                    BasicText(
                                         text = "${config.providerName} · ${config.apiFormat}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                     )
                                 }
                                 if (index == selectedIndex) {
@@ -809,7 +825,7 @@ fun ModelSelectionDialog(
                                         Icons.Default.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = OinkTheme.colors.accent
                                     )
                                 }
                             }
@@ -822,7 +838,10 @@ fun ModelSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+            TextButton(onClick = onDismiss) { BasicText(
+                text = stringResource(Res.string.close),
+                style = OinkTheme.textStyles.body
+            ) }
         }
     )
 }

@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,7 @@ import androidx.compose.foundation.layout.width
 import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -353,10 +352,9 @@ fun TextEditorScreenContent(
                 )
             },
         ) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.editor_unsaved_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
     }
@@ -364,31 +362,47 @@ fun TextEditorScreenContent(
     state.showLargeFileWarning?.let { warning ->
         AlertDialog(
             onDismissRequest = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
-            title = { Text("大文件警告") },
+            title = { BasicText(
+                text = "大文件警告",
+                style = OinkTheme.textStyles.body
+            ) },
             text = {
                 Column {
-                    Text("文件大小: ${LargeFileStrategy.formatFileSize(warning.fileSize)}")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "此文件较大，加载可能需要较长时间并占用较多内存。" +
-                            "编辑器将以性能优化模式运行，部分功能可能受限。",
+                    BasicText(
+                        text = "文件大小: ${LargeFileStrategy.formatFileSize(warning.fileSize)}",
+                        style = OinkTheme.textStyles.body
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("是否继续打开？")
+                    BasicText(
+                        text = "此文件较大，加载可能需要较长时间并占用较多内存。" +
+                            "编辑器将以性能优化模式运行，部分功能可能受限。",
+                        style = OinkTheme.textStyles.body
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BasicText(
+                        text = "是否继续打开？",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = { viewModel.onEvent(NativeEditorEvent.ConfirmLoadLargeFile) },
                 ) {
-                    Text("继续打开")
+                    BasicText(
+                        text = "继续打开",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
                 ) {
-                    Text("取消")
+                    BasicText(
+                        text = "取消",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             },
         )

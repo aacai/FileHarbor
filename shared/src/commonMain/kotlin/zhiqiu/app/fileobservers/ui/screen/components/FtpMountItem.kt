@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,7 +16,6 @@ import zhiqiu.app.fileobservers.ui.m3.LocalContentColor
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.NavigationDrawerItem
 import zhiqiu.app.fileobservers.ui.m3.NavigationDrawerItemDefaults
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -50,14 +50,13 @@ fun FtpMountItem(
         },
         label = {
             Column {
-                Text(
+                BasicText(
                     text = mount.displayName,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = OinkTheme.textStyles.body
                 )
-                Text(
+                BasicText(
                     text = "${mount.protocol.uppercase()} · ${mount.host}:${mount.port}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = scheme.onSurfaceVariant)
                 )
             }
         },

@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.qrscanner
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,10 +8,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -107,14 +106,12 @@ fun QrScanOverlay(
             )
         }
 
-        Text(
+        BasicText(
             text = stringResource(Res.string.qr_scan_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.9f),
-            textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 64.dp)
+                .padding(bottom = 64.dp),
+            style = OinkTheme.textStyles.body.copy(color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center)
         )
     }
 }

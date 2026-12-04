@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,8 +29,7 @@ import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,13 +83,13 @@ private fun ImageBubble(
     val path = att.localPath
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = OinkTheme.colors.surface,
         shadowElevation = 1.dp
     ) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(OinkTheme.colors.well)
                 .clickable(enabled = path != null && !transferring) { path?.let(onOpen) },
             contentAlignment = Alignment.Center
         ) {
@@ -132,7 +132,7 @@ private fun ImageBubble(
             } else {
                 // 接收中：固定占位方块 + 进度
                 Box(
-                    Modifier.size(160.dp).background(MaterialTheme.colorScheme.surfaceVariant),
+                    Modifier.size(160.dp).background(OinkTheme.colors.well),
                     contentAlignment = Alignment.Center
                 ) {
                     if (transferring) {
@@ -141,7 +141,10 @@ private fun ImageBubble(
                                 .background(Color.Black.copy(alpha = 0.45f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("$percent%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            BasicText(
+                                text = "$percent%",
+                                style = OinkTheme.textStyles.caption.copy(color = Color.White)
+                            )
                         }
                     } else {
                         FileFallbackIcon()
@@ -154,7 +157,10 @@ private fun ImageBubble(
                         .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("$percent%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    BasicText(
+                        text = "$percent%",
+                        style = OinkTheme.textStyles.caption.copy(color = Color.White)
+                    )
                 }
             }
             if (failed) StatusCorner(failed = true, outgoing = outgoing)
@@ -201,10 +207,9 @@ private fun VoiceBubble(
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Text(
+            BasicText(
                 text = if (att.durationMs > 0) "$seconds\"" else "语音",
-                style = MaterialTheme.typography.bodyMedium,
-                color = fg
+                style = OinkTheme.textStyles.body.copy(color = fg)
             )
             if (failed) Icon(Icons.Default.Error, null, tint = colors.error, modifier = Modifier.size(16.dp))
         }
@@ -252,9 +257,16 @@ private fun AudioBubble(
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(att.fileName, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(att.fileSize.formatFileSize(), style = MaterialTheme.typography.labelSmall, color = sub)
+                    BasicText(
+                        text = att.fileName,
+                        style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium).copy(color = fg),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    BasicText(
+                        text = att.fileSize.formatFileSize(),
+                        style = OinkTheme.textStyles.micro.copy(color = sub)
+                    )
                 }
             }
             TransferFooter(transferring, failed, percent, speed, outgoing, sub)
@@ -296,9 +308,16 @@ private fun FileBubble(
                         tint = if (outgoing) Color.White else LanPrimary, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(att.fileName, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(att.fileSize.formatFileSize(), style = MaterialTheme.typography.labelSmall, color = sub)
+                    BasicText(
+                        text = att.fileName,
+                        style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium).copy(color = fg),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    BasicText(
+                        text = att.fileSize.formatFileSize(),
+                        style = OinkTheme.textStyles.micro.copy(color = sub)
+                    )
                 }
                 if (!transferring && !failed) {
                     Icon(Icons.Default.CheckCircle, null,
@@ -330,13 +349,17 @@ private fun TransferFooter(
                 trackColor = if (outgoing) Color.White.copy(alpha = 0.25f) else LanPrimary.copy(alpha = 0.2f)
             )
             androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-            Text("$percent%" + if (speed > 0) "  ·  ${speed.formatSpeed()}" else "",
-                style = MaterialTheme.typography.labelSmall, color = sub)
+            BasicText(
+                text = "$percent%" + if (speed > 0) "  ·  ${speed.formatSpeed()}" else "",
+                style = OinkTheme.textStyles.micro.copy(color = sub)
+            )
         }
         failed -> {
             androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-            Text("发送失败", style = MaterialTheme.typography.labelSmall,
-                color = if (outgoing) Color.White else colors.error)
+            BasicText(
+                text = "发送失败",
+                style = OinkTheme.textStyles.micro.copy(color = if (outgoing) Color.White else colors.error)
+            )
         }
     }
 }
@@ -350,7 +373,7 @@ private fun FileFallbackIcon() {
 private fun StatusCorner(failed: Boolean, outgoing: Boolean) {
     if (failed) {
         Box(Modifier.fillMaxWidth().padding(6.dp), contentAlignment = Alignment.TopEnd) {
-            Icon(Icons.Default.Error, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Error, null, tint = OinkTheme.colors.danger, modifier = Modifier.size(18.dp))
         }
     }
 }

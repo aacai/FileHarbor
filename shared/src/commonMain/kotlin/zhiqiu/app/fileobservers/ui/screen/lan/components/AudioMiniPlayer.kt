@@ -1,10 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +20,7 @@ import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,17 +55,15 @@ fun AudioMiniPlayer(
                 ) {
                     Icon(Icons.Default.MusicNote, null, tint = LanPrimary, modifier = Modifier.size(22.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        BasicText(
                             text = controller.title.ifBlank { "音频" },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurface,
+                            style = OinkTheme.textStyles.body.copy(color = colors.onSurface),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        BasicText(
                             text = "${formatMs(controller.positionMs)} / ${formatMs(controller.durationMs)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant
+                            style = OinkTheme.textStyles.micro.copy(color = colors.onSurfaceVariant)
                         )
                     }
                     IconButton(onClick = {

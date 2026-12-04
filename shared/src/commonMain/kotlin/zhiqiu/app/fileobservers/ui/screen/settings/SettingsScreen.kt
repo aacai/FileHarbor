@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.settings
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.settings_appearance
 import fileobserverskm.shared.generated.resources.settings_editor
@@ -61,6 +61,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Arrangement
@@ -88,13 +89,11 @@ import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.RadioButton
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.app.fileobservers.ui.m3.CardDefaults
 import zhiqiu.app.fileobservers.ui.m3.ElevatedCard
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -186,7 +185,10 @@ fun SettingsScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.settings_title)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.settings_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -219,7 +221,7 @@ fun SettingsScreenContent(
                                     else -> if (isSystemDark) Icons.Default.DarkMode else Icons.Default.LightMode
                                 },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_dark_mode),
@@ -236,7 +238,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Language,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_language),
@@ -260,7 +262,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.TextFields,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_editor_font),
@@ -300,7 +302,7 @@ fun SettingsScreenContent(
                                 Icon(
                                     imageVector = Icons.Default.Terminal,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = OinkTheme.colors.text2
                                 )
                             },
                             title = "终端类型",
@@ -318,7 +320,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Animation,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_list_motion),
@@ -345,12 +347,10 @@ fun SettingsScreenContent(
                         verticalPadding = 8.dp
                     )
                     GroupDivider()
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.settings_apk_sign_scheme_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, lineHeight = 20.sp)
                     )
                     GroupDivider()
                     ApkSignSchemeSwitch(
@@ -369,12 +369,10 @@ fun SettingsScreenContent(
                         onCheckedChange = viewModel::setApkSignV3
                     )
                     GroupDivider()
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.settings_apk_sign_scheme) + ": $apkSignSummary",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, lineHeight = 20.sp)
                     )
                     GroupDivider()
                     SettingItem(
@@ -382,7 +380,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.FolderOpen,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.apk_extractor_extract_dir),
@@ -402,7 +400,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Code,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_default_decompiler),
@@ -446,7 +444,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         },
                         title = stringResource(Res.string.settings_xml_annotate_max_lines),
@@ -469,7 +467,7 @@ fun SettingsScreenContent(
                             Icon(
                                 imageVector = Icons.Default.DeleteSweep,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
+                                tint = OinkTheme.colors.danger
                             )
                         },
                         title = stringResource(Res.string.settings_clear_data),
@@ -626,16 +624,13 @@ private fun SettingItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
+            BasicText(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.text)
             )
-            Text(
+            BasicText(
                 text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 20.sp
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, lineHeight = 20.sp)
             )
         }
     }
@@ -643,12 +638,10 @@ private fun SettingItem(
 
 @Composable
 private fun SettingsSectionLabel(text: String) {
-    Text(
+    BasicText(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 10.dp)
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 10.dp),
+        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2, fontWeight = FontWeight.Medium)
     )
 }
 
@@ -677,7 +670,7 @@ private fun SettingsCard(
 private fun GroupDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 56.dp, end = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        color = OinkTheme.colors.line.copy(alpha = 0.5f)
     )
 }
 
@@ -701,7 +694,7 @@ private fun SettingsSwitchRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = OinkTheme.colors.text2
             )
             Spacer(modifier = Modifier.width(16.dp))
         }
@@ -709,17 +702,14 @@ private fun SettingsSwitchRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
+            BasicText(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.text)
             )
             if (summary.isNotEmpty()) {
-                Text(
+                BasicText(
                     text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, lineHeight = 20.sp)
                 )
             }
         }
@@ -735,7 +725,10 @@ private fun DarkModeBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_dark_mode)) },
+        title = { BasicText(
+            text = stringResource(Res.string.settings_dark_mode),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 LanguageDialogOption(
@@ -757,7 +750,10 @@ private fun DarkModeBottomSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -771,7 +767,10 @@ private fun LanguageSelectionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_language)) },
+        title = { BasicText(
+            text = stringResource(Res.string.settings_language),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 LanguageDialogOption(
@@ -793,7 +792,10 @@ private fun LanguageSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -817,9 +819,9 @@ private fun LanguageDialogOption(
             onClick = null // null because Row handles the click
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Text(
+        BasicText(
             text = text,
-            style = MaterialTheme.typography.bodyLarge
+            style = OinkTheme.textStyles.bodyLarge
         )
     }
 }
@@ -832,7 +834,10 @@ private fun TerminalTypeBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("终端类型") },
+        title = { BasicText(
+            text = "终端类型",
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 LanguageDialogOption(
@@ -854,7 +859,10 @@ private fun TerminalTypeBottomSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -868,7 +876,10 @@ private fun ListMotionBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_list_motion)) },
+        title = { BasicText(
+            text = stringResource(Res.string.settings_list_motion),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 LanguageDialogOption(
@@ -885,7 +896,10 @@ private fun ListMotionBottomSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -900,7 +914,10 @@ private fun EditorFontBottomSheet(
     val fonts = remember { availableEditorFonts() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_editor_font)) },
+        title = { BasicText(
+            text = stringResource(Res.string.settings_editor_font),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 fonts.forEach { option ->
@@ -914,7 +931,10 @@ private fun EditorFontBottomSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -941,7 +961,10 @@ private fun DecompileBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.settings_default_decompiler)) },
+        title = { BasicText(
+            text = stringResource(Res.string.settings_default_decompiler),
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column {
                 LanguageDialogOption(
@@ -968,7 +991,10 @@ private fun DecompileBottomSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )

@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.confirm
@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,10 +61,8 @@ import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -148,8 +147,8 @@ fun DexSearchContent(
                 .fillMaxWidth()
                 .height(48.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface
+                containerColor = OinkTheme.colors.well,
+                contentColor = OinkTheme.colors.text
             )
         ) {
             Icon(
@@ -158,24 +157,23 @@ fun DexSearchContent(
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            BasicText(
                 text = stringResource(Res.string.dex_search_button),
-                style = MaterialTheme.typography.bodyLarge
+                style = OinkTheme.textStyles.bodyLarge
             )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         if (searchResults.isNotEmpty() || (searchQuery.isNotBlank() && searchResults.isEmpty())) {
-            Text(
+            BasicText(
                 text = if (searchResults.isEmpty()) {
                     stringResource(Res.string.dex_search_no_results)
                 } else {
                     stringResource(Res.string.dex_search_result_count, searchResults.size)
                 },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         }
 
@@ -285,13 +283,19 @@ private fun SearchDialog(
                         query = it
                         regexError = null
                     },
-                    label = { Text(stringResource(Res.string.dex_search_input_label)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.dex_search_input_label),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     trailingIcon = {
                         if (query.isNotBlank()) {
                             TextButton(onClick = { query = "" }) {
-                                Text("✕")
+                                BasicText(
+                                    text = "✕",
+                                    style = OinkTheme.textStyles.body
+                                )
                             }
                         }
                     }
@@ -302,7 +306,7 @@ private fun SearchDialog(
                         Icon(
                             Icons.Default.History,
                             contentDescription = stringResource(Res.string.dex_search_history),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = OinkTheme.colors.text2
                         )
                     }
                     LiquidGlassDropdownMenu(
@@ -312,9 +316,9 @@ private fun SearchDialog(
                         if (searchHistory.isEmpty()) {
                             LiquidGlassDropdownMenuItem(
                                 text = {
-                                    Text(
-                                        stringResource(Res.string.dex_search_history_empty),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    BasicText(
+                                        text = stringResource(Res.string.dex_search_history_empty),
+                                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                                     )
                                 },
                                 onClick = { showHistory = false }
@@ -323,8 +327,9 @@ private fun SearchDialog(
                             searchHistory.take(10).forEach { historyItem ->
                                 LiquidGlassDropdownMenuItem(
                                     text = {
-                                        Text(
+                                        BasicText(
                                             text = historyItem,
+                                            style = OinkTheme.textStyles.body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -341,10 +346,9 @@ private fun SearchDialog(
             }
 
             if (regexError != null) {
-                Text(
+                BasicText(
                     text = regexError!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                 )
             }
 
@@ -358,14 +362,13 @@ private fun SearchDialog(
                 Icon(
                     Icons.Default.FolderOpen,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = OinkTheme.colors.accent,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_search_path_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                 )
             }
 
@@ -374,7 +377,10 @@ private fun SearchDialog(
                     value = scopeSummary,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(Res.string.dex_search_scope_label)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.dex_search_scope_label),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     trailingIcon = {
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     },
@@ -397,7 +403,10 @@ private fun SearchDialog(
                                 ) {
                                     Checkbox(checked = checked, onCheckedChange = null)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(type.label())
+                                    BasicText(
+                                        text = type.label(),
+                                        style = OinkTheme.textStyles.body
+                                    )
                                 }
                             },
                             onClick = {
@@ -481,10 +490,10 @@ private fun SearchPackagePathDialog(
                     pendingPackages = if (pendingPackages.isEmpty()) allPackages.toSet() else emptySet()
                 }
             ) {
-                Text(
+                BasicText(
                     text = if (pendingPackages.isEmpty()) stringResource(Res.string.select_all)
                     else stringResource(Res.string.deselect_all),
-                    style = MaterialTheme.typography.labelSmall
+                    style = OinkTheme.textStyles.micro
                 )
             }
         }
@@ -561,10 +570,10 @@ private fun SearchResultRow(
             DexSearchType.INTEGER -> Icons.Default.Numbers
         }
         val iconTint = when (result.matchType) {
-            DexSearchType.CODE -> MaterialTheme.colorScheme.primary
-            DexSearchType.METHOD -> MaterialTheme.colorScheme.secondary
-            DexSearchType.FIELD -> MaterialTheme.colorScheme.error
-            DexSearchType.INTEGER -> MaterialTheme.colorScheme.tertiary
+            DexSearchType.CODE -> OinkTheme.colors.accent
+            DexSearchType.METHOD -> OinkTheme.colors.text2
+            DexSearchType.FIELD -> OinkTheme.colors.danger
+            DexSearchType.INTEGER -> OinkTheme.colors.accent
         }
         Icon(
             imageVector = icon,
@@ -575,18 +584,15 @@ private fun SearchResultRow(
         Spacer(modifier = Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            BasicText(
                 text = "${result.classInfo.name}.class",
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium
+                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
             )
 
             if (packageName.isNotBlank()) {
-                Text(
+                BasicText(
                     text = packageName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -599,10 +605,9 @@ private fun SearchResultRow(
                     DexSearchType.FIELD -> fieldPrefix
                     DexSearchType.INTEGER -> integerPrefix
                 }
-                Text(
+                BasicText(
                     text = detailText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -612,10 +617,9 @@ private fun SearchResultRow(
                 .substringAfterLast('/', missingDelimiterValue = "")
                 .substringAfterLast('\\', missingDelimiterValue = "")
             if (dexName.isNotBlank()) {
-                Text(
+                BasicText(
                     text = dexName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.line2),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

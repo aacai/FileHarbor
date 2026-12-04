@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,8 +22,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,14 +113,14 @@ fun PairingDeviceRow(
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = device.deviceName,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    style = OinkTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.Medium),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
+                BasicText(
                     text = when {
                         isConnecting -> "正在连接…"
                         else -> buildString {
@@ -132,12 +132,11 @@ fun PairingDeviceRow(
                             append(device.ipAddress)
                         }
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
+                    style = OinkTheme.textStyles.caption.copy(color = when {
                         isConnecting -> LanPrimary
                         isOnline -> LanOnline
                         else -> colors.onSurfaceVariant
-                    },
+                    }),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -150,10 +149,9 @@ fun PairingDeviceRow(
                     color = LanPrimary
                 )
             } else {
-                Text(
+                BasicText(
                     text = formatLastSeen(device.lastSeenTime),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = colors.onSurfaceVariant)
                 )
             }
         }

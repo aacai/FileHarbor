@@ -4,6 +4,7 @@ import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.nio.file.attribute.PosixFilePermission
 
 /**
  * Desktop：普通 listFiles 失败时的回退。
@@ -13,6 +14,46 @@ import java.nio.file.Paths
  */
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     DesktopFallbackFs.listDirectory(path)
+
+actual fun describePermissionProblem(path: String): String? {
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    val isMac = os.contains("mac") || os.contains("darwin")
+    if (os.contains("win")) return null
+    val dir = File(path)
+    if (!dir.exists() || !dir.isDirectory) return null
+    return runCatching {
+        val p = dir.toPath()
+        val owner = Files.getOwner(p).name
+        val perms = Files.getPosixFilePermissions(p)
+        val current = System.getProperty("user.name").orEmpty()
+        val ownerCanRead = perms.contains(PosixFilePermission.OWNER_READ)
+        val ownerCanExecute = perms.contains(PosixFilePermission.OWNER_EXECUTE)
+        val otherCanRead = perms.contains(PosixFilePermission.OTHERS_READ)
+        when {
+            owner == "root" && owner != current && !ownerCanRead && !otherCanRead -> "ROOT_ONLY"
+            isMac && owner == current && ownerCanRead && ownerCanExecute -> "TCC"
+            else -> null
+        }
+    }.getOrNull()
+}
+
+actual fun rootLaunchCommand(): String? {
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    if (os.contains("win")) return null
+    val appPath = System.getProperty("jpackage.app-path").orEmpty()
+    if (appPath.isNotBlank()) {
+        return if (os.contains("mac") || os.contains("darwin")) {
+            "sudo '$appPath'"
+        } else {
+            "sudo -E '$appPath'"
+        }
+    }
+    return if (os.contains("mac") || os.contains("darwin")) {
+        "sudo '/Applications/zhiqiu.app.fileobservers.app/Contents/MacOS/zhiqiu.app.fileobservers'"
+    } else {
+        "sudo -E '/opt/zhiqiu.app.fileobservers/bin/zhiqiu.app.fileobservers'"
+    }
+}
 
 internal object DesktopFallbackFs {
     private val osName: String =

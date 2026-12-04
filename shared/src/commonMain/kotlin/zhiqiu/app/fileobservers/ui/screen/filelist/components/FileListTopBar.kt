@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.action_ai
 import fileobserverskm.shared.generated.resources.cancel
@@ -46,6 +46,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,8 +85,7 @@ import zhiqiu.app.fileobservers.ui.m3.IconButtonDefaults
 import zhiqiu.app.fileobservers.ui.m3.LocalContentColor
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.Checkbox
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -150,13 +150,11 @@ fun FileListTopBar(
     Column(modifier = Modifier.fillMaxWidth()) {
         TopAppBar(
             title = {
-                Text(
+                BasicText(
                     text = strFileManager,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    overflow = TextOverflow.Ellipsis
                 )
             },
             navigationIcon = {
@@ -180,7 +178,7 @@ fun FileListTopBar(
                                 .padding(6.dp)
                                 .size(6.dp)
                                 .background(
-                                    MaterialTheme.colorScheme.primary,
+                                    OinkTheme.colors.accent,
                                     RoundedCornerShape(50)
                                 )
                         )
@@ -208,7 +206,10 @@ fun FileListTopBar(
                             onDismissRequest = { showMoreMenu = false },
                         ) {
                             LiquidGlassDropdownMenuItem(
-                                text = { Text(strCopyAbsolutePath) },
+                                text = { BasicText(
+                                    text = strCopyAbsolutePath,
+                                    style = OinkTheme.textStyles.body
+                                ) },
                                 leadingIcon = {
                                     Icon(Icons.Default.ContentCopy, contentDescription = null)
                                 },
@@ -219,7 +220,10 @@ fun FileListTopBar(
                             )
                             HorizontalDivider()
                             LiquidGlassDropdownMenuItem(
-                                text = { Text(strOpenTerminal) },
+                                text = { BasicText(
+                                    text = strOpenTerminal,
+                                    style = OinkTheme.textStyles.body
+                                ) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Terminal, contentDescription = null)
                                 },
@@ -338,7 +342,10 @@ fun FileSearchDialog(
                         query = it
                         regexError = null
                     },
-                    placeholder = { Text(stringResource(Res.string.search_files)) },
+                    placeholder = { BasicText(
+                        text = stringResource(Res.string.search_files),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     singleLine = true,
                     modifier = Modifier
                         .weight(1f)
@@ -348,7 +355,7 @@ fun FileSearchDialog(
                         Icon(
                             Icons.Default.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = OinkTheme.colors.text2
                         )
                     },
                     trailingIcon = {
@@ -357,7 +364,7 @@ fun FileSearchDialog(
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = stringResource(Res.string.close),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = OinkTheme.colors.text2
                                 )
                             }
                         }
@@ -369,7 +376,7 @@ fun FileSearchDialog(
                         Icon(
                             Icons.Default.History,
                             contentDescription = strHistory,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = OinkTheme.colors.text2
                         )
                     }
                     DropdownMenu(
@@ -379,9 +386,9 @@ fun FileSearchDialog(
                         if (searchHistory.isEmpty()) {
                             DropdownMenuItem(
                                 text = {
-                                    Text(
-                                        noHistory,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    BasicText(
+                                        text = noHistory,
+                                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                                     )
                                 },
                                 onClick = { showHistory = false }
@@ -390,8 +397,9 @@ fun FileSearchDialog(
                             searchHistory.take(10).forEach { historyItem ->
                                 DropdownMenuItem(
                                     text = {
-                                        Text(
+                                        BasicText(
                                             text = historyItem,
+                                            style = OinkTheme.textStyles.body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -418,12 +426,9 @@ fun FileSearchDialog(
                     contentDescription = matchCaseLabel,
                     onClick = { caseSensitive = !caseSensitive }
                 ) {
-                    Text(
-                        "Aa",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
-                        lineHeight = 14.sp
+                    BasicText(
+                        text = "Aa",
+                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, lineHeight = 14.sp)
                     )
                 }
                 SearchToggleButton(
@@ -434,12 +439,9 @@ fun FileSearchDialog(
                         regexError = null
                     }
                 ) {
-                    Text(
-                        ".*",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 14.sp
+                    BasicText(
+                        text = ".*",
+                        style = OinkTheme.textStyles.body.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, lineHeight = 14.sp)
                     )
                 }
 
@@ -457,27 +459,24 @@ fun FileSearchDialog(
                                 strokeWidth = 2.dp
                             )
                             val scanned = searchProgress?.scanned ?: 0
-                            Text(
+                            BasicText(
                                 text = strScanProgress.format(scanned, searchResults.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                             )
                         }
                         if (searchProgress?.contentUnsupported == true) {
-                            Text(
+                            BasicText(
                                 text = strContentUnsupported,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                             )
                         }
                     }
                     searchState == DeepSearchState.DONE || searchState == DeepSearchState.CANCELLED -> {
-                        Text(
+                        BasicText(
                             text = if (searchResults.isEmpty()) noResults
                             else foundCount.format(searchResults.size) +
                                 if (searchResults.size >= 500) reachedLimit else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
@@ -499,15 +498,14 @@ fun FileSearchDialog(
                         Icons.Default.Folder,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = OinkTheme.colors.accent
                     )
-                    Text(
+                    BasicText(
                         text = "$strScope：$displayedScopeLabel",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (scopeRoot != null) {
                         IconButton(
@@ -518,7 +516,7 @@ fun FileSearchDialog(
                                 Icons.Default.Close,
                                 contentDescription = stringResource(Res.string.search_scope_change),
                                 modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         }
                     } else {
@@ -526,7 +524,7 @@ fun FileSearchDialog(
                             Icons.Default.Edit,
                             contentDescription = stringResource(Res.string.search_scope_change),
                             modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = OinkTheme.colors.text2
                         )
                     }
                 }
@@ -540,9 +538,9 @@ fun FileSearchDialog(
                     .clip(MaterialTheme.shapes.medium)
                     .background(
                         if (showAdvanced) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                            OinkTheme.colors.well.copy(alpha = 0.55f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            OinkTheme.colors.well.copy(alpha = 0.45f)
                         }
                     )
                     .clickable { showAdvanced = !showAdvanced }
@@ -552,20 +550,19 @@ fun FileSearchDialog(
                     Icons.Filled.Tune,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = OinkTheme.colors.accent
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
+                BasicText(
                     text = strAdvanced,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
                 )
                 Icon(
                     imageVector = if (showAdvanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = OinkTheme.colors.text2
                 )
             }
             if (showAdvanced) {
@@ -576,7 +573,10 @@ fun FileSearchDialog(
                     OutlinedTextField(
                         value = contentQuery,
                         onValueChange = { contentQuery = it },
-                        placeholder = { Text(strContentContains) },
+                        placeholder = { BasicText(
+                            text = strContentContains,
+                            style = OinkTheme.textStyles.body
+                        ) },
                         singleLine = true,
                         enabled = !effectiveIsFtpScope,
                         modifier = Modifier.fillMaxWidth(),
@@ -584,29 +584,30 @@ fun FileSearchDialog(
                             Icon(
                                 Icons.Default.Search,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = OinkTheme.colors.text2
                             )
                         }
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = onlyTextFiles, onCheckedChange = { onlyTextFiles = it }, enabled = !effectiveIsFtpScope)
-                        Text(strOnlyTextFiles, style = MaterialTheme.typography.bodySmall)
+                        BasicText(
+                            text = strOnlyTextFiles,
+                            style = OinkTheme.textStyles.caption
+                        )
                     }
                     if (effectiveIsFtpScope) {
-                        Text(
+                        BasicText(
                             text = strContentUnsupported,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
             }
 
             if (regexError != null) {
-                Text(
+                BasicText(
                     text = regexError ?: regexInvalid,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                 )
             }
 
@@ -676,16 +677,15 @@ private fun SearchScopePickerDialog(
         Column(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = OinkTheme.colors.well,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
+                BasicText(
                     text = currentPath,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(12.dp).fillMaxWidth()
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -715,14 +715,12 @@ private fun SearchScopePickerDialog(
                     }
                     if (entries.isEmpty()) {
                         item(key = "empty") {
-                            Text(
+                            BasicText(
                                 text = stringResource(Res.string.search_scope_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 24.dp)
+                                    .padding(vertical = 24.dp),
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center)
                             )
                         }
                     } else {
@@ -756,17 +754,17 @@ private fun ScopeEntryRow(
         Icon(
             imageVector = if (isDirectory) Icons.Default.Folder else Icons.Default.Description,
             contentDescription = null,
-            tint = if (isDirectory) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (isDirectory) OinkTheme.colors.accent
+            else OinkTheme.colors.text2,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Text(
+        BasicText(
             text = name,
-            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.body,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -779,11 +777,11 @@ private fun SearchToggleButton(
     content: @Composable () -> Unit
 ) {
     val containerColor =
-        if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (selected) OinkTheme.colors.accentSoft
+        else OinkTheme.colors.raised
     val contentColor =
-        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant
+        if (selected) OinkTheme.colors.accentText
+        else OinkTheme.colors.text2
     IconButton(
         onClick = onClick,
         modifier = Modifier.size(32.dp),
@@ -810,22 +808,21 @@ private fun SearchResultItem(
         Icon(
             imageVector = if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
             contentDescription = null,
-            tint = if (file.isDirectory) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (file.isDirectory) OinkTheme.colors.accent
+            else OinkTheme.colors.text2,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            BasicText(
                 text = file.name,
-                style = MaterialTheme.typography.bodyMedium,
+                style = OinkTheme.textStyles.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            BasicText(
                 text = file.path,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -843,7 +840,10 @@ private fun SortMenuItems(
     val strTime = stringResource(Res.string.sort_by_time)
 
     LiquidGlassDropdownMenuItem(
-        text = { Text(strName) },
+        text = { BasicText(
+            text = strName,
+            style = OinkTheme.textStyles.body
+        ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.NAME) {
                 if (currentConfig.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
@@ -853,7 +853,10 @@ private fun SortMenuItems(
         trailingIcon = { SortIndicator(currentConfig, SortField.NAME) }
     )
     LiquidGlassDropdownMenuItem(
-        text = { Text(strSize) },
+        text = { BasicText(
+            text = strSize,
+            style = OinkTheme.textStyles.body
+        ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.SIZE) {
                 if (currentConfig.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
@@ -863,7 +866,10 @@ private fun SortMenuItems(
         trailingIcon = { SortIndicator(currentConfig, SortField.SIZE) }
     )
     LiquidGlassDropdownMenuItem(
-        text = { Text(strTime) },
+        text = { BasicText(
+            text = strTime,
+            style = OinkTheme.textStyles.body
+        ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.LAST_MODIFIED) {
                 if (currentConfig.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
@@ -878,6 +884,9 @@ private fun SortMenuItems(
 private fun SortIndicator(currentConfig: SortConfig, field: SortField) {
     if (currentConfig.field == field) {
         val arrow = if (currentConfig.order == SortOrder.ASCENDING) "↑" else "↓"
-        Text(arrow, style = MaterialTheme.typography.bodySmall)
+        BasicText(
+            text = arrow,
+            style = OinkTheme.textStyles.caption
+        )
     }
 }

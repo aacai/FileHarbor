@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.apkextractor
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.apk_extractor_empty
 import fileobserverskm.shared.generated.resources.apk_extractor_extract_failed
@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,9 +42,7 @@ import zhiqiu.app.fileobservers.ui.m3.FilterChip
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -129,7 +128,10 @@ fun ApkExtractorScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.apk_extractor_title)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.apk_extractor_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -154,12 +156,14 @@ fun ApkExtractorScreenContent(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(stringResource(Res.string.apk_extractor_sort_by_name))
+                                        BasicText(
+                                            text = stringResource(Res.string.apk_extractor_sort_by_name),
+                                            style = OinkTheme.textStyles.body
+                                        )
                                         nameSortIndicator?.let {
-                                            Text(
+                                            BasicText(
                                                 text = it,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
+                                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                                             )
                                         }
                                     }
@@ -182,12 +186,14 @@ fun ApkExtractorScreenContent(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(stringResource(Res.string.apk_extractor_sort_by_time))
+                                        BasicText(
+                                            text = stringResource(Res.string.apk_extractor_sort_by_time),
+                                            style = OinkTheme.textStyles.body
+                                        )
                                         timeSortIndicator?.let {
-                                            Text(
+                                            BasicText(
                                                 text = it,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
+                                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                                             )
                                         }
                                     }
@@ -241,21 +247,19 @@ fun ApkExtractorScreenContent(
                     )
                 }
                 state.needsPackageListPermission -> {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.apk_extractor_permission_required),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(horizontal = 24.dp)
+                            .padding(horizontal = 24.dp),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                     )
                 }
                 state.apps.isEmpty() -> {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.apk_extractor_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.Center)
+                        modifier = Modifier.align(Alignment.Center),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                     )
                 }
                 else -> {
@@ -273,7 +277,10 @@ fun ApkExtractorScreenContent(
                                 FilterChip(
                                     selected = state.selectedTab == tab,
                                     onClick = { viewModel.setTab(tab) },
-                                    label = { Text(stringResource(labelRes)) }
+                                    label = { BasicText(
+                                        text = stringResource(labelRes),
+                                        style = OinkTheme.textStyles.body
+                                    ) }
                                 )
                             }
                         }

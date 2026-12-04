@@ -1,8 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +23,6 @@ import zhiqiu.app.fileobservers.ui.m3.FilterChip
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,28 +62,33 @@ fun DexRecentContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
+            BasicText(
                 text = "Recent",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold)
             )
             Spacer(modifier = Modifier.weight(1f))
             FilterChip(
                 selected = sortOrder == RecentSortOrder.TIME,
                 onClick = { onSortOrderChanged(RecentSortOrder.TIME) },
-                label = { Text("Time", style = MaterialTheme.typography.labelSmall) }
+                label = { BasicText(
+                    text = "Time",
+                    style = OinkTheme.textStyles.micro
+                ) }
             )
             FilterChip(
                 selected = sortOrder == RecentSortOrder.NAME,
                 onClick = { onSortOrderChanged(RecentSortOrder.NAME) },
-                label = { Text("Name", style = MaterialTheme.typography.labelSmall) }
+                label = { BasicText(
+                    text = "Name",
+                    style = OinkTheme.textStyles.micro
+                ) }
             )
             if (recentClasses.isNotEmpty()) {
                 IconButton(onClick = onClearAll, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.DeleteSweep,
                         contentDescription = "Clear all",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = OinkTheme.colors.text2,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -102,14 +106,13 @@ fun DexRecentContent(
                     Icon(
                         Icons.Default.History,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        tint = OinkTheme.colors.text2.copy(alpha = 0.5f),
                         modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(
+                    BasicText(
                         text = "No recently opened classes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                     )
                 }
             }
@@ -151,24 +154,21 @@ private fun RecentClassRow(
         Icon(
             imageVector = Icons.Default.Description,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = OinkTheme.colors.accent,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            BasicText(
                 text = "$simpleName.class",
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium
+                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
             )
 
             if (packageName.isNotBlank()) {
-                Text(
+                BasicText(
                     text = packageName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -176,23 +176,20 @@ private fun RecentClassRow(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (dexFileName.isNotBlank()) {
-                    Text(
+                    BasicText(
                         text = dexFileName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.line2),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
+                    BasicText(
                         text = " · ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.line2)
                     )
                 }
-                Text(
+                BasicText(
                     text = formatRelativeTime(entry.openTime),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.line2)
                 )
             }
         }

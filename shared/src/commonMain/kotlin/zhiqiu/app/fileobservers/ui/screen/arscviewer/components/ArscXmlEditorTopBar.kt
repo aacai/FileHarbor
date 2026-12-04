@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -17,8 +18,6 @@ import zhiqiu.app.fileobservers.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -64,21 +63,17 @@ fun ArscXmlEditorTopBar(
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                BasicText(
                     text = titleLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent, fontSize = 14.sp, fontFamily = FontFamily.Monospace),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                BasicText(
                     text = stringResource(Res.string.arsc_xml_editor_title),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2),
+                    maxLines = 1
                 )
             }
         },
@@ -94,9 +89,9 @@ fun ArscXmlEditorTopBar(
                     contentDescription = stringResource(Res.string.editor_read_only),
                     tint =
                         if (editorState.isReadOnly) {
-                            MaterialTheme.colorScheme.primary
+                            OinkTheme.colors.accent
                         } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            OinkTheme.colors.text.copy(alpha = 0.38f)
                         },
                 )
             }
@@ -115,9 +110,9 @@ fun ArscXmlEditorTopBar(
                     contentDescription = "Apply",
                     tint =
                         if (editorState.isModified && !editorState.isReadOnly) {
-                            MaterialTheme.colorScheme.primary
+                            OinkTheme.colors.accent
                         } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            OinkTheme.colors.text.copy(alpha = 0.38f)
                         },
                 )
             }
@@ -130,7 +125,10 @@ fun ArscXmlEditorTopBar(
                     onDismissRequest = { showMoreMenu = false },
                 ) {
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Undo") },
+                        text = { BasicText(
+                            text = "Undo",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             editorViewModel.onEvent(NativeEditorEvent.Undo)
@@ -141,7 +139,10 @@ fun ArscXmlEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Redo") },
+                        text = { BasicText(
+                            text = "Redo",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             editorViewModel.onEvent(NativeEditorEvent.Redo)
@@ -152,7 +153,10 @@ fun ArscXmlEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text(stringResource(Res.string.editor_search)) },
+                        text = { BasicText(
+                            text = stringResource(Res.string.editor_search),
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             onOpenSearch()
@@ -162,7 +166,10 @@ fun ArscXmlEditorTopBar(
                         },
                     )
                     LiquidGlassDropdownMenuItem(
-                        text = { Text("Go to Line") },
+                        text = { BasicText(
+                            text = "Go to Line",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         onClick = {
                             showMoreMenu = false
                             onGoToLine()
@@ -176,7 +183,7 @@ fun ArscXmlEditorTopBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = OinkTheme.colors.surface,
             ),
     )
 }

@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,11 +44,9 @@ import zhiqiu.app.fileobservers.ui.m3.FilledTonalButton
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
@@ -202,13 +201,13 @@ fun LanScreenContent(
         containerColor = Color.Transparent,
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(OinkTheme.colors.bg),
         topBar = {
                 TopAppBar(
                     title = {
-                        Text(
+                        BasicText(
                             text = stringResource(Res.string.lan_screen_title),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                            style = OinkTheme.textStyles.h3.copy(fontWeight = FontWeight.SemiBold)
                         )
                     },
                     navigationIcon = {
@@ -234,7 +233,7 @@ fun LanScreenContent(
                                     state.discoveryPhase == LanDiscoveryPhase.Preparing ||
                                     state.isRefreshing
                                 ) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    OinkTheme.colors.text2.copy(alpha = 0.4f)
                                 } else {
                                     LanPrimary
                                 }
@@ -248,7 +247,7 @@ fun LanScreenContent(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = OinkTheme.colors.surface
                     )
                 )
             }
@@ -287,7 +286,7 @@ fun LanScreenContent(
                             color = LanPrimary,
                             trackColor = LanPrimary.copy(alpha = 0.15f)
                         )
-                        Text(
+                        BasicText(
                             text = when {
                                 state.remainingSeconds > 0 -> "剩余 ${state.remainingSeconds}s"
                                 state.discoveredDevices.isNotEmpty() -> "已发现 ${state.discoveredDevices.size} 台"
@@ -297,8 +296,7 @@ fun LanScreenContent(
                                     else -> state.discoveryStatusMessage
                                 }
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
@@ -313,11 +311,10 @@ fun LanScreenContent(
                             .weight(1f)
                     )
                 } else {
-                    Text(
+                    BasicText(
                         text = "附近设备 · ${state.discoveredDevices.size}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
                     )
                     val displayDevices = remember(state.discoveredDevices) {
                         state.discoveredDevices
@@ -351,7 +348,7 @@ fun LanScreenContent(
                 }
 
                 // 底部「更多选项」：手动连接 + 调试信息，默认折叠，主界面更清爽
-                Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.fillMaxWidth().background(OinkTheme.colors.surface)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -362,20 +359,19 @@ fun LanScreenContent(
                         Icon(
                             Icons.Default.Tune,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = OinkTheme.colors.text2,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
+                        BasicText(
                             text = "更多选项",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
                         )
                         Spacer(Modifier.weight(1f))
                         Icon(
                             imageVector = if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = OinkTheme.colors.text2,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -402,8 +398,14 @@ fun LanScreenContent(
                                             viewModel.onEvent(LanEvent.ManualIpChanged(input))
                                         }
                                     },
-                                    label = { Text("手动连接 IP") },
-                                    placeholder = { Text("192.168.x.x") },
+                                    label = { BasicText(
+                                        text = "手动连接 IP",
+                                        style = OinkTheme.textStyles.body
+                                    ) },
+                                    placeholder = { BasicText(
+                                        text = "192.168.x.x",
+                                        style = OinkTheme.textStyles.body
+                                    ) },
                                     singleLine = true,
                                     isError = state.manualIpInput.isNotBlank() && !isManualIpValid,
                                     modifier = Modifier.weight(1f)

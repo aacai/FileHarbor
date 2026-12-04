@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,9 +20,7 @@ import zhiqiu.app.fileobservers.ui.m3.AlertDialog
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +54,7 @@ fun SearchDebugPanel(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            color = OinkTheme.colors.well.copy(alpha = 0.55f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -64,28 +63,25 @@ fun SearchDebugPanel(
                         Icons.Default.BugReport,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        tint = OinkTheme.colors.text
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text(
+                    BasicText(
                         text = "调试 · 联网搜索",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold).copy(color = OinkTheme.colors.text)
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
+                BasicText(
                     text = "关键词：$query",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
                 )
-                Text(
+                BasicText(
                     text = "共 ${results.size} 条结果，点击查看详情",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text.copy(alpha = 0.75f))
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                HorizontalDivider(color = OinkTheme.colors.line2.copy(alpha = 0.2f))
                 Spacer(modifier = Modifier.height(8.dp))
                 results.forEachIndexed { index, item ->
                     SearchResultRow(
@@ -120,7 +116,7 @@ private fun SearchResultRow(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+        color = OinkTheme.colors.surface.copy(alpha = 0.65f)
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(
@@ -128,29 +124,26 @@ private fun SearchResultRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = "$index. ${item.title}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.Medium).copy(color = OinkTheme.colors.text),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (item.source.isNotBlank()) {
-                    Text(
+                    BasicText(
                         text = item.source,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 6.dp)
+                        modifier = Modifier.padding(start = 6.dp),
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                     )
                 }
             }
             if (item.snippet.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                BasicText(
                     text = item.snippet,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -192,9 +185,9 @@ private fun SearchResultDetailDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
+            BasicText(
                 text = item.title,
-                style = MaterialTheme.typography.titleSmall,
+                style = OinkTheme.textStyles.label,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -205,45 +198,44 @@ private fun SearchResultDetailDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
+                BasicText(
                     text = item.url,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                 )
                 if (item.snippet.isNotBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(
+                    BasicText(
                         text = "搜索摘要",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                        style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
+                    BasicText(
                         text = item.snippet,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
+                BasicText(
                     text = "页面预览",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                    style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 when {
                     loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.size(8.dp))
-                        Text("正在抓取页面内容...", style = MaterialTheme.typography.bodySmall)
+                        BasicText(
+                            text = "正在抓取页面内容...",
+                            style = OinkTheme.textStyles.caption
+                        )
                     }
-                    error != null -> Text(
+                    error != null -> BasicText(
                         text = error!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                     )
-                    preview != null -> Text(
+                    preview != null -> BasicText(
                         text = preview!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
                     )
                 }
             }
@@ -257,12 +249,18 @@ private fun SearchResultDetailDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text("浏览器打开")
+                    BasicText(
+                        text = "浏览器打开",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { BasicText(
+                text = "关闭",
+                style = OinkTheme.textStyles.body
+            ) }
         }
     )
 }

@@ -1,11 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,10 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -215,7 +214,7 @@ private fun HexToolbar(
             }
         }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(color = OinkTheme.colors.surface) {
         Row(
             modifier =
                 Modifier
@@ -230,16 +229,16 @@ private fun HexToolbar(
                     jumpAddr = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' }
                 },
                 placeholder = {
-                    Text(
-                        stringResource(Res.string.so_go_to_addr),
-                        fontSize = 11.sp,
-                        maxLines = 1,
+                    BasicText(
+                        text = stringResource(Res.string.so_go_to_addr),
+                        style = OinkTheme.textStyles.body.copy(fontSize = 11.sp),
+                        maxLines = 1
                     )
                 },
                 singleLine = true,
                 modifier = Modifier.width(148.dp).height(48.dp),
                 textStyle =
-                    MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
                 shape = RoundedCornerShape(10.dp),
                 keyboardOptions =
                     KeyboardOptions(
@@ -258,20 +257,21 @@ private fun HexToolbar(
                     jumpAddr.trim().toLongOrNull(16)?.let { viewModel.navigateToAddress(it) }
                 },
             ) {
-                Text(stringResource(Res.string.so_go), fontSize = 12.sp)
+                BasicText(
+                    text = stringResource(Res.string.so_go),
+                    style = OinkTheme.textStyles.body.copy(fontSize = 12.sp)
+                )
             }
             Spacer(modifier = Modifier.weight(1f))
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = OinkTheme.colors.wellHi,
             ) {
-                Text(
+                BasicText(
                     text = statusText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace),
+                    maxLines = 1
                 )
             }
         }
@@ -280,8 +280,8 @@ private fun HexToolbar(
 
 @Composable
 private fun HexColumnHeader() {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    val muted = OinkTheme.colors.text2
+    Surface(color = OinkTheme.colors.card) {
         Row(
             modifier =
                 Modifier
@@ -289,37 +289,25 @@ private fun HexColumnHeader() {
                     .padding(vertical = 6.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            BasicText(
                 text = "Offset",
                 modifier = Modifier.width(AddrColWidth),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium,
-                color = muted,
-                fontSize = 11.sp,
+                style = OinkTheme.textStyles.micro.copy(color = muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
             )
             Spacer(modifier = Modifier.width(4.dp))
             for (i in 0 until SoViewerViewModel.HEX_ROW_BYTES) {
-                Text(
+                BasicText(
                     text = String.format("%02X", i),
                     modifier = Modifier.width(ByteCellWidth),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = muted,
-                    fontSize = 10.sp,
+                    style = OinkTheme.textStyles.micro.copy(color = muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
                 )
                 if (i == 7) Spacer(modifier = Modifier.width(6.dp))
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            BasicText(
                 text = "ASCII",
                 modifier = Modifier.width(AsciiColWidth),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium,
-                color = muted,
-                fontSize = 11.sp,
+                style = OinkTheme.textStyles.micro.copy(color = muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
             )
         }
     }
@@ -332,11 +320,11 @@ private fun HexEditorRow(
     displayHex: (Long) -> String,
     onSelectAddress: (Long) -> Unit,
 ) {
-    val addrColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val byteColor = MaterialTheme.colorScheme.onSurface
-    val modifiedColor = MaterialTheme.colorScheme.error
-    val selectedBg = MaterialTheme.colorScheme.primaryContainer
-    val selectedFg = MaterialTheme.colorScheme.onPrimaryContainer
+    val addrColor = OinkTheme.colors.text2
+    val byteColor = OinkTheme.colors.text
+    val modifiedColor = OinkTheme.colors.danger
+    val selectedBg = OinkTheme.colors.accentSoft
+    val selectedFg = OinkTheme.colors.accentText
 
     Row(
         modifier =
@@ -346,13 +334,10 @@ private fun HexEditorRow(
                 .height(ByteCellHeight + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        BasicText(
             text = String.format("%08X", row.address),
             modifier = Modifier.width(AddrColWidth),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = addrColor,
-            fontSize = HexFontSize,
+            style = OinkTheme.textStyles.caption.copy(color = addrColor, fontSize = HexFontSize, fontFamily = FontFamily.Monospace)
         )
         Spacer(modifier = Modifier.width(4.dp))
 
@@ -372,19 +357,14 @@ private fun HexEditorRow(
                         .clickable { onSelectAddress(addr) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                BasicText(
                     text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = if (isSelected || isModified) FontWeight.Bold else FontWeight.Normal,
-                    color =
-                        when {
+                    style = OinkTheme.textStyles.caption.copy(color = when {
                             isSelected -> selectedFg
                             isModified -> modifiedColor
                             else -> byteColor
-                        },
-                    fontSize = HexFontSize,
-                    maxLines = 1,
+                        }, fontSize = HexFontSize, fontWeight = if (isSelected || isModified) FontWeight.Bold else FontWeight.Normal, fontFamily = FontFamily.Monospace),
+                    maxLines = 1
                 )
             }
             if (i == 7) Spacer(modifier = Modifier.width(6.dp))
@@ -407,23 +387,17 @@ private fun HexEditorRow(
                 val isModified = row.modified.getOrElse(i) { false }
                 val b = row.bytes[i]
                 val c = if (b in 0x20..0x7e) b.toInt().toChar() else '.'
-                Text(
+                BasicText(
                     text = c.toString(),
-                    modifier =
-                        Modifier
+                    modifier = Modifier
                             .width(8.dp)
                             .background(if (isSelected) selectedBg else Color.Transparent)
                             .clickable { onSelectAddress(addr) },
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color =
-                        when {
+                    style = OinkTheme.textStyles.caption.copy(color = when {
                             isSelected -> selectedFg
                             isModified -> modifiedColor
                             else -> addrColor
-                        },
-                    fontSize = HexFontSize,
-                    textAlign = TextAlign.Center,
+                        }, fontSize = HexFontSize, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
                 )
             }
         }
@@ -445,7 +419,7 @@ private fun HexKeypad(
             listOf('C', 'D', 'E', 'F'),
         )
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = OinkTheme.colors.wellHi,
         tonalElevation = 2.dp,
         shadowElevation = 6.dp,
     ) {
@@ -502,24 +476,20 @@ private fun HexKey(
         shape = RoundedCornerShape(12.dp),
         color =
             if (emphasized) {
-                MaterialTheme.colorScheme.primaryContainer
+                OinkTheme.colors.accentSoft
             } else {
-                MaterialTheme.colorScheme.surface
+                OinkTheme.colors.surface
             },
         tonalElevation = if (emphasized) 0.dp else 1.dp,
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text(
+            BasicText(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                color =
-                    if (emphasized) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                style = OinkTheme.textStyles.h4.copy(color = if (emphasized) {
+                        OinkTheme.colors.accentText
                     } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                        OinkTheme.colors.text
+                    }, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
             )
         }
     }

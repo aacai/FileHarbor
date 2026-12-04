@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +18,7 @@ import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -206,7 +205,7 @@ fun JavaDecompileNativeScreenContent(
 
     LaunchedEffect(Unit) { viewModel.toastEvents.collect { toastState.show(it) } }
 
-    val isDark = MaterialTheme.colorScheme.background.red < 0.5f
+    val isDark = OinkTheme.colors.bg.red < 0.5f
     val editorTheme = remember(isDark) { if (isDark) EditorTheme.dark() else EditorTheme.light() }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -464,7 +463,7 @@ private fun JavaDecompileNativeTopBar(
                     label = annotateText,
                     onClick = onToggleAnnotate,
                     enabled = actionsEnabled,
-                    tint = if (annotateResources) MaterialTheme.colorScheme.primary else null,
+                    tint = if (annotateResources) OinkTheme.colors.accent else null,
                 )
             )
             add(TopBarItem("lookup", Icons.Filled.AutoStories, lookupText, onResourceLookup, actionsEnabled))
@@ -475,12 +474,11 @@ private fun JavaDecompileNativeTopBar(
 
     TopAppBar(
             title = {
-                Text(
-                        text = fileName,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        fontSize = 14.sp
+                BasicText(
+                    text = fileName,
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             },
             navigationIcon = {
@@ -491,7 +489,7 @@ private fun JavaDecompileNativeTopBar(
             actions = { ResponsiveTopBarActions(items = items) },
             colors =
                     TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            containerColor = OinkTheme.colors.card
                     )
     )
 }

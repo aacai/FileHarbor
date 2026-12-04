@@ -1,14 +1,13 @@
 package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -383,7 +382,10 @@ fun SmaliNativeEditorScreenContent(
                     Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentAlignment = Alignment.Center
-                    ) { Text(error, color = MaterialTheme.colorScheme.error) }
+                    ) { BasicText(
+                        text = error,
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                    ) }
                 }
                         ?: run {
                             Row(modifier = Modifier.weight(1f)) {
@@ -448,7 +450,7 @@ fun SmaliNativeEditorScreenContent(
                                             }
                                         }
                                 ) {
-                                    val isDark = MaterialTheme.colorScheme.background.red < 0.5f
+                                    val isDark = OinkTheme.colors.bg.red < 0.5f
                                     val editorTheme =
                                             remember(isDark) {
                                                 if (isDark) EditorTheme.dark()

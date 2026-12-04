@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,15 +51,13 @@ fun ClassDetailPanel(
             Icon(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = OinkTheme.colors.accent,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            BasicText(
                 text = fullClassName,
-                style = MaterialTheme.typography.titleSmall,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold
+                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
             )
         }
 
@@ -100,22 +97,19 @@ fun ClassDetailPanel(
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(
+    BasicText(
         text = title,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent, fontWeight = FontWeight.Bold)
     )
 }
 
 @Composable
 private fun CodeLine(text: String, indent: Int = 0) {
-    Text(
+    BasicText(
         text = "  ".repeat(indent) + text,
-        style = MaterialTheme.typography.bodySmall,
-        fontFamily = FontFamily.Monospace,
-        modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 2.dp)
+        modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
+        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
     )
 }
 
@@ -128,26 +122,18 @@ private fun FieldLine(field: DexFieldInfo) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (modifier.isNotEmpty()) {
-            Text(
+            BasicText(
                 text = "$modifier ",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
             )
         }
-        Text(
+        BasicText(
             text = typeStr,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.tertiary,
-            fontSize = 12.sp
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         )
-        Text(
+        BasicText(
             text = " ${field.name}",
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp
+            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         )
     }
 }
@@ -162,26 +148,18 @@ private fun MethodLine(method: DexMethodInfo) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (modifier.isNotEmpty()) {
-            Text(
+            BasicText(
                 text = "$modifier ",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
             )
         }
-        Text(
+        BasicText(
             text = returnStr,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.tertiary,
-            fontSize = 12.sp
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         )
-        Text(
+        BasicText(
             text = " ${method.name}($paramStr)",
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp
+            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         )
     }
 }

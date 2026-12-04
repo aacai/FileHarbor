@@ -1,6 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,7 @@ import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.component.MacProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.component.rememberCustomToastState
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.arsc_discard
@@ -23,7 +24,6 @@ import fileobserverskm.shared.generated.resources.arsc_unsaved_message
 import fileobserverskm.shared.generated.resources.arsc_unsaved_title
 import fileobserverskm.shared.generated.resources.cancel
 import org.jetbrains.compose.resources.stringResource
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -138,7 +138,10 @@ fun ArscViewerScreenContent(
                         contentAlignment = Alignment.Center
                     ) {
                         SelectionContainer {
-                            Text(error, color = MaterialTheme.colorScheme.error)
+                            BasicText(
+                                text = error,
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                            )
                         }
                     }
                 } else {
@@ -217,7 +220,7 @@ private fun ArscSearchTab(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = OinkTheme.colors.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
@@ -227,13 +230,13 @@ private fun ArscSearchTab(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 placeholder = {
-                    Text(
-                        stringResource(Res.string.arsc_search_placeholder),
-                        fontSize = 13.sp
+                    BasicText(
+                        text = stringResource(Res.string.arsc_search_placeholder),
+                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp)
                     )
                 },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall,
+                textStyle = OinkTheme.textStyles.caption,
                 shape = MaterialTheme.shapes.medium
             )
         }

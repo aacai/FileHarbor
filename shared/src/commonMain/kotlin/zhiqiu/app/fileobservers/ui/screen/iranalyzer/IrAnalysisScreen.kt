@@ -1,10 +1,11 @@
 package zhiqiu.app.fileobservers.ui.screen.iranalyzer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,12 +35,10 @@ import zhiqiu.app.fileobservers.ui.m3.menuAnchor
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.PrimaryScrollableTabRow
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.Tab
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -116,21 +115,20 @@ fun IrAnalysisScreenContent(
         .replace('/', '.')
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = OinkTheme.colors.surface,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(
+                        BasicText(
                             text = "IR Analysis",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = OinkTheme.textStyles.h4,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        BasicText(
                             text = if (packageHint.isNotEmpty()) "$packageHint.$simpleName" else simpleName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -142,7 +140,7 @@ fun IrAnalysisScreenContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = OinkTheme.colors.surface
                 )
             )
         }
@@ -161,7 +159,10 @@ fun IrAnalysisScreenContent(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(error, color = MaterialTheme.colorScheme.error)
+                    BasicText(
+                        text = error,
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                    )
                 }
             } ?: run {
                 state.classData?.let { classData ->
@@ -175,9 +176,9 @@ fun IrAnalysisScreenContent(
                 PrimaryScrollableTabRow(
                     selectedTabIndex = state.activeTab.ordinal,
                     edgePadding = 12.dp,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = OinkTheme.colors.surface,
                     divider = {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = OinkTheme.colors.line.copy(alpha = 0.5f))
                     }
                 ) {
                     IrTab.entries.forEach { tab ->
@@ -186,15 +187,13 @@ fun IrAnalysisScreenContent(
                             selected = selected,
                             onClick = { viewModel.setActiveTab(tab) },
                             text = {
-                                Text(
-                                    tab.label(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                BasicText(
+                                    text = tab.label(),
+                                    style = OinkTheme.textStyles.label.copy(color = if (selected) {
+                                        OinkTheme.colors.accent
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                        OinkTheme.colors.text2
+                                    }, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
                                 )
                             }
                         )
@@ -230,15 +229,13 @@ private fun MethodSelector(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+            color = OinkTheme.colors.wellHi.copy(alpha = 0.55f),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text(
+            BasicText(
                 text = "${methods.size}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2, fontWeight = FontWeight.SemiBold)
             )
         }
 
@@ -252,8 +249,8 @@ private fun MethodSelector(
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     .fillMaxWidth()
                     .clip(shape)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .border(1.dp, OinkTheme.colors.line, shape)
+                    .background(OinkTheme.colors.bg)
                     .clickable { expanded = !expanded }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -264,23 +261,21 @@ private fun MethodSelector(
                         Icons.Default.Insights,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = OinkTheme.colors.accent
                     )
                 }
-                Text(
+                BasicText(
                     text = selectedMethod?.methodName ?: "Select method",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontFamily = FontFamily.Monospace),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
                 Icon(
                     Icons.Default.ExpandMore,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = OinkTheme.colors.text2
                 )
             }
 
@@ -300,16 +295,14 @@ private fun MethodSelector(
                                         Icons.Default.Insights,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = OinkTheme.colors.accent
                                     )
                                 } else {
                                     Spacer(Modifier.size(14.dp))
                                 }
-                                Text(
+                                BasicText(
                                     text = method.methodName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
+                                    style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -329,7 +322,7 @@ private fun MethodSelector(
 @Composable
 private fun MetricChip(label: String, value: String) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+        color = OinkTheme.colors.wellHi.copy(alpha = 0.6f),
         shape = RoundedCornerShape(8.dp)
     ) {
         Row(
@@ -337,17 +330,13 @@ private fun MetricChip(label: String, value: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
+            BasicText(
                 text = value,
-                style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
             )
-            Text(
+            BasicText(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
             )
         }
     }
@@ -364,9 +353,9 @@ private fun CfgTabContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "No method selected or method has no body",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            BasicText(
+                text = "No method selected or method has no body",
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
         return
@@ -400,7 +389,7 @@ private fun CfgTabContent(
                     Icons.Default.ContentCopy,
                     contentDescription = "Copy DOT",
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = OinkTheme.colors.text2
                 )
             }
             IconButton(
@@ -428,7 +417,7 @@ private fun CfgTabContent(
                     Icons.Default.SaveAlt,
                     contentDescription = "Export DOT",
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = OinkTheme.colors.text2
                 )
             }
         }
@@ -445,7 +434,7 @@ private fun CfgTabContent(
                 .clip(RoundedCornerShape(12.dp))
                 .border(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    OinkTheme.colors.line.copy(alpha = 0.6f),
                     RoundedCornerShape(12.dp)
                 )
         )
@@ -464,7 +453,7 @@ private fun BlockDetailPanel(block: BasicBlock, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = OinkTheme.colors.surface,
         shape = shape,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -478,23 +467,18 @@ private fun BlockDetailPanel(block: BasicBlock, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                BasicText(
                     text = "BB${block.id}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent, fontWeight = FontWeight.SemiBold)
                 )
-                Text(
+                BasicText(
                     text = "0x${block.startOffset.toString(16)} – 0x${block.endOffset.toString(16)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
+                BasicText(
                     text = "${block.instructions.size} ops",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -503,15 +487,15 @@ private fun BlockDetailPanel(block: BasicBlock, modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .heightIn(max = 160.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .background(OinkTheme.colors.bg)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                val ink = MaterialTheme.colorScheme.onSurface
+                val muted = OinkTheme.colors.text2
+                val ink = OinkTheme.colors.text
                 block.instructions.forEach { inst ->
-                    Text(
+                    BasicText(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = muted)) {
                                 append("0x")
@@ -534,9 +518,7 @@ private fun BlockDetailPanel(block: BasicBlock, modifier: Modifier = Modifier) {
                                 }
                             }
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
+                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     )
                 }
             }
@@ -552,7 +534,10 @@ private fun StatsTabContent(state: IrAnalysisState) {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BasicText(
+                text = "No data",
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+            )
         }
         return
     }
@@ -572,23 +557,21 @@ private fun StatsTabContent(state: IrAnalysisState) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text(
+        BasicText(
             text = "Instruction Distribution",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 4.dp)
+            modifier = Modifier.padding(bottom = 4.dp),
+            style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold)
         )
 
-        Text(
+        BasicText(
             text = "${methodData.totalInstructions} instructions · ${methodData.basicBlocks.size} basic blocks",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier.padding(bottom = 16.dp),
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
 
         val categories = stats.keys.toList()
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = OinkTheme.colors.bg,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -616,11 +599,10 @@ private fun StatsTabContent(state: IrAnalysisState) {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text(
+        BasicText(
             text = "Breakdown",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = 8.dp),
+            style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold)
         )
 
         stats.forEach { (category, count) ->
@@ -633,20 +615,18 @@ private fun StatsTabContent(state: IrAnalysisState) {
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .background(OinkTheme.colors.bg)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = category,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
+                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
                 )
-                Text(
+                BasicText(
                     text = "$count  ·  ${"%.1f".format(percentage)}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
         }
@@ -661,7 +641,10 @@ private fun ReferencesTabContent(state: IrAnalysisState) {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BasicText(
+                text = "No data",
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+            )
         }
         return
     }
@@ -711,17 +694,15 @@ private fun ReferencesTabContent(state: IrAnalysisState) {
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = OinkTheme.colors.bg,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(
+            BasicText(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 8.dp),
+                style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent, fontWeight = FontWeight.SemiBold)
             )
             content()
         }
@@ -731,33 +712,28 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(modifier = Modifier.padding(vertical = 2.dp)) {
-        Text(
+        BasicText(
             text = "$label: ",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(72.dp)
+            modifier = Modifier.width(72.dp),
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
-        Text(
+        BasicText(
             text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace
+            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
         )
     }
 }
 
 @Composable
 private fun ReferenceItem(text: String) {
-    Text(
+    BasicText(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        fontFamily = FontFamily.Monospace,
-        fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f))
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .background(OinkTheme.colors.wellHi.copy(alpha = 0.45f))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
     )
 }

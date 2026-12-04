@@ -1,10 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -144,10 +143,9 @@ fun FileListDialogs(
                     )
                 }
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.signature_mismatch_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                 )
             }
         }
@@ -247,10 +245,9 @@ fun FileListDialogs(
                     )
                 }
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_unsigned_warning),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                 )
             }
         }

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_selected_count
 import org.jetbrains.compose.resources.stringResource
@@ -20,9 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import zhiqiu.app.fileobservers.ui.m3.FilledTonalIconButton
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +42,7 @@ fun DexSelectionActionBar(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = OinkTheme.colors.accentSoft,
             shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -66,10 +65,9 @@ fun DexSelectionActionBar(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.dex_selected_count, selectedCount),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accentText)
                     )
                 }
                 FilledTonalIconButton(

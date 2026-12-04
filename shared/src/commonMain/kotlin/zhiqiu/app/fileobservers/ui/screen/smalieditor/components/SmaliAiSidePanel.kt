@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,9 +27,7 @@ import zhiqiu.app.fileobservers.ui.m3.AssistChip
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -82,8 +81,8 @@ fun SmaliAiSidePanel(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = ResizeHandleWidth),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = OinkTheme.colors.surface,
+            border = BorderStroke(1.dp, OinkTheme.colors.line)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
@@ -95,14 +94,13 @@ fun SmaliAiSidePanel(
                     Icon(Icons.Default.SmartToy, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        BasicText(
                             text = "AI 侧栏",
-                            style = MaterialTheme.typography.titleSmall
+                            style = OinkTheme.textStyles.label
                         )
-                        Text(
+                        BasicText(
                             text = currentModel?.modelName ?: "未选择模型",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -139,10 +137,9 @@ fun SmaliAiSidePanel(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
+                        BasicText(
                             text = "把选区、当前方法或整个 smali 加进输入框，然后直接提问。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 } else {
@@ -200,7 +197,7 @@ fun SmaliAiSidePanel(
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .width(ResizeHandleWidth)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                .background(OinkTheme.colors.line.copy(alpha = 0.45f))
                 .pointerInput(Unit) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
@@ -223,6 +220,10 @@ private fun ContextChip(
 ) {
     AssistChip(
         onClick = onClick,
-        label = { Text(label, maxLines = 1) }
+        label = { BasicText(
+            text = label,
+            style = OinkTheme.textStyles.body,
+            maxLines = 1
+        ) }
     )
 }

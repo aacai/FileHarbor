@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.imagepreview
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,8 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,13 +125,12 @@ fun ImagePreviewContent(
                 }
                 val currentPage = pagerState.currentPage
                 val name = File(imagePaths[currentPage]).name
-                Text(
+                BasicText(
                     text = name,
-                    color = Color.White,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = OinkTheme.textStyles.label.copy(color = Color.White),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f, fill = false)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -152,10 +150,9 @@ fun ImagePreviewContent(
                     )
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
-                Text(
+                BasicText(
                     text = "${pagerState.currentPage + 1} / ${imagePaths.size}",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium
+                    style = OinkTheme.textStyles.caption.copy(color = Color.White)
                 )
             }
         }
@@ -298,10 +295,9 @@ private fun PreviewImage(
                 modifier = modifier.background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                BasicText(
                     text = "加载中…",
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = OinkTheme.textStyles.body.copy(color = Color.White.copy(alpha = 0.7f))
                 )
             }
         }
@@ -316,10 +312,9 @@ private fun PreviewImage(
                     modifier = Modifier.background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    BasicText(
                         text = "加载中…",
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = OinkTheme.textStyles.body.copy(color = Color.White.copy(alpha = 0.7f))
                     )
                 }
             },
@@ -328,10 +323,9 @@ private fun PreviewImage(
                     modifier = Modifier.background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    BasicText(
                         text = "无法加载图片",
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = OinkTheme.textStyles.body.copy(color = Color.White.copy(alpha = 0.7f))
                     )
                 }
             },

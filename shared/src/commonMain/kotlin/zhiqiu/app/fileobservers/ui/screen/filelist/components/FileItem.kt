@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.collection.MutableScatterMap
 import androidx.compose.animation.core.Spring
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,8 +33,6 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SwapHoriz
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -141,9 +140,9 @@ internal fun FileItem(
         FileDragSession.hoveredFolderValid
     val currentOnSwipeSelect by rememberUpdatedState(onSwipeSelect)
     val targetBackground = when {
-        isArchiveDragOver -> MaterialTheme.colorScheme.tertiaryContainer
-        isFolderDragOver -> MaterialTheme.colorScheme.tertiaryContainer
-        isPendingCompare -> MaterialTheme.colorScheme.tertiaryContainer
+        isArchiveDragOver -> OinkTheme.colors.accentTint
+        isFolderDragOver -> OinkTheme.colors.accentTint
+        isPendingCompare -> OinkTheme.colors.accentTint
         isSelected -> selectionBackground
         swipeOffset != 0f -> selectionBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
@@ -162,9 +161,9 @@ internal fun FileItem(
         },
         label = "fileItemSwipe"
     )
-    val contentColor = MaterialTheme.colorScheme.onSurface
+    val contentColor = OinkTheme.colors.text
     // 时间/大小改用 text2（onSurfaceVariant）：暗色下 outline 只有 15% 白，几乎看不清
-    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val metaColor = OinkTheme.colors.text2
 
     FileItemContent(
         fileInfo = fileInfo,
@@ -339,23 +338,22 @@ private fun FileItemContent(
                 Icon(
                     imageVector = Icons.Default.SwapHoriz,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    tint = OinkTheme.colors.accentText,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = fileInfo.name,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 15.sp),
-                    color = if (isLastOpened) MaterialTheme.colorScheme.primary else contentColor,
+                    style = OinkTheme.textStyles.caption.copy(fontSize = 15.sp).copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 // 「..」只显示文件夹名，不伪造时间/大小副标题
                 if (fileInfo.name != "..") {
-                    Text(
+                    BasicText(
                         text = buildString {
                             append(fileInfo.lastModified.formatDateTime())
                             if (!fileInfo.isDirectory) {
@@ -363,10 +361,9 @@ private fun FileItemContent(
                                 append(fileInfo.size.formatFileSize())
                             }
                         },
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = metaColor,
+                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp).copy(color = metaColor),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -430,8 +427,8 @@ internal fun FileThumbnail(
         Icon(
             imageVector = getFileIcon(fileInfo),
             contentDescription = null,
-            tint = if (fileInfo.isDirectory) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (fileInfo.isDirectory) OinkTheme.colors.accent
+            else OinkTheme.colors.text2,
             modifier = modifier
         )
     }
@@ -452,7 +449,7 @@ internal fun FileThumbnail(
                 Icon(
                     imageVector = Icons.Default.Android,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = OinkTheme.colors.text2,
                     modifier = modifier,
                 )
             }

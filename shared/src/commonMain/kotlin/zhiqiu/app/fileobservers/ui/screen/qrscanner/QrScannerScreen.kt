@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.qrscanner
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
 import fileobserverskm.shared.generated.resources.confirm
@@ -18,10 +19,8 @@ import zhiqiu.app.fileobservers.ui.m3.Button
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -84,7 +83,10 @@ fun QrScannerScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.ftp_scan_to_connect)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.ftp_scan_to_connect),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -117,8 +119,14 @@ fun QrScannerScreenContent(
             OutlinedTextField(
                 value = inputUrl,
                 onValueChange = { inputUrl = it },
-                label = { Text("URL") },
-                placeholder = { Text("ftp:// or https://") },
+                label = { BasicText(
+                    text = "URL",
+                    style = OinkTheme.textStyles.body
+                ) },
+                placeholder = { BasicText(
+                    text = "ftp:// or https://",
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -134,16 +142,20 @@ fun QrScannerScreenContent(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = isValidUrl
             ) {
-                Text(
+                BasicText(
                     text = if (isFtpUrl) stringResource(Res.string.confirm)
-                    else "Open in Browser"
+                    else "Open in Browser",
+                    style = OinkTheme.textStyles.body
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             TextButton(onClick = onBack) {
-                Text(stringResource(Res.string.cancel))
+                BasicText(
+                    text = stringResource(Res.string.cancel),
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     }

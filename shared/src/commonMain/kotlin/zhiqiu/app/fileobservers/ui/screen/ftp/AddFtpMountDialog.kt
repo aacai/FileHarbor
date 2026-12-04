@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ftp
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,8 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,10 +94,10 @@ fun AddFtpMountDialog(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
+            BasicText(
                 text = "协议",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = 4.dp),
+                style = OinkTheme.textStyles.caption
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 protocols.forEachIndexed { index, name ->
@@ -112,18 +112,17 @@ fun AddFtpMountDialog(
                             .padding(end = if (index == 0) 4.dp else 0.dp),
                         shape = MaterialTheme.shapes.small,
                         color = if (protocolIndex == index)
-                            MaterialTheme.colorScheme.primary
+                            OinkTheme.colors.accent
                         else
-                            MaterialTheme.colorScheme.surfaceVariant
+                            OinkTheme.colors.well
                     ) {
-                        Text(
+                        BasicText(
                             text = name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (protocolIndex == index)
-                                MaterialTheme.colorScheme.onPrimary
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            style = OinkTheme.textStyles.body.copy(color = if (protocolIndex == index)
+                                OinkTheme.colors.onAccent
                             else
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                OinkTheme.colors.text2)
                         )
                     }
                 }
@@ -201,13 +200,12 @@ fun AddFtpMountDialog(
                     },
                     enabled = !isTesting && host.isNotBlank(),
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = OinkTheme.colors.well
                 ) {
-                    Text(
+                    BasicText(
                         text = if (isTesting) "测试中..." else "测试连接",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                     )
                 }
 
@@ -220,10 +218,9 @@ fun AddFtpMountDialog(
             testResult?.let { result ->
                 Spacer(modifier = Modifier.height(8.dp))
                 val isError = result.startsWith("连接失败")
-                Text(
+                BasicText(
                     text = result,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.caption.copy(color = if (isError) OinkTheme.colors.danger else OinkTheme.colors.accent)
                 )
             }
         }

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -12,8 +13,6 @@ import zhiqiu.app.fileobservers.ui.m3.BadgedBox
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -42,19 +41,17 @@ fun SoTopBar(
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                BasicText(
                     text = fileName.ifBlank { stringResource(Res.string.so_viewer_title) },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (modified) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    BasicText(
                         text = "*",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent)
                     )
                 }
             }
@@ -74,9 +71,9 @@ fun SoTopBar(
                     contentDescription = "Undo",
                     tint =
                         if (modified && !isSaving) {
-                            MaterialTheme.colorScheme.onSurface
+                            OinkTheme.colors.text
                         } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            OinkTheme.colors.text.copy(alpha = 0.38f)
                         },
                 )
             }
@@ -88,9 +85,9 @@ fun SoTopBar(
                     badge = {
                         if (modified) {
                             Badge {
-                                Text(
+                                BasicText(
                                     text = stringResource(Res.string.so_patches_badge, patchCount),
-                                    fontSize = 10.sp,
+                                    style = OinkTheme.textStyles.body.copy(fontSize = 10.sp)
                                 )
                             }
                         }
@@ -101,9 +98,9 @@ fun SoTopBar(
                         contentDescription = stringResource(Res.string.so_save),
                         tint =
                             if (modified && !isSaving) {
-                                MaterialTheme.colorScheme.primary
+                                OinkTheme.colors.accent
                             } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                OinkTheme.colors.text.copy(alpha = 0.38f)
                             },
                     )
                 }
@@ -111,7 +108,7 @@ fun SoTopBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = OinkTheme.colors.surface,
             ),
     )
 }

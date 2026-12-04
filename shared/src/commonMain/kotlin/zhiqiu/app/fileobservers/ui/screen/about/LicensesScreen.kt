@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.about
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.editor_back
 import fileobserverskm.shared.generated.resources.licenses_title
@@ -7,6 +7,7 @@ import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,10 +28,8 @@ import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,7 +48,10 @@ fun LicensesScreenContent(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(Res.string.licenses_title)) },
+                    title = { BasicText(
+                        text = stringResource(Res.string.licenses_title),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
@@ -101,10 +103,10 @@ private fun LicenseItem(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                BasicText(
                     text = project.name,
-                    style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f, fill = false),
+                    style = OinkTheme.textStyles.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -112,17 +114,15 @@ private fun LicenseItem(
                 LicenseBadge(license = project.license)
             }
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
+            BasicText(
                 text = project.author,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            BasicText(
                 text = project.url,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -130,7 +130,7 @@ private fun LicenseItem(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = OinkTheme.colors.text2
         )
     }
 }
@@ -141,12 +141,12 @@ private fun ProjectBadge(
     index: Int
 ) {
     val (container, content) = when (index % 3) {
-        0 -> MaterialTheme.colorScheme.primaryContainer to
-            MaterialTheme.colorScheme.onPrimaryContainer
-        1 -> MaterialTheme.colorScheme.secondaryContainer to
-            MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.tertiaryContainer to
-            MaterialTheme.colorScheme.onTertiaryContainer
+        0 -> OinkTheme.colors.accentSoft to
+            OinkTheme.colors.accentText
+        1 -> OinkTheme.colors.well to
+            OinkTheme.colors.text
+        else -> OinkTheme.colors.accentTint to
+            OinkTheme.colors.accentText
     }
     Surface(
         shape = CircleShape,
@@ -156,10 +156,9 @@ private fun ProjectBadge(
             modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            BasicText(
                 text = name.firstOrNull()?.uppercaseChar()?.toString().orEmpty(),
-                style = MaterialTheme.typography.titleMedium,
-                color = content
+                style = OinkTheme.textStyles.h4.copy(color = content)
             )
         }
     }
@@ -169,13 +168,12 @@ private fun ProjectBadge(
 private fun LicenseBadge(license: String) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceVariant
+        color = OinkTheme.colors.well
     ) {
-        Text(
+        BasicText(
             text = license,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2),
             maxLines = 1
         )
     }

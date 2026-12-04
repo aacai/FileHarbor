@@ -248,6 +248,9 @@
     <!-- Error -->
     <string name="error_invalid_path">Invalid path or not a directory</string>
     <string name="error_no_permission">No permission for this directory (system paths may need extra access: all-files/Shizuku on Android, or Full Disk Access on desktop)</string>
+    <string name="error_no_permission_root_only">This directory is owned by root and is accessible only to its owner. Start the app as root and try again.</string>
+    <string name="error_no_permission_root_only_cmd">This directory is owned by root and is accessible only to its owner. Quit the app, run the command below in a terminal, then reopen it:\n%1$s</string>
+    <string name="error_no_permission_tcc">Blocked by macOS privacy settings. Enable Full Disk Access for this app in System Settings → Privacy &amp; Security → Full Disk Access, then quit and reopen the app.</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">Allow folder access</string>

@@ -139,6 +139,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -179,8 +180,7 @@ import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
 import zhiqiu.app.fileobservers.ui.m3.Slider
 import zhiqiu.app.fileobservers.ui.m3.SliderDefaults
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -333,14 +333,13 @@ private fun ActionRow(
             AppIcon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = OinkTheme.colors.text2,
                 size = 22.dp
             )
             Spacer(modifier = Modifier.width(14.dp))
-            Text(
+            BasicText(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.text)
             )
         }
     }
@@ -367,10 +366,9 @@ fun ConfirmDialog(
             }
         }
     ) {
-        Text(
+        BasicText(
             text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
         )
     }
 }
@@ -406,32 +404,29 @@ fun BatchRenameDialog(
             DialogTextButton(label = stringResource(Res.string.confirm), onClick = { onConfirm(template) }, enabled = template.isNotBlank())
         }
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.batch_rename_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(12.dp))
         DialogInputField(value = template, onValueChange = { template = it }, label = "")
         Spacer(modifier = Modifier.height(12.dp))
-        Text(
+        BasicText(
             text = stringResource(Res.string.batch_rename_preview),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         preview.forEach { p ->
-            Text(
+            BasicText(
                 text = p,
-                style = MaterialTheme.typography.bodySmall,
+                style = OinkTheme.textStyles.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (fileNames.size > 5) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.batch_rename_more, fileNames.size - 5),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         }
     }
@@ -689,17 +684,26 @@ internal fun ArchiveOptionsDialog(
                                     FilterChip(
                                         selected = splitSizeInput == "100" && !splitInGb,
                                         onClick = { splitSizeInput = "100"; splitInGb = false },
-                                        label = { Text("100 MB") }
+                                        label = { BasicText(
+                                            text = "100 MB",
+                                            style = OinkTheme.textStyles.body
+                                        ) }
                                     )
                                     FilterChip(
                                         selected = splitSizeInput == "1" && splitInGb,
                                         onClick = { splitSizeInput = "1"; splitInGb = true },
-                                        label = { Text("1 GB") }
+                                        label = { BasicText(
+                                            text = "1 GB",
+                                            style = OinkTheme.textStyles.body
+                                        ) }
                                     )
                                     FilterChip(
                                         selected = splitSizeInput == "4" && splitInGb,
                                         onClick = { splitSizeInput = "4"; splitInGb = true },
-                                        label = { Text("4 GB (FAT32)") }
+                                        label = { BasicText(
+                                            text = "4 GB (FAT32)",
+                                            style = OinkTheme.textStyles.body
+                                        ) }
                                     )
                                 }
                             }
@@ -714,10 +718,9 @@ internal fun ArchiveOptionsDialog(
                         }
 
                         splitError?.let {
-                            Text(
+                            BasicText(
                                 text = it,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                             )
                         }
 
@@ -732,10 +735,9 @@ internal fun ArchiveOptionsDialog(
                         } else {
                             stringResource(Res.string.archive_split_calculating)
                         }
-                        Text(
+                        BasicText(
                             text = preview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
@@ -786,9 +788,10 @@ internal fun ArchiveTaskDialog(
             progress = { progress / 100f },
             modifier = Modifier.fillMaxWidth()
         )
-        Text(
+        BasicText(
             text = stringResource(Res.string.archive_progress, progress),
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 8.dp),
+            style = OinkTheme.textStyles.body
         )
     }
 }
@@ -888,11 +891,10 @@ internal fun FileDetailDialog(
                 selectable = true,
                 onClick = { copyToClipboard(fileInfo.path) }
             )
-            Text(
+            BasicText(
                 text = strClickToCopy,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 96.dp, bottom = 4.dp)
+                modifier = Modifier.padding(start = 96.dp, bottom = 4.dp),
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
             )
             DetailRow(
                 label = strTypeLabel,
@@ -915,11 +917,10 @@ internal fun FileDetailDialog(
                     value = formatPermissionBits(permissionBits),
                     onClick = { editingPermissions = !editingPermissions },
                 )
-                Text(
+                BasicText(
                     text = strPermissionEditHint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 96.dp, bottom = 4.dp),
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                 )
                 AnimatedVisibility(visible = editingPermissions) {
                     PermissionBitsEditor(
@@ -969,26 +970,23 @@ private fun DetailRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(96.dp)
+            modifier = Modifier.width(96.dp),
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         if (selectable) {
             SelectionContainer(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                 )
             }
         } else {
-            Text(
+            BasicText(
                 text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
             )
         }
     }
@@ -1161,10 +1159,9 @@ private fun PermissionBitRow(
     onExecute: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(
+        BasicText(
             text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1195,10 +1192,9 @@ private fun PermissionCheck(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
         )
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
         )
     }
 }
@@ -1263,10 +1259,9 @@ internal fun ApkInfoDialog(
                 Spacer(modifier = Modifier.width(16.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = apkInfo.appName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1290,17 +1285,15 @@ internal fun ApkInfoDialog(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(72.dp)
+                    modifier = Modifier.width(72.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
-                Text(
+                BasicText(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1337,11 +1330,10 @@ internal fun ApkInfoDialog(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_signature_status),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(72.dp)
+                    modifier = Modifier.width(72.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
                 Box(
                     modifier = Modifier
@@ -1352,11 +1344,10 @@ internal fun ApkInfoDialog(
                         )
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                BasicText(
                     text = if (apkInfo.isSigned) stringResource(Res.string.apk_signature_signed)
                            else stringResource(Res.string.apk_signature_unsigned),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336)
+                    style = OinkTheme.textStyles.body.copy(color = if (apkInfo.isSigned) Color(0xFF4CAF50) else Color(0xFFF44336))
                 )
             }
         }
@@ -1404,17 +1395,15 @@ private fun ApkSignatureDetailsDialog(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Text(
+                BasicText(
                     text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(72.dp)
+                    modifier = Modifier.width(72.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
-                Text(
+                BasicText(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                 )
             }
         }
@@ -1431,10 +1420,10 @@ private fun ApkSignatureDetailsDialog(
                 Spacer(modifier = Modifier.height(8.dp))
             }
             if (details.certificates.size > 1) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_signature_cert_index, index + 1),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 4.dp),
+                    style = OinkTheme.textStyles.label
                 )
             }
             DetailRow(stringResource(Res.string.apk_signature_cert_subject), cert.subjectDn)
@@ -1482,18 +1471,17 @@ internal fun ApkFeaturesDialog(
             Icon(
                 imageVector = Icons.Default.MergeType,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = OinkTheme.colors.accent
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_merge_apk),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge
                 )
-                Text(
+                BasicText(
                     text = stringResource(Res.string.dex_merge_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
         }
@@ -1508,18 +1496,17 @@ internal fun ApkFeaturesDialog(
             Icon(
                 imageVector = Icons.Default.VerifiedUser,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = OinkTheme.colors.accent
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_sign_title),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge
                 )
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_sign_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
         }
@@ -1534,18 +1521,17 @@ internal fun ApkFeaturesDialog(
             Icon(
                 imageVector = Icons.Default.Code,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = OinkTheme.colors.accent
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_decompile),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge
                 )
-                Text(
+                BasicText(
                     text = stringResource(Res.string.apk_decompile_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
         }
@@ -1633,10 +1619,9 @@ internal fun ApkSignDialog(
             )
         }
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.keystore_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -1665,18 +1650,17 @@ internal fun ApkSignDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = { showDeleteConfirm = activeKeystore }) {
-                        Text(
+                        BasicText(
                             text = stringResource(Res.string.keystore_delete),
-                            color = MaterialTheme.colorScheme.error
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
                         )
                     }
                 }
             }
         } else {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.keystore_none_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         }
 
@@ -1689,19 +1673,28 @@ internal fun ApkSignDialog(
                 onClick = { showImportDialog = true },
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(Res.string.keystore_import), style = MaterialTheme.typography.labelSmall)
+                BasicText(
+                    text = stringResource(Res.string.keystore_import),
+                    style = OinkTheme.textStyles.micro
+                )
             }
             OutlinedButton(
                 onClick = { showPk8PemImportDialog = true },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("PK8+PEM", style = MaterialTheme.typography.labelSmall)
+                BasicText(
+                    text = "PK8+PEM",
+                    style = OinkTheme.textStyles.micro
+                )
             }
             OutlinedButton(
                 onClick = { showCreateDialog = true },
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(Res.string.keystore_create), style = MaterialTheme.typography.labelSmall)
+                BasicText(
+                    text = stringResource(Res.string.keystore_create),
+                    style = OinkTheme.textStyles.micro
+                )
             }
         }
 
@@ -1709,10 +1702,9 @@ internal fun ApkSignDialog(
         HorizontalDivider()
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(
+        BasicText(
             text = stringResource(Res.string.apk_sign_version_hint),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(8.dp))
         DialogCheckboxRow(
@@ -1795,10 +1787,9 @@ internal fun JksImportDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (sourcePath != null) {
-                Text(
+                BasicText(
                     text = sourcePath.substringAfterLast("/"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
 
@@ -1824,10 +1815,9 @@ internal fun JksImportDialog(
             )
 
             errorMessage?.let {
-                Text(
+                BasicText(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                 )
             }
         }
@@ -1906,10 +1896,9 @@ internal fun JksCreateDialog(
             )
 
             errorMessage?.let {
-                Text(
+                BasicText(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                 )
             }
         }
@@ -1988,10 +1977,9 @@ internal fun Pk8PemImportDialog(
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.keystore_pk8_pem_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
 
             DialogInputField(
@@ -2013,25 +2001,22 @@ internal fun Pk8PemImportDialog(
             )
 
             if (currentPk8Path != null) {
-                Text(
+                BasicText(
                     text = "✓ $pk8FileName",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                 )
             }
             if (currentPemPath != null) {
-                Text(
+                BasicText(
                     text = "✓ $pemFileName",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                 )
             }
 
             errorMessage?.let {
-                Text(
+                BasicText(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                 )
             }
         }
@@ -2115,10 +2100,9 @@ internal fun ArchiveSaveConfirmDialog(
                 messageBuilder.appendLine("有文件被标记为删除。")
             }
 
-            Text(
+            BasicText(
                 text = messageBuilder.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
             DialogCheckboxRow(
                 checked = createBackup,
@@ -2178,20 +2162,19 @@ internal fun AudioPlayerDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Text(
+                BasicText(
                     text = fileName,
-                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth()
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Box(
                     modifier = Modifier
                         .size(120.dp)
                         .background(
-                            MaterialTheme.colorScheme.primaryContainer,
+                            OinkTheme.colors.accentSoft,
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -2200,7 +2183,7 @@ internal fun AudioPlayerDialog(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
                         modifier = Modifier.size(56.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = OinkTheme.colors.accentText
                     )
                 }
 
@@ -2208,10 +2191,9 @@ internal fun AudioPlayerDialog(
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text(
+                    BasicText(
                         text = "Loading...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 } else {
                     Column(
@@ -2234,9 +2216,9 @@ internal fun AudioPlayerDialog(
                             valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
                             modifier = Modifier.fillMaxWidth(),
                             colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                thumbColor = OinkTheme.colors.accent,
+                                activeTrackColor = OinkTheme.colors.accent,
+                                inactiveTrackColor = OinkTheme.colors.well
                             )
                         )
 
@@ -2244,15 +2226,13 @@ internal fun AudioPlayerDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
+                            BasicText(
                                 text = formatDuration(if (isSeeking) seekPosition else currentPosition),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                             )
-                            Text(
+                            BasicText(
                                 text = formatDuration(duration),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                             )
                         }
                     }
@@ -2274,7 +2254,7 @@ internal fun AudioPlayerDialog(
                                 imageVector = Icons.Default.Replay,
                                 contentDescription = "Rewind 10s",
                                 modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = OinkTheme.colors.text
                             )
                         }
 
@@ -2291,8 +2271,8 @@ internal fun AudioPlayerDialog(
                             modifier = Modifier.size(64.dp),
                             shape = CircleShape,
                             colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                containerColor = OinkTheme.colors.accent,
+                                contentColor = OinkTheme.colors.onAccent
                             )
                         ) {
                             Icon(
@@ -2314,7 +2294,7 @@ internal fun AudioPlayerDialog(
                                 imageVector = Icons.Default.Forward10,
                                 contentDescription = "Forward 10s",
                                 modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = OinkTheme.colors.text
                             )
                         }
                     }

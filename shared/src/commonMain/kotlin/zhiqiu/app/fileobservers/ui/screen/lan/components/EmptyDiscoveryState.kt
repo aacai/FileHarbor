@@ -1,8 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +18,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WifiFind
 import zhiqiu.app.fileobservers.ui.m3.FilledTonalButton
 import zhiqiu.app.fileobservers.ui.m3.Icon
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedButton
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -97,30 +96,28 @@ fun EmptyDiscoveryState(
             modifier = Modifier
                 .size(96.dp)
                 .clip(CircleShape)
-                .background(if (isFailed) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f) else LanPrimary.copy(alpha = 0.12f)),
+                .background(if (isFailed) OinkTheme.colors.dangerSoft.copy(alpha = 0.3f) else LanPrimary.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.WifiFind,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = if (isFailed) MaterialTheme.colorScheme.error else LanPrimary
+                tint = if (isFailed) OinkTheme.colors.danger else LanPrimary
             )
         }
         Spacer(Modifier.height(20.dp))
-        Text(
+        BasicText(
             text = when {
                 isScanning -> stringResource(Res.string.lan_device_searching)
                 isPreparing -> "正在启动局域网服务…"
                 isFailed -> errorInfo.title // Task 8: 显示具体错误类型
                 else -> stringResource(Res.string.lan_device_none)
             },
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            textAlign = TextAlign.Center,
-            color = if (isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold).copy(color = if (isFailed) OinkTheme.colors.danger else OinkTheme.colors.text, textAlign = TextAlign.Center)
         )
         Spacer(Modifier.height(8.dp))
-        Text(
+        BasicText(
             text = when {
                 isFailed -> errorInfo.suggestion
                 statusMessage.contains("未获取") || statusMessage.contains("未就绪") ->
@@ -129,19 +126,15 @@ fun EmptyDiscoveryState(
                 isScanning -> "正在扫描同网段设备，请保持对方也打开局域网页"
                 else -> "请确保对方也打开了「局域网」功能，\n并连接在同一个 Wi‑Fi 网络。"
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
         if (isFailed) {
             Spacer(Modifier.height(6.dp))
-            Text(
+            BasicText(
                 text = "详细信息：${errorInfo.detail}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2, textAlign = TextAlign.Center),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -156,7 +149,10 @@ fun EmptyDiscoveryState(
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("重试")
+                    BasicText(
+                        text = "重试",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             } else {
                 FilledTonalButton(
@@ -166,7 +162,10 @@ fun EmptyDiscoveryState(
                 ) {
                     Icon(Icons.Default.WifiFind, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.lan_refresh))
+                    BasicText(
+                        text = stringResource(Res.string.lan_refresh),
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         }

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,9 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,17 +67,19 @@ fun ResourceLookupDialog(
                     doSearch(it)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("输入 0x7f... 或资源名", fontSize = 13.sp) },
+                placeholder = { BasicText(
+                    text = "输入 0x7f... 或资源名",
+                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp)
+                ) },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                textStyle = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
             )
 
             if (results.isEmpty() && query.isNotBlank()) {
-                Text(
-                    "未找到匹配资源",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp)
+                BasicText(
+                    text = "未找到匹配资源",
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
 
@@ -114,27 +115,24 @@ private fun ResourceInfoItem(info: ResourceInfo) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
+                BasicText(
                     text = info.qualifiedName,
-                    style = MaterialTheme.typography.bodySmall.copy(
+                    style = OinkTheme.textStyles.caption.copy(
                         fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace
-                    ),
-                    color = MaterialTheme.colorScheme.primary
+                    ).copy(color = OinkTheme.colors.accent)
                 )
-                Text(
+                BasicText(
                     text = info.hexId,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = OinkTheme.colors.text2)
                 )
             }
             if (info.value.isNotBlank()) {
-                Text(
+                BasicText(
                     text = info.value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text),
+                    maxLines = 3
                 )
             }
         }

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -7,8 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import zhiqiu.app.fileobservers.ui.m3.FilterChip
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,14 +43,15 @@ fun SoTabBar(
                     selected = currentTab == tab,
                     onClick = { onTabSelected(tab) },
                     label = {
-                        Text(
-                            when (tab) {
+                        BasicText(
+                            text = when (tab) {
                                 SoTab.OVERVIEW -> stringResource(Res.string.so_tab_overview)
                                 SoTab.HEX -> stringResource(Res.string.so_tab_hex)
                                 SoTab.SYMBOLS -> stringResource(Res.string.so_tab_symbols)
                                 SoTab.SECTIONS -> stringResource(Res.string.so_tab_sections)
                                 SoTab.DEPENDENCIES -> stringResource(Res.string.so_tab_deps)
                             },
+                            style = OinkTheme.textStyles.body
                         )
                     },
                 )

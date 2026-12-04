@@ -1,9 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.qrscanner
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxSize
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,10 +16,9 @@ actual fun CameraPreview(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        BasicText(
             text = "QR code scanning is not available on Desktop.\nPlease enter the FTP URL manually.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
         )
     }
 }

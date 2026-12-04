@@ -1,5 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,11 +41,10 @@ import zhiqiu.app.fileobservers.ui.m3.IconButtonDefaults
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextFieldDefaults
-import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import zhiqiu.app.fileobservers.ui.m3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,14 +177,13 @@ fun LanChatInputBar(
                                 }
                             },
                         placeholder = {
-                            Text(
+                            BasicText(
                                 text = if (enabled) {
                                     stringResource(Res.string.lan_chat_input_placeholder)
                                 } else {
                                     stringResource(Res.string.lan_chat_offline)
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant.copy(alpha = 0.6f)
+                                style = OinkTheme.textStyles.body.copy(color = colors.onSurfaceVariant.copy(alpha = 0.6f))
                             )
                         },
                         shape = RoundedCornerShape(20.dp),
@@ -199,7 +198,7 @@ fun LanChatInputBar(
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface
                         ),
-                        textStyle = MaterialTheme.typography.bodyLarge,
+                        textStyle = OinkTheme.textStyles.bodyLarge,
                         maxLines = 5,
                         minLines = 1,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -272,10 +271,9 @@ private fun RecordingBar(
                 Modifier.size(9.dp).clip(CircleShape).background(colors.error)
             )
             Spacer(Modifier.width(8.dp))
-            Text(
+            BasicText(
                 text = "录音中  " + formatSeconds(seconds),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurface
+                style = OinkTheme.textStyles.body.copy(color = colors.onSurface)
             )
         }
         IconButton(
@@ -360,10 +358,9 @@ private fun AttachAction(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.5f)
+            style = OinkTheme.textStyles.caption.copy(color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.5f))
         )
     }
 }

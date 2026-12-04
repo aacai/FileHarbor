@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.diff
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,9 +34,7 @@ import androidx.compose.material.icons.filled.ViewColumn
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TooltipBox
 import zhiqiu.app.fileobservers.ui.m3.TooltipDefaults
@@ -266,10 +265,13 @@ private fun DiffTopBar(
     TopAppBar(
         title = {
             Column {
-                Text(stringResource(Res.string.diff_title))
-                Text(
-                    "${stateLeft.fileName} ↔ ${stateRight.fileName}",
-                    style = MaterialTheme.typography.labelSmall,
+                BasicText(
+                    text = stringResource(Res.string.diff_title),
+                    style = OinkTheme.textStyles.body
+                )
+                BasicText(
+                    text = "${stateLeft.fileName} ↔ ${stateRight.fileName}",
+                    style = OinkTheme.textStyles.micro
                 )
             }
         },
@@ -279,9 +281,10 @@ private fun DiffTopBar(
             }
         },
         actions = {
-            Text(
-                "${ui.currentBlock}/${ui.diffBlockCount}",
-                Modifier.testTag(DiffTestTags.COUNT_BADGE).padding(horizontal = 8.dp),
+            BasicText(
+                text = "${ui.currentBlock}/${ui.diffBlockCount}",
+                modifier = Modifier.testTag(DiffTestTags.COUNT_BADGE).padding(horizontal = 8.dp),
+                style = OinkTheme.textStyles.body
             )
             if (ui.computing) {
                 CircularProgressIndicator(Modifier.width(18.dp).padding(4.dp), strokeWidth = 2.dp)
@@ -344,7 +347,10 @@ private fun TooltipAction(
     TooltipBox(
         state = state,
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-        tooltip = { Text(tooltip) },
+        tooltip = { BasicText(
+            text = tooltip,
+            style = OinkTheme.textStyles.body
+        ) },
     ) {
         IconButton(
             onClick = onClick,
@@ -489,13 +495,13 @@ private fun DiffCell(
         lineHeight = (fontSize * 1.4f).sp,
     )
     if (text == null) {
-        Text(
+        BasicText(
             text = "",
-            style = cellStyle,
             modifier = modifier
                 .fillMaxWidth()
                 .background(DIFF_GAP_BG)
                 .padding(start = DIFF_GUTTER_WIDTH + 4.dp),
+            style = cellStyle
         )
         return
     }
@@ -509,11 +515,10 @@ private fun DiffCell(
             Modifier.width(DIFF_GUTTER_WIDTH).fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            BasicText(
                 text = "${real + 1}",
                 modifier = Modifier.padding(start = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
             )
         }
         val annotated = remember(real, text, theme) {
@@ -531,14 +536,14 @@ private fun DiffCell(
                 }
             }
         }
-        Text(
+        BasicText(
             text = annotated,
-            style = cellStyle,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
             modifier = Modifier
                 .padding(start = 8.dp)
                 .weight(1f, fill = false),
+            style = cellStyle,
+            overflow = TextOverflow.Clip,
+            softWrap = false
         )
     }
 }
@@ -610,19 +615,26 @@ private fun UnifiedDiffView(
                     .padding(horizontal = 8.dp, vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "${row.lineNo}",
-                    Modifier.width(48.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                BasicText(
+                    text = "${row.lineNo}",
+                    modifier = Modifier.width(48.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text.copy(alpha = 0.5f))
                 )
                 val sign = when (row.type) {
                     DiffType.DELETE -> "-"
                     DiffType.INSERT -> "+"
                     else -> " "
                 }
-                Text(sign, Modifier.width(16.dp))
-                Text(row.text, softWrap = false, style = MaterialTheme.typography.bodySmall)
+                BasicText(
+                    text = sign,
+                    modifier = Modifier.width(16.dp),
+                    style = OinkTheme.textStyles.body
+                )
+                BasicText(
+                    text = row.text,
+                    style = OinkTheme.textStyles.caption,
+                    softWrap = false
+                )
             }
         }
     }

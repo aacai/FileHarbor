@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ftp
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.ftp_anonymous
 import fileobserverskm.shared.generated.resources.ftp_auth_settings
@@ -62,12 +63,10 @@ import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextFieldDefaults
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextFieldColors
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -124,16 +123,19 @@ fun FtpServerScreenContent(
 
     val textFieldShape = RoundedCornerShape(12.dp)
     val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+        focusedBorderColor = OinkTheme.colors.accent,
+        unfocusedBorderColor = OinkTheme.colors.line,
+        focusedContainerColor = OinkTheme.colors.well.copy(alpha = 0.5f),
+        unfocusedContainerColor = OinkTheme.colors.well.copy(alpha = 0.25f),
     )
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.ftp_server_title)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.ftp_server_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -233,9 +235,9 @@ private fun StatusCard(isRunning: Boolean) {
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isRunning)
-                MaterialTheme.colorScheme.primaryContainer
+                OinkTheme.colors.accentSoft
             else
-                MaterialTheme.colorScheme.surfaceVariant
+                OinkTheme.colors.well
         )
     ) {
         Row(
@@ -245,20 +247,19 @@ private fun StatusCard(isRunning: Boolean) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ftp_server_status),
-                    style = MaterialTheme.typography.labelLarge
+                    style = OinkTheme.textStyles.label
                 )
-                Text(
+                BasicText(
                     text = if (isRunning)
                         stringResource(Res.string.ftp_server_running)
                     else
                         stringResource(Res.string.ftp_server_stopped),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isRunning)
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                    style = OinkTheme.textStyles.h4.copy(color = if (isRunning)
+                        OinkTheme.colors.accentText
                     else
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        OinkTheme.colors.text2)
                 )
             }
             Icon(
@@ -293,14 +294,13 @@ private fun ServerConfigCard(
             .padding(top = 16.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+            containerColor = OinkTheme.colors.well.copy(alpha = 0.4f)
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ftp_server_config),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -308,7 +308,10 @@ private fun ServerConfigCard(
             OutlinedTextField(
                 value = port.toString(),
                 onValueChange = { it.toIntOrNull()?.let(ftpManager::setPort) },
-                label = { Text(stringResource(Res.string.ftp_port)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.ftp_port),
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
                 colors = textFieldColors,
@@ -326,7 +329,10 @@ private fun ServerConfigCard(
                 OutlinedTextField(
                     value = sharedDir,
                     onValueChange = ftpManager::setSharedDir,
-                    label = { Text(stringResource(Res.string.ftp_shared_dir)) },
+                    label = { BasicText(
+                        text = stringResource(Res.string.ftp_shared_dir),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     modifier = Modifier.weight(1f),
                     shape = textFieldShape,
                     colors = textFieldColors,
@@ -339,7 +345,7 @@ private fun ServerConfigCard(
                         Icon(
                             imageVector = Icons.Default.Folder,
                             contentDescription = "选择文件夹",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = OinkTheme.colors.accent
                         )
                     }
                 }
@@ -347,7 +353,7 @@ private fun ServerConfigCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = OinkTheme.colors.line.copy(alpha = 0.5f))
 
             AuthSection(
                 anonymousEnabled = anonymousEnabled,
@@ -388,15 +394,14 @@ private fun AuthSection(
             else
                 Icons.Default.KeyboardArrowDown,
             contentDescription = "展开/折叠",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = OinkTheme.colors.text2,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
+        BasicText(
             text = stringResource(Res.string.ftp_auth_settings),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
         )
     }
 
@@ -410,10 +415,10 @@ private fun AuthSection(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ftp_anonymous),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.bodyLarge
                 )
                 PillSwitcher(
                     checked = anonymousEnabled,
@@ -427,7 +432,10 @@ private fun AuthSection(
             OutlinedTextField(
                 value = username,
                 onValueChange = ftpManager::setUsername,
-                label = { Text(stringResource(Res.string.ftp_username)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.ftp_username),
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
                 colors = textFieldColors,
@@ -440,7 +448,10 @@ private fun AuthSection(
             OutlinedTextField(
                 value = password,
                 onValueChange = ftpManager::setPassword,
-                label = { Text(stringResource(Res.string.ftp_password)) },
+                label = { BasicText(
+                    text = stringResource(Res.string.ftp_password),
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
                 colors = textFieldColors,
@@ -462,15 +473,16 @@ private fun StartStopButton(isRunning: Boolean, onToggle: () -> Unit) {
             .padding(top = 16.dp),
         shape = RoundedCornerShape(12.dp),
         colors = if (isRunning)
-            ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            ButtonDefaults.buttonColors(containerColor = OinkTheme.colors.danger)
         else
             ButtonDefaults.buttonColors()
     ) {
-        Text(
+        BasicText(
             text = if (isRunning)
                 stringResource(Res.string.ftp_stop)
             else
-                stringResource(Res.string.ftp_start)
+                stringResource(Res.string.ftp_start),
+            style = OinkTheme.textStyles.body
         )
     }
 }
@@ -479,11 +491,10 @@ private fun StartStopButton(isRunning: Boolean, onToggle: () -> Unit) {
 // region Error
 @Composable
 private fun ErrorMessageText(error: String) {
-    Text(
+    BasicText(
         text = stringResource(Res.string.ftp_server_error, error),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(top = 8.dp)
+        modifier = Modifier.padding(top = 8.dp),
+        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
     )
 }
 // endregion
@@ -503,10 +514,13 @@ private fun BatteryOptimizationButton() {
                 .padding(top = 12.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor = OinkTheme.colors.well
             )
         ) {
-            Text(stringResource(Res.string.ftp_request_battery_exemption))
+            BasicText(
+                text = stringResource(Res.string.ftp_request_battery_exemption),
+                style = OinkTheme.textStyles.body
+            )
         }
     }
 }
@@ -537,13 +551,13 @@ private fun ConnectionInfoCard(
 
     HorizontalDivider(
         modifier = Modifier.padding(top = 20.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        color = OinkTheme.colors.line.copy(alpha = 0.5f)
     )
     Spacer(modifier = Modifier.height(16.dp))
 
-    Text(
+    BasicText(
         text = stringResource(Res.string.ftp_connection_info),
-        style = MaterialTheme.typography.titleMedium
+        style = OinkTheme.textStyles.h4
     )
 
     Spacer(modifier = Modifier.height(8.dp))
@@ -552,7 +566,7 @@ private fun ConnectionInfoCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+            containerColor = OinkTheme.colors.well.copy(alpha = 0.4f)
         )
     ) {
         Row(
@@ -562,15 +576,13 @@ private fun ConnectionInfoCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ftp_url),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
-                Text(
+                BasicText(
                     text = ftpUrl,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = OinkTheme.colors.accent)
                 )
             }
             IconButton(onClick = {
@@ -613,15 +625,15 @@ private fun ConnectionInfoCard(
             enabled = !isTestingSelf,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor = OinkTheme.colors.well
             )
         ) {
-            Text(
+            BasicText(
                 text = if (isTestingSelf)
                     stringResource(Res.string.ftp_self_testing)
                 else
                     stringResource(Res.string.ftp_self_test),
-                color = MaterialTheme.colorScheme.onSecondaryContainer
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
             )
         }
 
@@ -642,10 +654,9 @@ private fun ConnectionInfoCard(
             is SelfTestResult.Failure ->
                 stringResource(Res.string.ftp_self_test_failed, result.message) to true
         }
-        Text(
+        BasicText(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            style = OinkTheme.textStyles.caption.copy(color = if (isError) OinkTheme.colors.danger else OinkTheme.colors.accent)
         )
     }
 
@@ -655,10 +666,9 @@ private fun ConnectionInfoCard(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
+        BasicText(
             text = stringResource(Res.string.ftp_scan_to_connect),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
         Spacer(modifier = Modifier.height(8.dp))
         QrCode(
@@ -674,19 +684,18 @@ private fun ConnectionInfoCard(
 // region Connected clients
 private fun LazyListScope.ConnectedClientsSection(clients: List<FtpClientInfo>) {
     item {
-        Text(
+        BasicText(
             text = stringResource(Res.string.ftp_clients),
-            style = MaterialTheme.typography.titleMedium
+            style = OinkTheme.textStyles.h4
         )
         Spacer(modifier = Modifier.height(8.dp))
     }
 
     if (clients.isEmpty()) {
         item {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ftp_no_clients),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
     } else {
@@ -698,14 +707,13 @@ private fun LazyListScope.ConnectedClientsSection(clients: List<FtpClientInfo>) 
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
+                    BasicText(
                         text = client.address,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = OinkTheme.textStyles.body
                     )
-                    Text(
+                    BasicText(
                         text = client.username,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
             }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,8 +45,7 @@ import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextFieldDefaults
 import zhiqiu.app.fileobservers.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.LocalContentColor
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -139,12 +139,11 @@ fun AppDialog(
                     title()
                     if (!contextLine.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
+                        BasicText(
                             text = contextLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.text2,
+                            style = OinkTheme.textStyles.caption.copy(color = c.text2),
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -166,11 +165,9 @@ fun AppDialog(
 
 @Composable
 fun ColumnScope.DialogTitle(text: String) {
-    Text(
+    BasicText(
         text = text,
-        style = OinkTheme.textStyles.h3,
-        color = OinkTheme.colors.text,
-        fontWeight = FontWeight.SemiBold,
+        style = OinkTheme.textStyles.h3.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis
     )
@@ -187,7 +184,10 @@ fun DialogInputField(
     TextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { BasicText(
+            text = label,
+            style = OinkTheme.textStyles.body
+        ) },
         singleLine = singleLine,
         modifier = modifier.fillMaxWidth()
     )
@@ -204,7 +204,10 @@ fun DialogOutlinedInputField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { BasicText(
+            text = label,
+            style = OinkTheme.textStyles.body
+        ) },
         singleLine = singleLine,
         modifier = modifier.fillMaxWidth()
     )
@@ -249,23 +252,29 @@ fun <T> DialogDropdownField(
             value = displayName(value),
             onValueChange = {},
             readOnly = true,
-            label = { Text(label) },
+            label = { BasicText(
+                text = label,
+                style = OinkTheme.textStyles.body
+            ) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = true },
             colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledBorderColor = MaterialTheme.colorScheme.outline
+                disabledTextColor = OinkTheme.colors.text,
+                disabledLabelColor = OinkTheme.colors.text2,
+                disabledTrailingIconColor = OinkTheme.colors.text2,
+                disabledBorderColor = OinkTheme.colors.line2
             ),
             enabled = false
         )
         LiquidGlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             values.forEach { item ->
                 LiquidGlassDropdownMenuItem(
-                    text = { Text(displayName(item)) },
+                    text = { BasicText(
+                        text = displayName(item),
+                        style = OinkTheme.textStyles.body
+                    ) },
                     onClick = { onSelect(item); expanded = false }
                 )
             }
@@ -376,10 +385,10 @@ fun InputDialog(
             isError = error != null,
             leadingIcon = leadingIcon,
             trailingIcon = if (error != null) {
-                { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+                { Icon(Icons.Default.Warning, contentDescription = null, tint = OinkTheme.colors.danger) }
             } else null,
             supportingText = if (error != null) {
-                { Text(text = error, color = MaterialTheme.colorScheme.error) }
+                { BasicText(text = error, style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)) }
             } else null,
             modifier = Modifier.fillMaxWidth()
         )
@@ -558,7 +567,7 @@ fun LoadingDialog(
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.width(16.dp))
-            Text(message)
+            BasicText(message, style = OinkTheme.textStyles.body)
         }
     }
 }
@@ -627,10 +636,9 @@ fun MessageDialog(
             }
         }
     ) {
-        Text(
+        BasicText(
             text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
         )
     }
 }
@@ -675,13 +683,12 @@ fun DirectoryPickerDialog(
             Surface(
                 shape = MaterialTheme.shapes.small,
                 tonalElevation = 2.dp,
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = OinkTheme.colors.well,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
+                BasicText(
                     text = currentPath,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(12.dp).fillMaxWidth()
@@ -714,11 +721,12 @@ fun DirectoryPickerDialog(
                     }
                     if (directories.isEmpty()) {
                         item(key = "empty") {
-                            Text(
+                            BasicText(
                                 text = stringResource(Res.string.directory_picker_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
+                                style = OinkTheme.textStyles.body.copy(
+                                    color = OinkTheme.colors.text2,
+                                    textAlign = TextAlign.Center,
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 24.dp)
@@ -754,12 +762,12 @@ private fun DirectoryRow(
         Icon(
             imageVector = if (isParent) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.Folder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
+            tint = OinkTheme.colors.accent
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
+        BasicText(
             text = name,
-            style = MaterialTheme.typography.bodyMedium,
+            style = OinkTheme.textStyles.body,
             modifier = Modifier.weight(1f)
         )
     }

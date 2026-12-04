@@ -1,11 +1,12 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,8 +50,7 @@ import zhiqiu.app.fileobservers.core.util.formatHm
 import zhiqiu.app.fileobservers.ui.m3.LinearProgressIndicator
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import zhiqiu.app.fileobservers.ui.m3.TopAppBarDefaults
 import zhiqiu.app.fileobservers.ui.component.MessageDialog
@@ -298,14 +298,13 @@ fun DeviceChatContent(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column {
-                            Text(
+                            BasicText(
                                 text = peer.deviceName,
-                                style = MaterialTheme.typography.titleMedium.copy(
+                                style = OinkTheme.textStyles.h4.copy(
                                     fontWeight = FontWeight.SemiBold
-                                ),
+                                ).copy(color = colors.onSurface),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = colors.onSurface
+                                overflow = TextOverflow.Ellipsis
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -315,14 +314,13 @@ fun DeviceChatContent(
                                         .background(if (online) LanOnline else colors.outline)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text(
+                                BasicText(
                                     text = if (online) {
                                         stringResource(Res.string.lan_device_connected)
                                     } else {
                                         stringResource(Res.string.lan_device_offline)
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (online) LanOnline else colors.onSurfaceVariant
+                                    style = OinkTheme.textStyles.micro.copy(color = if (online) LanOnline else colors.onSurfaceVariant)
                                 )
                             }
                         }
@@ -351,18 +349,23 @@ fun DeviceChatContent(
                                 onDismissRequest = { showMoreMenu = false }
                             ) {
                                 LiquidGlassDropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.lan_chat_protocol)) },
+                                    text = { BasicText(
+                                        text = stringResource(Res.string.lan_chat_protocol),
+                                        style = OinkTheme.textStyles.body
+                                    ) },
                                     trailingIcon = {
-                                        Text(
-                                            "${stringResource(Res.string.lan_chat_protocol_http)} / ${stringResource(Res.string.lan_chat_protocol_https)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.onSurfaceVariant
+                                        BasicText(
+                                            text = "${stringResource(Res.string.lan_chat_protocol_http)} / ${stringResource(Res.string.lan_chat_protocol_https)}",
+                                            style = OinkTheme.textStyles.micro.copy(color = colors.onSurfaceVariant)
                                         )
                                     },
                                     onClick = { showMoreMenu = false }
                                 )
                                 LiquidGlassDropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.lan_chat_protocol_http)) },
+                                    text = { BasicText(
+                                        text = stringResource(Res.string.lan_chat_protocol_http),
+                                        style = OinkTheme.textStyles.body
+                                    ) },
                                     leadingIcon = if (currentProtocol.equals("http", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
                                     } else null,
@@ -372,7 +375,10 @@ fun DeviceChatContent(
                                     }
                                 )
                                 LiquidGlassDropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.lan_chat_protocol_https)) },
+                                    text = { BasicText(
+                                        text = stringResource(Res.string.lan_chat_protocol_https),
+                                        style = OinkTheme.textStyles.body
+                                    ) },
                                     leadingIcon = if (currentProtocol.equals("https", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
                                     } else null,
@@ -384,9 +390,9 @@ fun DeviceChatContent(
                                 HorizontalDivider()
                                 LiquidGlassDropdownMenuItem(
                                     text = {
-                                        Text(
-                                            stringResource(Res.string.lan_chat_clear_conversation, peer.deviceName),
-                                            color = colors.error
+                                        BasicText(
+                                            text = stringResource(Res.string.lan_chat_clear_conversation, peer.deviceName),
+                                            style = OinkTheme.textStyles.body.copy(color = colors.error)
                                         )
                                     },
                                     onClick = {
@@ -420,15 +426,14 @@ fun DeviceChatContent(
                     .background(colors.surfaceVariant.copy(alpha = 0.55f))
             ) {
                 if (items.isEmpty()) {
-                    Text(
+                    BasicText(
                         text = if (online) {
                             stringResource(Res.string.lan_chat_greeting)
                         } else {
                             stringResource(Res.string.lan_chat_offline)
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.Center)
+                        modifier = Modifier.align(Alignment.Center),
+                        style = OinkTheme.textStyles.body.copy(color = colors.onSurfaceVariant)
                     )
                 } else {
                     LazyColumn(
@@ -643,11 +648,10 @@ private fun TextBubbleRow(
             ) {
                 // SelectionContainer 支持长按选取部分文本并复制
                 SelectionContainer {
-                    Text(
+                    BasicText(
                         text = item.content,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = bubbleFg,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        style = OinkTheme.textStyles.bodyLarge.copy(color = bubbleFg)
                     )
                 }
             }
@@ -657,7 +661,10 @@ private fun TextBubbleRow(
             onDismissRequest = { showMenu = false }
         ) {
             LiquidGlassDropdownMenuItem(
-                text = { Text(stringResource(Res.string.lan_chat_copy)) },
+                text = { BasicText(
+                    text = stringResource(Res.string.lan_chat_copy),
+                    style = OinkTheme.textStyles.body
+                ) },
                 onClick = {
                     showMenu = false
                     onCopy(item.content)
@@ -665,9 +672,9 @@ private fun TextBubbleRow(
             )
             LiquidGlassDropdownMenuItem(
                 text = {
-                    Text(
-                        stringResource(Res.string.lan_chat_delete_message),
-                        color = colors.error
+                    BasicText(
+                        text = stringResource(Res.string.lan_chat_delete_message),
+                        style = OinkTheme.textStyles.body.copy(color = colors.error)
                     )
                 },
                 onClick = {
@@ -716,7 +723,10 @@ private fun AttachmentRow(
         }
         LiquidGlassDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             LiquidGlassDropdownMenuItem(
-                text = { Text(stringResource(Res.string.lan_chat_delete_message), color = colors.error) },
+                text = { BasicText(
+                    text = stringResource(Res.string.lan_chat_delete_message),
+                    style = OinkTheme.textStyles.body.copy(color = colors.error)
+                ) },
                 onClick = { showMenu = false; onDelete() }
             )
         }
@@ -728,14 +738,13 @@ private fun TimeChip(time: Long) {
     val colors = MaterialTheme.colorScheme
     val text = formatTime(time, stringResource(Res.string.lan_chat_just_now))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
+        BasicText(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp))
                 .background(colors.surfaceVariant.copy(alpha = 0.8f))
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            style = OinkTheme.textStyles.micro.copy(color = colors.onSurfaceVariant)
         )
     }
 }
@@ -745,14 +754,13 @@ private fun TimeChip(time: Long) {
 private fun SystemNote(content: String) {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
+        BasicText(
             text = content,
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
                 .background(colors.surfaceVariant.copy(alpha = 0.55f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            style = OinkTheme.textStyles.caption.copy(color = colors.onSurfaceVariant)
         )
     }
 }

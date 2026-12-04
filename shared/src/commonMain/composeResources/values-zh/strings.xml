@@ -248,6 +248,9 @@
     <!-- Error -->
     <string name="error_invalid_path">路径无效或不是目录</string>
     <string name="error_no_permission">无权限访问该目录（系统路径可能需要额外授权，如 Android 的全部文件访问 / Shizuku，或桌面的完全磁盘访问）</string>
+    <string name="error_no_permission_root_only">该目录属于系统用户（root）且仅允许所有者访问，普通启动的 App 无法读取。请用 root 启动后重试。</string>
+    <string name="error_no_permission_root_only_cmd">该目录属于系统用户（root）且仅允许所有者访问，普通启动的 App 无法读取。请退出 App 后在终端执行以下命令，再重新打开：\n%1$s</string>
+    <string name="error_no_permission_tcc">macOS 隐私限制：请在「系统设置 → 隐私与安全性 → 完全磁盘访问」中为本应用勾选授权，然后彻底退出并重新打开应用。</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">需要访问文件夹</string>

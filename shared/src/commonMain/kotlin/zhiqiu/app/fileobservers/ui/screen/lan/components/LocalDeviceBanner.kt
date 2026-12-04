@@ -1,7 +1,8 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +17,7 @@ import androidx.compose.material.icons.filled.Wifi
 import zhiqiu.app.fileobservers.ui.m3.FilledTonalButton
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,14 +76,14 @@ fun LocalDeviceBanner(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                BasicText(
                     text = deviceName,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
+                BasicText(
                     text = buildString {
                         if (localIp.isNotBlank()) append("本机 $localIp · ")
                         when {
@@ -94,12 +94,11 @@ fun LocalDeviceBanner(
                             else -> append("同一 Wi‑Fi 下的设备会出现在这里")
                         }
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
+                    style = OinkTheme.textStyles.caption.copy(color = when {
                         isFailed -> colors.error
                         isScanning || isPreparing -> LanPrimary
                         else -> colors.onSurfaceVariant
-                    },
+                    }),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -111,7 +110,10 @@ fun LocalDeviceBanner(
                     onClick = onSearch,
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("搜索")
+                    BasicText(
+                        text = "搜索",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         }

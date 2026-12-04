@@ -1,5 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.ai
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,12 +34,10 @@ import zhiqiu.app.fileobservers.ui.m3.FilterChip
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileobservers.ui.m3.Text
 import zhiqiu.app.fileobservers.ui.m3.TextButton
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -110,7 +109,10 @@ fun AiSettingsScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.ai_settings_title)) },
+                title = { BasicText(
+                    text = stringResource(Res.string.ai_settings_title),
+                    style = OinkTheme.textStyles.body
+                ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -134,16 +136,16 @@ fun AiSettingsScreenContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ai_settings_added_models),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.h4
                 )
                 IconButton(onClick = { showAddModelDialog = true }) {
                     Icon(
                         Icons.Default.Add,
                         contentDescription = "添加模型",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = OinkTheme.colors.accent
                     )
                 }
             }
@@ -151,10 +153,9 @@ fun AiSettingsScreenContent(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (state.existingModelConfigs.isEmpty()) {
-                Text(
+                BasicText(
                     text = stringResource(Res.string.ai_settings_no_models),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             } else {
                 val categories = listOf(
@@ -167,11 +168,10 @@ fun AiSettingsScreenContent(
                 categories.forEach { (catKey, catLabel) ->
                     val modelsInCat = state.existingModelConfigs.filter { it.category == catKey }
                     if (modelsInCat.isNotEmpty()) {
-                        Text(
+                        BasicText(
                             text = catLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                            style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent)
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -188,9 +188,9 @@ fun AiSettingsScreenContent(
                                     label = {
                                         Column {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
+                                                BasicText(
                                                     text = shortName,
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    style = OinkTheme.textStyles.caption,
                                                     maxLines = 1
                                                 )
                                                 if (config.supportsVision) {
@@ -199,14 +199,13 @@ fun AiSettingsScreenContent(
                                                         Icons.Default.Visibility,
                                                         contentDescription = "支持图像",
                                                         modifier = Modifier.size(11.dp),
-                                                        tint = MaterialTheme.colorScheme.primary
+                                                        tint = OinkTheme.colors.accent
                                                     )
                                                 }
                                             }
-                                            Text(
+                                            BasicText(
                                                 text = config.providerName,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                             )
                                         }
                                     },
@@ -241,9 +240,9 @@ fun AiSettingsScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ai_settings_debug),
-                style = MaterialTheme.typography.titleMedium
+                style = OinkTheme.textStyles.h4
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -254,14 +253,13 @@ fun AiSettingsScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.ai_settings_debug_mode),
-                        style = MaterialTheme.typography.bodyLarge
+                        style = OinkTheme.textStyles.bodyLarge
                     )
-                    Text(
+                    BasicText(
                         text = stringResource(Res.string.ai_settings_debug_mode_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                 }
                 PillSwitcher(
@@ -277,17 +275,16 @@ fun AiSettingsScreenContent(
             Spacer(modifier = Modifier.height(24.dp))
 
             // 系统提示词
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ai_settings_system_prompt),
-                style = MaterialTheme.typography.titleMedium
+                style = OinkTheme.textStyles.h4
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Text(
+            BasicText(
                 text = stringResource(Res.string.ai_settings_system_prompt_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -303,11 +300,13 @@ fun AiSettingsScreenContent(
                         onClick = { viewModel.updateSystemPrompt(preset.prompt) },
                         label = {
                             Column {
-                                Text(preset.name, style = MaterialTheme.typography.labelLarge)
-                                Text(
+                                BasicText(
+                                    text = preset.name,
+                                    style = OinkTheme.textStyles.label
+                                )
+                                BasicText(
                                     text = preset.description,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                                 )
                             }
                         },
@@ -329,7 +328,10 @@ fun AiSettingsScreenContent(
             OutlinedTextField(
                 value = state.systemPrompt,
                 onValueChange = viewModel::updateSystemPrompt,
-                label = { Text("System Prompt") },
+                label = { BasicText(
+                    text = "System Prompt",
+                    style = OinkTheme.textStyles.body
+                ) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp),
@@ -402,15 +404,18 @@ fun AddModelDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加模型") },
+        title = { BasicText(
+            text = "添加模型",
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 // 提供商选择
-                Text(
+                BasicText(
                     text = "提供商",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = OinkTheme.textStyles.body
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
@@ -418,16 +423,16 @@ fun AddModelDialog(
                         .fillMaxWidth()
                         .clickable { showProviderDialog = true },
                     shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, OinkTheme.colors.line2)
                 ) {
-                    Text(
+                    BasicText(
                         text = providerDisplayName.ifEmpty { "点击选择提供商" },
                         modifier = Modifier.padding(16.dp),
-                        color = if (providerDisplayName.isEmpty()) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.body.copy(color = if (providerDisplayName.isEmpty()) {
+                            OinkTheme.colors.text2
                         } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
+                            OinkTheme.colors.text
+                        })
                     )
                 }
 
@@ -438,8 +443,14 @@ fun AddModelDialog(
                     OutlinedTextField(
                         value = customBaseUrl,
                         onValueChange = { customBaseUrl = it },
-                        label = { Text("API 地址") },
-                        placeholder = { Text("http://localhost:1234/v1") },
+                        label = { BasicText(
+                            text = "API 地址",
+                            style = OinkTheme.textStyles.body
+                        ) },
+                        placeholder = { BasicText(
+                            text = "http://localhost:1234/v1",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -467,26 +478,27 @@ fun AddModelDialog(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("获取模型列表")
+                                BasicText(
+                                    text = "获取模型列表",
+                                    style = OinkTheme.textStyles.body
+                                )
                             }
                         }
 
                         // 模型列表错误提示
                         state.remoteModelsError?.let { error ->
-                            Text(
+                            BasicText(
                                 text = error,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.danger)
                             )
                         }
 
                         // 获取到的模型列表
                         if (state.remoteModels.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(
+                            BasicText(
                                 text = "点击选择模型 (${state.remoteModels.size} 个可用)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accent)
                             )
                         }
                     }
@@ -499,15 +511,17 @@ fun AddModelDialog(
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
-                        label = { Text("API Key") },
+                        label = { BasicText(
+                            text = "API Key",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 } else {
-                    Text(
+                    BasicText(
                         text = "LM Studio 本地部署无需 API Key",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
@@ -518,9 +532,9 @@ fun AddModelDialog(
 
                 if (hasPresetModels) {
                     // 有预设模型时显示选择列表
-                    Text(
+                    BasicText(
                         text = "选择模型",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = OinkTheme.textStyles.body
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
@@ -528,16 +542,16 @@ fun AddModelDialog(
                             .fillMaxWidth()
                             .clickable { showModelPickDialog = true },
                         shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, OinkTheme.colors.line2)
                     ) {
-                        Text(
+                        BasicText(
                             text = modelName.ifEmpty { "点击选择模型" },
                             modifier = Modifier.padding(16.dp),
-                            color = if (modelName.isEmpty()) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.body.copy(color = if (modelName.isEmpty()) {
+                                OinkTheme.colors.text2
                             } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
+                                OinkTheme.colors.text
+                            })
                         )
                     }
                 } else {
@@ -545,8 +559,14 @@ fun AddModelDialog(
                     OutlinedTextField(
                         value = modelName,
                         onValueChange = { modelName = it },
-                        label = { Text("模型名称") },
-                        placeholder = { Text("例如: gpt-4o") },
+                        label = { BasicText(
+                            text = "模型名称",
+                            style = OinkTheme.textStyles.body
+                        ) },
+                        placeholder = { BasicText(
+                            text = "例如: gpt-4o",
+                            style = OinkTheme.textStyles.body
+                        ) },
                         trailingIcon = {
                             if (state.remoteModels.isNotEmpty()) {
                                 IconButton(onClick = { showModelPickDialog = true }) {
@@ -564,9 +584,9 @@ fun AddModelDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 输出格式
-                Text(
+                BasicText(
                     text = "输出格式",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = OinkTheme.textStyles.body
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
@@ -574,7 +594,10 @@ fun AddModelDialog(
                         FilterChip(
                             selected = format == selectedFormat,
                             onClick = { selectedFormat = format },
-                            label = { Text(format) },
+                            label = { BasicText(
+                                text = format,
+                                style = OinkTheme.textStyles.body
+                            ) },
                             modifier = Modifier.padding(end = 8.dp)
                         )
                     }
@@ -589,14 +612,13 @@ fun AddModelDialog(
                         Icon(
                             imageVector = if (result.startsWith("✓")) Icons.Default.Check else Icons.Default.Close,
                             contentDescription = null,
-                            tint = if (result.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            tint = if (result.startsWith("✓")) OinkTheme.colors.accent else OinkTheme.colors.danger,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        BasicText(
                             text = result,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (result.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            style = OinkTheme.textStyles.caption.copy(color = if (result.startsWith("✓")) OinkTheme.colors.accent else OinkTheme.colors.danger)
                         )
                     }
                 }
@@ -632,7 +654,10 @@ fun AddModelDialog(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("测试")
+                        BasicText(
+                            text = "测试",
+                            style = OinkTheme.textStyles.body
+                        )
                     }
                 }
 
@@ -640,7 +665,10 @@ fun AddModelDialog(
 
                 // 取消按钮
                 TextButton(onClick = onDismiss) {
-                    Text("取消")
+                    BasicText(
+                        text = "取消",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
@@ -667,7 +695,10 @@ fun AddModelDialog(
                     enabled = apiKey.isNotBlank() && modelName.isNotBlank() &&
                             (selectedProviderIndex != -1 || customBaseUrl.isNotBlank())
                 ) {
-                    Text("确定")
+                    BasicText(
+                        text = "确定",
+                        style = OinkTheme.textStyles.body
+                    )
                 }
             }
         }
@@ -681,7 +712,10 @@ fun ProviderPickDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择提供商") },
+        title = { BasicText(
+            text = "选择提供商",
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
@@ -695,14 +729,13 @@ fun ProviderPickDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        BasicText(
                             text = "自定义提供商",
-                            style = MaterialTheme.typography.bodyLarge
+                            style = OinkTheme.textStyles.bodyLarge
                         )
-                        Text(
+                        BasicText(
                             text = "填写自定义 API 地址",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                         )
                     }
                 }
@@ -719,14 +752,13 @@ fun ProviderPickDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            BasicText(
                                 text = preset.name,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = OinkTheme.textStyles.bodyLarge
                             )
-                            Text(
+                            BasicText(
                                 text = if (preset.models.isEmpty()) "从服务器获取模型" else preset.models.take(2).joinToString(", "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                             )
                         }
                     }
@@ -735,7 +767,10 @@ fun ProviderPickDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                BasicText(
+                    text = "取消",
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )
@@ -749,7 +784,10 @@ fun ModelPickDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择模型") },
+        title = { BasicText(
+            text = "选择模型",
+            style = OinkTheme.textStyles.body
+        ) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
@@ -762,9 +800,9 @@ fun ModelPickDialog(
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
+                        BasicText(
                             text = model,
-                            style = MaterialTheme.typography.bodyLarge
+                            style = OinkTheme.textStyles.bodyLarge
                         )
                     }
                 }
@@ -772,7 +810,10 @@ fun ModelPickDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                BasicText(
+                    text = "取消",
+                    style = OinkTheme.textStyles.body
+                )
             }
         }
     )

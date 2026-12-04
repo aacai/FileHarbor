@@ -1,9 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer
-
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,7 @@ import zhiqiu.app.fileobservers.ui.m3.FilterChip
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
 import zhiqiu.app.fileobservers.ui.m3.OutlinedTextField
 import zhiqiu.app.fileobservers.ui.m3.Scaffold
-import zhiqiu.app.fileobservers.ui.m3.Surface
-import zhiqiu.app.fileobservers.ui.m3.Text
+import zhiqiu.app.fileobservers.ui.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -145,10 +145,9 @@ fun SoViewerScreenContent(
                 )
             },
         ) {
-            Text(
+            BasicText(
                 text = stringResource(Res.string.so_unsaved_message, state.patchCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
             )
         }
     }
@@ -201,7 +200,10 @@ fun SoViewerScreenContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         SelectionContainer {
-                            Text(error, color = MaterialTheme.colorScheme.error)
+                            BasicText(
+                                text = error,
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
+                            )
                         }
                     }
                 } ?: run {
@@ -227,7 +229,7 @@ fun SoViewerScreenContent(
 
         if (state.isSaving) {
             Surface(
-                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
+                color = OinkTheme.colors.scrim.copy(alpha = 0.32f),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -244,9 +246,9 @@ fun SoViewerScreenContent(
                                 progress = null,
                                 modifier = Modifier.width(160.dp),
                             )
-                            Text(
+                            BasicText(
                                 text = stringResource(Res.string.so_saving),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = OinkTheme.textStyles.body
                             )
                         }
                     }
@@ -314,7 +316,7 @@ private fun OverviewTab(state: SoViewerState, viewModel: SoViewerViewModel) {
 @Composable
 private fun SegmentRow(seg: ElfProgram, onClick: () -> Unit = {}) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = OinkTheme.colors.surface,
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.clickable(onClick = onClick)
     ) {
@@ -325,34 +327,29 @@ private fun SegmentRow(seg: ElfProgram, onClick: () -> Unit = {}) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            BasicText(
                 text = seg.typeName,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
             )
-            Text(
+            BasicText(
                 text = seg.flagsName,
-                style = MaterialTheme.typography.labelSmall,
-                color = when {
-                    seg.flags and 1 != 0 -> MaterialTheme.colorScheme.error
-                    seg.flags and 2 != 0 -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.width(32.dp)
+                modifier = Modifier.width(32.dp),
+                style = OinkTheme.textStyles.micro.copy(color = when {
+                    seg.flags and 1 != 0 -> OinkTheme.colors.danger
+                    seg.flags and 2 != 0 -> OinkTheme.colors.accent
+                    else -> OinkTheme.colors.text2
+                })
             )
-            Text(
+            BasicText(
                 text = "0x${seg.vaddr.toString(16)}",
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(96.dp)
+                modifier = Modifier.width(96.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
             )
-            Text(
+            BasicText(
                 text = seg.fileSz.formatFileSize(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(72.dp)
+                modifier = Modifier.width(72.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
             )
         }
     }
@@ -383,9 +380,9 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                     selected = state.symbolFilter == filter,
                     onClick = { viewModel.setSymbolFilter(filter) },
                     label = {
-                        Text(
-                            "${filter.name.lowercase().replaceFirstChar { it.uppercase() }} ($count)",
-                            fontSize = 11.sp
+                        BasicText(
+                            text = "${filter.name.lowercase().replaceFirstChar { it.uppercase() }} ($count)",
+                            style = OinkTheme.textStyles.body.copy(fontSize = 11.sp)
                         )
                     }
                 )
@@ -395,12 +392,15 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
         OutlinedTextField(
             value = state.searchQuery,
             onValueChange = { viewModel.setSearchQuery(it) },
-            label = { Text("Search symbols...", fontSize = 12.sp) },
+            label = { BasicText(
+                text = "Search symbols...",
+                style = OinkTheme.textStyles.body.copy(fontSize = 12.sp)
+            ) },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp),
-            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+            textStyle = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
         )
 
         val filtered = symbols.filter { sym ->
@@ -421,7 +421,10 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(Res.string.so_no_symbols), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BasicText(
+                    text = stringResource(Res.string.so_no_symbols),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+                )
             }
         } else {
             LazyColumn(
@@ -450,9 +453,9 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
 @Composable
 private fun SymbolRow(sym: ElfSymbol, onClick: () -> Unit = {}) {
     val bgColor = when {
-        sym.isImported -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-        sym.isExported && sym.isFunc -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        sym.isImported -> OinkTheme.colors.dangerSoft.copy(alpha = 0.3f)
+        sym.isExported && sym.isFunc -> OinkTheme.colors.accentSoft.copy(alpha = 0.3f)
+        else -> OinkTheme.colors.surface
     }
     Surface(
         color = bgColor,
@@ -465,34 +468,29 @@ private fun SymbolRow(sym: ElfSymbol, onClick: () -> Unit = {}) {
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            BasicText(
                 text = sym.typeName.take(3),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (sym.isFunc) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.width(36.dp)
+                modifier = Modifier.width(36.dp),
+                style = OinkTheme.textStyles.micro.copy(color = if (sym.isFunc) OinkTheme.colors.accent
+                else OinkTheme.colors.accent)
             )
-            Text(
+            BasicText(
                 text = sym.bindingName.take(1),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(16.dp)
+                modifier = Modifier.width(16.dp),
+                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
             )
-            Text(
+            BasicText(
                 text = sym.name,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                overflow = TextOverflow.Ellipsis
             )
             if (sym.value != 0L) {
-                Text(
+                BasicText(
                     text = "0x${sym.value.toString(16)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = 4.dp),
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                 )
             }
         }
@@ -508,7 +506,10 @@ private fun SectionsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text(stringResource(Res.string.so_no_sections), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BasicText(
+                text = stringResource(Res.string.so_no_sections),
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+            )
         }
         return
     }
@@ -531,7 +532,7 @@ private fun SectionsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
 @Composable
 private fun SectionRow(sec: ElfSection, onClick: () -> Unit = {}) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = OinkTheme.colors.surface,
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.clickable(onClick = onClick)
     ) {
@@ -545,41 +546,34 @@ private fun SectionRow(sec: ElfSection, onClick: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                BasicText(
                     text = sec.name.ifEmpty { "(unnamed)" },
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.weight(1f),
+                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-                Text(
+                BasicText(
                     text = sec.typeName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accent)
                 )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
+                BasicText(
                     text = "Offset: 0x${sec.offset.toString(16)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                 )
-                Text(
+                BasicText(
                     text = "Size: ${sec.size.formatFileSize()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
                 )
                 if (sec.address != 0L) {
-                    Text(
+                    BasicText(
                         text = "Addr: 0x${sec.address.toString(16)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                     )
                 }
             }
@@ -601,16 +595,15 @@ private fun DependenciesTab(state: SoViewerState) {
         if (elf.soname != null) {
             SectionHeader("SONAME")
             Surface(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                color = OinkTheme.colors.accentSoft.copy(alpha = 0.3f),
                 shape = MaterialTheme.shapes.small
             ) {
-                Text(
+                BasicText(
                     text = elf.soname,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
+                        .padding(12.dp),
+                    style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace)
                 )
             }
         }
@@ -619,16 +612,15 @@ private fun DependenciesTab(state: SoViewerState) {
             SectionHeader("Needed Libraries (${elf.neededLibraries.size})")
             elf.neededLibraries.forEach { lib ->
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = OinkTheme.colors.surface,
                     shape = MaterialTheme.shapes.small
                 ) {
-                    Text(
+                    BasicText(
                         text = lib,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
                     )
                 }
                 Spacer(modifier = Modifier.height(2.dp))
@@ -640,18 +632,17 @@ private fun DependenciesTab(state: SoViewerState) {
             SectionHeader("Imported Functions (${relocSyms.size})")
             relocSyms.forEach { sym ->
                 Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f),
+                    color = OinkTheme.colors.dangerSoft.copy(alpha = 0.2f),
                     shape = MaterialTheme.shapes.small
                 ) {
-                    Text(
+                    BasicText(
                         text = sym.name,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.height(1.dp))
@@ -663,7 +654,7 @@ private fun DependenciesTab(state: SoViewerState) {
             SectionHeader("Exported Functions (${exportSyms.size})")
             exportSyms.forEach { sym ->
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+                    color = OinkTheme.colors.accentSoft.copy(alpha = 0.2f),
                     shape = MaterialTheme.shapes.small
                 ) {
                     Row(
@@ -672,19 +663,16 @@ private fun DependenciesTab(state: SoViewerState) {
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        BasicText(
                             text = sym.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f),
+                            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        BasicText(
                             text = "0x${sym.value.toString(16)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2, fontFamily = FontFamily.Monospace)
                         )
                     }
                 }
@@ -697,7 +685,10 @@ private fun DependenciesTab(state: SoViewerState) {
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(Res.string.so_no_dynamic), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BasicText(
+                    text = stringResource(Res.string.so_no_dynamic),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2)
+                )
             }
         }
     }
@@ -705,26 +696,23 @@ private fun DependenciesTab(state: SoViewerState) {
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(
+    BasicText(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(bottom = 4.dp)
+        modifier = Modifier.padding(bottom = 4.dp),
+        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.accent)
     )
 }
 
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(modifier = Modifier.padding(vertical = 1.dp)) {
-        Text(
+        BasicText(
             text = "$label: ",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
         )
-        Text(
+        BasicText(
             text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace
+            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
         )
     }
 }
