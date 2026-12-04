@@ -79,7 +79,7 @@ fun Long.formatDate(): String {
 private val EDITABLE_EXTENSIONS = setOf(
     "txt", "log", "conf", "cfg", "ini", "properties", "toml", "env",
     "kt", "kts", "java", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx",
-    "html", "htm", "css", "scss", "less", "xml", "json", "yaml", "yml",
+    "html", "htm", "css", "scss", "less", "xml", "plist", "json", "yaml", "yml",
     "md", "markdown", "sql", "sh", "bash", "zsh", "bat", "ps1",
     "c", "h", "cpp", "cc", "cxx", "hpp", "go", "rs", "rb", "php",
     "swift", "strings", "dart", "scala", "groovy", "gradle", "lua", "pl", "pm",

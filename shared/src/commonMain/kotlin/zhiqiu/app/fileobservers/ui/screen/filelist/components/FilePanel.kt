@@ -26,6 +26,8 @@ import androidx.compose.animation.togetherWith
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,11 +48,18 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
+import zhiqiu.app.fileobservers.ui.m3.IconButton
 import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.app.fileobservers.ui.m3.TextField
+import zhiqiu.app.fileobservers.ui.m3.TextFieldDefaults
+import zhiqiu.app.fileobservers.ui.m3.TooltipBox
+import zhiqiu.app.fileobservers.ui.m3.TooltipDefaults
+import zhiqiu.app.fileobservers.ui.m3.rememberTooltipState
 import zhiqiu.app.fileobservers.ui.basic.Surface
 import zhiqiu.app.fileobservers.ui.m3.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +74,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import java.io.File
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -90,6 +110,7 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.ApkIconRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileobservers.ui.screen.filelist.PanelState
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.FileDragSession
+import zhiqiu.app.fileobservers.ui.screen.filelist.AppIconRepository
 import zhiqiu.app.fileobservers.ui.screen.filelist.dnd.filePanelDropTarget
 
 /** 用于文件夹切换动画的稳定渲染快照（Loading 时保留上一页，避免闪两下） */
@@ -111,6 +132,21 @@ private data class SavedListScroll(
  */
 private val scrollByPanel = mutableMapOf<Int, MutableMap<String, SavedListScroll>>()
 
+@Composable
+private fun PathActionTooltip(
+    text: String,
+    content: @Composable () -> Unit,
+) {
+    TooltipBox(
+        state = rememberTooltipState(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        tooltip = {
+            BasicText(text = text, style = OinkTheme.textStyles.caption)
+        },
+        content = content,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilePanel(
@@ -121,6 +157,9 @@ internal fun FilePanel(
     dispatcher: FileActionDispatcher,
     onActivate: () -> Unit,
     onBreadcrumbClick: (String) -> Unit = {},
+    onBreadcrumbLongPress: (String) -> Unit = {},
+    isPathEditing: Boolean = false,
+    onPathEditingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isSelectionMode = isMultiSelectMode
@@ -226,24 +265,111 @@ internal fun FilePanel(
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             if (panelState.path.isNotBlank()) {
-                // 复用 okui 的 BreadcrumbBar：用现有纯函数拆段，label 展示、path 用于导航
-                val breadcrumbSegments = remember(panelState.path) {
-                    splitPathForBreadcrumb(panelState.path)
+                // 面包屑 / 路径输入框（Ctrl+L 或编辑图标进入）
+                var pathDraft by remember(panelIndex) {
+                    mutableStateOf(TextFieldValue(panelState.path, TextRange(panelState.path.length, panelState.path.length)))
                 }
-                // okui 组件默认把非末段染成 accent；这里让各段统一用末段的普通色，
-                // 只在非末段保留可点击性（末段自身不可点）
-                val crumbColors = AppleWidgetsTheme.colorScheme
-                AppleWidgetsTheme(
-                    colors = crumbColors.copy(accent = crumbColors.label),
-                    textStyles = AppleWidgetsTheme.textStyles,
+                val pathFocusRequester = remember(panelIndex) { FocusRequester() }
+                var pathWasFocused by remember(panelIndex) { mutableStateOf(false) }
+                LaunchedEffect(isPathEditing) {
+                    if (isPathEditing) {
+                        // 进入输入态：光标定位到路径最右侧，方便在末尾继续编辑
+                        pathDraft = TextFieldValue(
+                            panelState.path,
+                            TextRange(panelState.path.length, panelState.path.length),
+                        )
+                        pathWasFocused = false
+                        pathFocusRequester.requestFocus()
+                    } else {
+                        pathWasFocused = false
+                    }
+                }
+
+                fun submitPath() {
+                    val typed = pathDraft.text.trim()
+                    if (typed.isNotBlank()) onBreadcrumbClick(typed)
+                    onPathEditingChange(false)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BreadcrumbBar(
-                        items = breadcrumbSegments.map { it.label },
-                        onSelect = { index ->
-                            breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbClick)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (isPathEditing) {
+                        TextField(
+                            value = pathDraft,
+                            onValueChange = { pathDraft = it },
+                            modifier =
+                                    Modifier.weight(1f)
+                                            .focusRequester(pathFocusRequester)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    pathWasFocused = true
+                                                } else if (pathWasFocused && isPathEditing) {
+                                                    // 曾聚焦后再失焦（点击外部）→ 退出编辑态
+                                                    onPathEditingChange(false)
+                                                }
+                                            }
+                                            .onPreviewKeyEvent { keyEvent ->
+                                                if (keyEvent.type != KeyEventType.KeyDown) {
+                                                    return@onPreviewKeyEvent false
+                                                }
+                                                when (keyEvent.key) {
+                                                    Key.Escape -> {
+                                                        onPathEditingChange(false)
+                                                        true
+                                                    }
+                                                    Key.Enter, Key.NumPadEnter -> {
+                                                        submitPath()
+                                                        true
+                                                    }
+                                                    else -> false
+                                                }
+                                            },
+                            singleLine = true,
+                            textStyle = OinkTheme.textStyles.label,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onGo = { submitPath() }),
+                            colors =
+                                    TextFieldDefaults.colors(
+                                            focusedContainerColor = OinkTheme.colors.card,
+                                            unfocusedContainerColor = OinkTheme.colors.card,
+                                    ),
+                        )
+                        PathActionTooltip(text = "取消编辑 (Esc)") {
+                            IconButton(onClick = { onPathEditingChange(false) }) {
+                                Icon(Icons.Default.Edit, contentDescription = "关闭路径输入")
+                            }
+                        }
+                    } else {
+                        // 复用 okui 的 BreadcrumbBar：用现有纯函数拆段，label 展示、path 用于导航
+                        val breadcrumbSegments = remember(panelState.path) {
+                            splitPathForBreadcrumb(panelState.path)
+                        }
+                        // okui 组件默认把非末段染成 accent；这里让各段统一用末段的普通色，
+                        // 只在非末段保留可点击性（末段自身不可点）
+                        val crumbColors = AppleWidgetsTheme.colorScheme
+                        AppleWidgetsTheme(
+                            colors = crumbColors.copy(accent = crumbColors.label),
+                            textStyles = AppleWidgetsTheme.textStyles,
+                        ) {
+                            BreadcrumbBar(
+                                items = breadcrumbSegments.map { it.label },
+                                onSelect = { index ->
+                                    breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbClick)
+                                },
+                                onLongClick = { index ->
+                                    breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbLongPress)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        PathActionTooltip(text = "编辑路径 (Ctrl+L)") {
+                            IconButton(onClick = { onPathEditingChange(true) }) {
+                                Icon(Icons.Default.Edit, contentDescription = "输入路径")
+                            }
+                        }
+                    }
                 }
                 HorizontalDivider(
                     color = OinkTheme.colors.line.copy(alpha = 0.35f),
@@ -514,6 +640,7 @@ internal fun FilePanel(
                                                 folderDropEnabled = isFolderDropTarget,
                                                 onDropIntoFolder = onDropIntoFolder,
                                                 thumbnail = ApkIconRepository.get(file.path),
+                                                appBadgeIcon = AppIconRepository.get(file.path),
                                                 showSelectionGutter = isWideLayout,
                                                 selectionBackground = selectionBackground,
                                             )

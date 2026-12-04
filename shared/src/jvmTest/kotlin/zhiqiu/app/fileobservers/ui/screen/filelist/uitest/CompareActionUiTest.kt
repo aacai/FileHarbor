@@ -2,7 +2,7 @@ package zhiqiu.app.fileobservers.ui.screen.filelist.uitest
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapHoriz
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -51,7 +51,7 @@ class CompareActionUiTest {
         val b = "/sdcard/b.txt"
         val recorded = mutableListOf<Pair<String, String>>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 ActionGridDialog(
                     title = "",
                     actions = buildActions(a, setOf(a, b), emptySet(), recorded),
@@ -75,7 +75,7 @@ class CompareActionUiTest {
         val b = "/sdcard/b.txt"
         val recorded = mutableListOf<Pair<String, String>>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 ActionGridDialog(
                     title = "",
                     actions = buildActions(a, setOf(a), setOf(b), recorded),
@@ -98,7 +98,7 @@ class CompareActionUiTest {
         val x = "/sdcard/x.txt"
         val recorded = mutableListOf<Pair<String, String>>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 ActionGridDialog(
                     title = "",
                     actions = buildActions(x, emptySet(), emptySet(), recorded),
@@ -117,7 +117,7 @@ class CompareActionUiTest {
         val x = "/sdcard/x.txt"
         val recorded = mutableListOf<Pair<String, String>>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 ActionGridDialog(
                     title = "",
                     actions = buildActions(x, setOf(x), emptySet(), recorded),

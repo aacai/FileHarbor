@@ -1,6 +1,6 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.uitest
 
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.longClick
 import zhiqiu.app.fileobservers.ui.screen.filelist.components.PathBreadcrumb
@@ -22,7 +22,7 @@ class PathBreadcrumbUiTest {
     fun segmentsRenderAndClickNavigatesToSegmentPath() = runComposeUiTest {
         val clicks = mutableListOf<String>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 PathBreadcrumb(
                     path = "/a/b/c",
                     onSegmentClick = { clicks.add(it) },
@@ -45,7 +45,7 @@ class PathBreadcrumbUiTest {
     fun longPressSegmentReportsSegmentPath() = runComposeUiTest {
         val longPressed = mutableListOf<String>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 PathBreadcrumb(
                     path = "/a/b",
                     onSegmentClick = {},
@@ -63,7 +63,7 @@ class PathBreadcrumbUiTest {
     fun windowsPathSegmentsRender() = runComposeUiTest {
         val clicks = mutableListOf<String>()
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 PathBreadcrumb(
                     path = "C:\\a\\b",
                     onSegmentClick = { clicks.add(it) },

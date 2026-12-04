@@ -58,7 +58,7 @@ internal actual fun decodeApkIconBytes(bytes: ByteArray): ImageBitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }
 
-private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap? {
+internal fun drawableToImageBitmap(drawable: Drawable): ImageBitmap? {
     if (drawable is BitmapDrawable) {
         val bmp = drawable.bitmap ?: return null
         // 拷贝一份，避免原 drawable 位图被回收后 Compose 画不出

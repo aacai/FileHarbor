@@ -1,6 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
 
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -25,13 +29,21 @@ import zhiqiu.codeeditor.NativeEditorViewModel
  * 编辑器屏幕（宿主侧）交互测试：顶部栏行为与大文件加载覆盖层。
  * 编辑器本体交互回归见 ComposeCodeEditor 库的 NativeCodeEditorTest。
  */
+
+@Composable
+private fun TestEditorTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSettingsRepository provides SettingsRepository()) {
+        OinkTheme { content() }
+    }
+}
+
 @OptIn(ExperimentalTestApi::class)
 class TextEditorScreenTest {
 
     @Test
     fun topBar_copyIcon_removed() = runComposeUiTest {
         setContent {
-            MaterialTheme {
+            TestEditorTheme {
                 TextEditorScreenContent(onBack = {}, viewModel = NativeEditorViewModel())
             }
         }
@@ -44,7 +56,7 @@ class TextEditorScreenTest {
     fun topBar_wordWrapToggle_flipsWrapMode() = runComposeUiTest {
         val viewModel = NativeEditorViewModel()
         setContent {
-            MaterialTheme {
+            TestEditorTheme {
                 TextEditorScreenContent(onBack = {}, viewModel = viewModel)
             }
         }
@@ -80,7 +92,7 @@ class TextEditorScreenTest {
             try {
                 val viewModel = NativeEditorViewModel()
                 setContent {
-                    MaterialTheme {
+                    TestEditorTheme {
                         TextEditorScreenContent(onBack = {}, viewModel = viewModel)
                     }
                 }

@@ -1,6 +1,10 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
 
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import zhiqiu.app.fileobservers.data.SettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -30,6 +34,14 @@ import zhiqiu.codeeditor.NativeEditorViewModel
  * 四个方向键必须逐个生效：屏幕曾经一见选区就把焦点要回外层 Box，此后派发链上根本
  * 没有输入层，键选区走一步就死（这两条就是那条回归的锁）。
  */
+
+@Composable
+private fun TestEditorTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSettingsRepository provides SettingsRepository()) {
+        OinkTheme { content() }
+    }
+}
+
 @OptIn(ExperimentalTestApi::class)
 class TextEditorKeyRoutingTest {
 
@@ -44,7 +56,7 @@ class TextEditorKeyRoutingTest {
             runComposeUiTest {
                 val viewModel = NativeEditorViewModel()
                 setContent {
-                    MaterialTheme {
+                    TestEditorTheme {
                         TextEditorScreenContent(onBack = {}, viewModel = viewModel)
                     }
                 }
@@ -98,7 +110,7 @@ class TextEditorKeyRoutingTest {
             runComposeUiTest {
                 val viewModel = NativeEditorViewModel()
                 setContent {
-                    MaterialTheme {
+                    TestEditorTheme {
                         TextEditorScreenContent(onBack = {}, viewModel = viewModel)
                     }
                 }

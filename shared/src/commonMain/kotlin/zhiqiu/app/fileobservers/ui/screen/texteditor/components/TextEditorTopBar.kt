@@ -108,7 +108,7 @@ fun TextEditorTopBar(
                         } else {
                             Modifier
                         },
-                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp, color = OinkTheme.colors.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -136,7 +136,9 @@ fun TextEditorTopBar(
                         LiquidGlassDropdownMenuItem(
                             text = { BasicText(
                                 text = lang.displayName,
-                                style = OinkTheme.textStyles.body
+                                // 必须显式着色：LiquidGlass 弹出层不继承应用主题色，
+                                // 依赖 LocalContentColor 会在深色模式落到 Color.Black
+                                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                             ) },
                             onClick = {
                                 showLangMenu = false
@@ -238,7 +240,9 @@ fun TextEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Undo",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(
+                                color = if (editorState.canUndo) OinkTheme.colors.text else OinkTheme.colors.text3
+                            )
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -255,7 +259,9 @@ fun TextEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Redo",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(
+                                color = if (editorState.canRedo) OinkTheme.colors.text else OinkTheme.colors.text3
+                            )
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -272,7 +278,9 @@ fun TextEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_search),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(
+                                color = if (editorState.performanceMode.enableSearch) OinkTheme.colors.text else OinkTheme.colors.text3
+                            )
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -287,7 +295,7 @@ fun TextEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Go to Line",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -300,7 +308,7 @@ fun TextEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Format Document",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                         ) },
                         onClick = {
                             showMoreMenu = false

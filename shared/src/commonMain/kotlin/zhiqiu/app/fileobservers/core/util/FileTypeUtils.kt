@@ -221,7 +221,7 @@ object FileTypeUtils {
             "zip" -> "application/zip"
             "txt" -> "text/plain"
             "json" -> "application/json"
-            "xml" -> "application/xml"
+            "xml", "plist" -> "application/xml"
             "html" -> "text/html"
             "apk" -> "application/vnd.android.package-archive"
             else -> "application/octet-stream"

@@ -2,7 +2,9 @@ package zhiqiu.app.fileobservers.ui.screen.filelist
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import zhiqiu.app.fileobservers.platform.resolveTerminalCommand
 
 /**
@@ -305,6 +307,37 @@ class FileListScreenTest {
     @Test
     fun blankPath_returnsNull() {
         assertNull(resolveTerminalCommand("Linux", "system", ""))
+    }
+
+    // endregion
+
+    // region 目录应用图标识别
+
+    @Test
+    fun appBundleNameDetection() {
+        assertTrue(zhiqiu.app.fileobservers.isAppBundleName("AlgerMusicPlayer.app"))
+        assertTrue(zhiqiu.app.fileobservers.isAppBundleName("APP.APP"))
+        assertFalse(zhiqiu.app.fileobservers.isAppBundleName("SomeApp"))
+        assertFalse(zhiqiu.app.fileobservers.isAppBundleName("readme.apk"))
+    }
+
+    @Test
+    fun androidDataPackageNameExtraction() {
+        assertEquals(
+            "com.example.app",
+            zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("/sdcard/Android/data/com.example.app"),
+        )
+        assertEquals(
+            "com.tencent.mm",
+            zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("/storage/emulated/0/Android/data/com.tencent.mm/files"),
+        )
+        assertEquals(
+            "com.foo.bar",
+            zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("C:\\Android\\data\\com.foo.bar"),
+        )
+        assertNull(zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("/sdcard/Download/com.example.app"))
+        assertNull(zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("/sdcard/Android/data/"))
+        assertNull(zhiqiu.app.fileobservers.packageNameFromAndroidDataPath("/sdcard/Android/data/1bad-package"))
     }
 
     // endregion

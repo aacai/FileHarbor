@@ -1387,6 +1387,19 @@ class FileManagerViewModel(
         if (apkPaths.isNotEmpty()) {
             ApkIconRepository.requestLoad(apkPaths, viewModelScope)
         }
+        // 目录应用图标：macOS .app 包 + Android/data/<包名>
+        val appDirPaths = files
+            .asSequence()
+            .filter { it.isDirectory }
+            .filter { path ->
+                zhiqiu.app.fileobservers.isAppBundleName(path.name) ||
+                    zhiqiu.app.fileobservers.packageNameFromAndroidDataPath(path.path) != null
+            }
+            .map { it.path }
+            .toList()
+        if (appDirPaths.isNotEmpty()) {
+            AppIconRepository.requestLoad(appDirPaths, viewModelScope)
+        }
     }
 
     private suspend fun loadFtpFiles(panelIndex: Int, path: String) {

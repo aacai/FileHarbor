@@ -1,7 +1,7 @@
 package zhiqiu.app.fileobservers.ui.screen.textdiff
 
 import androidx.compose.foundation.layout.Row
-import zhiqiu.app.fileobservers.ui.m3.MaterialTheme
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,7 +60,7 @@ class TextDiffEditableTest {
             onEvent(NativeEditorEvent.ContentChanged("xyz"))
         }
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 Row {
                     EditableLine("abc", leftVm, "diff_edit_LEFT_0")
                     EditableLine("xyz", rightVm, "diff_edit_RIGHT_0")
@@ -87,7 +87,7 @@ class TextDiffEditableTest {
             onEvent(NativeEditorEvent.ContentChanged("xyz"))
         }
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 Row {
                     EditableLine("abc", leftVm, "diff_edit_LEFT_0")
                     EditableLine("xyz", rightVm, "diff_edit_RIGHT_0")
@@ -117,7 +117,7 @@ class TextDiffEditableTest {
             onEvent(NativeEditorEvent.ContentChanged("xyz"))
         }
         setContent {
-            MaterialTheme {
+            OinkTheme {
                 Row {
                     EditableLine("abc", leftVm, "diff_edit_LEFT_0")
                     EditableLine("xyz", rightVm, "diff_edit_RIGHT_0")

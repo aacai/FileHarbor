@@ -118,6 +118,7 @@ internal fun FileItem(
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit = { _, _, _ -> },
     thumbnail: ImageBitmap? = null,
+    appBadgeIcon: ImageBitmap? = null,
     /** 由面板传入，避免每行再读 WindowSizeClass */
     showSelectionGutter: Boolean = false,
     /** 由面板按主题计算一次后传入，避免每行读取系统配置 */
@@ -168,6 +169,7 @@ internal fun FileItem(
     FileItemContent(
         fileInfo = fileInfo,
         thumbnail = thumbnail,
+        appBadgeIcon = appBadgeIcon,
         modifier = modifier,
         rowBackground = rowBackground,
         animatedSwipeOffset = animatedSwipeOffset,
@@ -196,6 +198,7 @@ internal fun FileItem(
 private fun FileItemContent(
     fileInfo: FileInfo,
     thumbnail: ImageBitmap?,
+    appBadgeIcon: ImageBitmap?,
     modifier: Modifier,
     rowBackground: Color,
     animatedSwipeOffset: Float,
@@ -329,6 +332,7 @@ private fun FileItemContent(
             FileThumbnail(
                 fileInfo = fileInfo,
                 thumbnail = thumbnail,
+                appBadgeIcon = appBadgeIcon,
                 modifier = Modifier.size(24.dp),
             )
 
@@ -422,6 +426,7 @@ internal fun FileThumbnail(
     fileInfo: FileInfo,
     modifier: Modifier = Modifier,
     thumbnail: ImageBitmap? = null,
+    appBadgeIcon: ImageBitmap? = null,
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
@@ -435,7 +440,28 @@ internal fun FileThumbnail(
 
     when {
         fileInfo.isDirectory -> {
-            fallbackIcon()
+            if (appBadgeIcon != null) {
+                // 应用包/包名目录：文件夹图标右下角叠加应用图标角标
+                Box(modifier = modifier) {
+                    Icon(
+                        imageVector = getFileIcon(fileInfo),
+                        contentDescription = null,
+                        tint = OinkTheme.colors.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Image(
+                        bitmap = appBadgeIcon,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(13.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(3.dp)),
+                    )
+                }
+            } else {
+                fallbackIcon()
+            }
         }
         isApkFile(fileInfo) -> {
             if (thumbnail != null) {

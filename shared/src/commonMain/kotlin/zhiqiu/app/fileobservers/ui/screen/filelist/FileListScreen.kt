@@ -197,6 +197,8 @@ fun FileListScreenContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    // 哪个面板处于「面包屑路径输入」模式（Ctrl+L / 图标按钮进入）
+    var pathEditingPanel by remember { mutableStateOf<Int?>(null) }
     var lastBackPressedAt by remember { mutableStateOf(0L) }
     val finishApp = rememberFinishApp()
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
@@ -468,6 +470,23 @@ fun FileListScreenContent(
                                         if (keyEvent.type != KeyEventType.KeyDown)
                                                 return@onPreviewKeyEvent false
 
+                                        // 路径输入态：Esc 交给输入框取消，方向键/回车等交给输入框，
+                                        // 不触发文件列表的全局快捷键（避免误删/误导航）
+                                        if (pathEditingPanel != null &&
+                                                keyEvent.key in
+                                                setOf(
+                                                    Key.Escape,
+                                                    Key.Backspace,
+                                                    Key.Delete,
+                                                    Key.DirectionUp,
+                                                    Key.DirectionDown,
+                                                    Key.Enter,
+                                                    Key.NumPadEnter,
+                                                )
+                                        ) {
+                                            return@onPreviewKeyEvent false
+                                        }
+
                                         when (keyEvent.key) {
                                             Key.Backspace -> {
                                                 // Backspace 仅处理清选择/上一级，不参与退出，避免误退
@@ -621,6 +640,16 @@ fun FileListScreenContent(
                                                     }
                                                     viewModel.selectAllFiles(activePanel)
                                                     true
+                                                } else if (keyEvent.key == Key.L &&
+                                                        (keyEvent.isCtrlPressed ||
+                                                                keyEvent.isMetaPressed)
+                                                ) {
+                                                    // Ctrl/Cmd+L：文件管理器惯例，聚焦活动面板的路径输入框
+                                                    AppLogger.logger.d(tag = "FileListScreen") {
+                                                        "Ctrl/Cmd+L -> editPath"
+                                                    }
+                                                    pathEditingPanel = activePanel
+                                                    true
                                                 } else {
                                                     false
                                                 }
@@ -649,6 +678,14 @@ fun FileListScreenContent(
                                 onBreadcrumbClick = { path ->
                                     viewModel.setActivePanel(panelIndex)
                                     viewModel.navigateTo(panelIndex, path)
+                                },
+                                onBreadcrumbLongPress = { path ->
+                                    clipboard.setText(AnnotatedString(path))
+                                    viewModel.toastState.show(copiedPathMsg)
+                                },
+                                isPathEditing = pathEditingPanel == panelIndex,
+                                onPathEditingChange = { editing ->
+                                    pathEditingPanel = if (editing) panelIndex else null
                                 },
                                 modifier = Modifier.weight(1f),
                             )
