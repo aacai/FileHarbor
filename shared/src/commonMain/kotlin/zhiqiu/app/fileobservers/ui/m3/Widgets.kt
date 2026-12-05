@@ -101,11 +101,11 @@ fun Text(
     BasicText(
         text = text,
         modifier = modifier,
-        style = merged,
+        style = merged.copy(color = LocalContentColor.current),
         overflow = overflow,
         softWrap = softWrap,
         maxLines = maxLines,
-        minLines = minLines,
+        minLines = minLines
     )
 }
 

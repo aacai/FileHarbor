@@ -2,6 +2,7 @@ package zhiqiu.app.fileobservers.core.ftp
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import zhiqiu.app.fileobservers.core.remote.RemoteFileManager
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.getTempDir
@@ -44,7 +45,7 @@ object FtpFileResolver {
 
         return try {
             withContext(Dispatchers.IO) {
-                FtpClientManager.downloadFile(mount, remotePath, tempFile, totalBytes, onProgress).getOrThrow()
+                RemoteFileManager.downloadFile(mount, remotePath, tempFile, totalBytes, onProgress).getOrThrow()
             }
             ftpToTemp[ftpPath] = tempFile
             tempToFtp[tempFile.absolutePath] = ftpPath
@@ -72,7 +73,7 @@ object FtpFileResolver {
 
         return try {
             withContext(Dispatchers.IO) {
-                FtpClientManager.uploadFile(mount, remotePath, localFile).isSuccess
+                RemoteFileManager.uploadFile(mount, remotePath, localFile).isSuccess
             }
         } catch (e: Exception) {
             false

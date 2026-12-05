@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.horizontalScroll
@@ -51,7 +52,7 @@ fun SoTabBar(
                                 SoTab.SECTIONS -> stringResource(Res.string.so_tab_sections)
                                 SoTab.DEPENDENCIES -> stringResource(Res.string.so_tab_deps)
                             },
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                     },
                 )

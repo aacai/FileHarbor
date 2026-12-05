@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -207,7 +208,7 @@ fun LanScreenContent(
                     title = {
                         BasicText(
                             text = stringResource(Res.string.lan_screen_title),
-                            style = OinkTheme.textStyles.h3.copy(fontWeight = FontWeight.SemiBold)
+                            style = OinkTheme.textStyles.h3.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
                         )
                     },
                     navigationIcon = {
@@ -400,11 +401,11 @@ fun LanScreenContent(
                                     },
                                     label = { BasicText(
                                         text = "手动连接 IP",
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) },
                                     placeholder = { BasicText(
                                         text = "192.168.x.x",
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) },
                                     singleLine = true,
                                     isError = state.manualIpInput.isNotBlank() && !isManualIpValid,

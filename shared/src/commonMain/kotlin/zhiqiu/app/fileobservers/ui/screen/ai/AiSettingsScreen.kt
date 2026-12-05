@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.BorderStroke
@@ -111,7 +112,7 @@ fun AiSettingsScreenContent(
             TopAppBar(
                 title = { BasicText(
                     text = stringResource(Res.string.ai_settings_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -139,7 +140,7 @@ fun AiSettingsScreenContent(
                 BasicText(
                     text = stringResource(Res.string.ai_settings_added_models),
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.h4
+                    style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
                 )
                 IconButton(onClick = { showAddModelDialog = true }) {
                     Icon(
@@ -190,7 +191,7 @@ fun AiSettingsScreenContent(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 BasicText(
                                                     text = shortName,
-                                                    style = OinkTheme.textStyles.caption,
+                                                    style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current),
                                                     maxLines = 1
                                                 )
                                                 if (config.supportsVision) {
@@ -242,7 +243,7 @@ fun AiSettingsScreenContent(
 
             BasicText(
                 text = stringResource(Res.string.ai_settings_debug),
-                style = OinkTheme.textStyles.h4
+                style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -255,7 +256,7 @@ fun AiSettingsScreenContent(
                 Column(modifier = Modifier.weight(1f)) {
                     BasicText(
                         text = stringResource(Res.string.ai_settings_debug_mode),
-                        style = OinkTheme.textStyles.bodyLarge
+                        style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                     )
                     BasicText(
                         text = stringResource(Res.string.ai_settings_debug_mode_desc),
@@ -277,7 +278,7 @@ fun AiSettingsScreenContent(
             // 系统提示词
             BasicText(
                 text = stringResource(Res.string.ai_settings_system_prompt),
-                style = OinkTheme.textStyles.h4
+                style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -302,7 +303,7 @@ fun AiSettingsScreenContent(
                             Column {
                                 BasicText(
                                     text = preset.name,
-                                    style = OinkTheme.textStyles.label
+                                    style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current)
                                 )
                                 BasicText(
                                     text = preset.description,
@@ -330,7 +331,7 @@ fun AiSettingsScreenContent(
                 onValueChange = viewModel::updateSystemPrompt,
                 label = { BasicText(
                     text = "System Prompt",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -406,7 +407,7 @@ fun AddModelDialog(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = "添加模型",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column(
@@ -415,7 +416,7 @@ fun AddModelDialog(
                 // 提供商选择
                 BasicText(
                     text = "提供商",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
@@ -445,11 +446,11 @@ fun AddModelDialog(
                         onValueChange = { customBaseUrl = it },
                         label = { BasicText(
                             text = "API 地址",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         placeholder = { BasicText(
                             text = "http://localhost:1234/v1",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -480,7 +481,7 @@ fun AddModelDialog(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 BasicText(
                                     text = "获取模型列表",
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 )
                             }
                         }
@@ -513,7 +514,7 @@ fun AddModelDialog(
                         onValueChange = { apiKey = it },
                         label = { BasicText(
                             text = "API Key",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -534,7 +535,7 @@ fun AddModelDialog(
                     // 有预设模型时显示选择列表
                     BasicText(
                         text = "选择模型",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
@@ -561,11 +562,11 @@ fun AddModelDialog(
                         onValueChange = { modelName = it },
                         label = { BasicText(
                             text = "模型名称",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         placeholder = { BasicText(
                             text = "例如: gpt-4o",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         trailingIcon = {
                             if (state.remoteModels.isNotEmpty()) {
@@ -586,7 +587,7 @@ fun AddModelDialog(
                 // 输出格式
                 BasicText(
                     text = "输出格式",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
@@ -596,7 +597,7 @@ fun AddModelDialog(
                             onClick = { selectedFormat = format },
                             label = { BasicText(
                                 text = format,
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             ) },
                             modifier = Modifier.padding(end = 8.dp)
                         )
@@ -656,7 +657,7 @@ fun AddModelDialog(
                     } else {
                         BasicText(
                             text = "测试",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                     }
                 }
@@ -667,7 +668,7 @@ fun AddModelDialog(
                 TextButton(onClick = onDismiss) {
                     BasicText(
                         text = "取消",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
 
@@ -697,7 +698,7 @@ fun AddModelDialog(
                 ) {
                     BasicText(
                         text = "确定",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -714,7 +715,7 @@ fun ProviderPickDialog(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = "选择提供商",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column(
@@ -731,7 +732,7 @@ fun ProviderPickDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = "自定义提供商",
-                            style = OinkTheme.textStyles.bodyLarge
+                            style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                         )
                         BasicText(
                             text = "填写自定义 API 地址",
@@ -754,7 +755,7 @@ fun ProviderPickDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             BasicText(
                                 text = preset.name,
-                                style = OinkTheme.textStyles.bodyLarge
+                                style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                             )
                             BasicText(
                                 text = if (preset.models.isEmpty()) "从服务器获取模型" else preset.models.take(2).joinToString(", "),
@@ -769,7 +770,7 @@ fun ProviderPickDialog(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = "取消",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -786,7 +787,7 @@ fun ModelPickDialog(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = "选择模型",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column(
@@ -802,7 +803,7 @@ fun ModelPickDialog(
                     ) {
                         BasicText(
                             text = model,
-                            style = OinkTheme.textStyles.bodyLarge
+                            style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                         )
                     }
                 }
@@ -812,7 +813,7 @@ fun ModelPickDialog(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = "取消",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }

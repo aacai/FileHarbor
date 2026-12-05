@@ -52,7 +52,7 @@ fun FtpMountItem(
             Column {
                 BasicText(
                     text = mount.displayName,
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = "${mount.protocol.uppercase()} · ${mount.host}:${mount.port}",

@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -50,12 +51,12 @@ fun ConversationList(
             onDismissRequest = { showDeleteConfirm = false },
             title = { BasicText(
                 text = "删除对话",
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             text = {
                 BasicText(
                     text = "确定删除选中的 ${selectedIds.size} 个对话吗？此操作不可恢复。",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             },
             confirmButton = {
@@ -74,7 +75,7 @@ fun ConversationList(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { BasicText(
                     text = "取消",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         )
@@ -100,7 +101,7 @@ fun ConversationList(
                     }
                 ) { BasicText(
                     text = "取消",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
                 TextButton(
                     onClick = { showDeleteConfirm = true },
@@ -115,7 +116,7 @@ fun ConversationList(
                 if (sortedConversations.isNotEmpty()) {
                     TextButton(onClick = { isSelectionMode = true }) { BasicText(
                         text = "选择",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) }
                 }
                 IconButton(onClick = onNewConversation) {
@@ -182,7 +183,7 @@ fun ConversationList(
                             Column {
                                 BasicText(
                                     text = conversation.title,
-                                    style = OinkTheme.textStyles.body,
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

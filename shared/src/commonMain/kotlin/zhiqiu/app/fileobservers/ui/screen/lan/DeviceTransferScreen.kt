@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -351,7 +352,7 @@ fun DeviceChatContent(
                                 LiquidGlassDropdownMenuItem(
                                     text = { BasicText(
                                         text = stringResource(Res.string.lan_chat_protocol),
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) },
                                     trailingIcon = {
                                         BasicText(
@@ -364,7 +365,7 @@ fun DeviceChatContent(
                                 LiquidGlassDropdownMenuItem(
                                     text = { BasicText(
                                         text = stringResource(Res.string.lan_chat_protocol_http),
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) },
                                     leadingIcon = if (currentProtocol.equals("http", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
@@ -377,7 +378,7 @@ fun DeviceChatContent(
                                 LiquidGlassDropdownMenuItem(
                                     text = { BasicText(
                                         text = stringResource(Res.string.lan_chat_protocol_https),
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) },
                                     leadingIcon = if (currentProtocol.equals("https", ignoreCase = true)) {
                                         ({ Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary) })
@@ -663,7 +664,7 @@ private fun TextBubbleRow(
             LiquidGlassDropdownMenuItem(
                 text = { BasicText(
                     text = stringResource(Res.string.lan_chat_copy),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 onClick = {
                     showMenu = false

@@ -1,9 +1,9 @@
 package zhiqiu.app.fileobservers.ui.screen
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.about_title
 import fileobserverskm.shared.generated.resources.apk_extractor_title
-import fileobserverskm.shared.generated.resources.drawer_add_ftp_mount
 import fileobserverskm.shared.generated.resources.drawer_ai_chat
 import fileobserverskm.shared.generated.resources.drawer_ftp_mounts
 import fileobserverskm.shared.generated.resources.drawer_lan
@@ -11,7 +11,7 @@ import fileobserverskm.shared.generated.resources.drawer_main_func
 import fileobserverskm.shared.generated.resources.drawer_no_ftp_mounts
 import fileobserverskm.shared.generated.resources.drawer_tools
 import fileobserverskm.shared.generated.resources.file_manager
-import fileobserverskm.shared.generated.resources.ftp_server_title
+import fileobserverskm.shared.generated.resources.network_share_title
 import fileobserverskm.shared.generated.resources.quick_text_editor_title
 import fileobserverskm.shared.generated.resources.settings
 import fileobserverskm.shared.generated.resources.translate_title
@@ -19,8 +19,6 @@ import fileobserverskm.shared.generated.resources.work_dir
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
@@ -35,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
@@ -82,7 +79,6 @@ fun AppDrawer(
     onLanClick: () -> Unit = {},
     onOpenFileInNativeEditor: (String) -> Unit = {},
     ftpMounts: List<FtpMountEntity> = emptyList(),
-    onAddFtpClick: () -> Unit = {},
     onFtpMountClick: (FtpMountEntity) -> Unit = {},
     onFtpMountRemove: (FtpMountEntity) -> Unit = {},
     modifier: Modifier = Modifier
@@ -128,7 +124,7 @@ fun AppDrawer(
                 BasicText(
                     text = strFileManager,
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold)
+                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
                 )
                 ThemeToggleButton(
                     isDark = isDark,
@@ -151,7 +147,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Folder, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.work_dir),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onWorkDirClick
@@ -163,7 +159,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Translate, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.translate_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onTranslateClick
@@ -175,7 +171,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Sms, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.drawer_ai_chat),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onAiChatClick
@@ -188,7 +184,7 @@ fun AppDrawer(
                     icon = { AppIcon(Icons.Outlined.Android, contentDescription = null, size = 18.dp) },
                     label = { BasicText(
                         text = stringResource(Res.string.apk_extractor_title),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     selected = false,
                     onClick = onApkExtractorClick
@@ -201,7 +197,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Edit, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.quick_text_editor_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onTextEditorClick
@@ -216,7 +212,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Wifi, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.drawer_lan),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onLanClick
@@ -227,8 +223,8 @@ fun AppDrawer(
             DrawerNavigationItem(
                 icon = { AppIcon(Icons.Outlined.Share, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
-                    text = stringResource(Res.string.ftp_server_title),
-                    style = OinkTheme.textStyles.body
+                    text = stringResource(Res.string.network_share_title),
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onFtpServerClick
@@ -240,7 +236,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Settings, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.settings),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onSettingsClick
@@ -252,7 +248,7 @@ fun AppDrawer(
                 icon = { AppIcon(Icons.Outlined.Info, contentDescription = null, size = 18.dp) },
                 label = { BasicText(
                     text = stringResource(Res.string.about_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 selected = false,
                 onClick = onAboutClick
@@ -288,40 +284,6 @@ fun AppDrawer(
             }
         }
 
-        item {
-            val addShape = RoundedCornerShape(12.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(addShape)
-                    .background(scheme.primaryContainer)
-                    .border(1.dp, scheme.primary.copy(alpha = 0.28f), addShape)
-                    .clickable(onClick = onAddFtpClick)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(scheme.primary.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AppIcon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        size = 18.dp
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                BasicText(
-                    text = stringResource(Res.string.drawer_add_ftp_mount),
-                    style = OinkTheme.textStyles.body.copy(color = scheme.primary, fontWeight = FontWeight.Medium)
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-        }
+        item { Spacer(modifier = Modifier.height(4.dp)) }
     }
 }

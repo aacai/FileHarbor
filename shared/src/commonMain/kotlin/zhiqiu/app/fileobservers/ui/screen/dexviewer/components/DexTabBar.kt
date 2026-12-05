@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,7 @@ fun DexTabBar(
                     onClick = { onTabSelected(tab) },
                     label = { BasicText(
                         text = tab.label,
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) }
                 )
             }

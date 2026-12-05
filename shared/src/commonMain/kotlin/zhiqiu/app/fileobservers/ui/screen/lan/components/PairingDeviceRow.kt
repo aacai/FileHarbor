@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +116,7 @@ fun PairingDeviceRow(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = device.deviceName,
-                    style = OinkTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    style = OinkTheme.textStyles.bodyLarge.copy(fontWeight = FontWeight.Medium).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

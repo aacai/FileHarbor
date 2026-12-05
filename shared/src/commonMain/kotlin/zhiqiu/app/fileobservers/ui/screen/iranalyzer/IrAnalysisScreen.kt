@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.iranalyzer
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -122,7 +123,7 @@ fun IrAnalysisScreenContent(
                     Column {
                         BasicText(
                             text = "IR Analysis",
-                            style = OinkTheme.textStyles.h4,
+                            style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -267,7 +268,7 @@ private fun MethodSelector(
                 BasicText(
                     text = selectedMethod?.methodName ?: "Select method",
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -302,7 +303,7 @@ private fun MethodSelector(
                                 }
                                 BasicText(
                                     text = method.methodName,
-                                    style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                                    style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -518,7 +519,7 @@ private fun BlockDetailPanel(block: BasicBlock, modifier: Modifier = Modifier) {
                                 }
                             }
                         },
-                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -560,7 +561,7 @@ private fun StatsTabContent(state: IrAnalysisState) {
         BasicText(
             text = "Instruction Distribution",
             modifier = Modifier.padding(bottom = 4.dp),
-            style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold)
+            style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
         )
 
         BasicText(
@@ -602,7 +603,7 @@ private fun StatsTabContent(state: IrAnalysisState) {
         BasicText(
             text = "Breakdown",
             modifier = Modifier.padding(bottom = 8.dp),
-            style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold)
+            style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
         )
 
         stats.forEach { (category, count) ->
@@ -622,7 +623,7 @@ private fun StatsTabContent(state: IrAnalysisState) {
             ) {
                 BasicText(
                     text = category,
-                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = "$count  ·  ${"%.1f".format(percentage)}%",
@@ -719,7 +720,7 @@ private fun InfoRow(label: String, value: String) {
         )
         BasicText(
             text = value,
-            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }

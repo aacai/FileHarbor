@@ -28,11 +28,12 @@ actual fun describePermissionProblem(path: String): String? {
         val current = System.getProperty("user.name").orEmpty()
         val ownerCanRead = perms.contains(PosixFilePermission.OWNER_READ)
         val ownerCanExecute = perms.contains(PosixFilePermission.OWNER_EXECUTE)
+        val groupCanRead = perms.contains(PosixFilePermission.GROUP_READ)
         val otherCanRead = perms.contains(PosixFilePermission.OTHERS_READ)
         when {
-            owner == "root" && owner != current && !ownerCanRead && !otherCanRead -> "ROOT_ONLY"
+            owner == "root" && owner != current && !groupCanRead && !otherCanRead -> "ROOT_ONLY"
             isMac && owner == current && ownerCanRead && ownerCanExecute -> "TCC"
-            else -> null
+            else -> "DESKTOP"
         }
     }.getOrNull()
 }

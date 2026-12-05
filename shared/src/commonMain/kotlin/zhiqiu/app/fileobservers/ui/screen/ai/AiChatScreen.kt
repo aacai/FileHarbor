@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -158,11 +159,11 @@ fun AiChatScreenContent(
             onDismissRequest = { showSettingsHint = false },
             title = { BasicText(
                 text = stringResource(Res.string.ai_chat_no_models),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             text = { BasicText(
                 text = stringResource(Res.string.ai_chat_add_model_hint),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             confirmButton = {
                 TextButton(onClick = {
@@ -170,13 +171,13 @@ fun AiChatScreenContent(
                     onSettings()
                 }) { BasicText(
                     text = stringResource(Res.string.ai_chat_go_settings),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             },
             dismissButton = {
                 TextButton(onClick = { showSettingsHint = false }) { BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         )
@@ -200,13 +201,13 @@ fun AiChatScreenContent(
             onDismissRequest = { pendingDeleteMessage = null },
             title = { BasicText(
                 text = stringResource(Res.string.ai_chat_delete_message),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BasicText(
                         text = if (canDeletePair) stringResource(Res.string.ai_chat_delete_confirm) else stringResource(Res.string.ai_chat_delete_confirm),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     if (canDeletePair) {
                         TextButton(
@@ -220,7 +221,7 @@ fun AiChatScreenContent(
                         ) {
                             BasicText(
                                 text = stringResource(Res.string.ai_chat_delete_single),
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             )
                         }
                         TextButton(
@@ -258,7 +259,7 @@ fun AiChatScreenContent(
             dismissButton = {
                 TextButton(onClick = { pendingDeleteMessage = null }) { BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         )
@@ -577,7 +578,7 @@ private fun WelcomeScreen(
                 TextButton(onClick = onRefreshSuggestions) {
                     BasicText(
                         text = stringResource(Res.string.ai_chat_click_to_generate),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             } else {
@@ -763,7 +764,7 @@ fun ModelSelectionDialog(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.ai_chat_select_model),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column(
@@ -813,7 +814,7 @@ fun ModelSelectionDialog(
                                 Column(modifier = Modifier.weight(1f)) {
                                     BasicText(
                                         text = config.modelName,
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     )
                                     BasicText(
                                         text = "${config.providerName} · ${config.apiFormat}",
@@ -840,7 +841,7 @@ fun ModelSelectionDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { BasicText(
                 text = stringResource(Res.string.close),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) }
         }
     )

@@ -1,14 +1,13 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.app.fileobservers.core.saf.getSafParentPath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.ui.screen.filelist.lastOpenedFileByPanel
-import zhiqiu.app.fileobservers.ui.screen.filelist.splitPathForBreadcrumb
-import zhiqiu.applewidgets.kmp.basic.BreadcrumbBar
-import zhiqiu.applewidgets.kmp.theme.AppleWidgetsTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.empty_dir
 import fileobserverskm.shared.generated.resources.empty_dir_hint
+import fileobserverskm.shared.generated.resources.error_permission_title
 import fileobserverskm.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,8 +47,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
+import zhiqiu.app.fileobservers.ui.m3.Card
+import zhiqiu.app.fileobservers.ui.m3.CardDefaults
 import zhiqiu.app.fileobservers.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileobservers.ui.m3.HorizontalDivider
 import zhiqiu.app.fileobservers.ui.m3.Icon
@@ -74,6 +76,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -141,7 +145,10 @@ private fun PathActionTooltip(
         state = rememberTooltipState(),
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = {
-            BasicText(text = text, style = OinkTheme.textStyles.caption)
+            BasicText(
+                text = text,
+                style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
+            )
         },
         content = content,
     )
@@ -342,28 +349,13 @@ internal fun FilePanel(
                             }
                         }
                     } else {
-                        // 复用 okui 的 BreadcrumbBar：用现有纯函数拆段，label 展示、path 用于导航
-                        val breadcrumbSegments = remember(panelState.path) {
-                            splitPathForBreadcrumb(panelState.path)
-                        }
-                        // okui 组件默认把非末段染成 accent；这里让各段统一用末段的普通色，
-                        // 只在非末段保留可点击性（末段自身不可点）
-                        val crumbColors = AppleWidgetsTheme.colorScheme
-                        AppleWidgetsTheme(
-                            colors = crumbColors.copy(accent = crumbColors.label),
-                            textStyles = AppleWidgetsTheme.textStyles,
-                        ) {
-                            BreadcrumbBar(
-                                items = breadcrumbSegments.map { it.label },
-                                onSelect = { index ->
-                                    breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbClick)
-                                },
-                                onLongClick = { index ->
-                                    breadcrumbSegments.getOrNull(index)?.path?.let(onBreadcrumbLongPress)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        PathBreadcrumb(
+                            path = panelState.path,
+                            onSegmentClick = onBreadcrumbClick,
+                            onSegmentLongPress = onBreadcrumbLongPress,
+                            modifier = Modifier.weight(1f),
+                            compact = windowSizeClass == WindowSizeClass.COMPACT,
+                        )
                         PathActionTooltip(text = "编辑路径 (Ctrl+L)") {
                             IconButton(onClick = { onPathEditingChange(true) }) {
                                 Icon(Icons.Default.Edit, contentDescription = "输入路径")
@@ -397,6 +389,7 @@ internal fun FilePanel(
                 onLongClick = {},
                 onSwipeSelect = null,
                 showSelectionGutter = isWideLayout,
+                compact = windowSizeClass == WindowSizeClass.COMPACT,
                 selectionBackground = selectionBackground,
             )
 
@@ -472,7 +465,7 @@ internal fun FilePanel(
                             ) {
                                 BasicText(
                                     text = strLoading,
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 )
                             }
                         }
@@ -485,17 +478,73 @@ internal fun FilePanel(
                             )
                         }
                         is FileListState.Error -> {
+                            val clipboardManager = LocalClipboardManager.current
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .clickable(onClick = onActivate),
                                 contentAlignment = Alignment.Center
                             ) {
-                                SelectionContainer {
-                                    BasicText(
-                                        text = state.message,
-                                        style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
-                                    )
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = OinkTheme.colors.well.copy(alpha = 0.55f),
+                                    ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        BasicText(
+                                            text = stringResource(Res.string.error_permission_title),
+                                            style = OinkTheme.textStyles.label.copy(
+                                                color = OinkTheme.colors.danger,
+                                            ),
+                                        )
+                                        SelectionContainer {
+                                            BasicText(
+                                                text = state.message,
+                                                style = OinkTheme.textStyles.body.copy(
+                                                    color = LocalContentColor.current,
+                                                ),
+                                            )
+                                        }
+                                        state.command?.let { command ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(OinkTheme.colors.surface.copy(alpha = 0.8f))
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                SelectionContainer {
+                                                    BasicText(
+                                                        text = command,
+                                                        modifier = Modifier.weight(1f),
+                                                        style = OinkTheme.textStyles.micro.copy(
+                                                            color = OinkTheme.colors.accent,
+                                                        ),
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        runCatching {
+                                                            clipboardManager.setText(AnnotatedString(command))
+                                                        }
+                                                    },
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.ContentCopy,
+                                                        contentDescription = "复制命令",
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -642,6 +691,7 @@ internal fun FilePanel(
                                                 thumbnail = ApkIconRepository.get(file.path),
                                                 appBadgeIcon = AppIconRepository.get(file.path),
                                                 showSelectionGutter = isWideLayout,
+                                                compact = windowSizeClass == WindowSizeClass.COMPACT,
                                                 selectionBackground = selectionBackground,
                                             )
                                         }

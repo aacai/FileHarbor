@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,7 @@ fun ClassDetailPanel(
             Spacer(modifier = Modifier.width(8.dp))
             BasicText(
                 text = fullClassName,
-                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
         }
 
@@ -109,7 +110,7 @@ private fun CodeLine(text: String, indent: Int = 0) {
     BasicText(
         text = "  ".repeat(indent) + text,
         modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
-        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
     )
 }
 
@@ -133,7 +134,7 @@ private fun FieldLine(field: DexFieldInfo) {
         )
         BasicText(
             text = " ${field.name}",
-            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }
@@ -159,7 +160,7 @@ private fun MethodLine(method: DexMethodInfo) {
         )
         BasicText(
             text = " ${method.name}($paramStr)",
-            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            style = OinkTheme.textStyles.caption.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }

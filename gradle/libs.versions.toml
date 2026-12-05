@@ -57,8 +57,10 @@ treesitterXml = "0.7.0"
 treesitterToml = "0.7.0"
 treesitterYaml = "0.7.2"
 # Android 端 tree-sitter：AndroidIDE 的 C 绑定 + 预编 .so（无 Java record，可正常打包）。
+# 4.3.2 起用 NDK r29 重编，ELF LOAD 段按 16KB 对齐，满足 Android 16KB page size 要求。
 # 仅覆盖其已发版的语法包（kotlin/java/json/xml/python/c/cpp），其余语言回退正则高亮。
-androidTreeSitter = "4.3.1"
+androidTreeSitter = "4.3.3"
+desugarJdkLibs = "2.1.5"
 kotlin-mcp = "0.16.0"
 kotlinx-io = "0.8.0"
 shizuku = "13.1.5"
@@ -165,6 +167,7 @@ android-ts-c = { module = "com.itsaky.androidide.treesitter:tree-sitter-c", vers
 android-ts-cpp = { module = "com.itsaky.androidide.treesitter:tree-sitter-cpp", version.ref = "androidTreeSitter" }
 android-ts-log = { module = "com.itsaky.androidide.treesitter:tree-sitter-log", version.ref = "androidTreeSitter" }
 android-ts-properties = { module = "com.itsaky.androidide.treesitter:tree-sitter-properties", version.ref = "androidTreeSitter" }
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 

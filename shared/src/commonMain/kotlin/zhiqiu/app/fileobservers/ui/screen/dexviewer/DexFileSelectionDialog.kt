@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -149,7 +150,7 @@ fun DexFileSelectionDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     BasicText(
                         text = file.name,
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     BasicText(
@@ -267,7 +268,7 @@ fun DexMergeDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         BasicText(
                             text = "${file.name} (${file.length().formatFileSize()})",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                     }
                 }
@@ -283,7 +284,7 @@ fun DexMergeDialog(
                 Spacer(modifier = Modifier.width(4.dp))
                 BasicText(
                     text = stringResource(Res.string.dex_merge_replace),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
             Row(
@@ -294,7 +295,7 @@ fun DexMergeDialog(
                 Spacer(modifier = Modifier.width(4.dp))
                 BasicText(
                     text = stringResource(Res.string.dex_merge_new_file),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
 
@@ -305,7 +306,7 @@ fun DexMergeDialog(
                     onValueChange = { outputName = it },
                     label = { BasicText(
                         text = stringResource(Res.string.dex_merge_output_name),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

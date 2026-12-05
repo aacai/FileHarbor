@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
@@ -127,7 +128,7 @@ fun ArscXmlEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Undo",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -141,7 +142,7 @@ fun ArscXmlEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Redo",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -155,7 +156,7 @@ fun ArscXmlEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_search),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = {
                             showMoreMenu = false
@@ -168,7 +169,7 @@ fun ArscXmlEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Go to Line",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = {
                             showMoreMenu = false

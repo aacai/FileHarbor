@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ftp
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -22,23 +23,52 @@ import fileobserverskm.shared.generated.resources.ftp_server_stopped
 import fileobserverskm.shared.generated.resources.ftp_server_status
 import fileobserverskm.shared.generated.resources.ftp_server_title
 import fileobserverskm.shared.generated.resources.ftp_shared_dir
+import fileobserverskm.shared.generated.resources.network_share_always_on
+import fileobserverskm.shared.generated.resources.network_share_auth_hint
+import fileobserverskm.shared.generated.resources.network_share_auth_password
+import fileobserverskm.shared.generated.resources.network_share_auth_username
+import fileobserverskm.shared.generated.resources.network_share_ftp_auth_hint
+import fileobserverskm.shared.generated.resources.network_share_no_webdav_mounts
+import fileobserverskm.shared.generated.resources.network_share_read_only
+import fileobserverskm.shared.generated.resources.network_share_share_with_lan
+import fileobserverskm.shared.generated.resources.network_share_title
+import fileobserverskm.shared.generated.resources.network_share_webdav_hint
+import fileobserverskm.shared.generated.resources.network_share_webdav_section
+import fileobserverskm.shared.generated.resources.network_share_webdav_url
 import fileobserverskm.shared.generated.resources.ftp_start
 import fileobserverskm.shared.generated.resources.ftp_stop
 import fileobserverskm.shared.generated.resources.ftp_url
 import fileobserverskm.shared.generated.resources.ftp_username
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.network_share_add_mount
+import fileobserverskm.shared.generated.resources.network_share_delete_mount_confirm
+import fileobserverskm.shared.generated.resources.network_share_edit_mount
+import fileobserverskm.shared.generated.resources.network_share_mount_added
+import fileobserverskm.shared.generated.resources.network_share_mount_removed
+import fileobserverskm.shared.generated.resources.network_share_mount_updated
+import fileobserverskm.shared.generated.resources.network_share_mounts_hint
+import fileobserverskm.shared.generated.resources.network_share_mounts_section
+import fileobserverskm.shared.generated.resources.network_share_no_mounts
+import fileobserverskm.shared.generated.resources.network_share_open_mount
+import fileobserverskm.shared.generated.resources.network_share_open_mount_failed
 import fileobserverskm.shared.generated.resources.ok
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,9 +79,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import zhiqiu.app.fileobservers.ui.m3.Button
@@ -70,6 +104,7 @@ import zhiqiu.switcher.PillSwitcher
 import zhiqiu.app.fileobservers.ui.m3.TextFieldColors
 import zhiqiu.app.fileobservers.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,34 +113,51 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.ftp.FtpClientInfo
-import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+import zhiqiu.app.fileobservers.core.remote.RemoteFileManager
 import zhiqiu.app.fileobservers.core.ftp.FtpServerManager
 import zhiqiu.app.fileobservers.core.ftp.isBatteryOptimizationExempted
 import zhiqiu.app.fileobservers.core.ftp.requestBatteryOptimizationExemption
 import zhiqiu.app.fileobservers.core.ftp.requestNotificationPermission
 import zhiqiu.app.fileobservers.core.ftp.startFtpForegroundService
 import zhiqiu.app.fileobservers.core.ftp.stopFtpForegroundService
+import zhiqiu.app.fileobservers.core.webdav.WebDavShareServer
+import zhiqiu.app.fileobservers.data.FtpMountRepository
+import zhiqiu.app.fileobservers.ui.component.AppToast
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.ui.component.DirectoryPickerDialog
+import zhiqiu.app.fileobservers.ui.component.MessageDialog
 import zhiqiu.app.fileobservers.ui.component.QrCode
+import zhiqiu.app.fileobservers.ui.navigation.RemoteMountNavigationBus
+import zhiqiu.app.fileobservers.ui.util.WindowSizeClass
+import zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass
+
+private data class MountDialogState(val mount: FtpMountEntity?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FtpServerScreenContent(
+fun NetworkShareScreenContent(
     onBack: () -> Unit,
-    ftpManager: FtpServerManager
+    ftpManager: FtpServerManager,
+    ftpMountRepository: FtpMountRepository? = null,
 ) {
+    val repository = remember { ftpMountRepository ?: FtpMountRepository() }
+    LaunchedEffect(repository) {
+        runCatching { repository.load() }
+    }
+
     val state by ftpManager.state.collectAsState()
     val port by ftpManager.port.collectAsState()
     val anonymousEnabled by ftpManager.anonymousEnabled.collectAsState()
@@ -120,6 +172,14 @@ fun FtpServerScreenContent(
     val scope = rememberCoroutineScope()
 
     var showDirectoryPicker by remember { mutableStateOf(false) }
+    var mountDialog by remember { mutableStateOf<MountDialogState?>(null) }
+    var mountToDelete by remember { mutableStateOf<FtpMountEntity?>(null) }
+    val compact = rememberWindowSizeClass() == WindowSizeClass.COMPACT
+
+    val mountAddedMsg = stringResource(Res.string.network_share_mount_added)
+    val mountUpdatedMsg = stringResource(Res.string.network_share_mount_updated)
+    val mountRemovedMsg = stringResource(Res.string.network_share_mount_removed)
+    val openFailedTemplate = stringResource(Res.string.network_share_open_mount_failed)
 
     val textFieldShape = RoundedCornerShape(12.dp)
     val textFieldColors = OutlinedTextFieldDefaults.colors(
@@ -133,8 +193,8 @@ fun FtpServerScreenContent(
         topBar = {
             TopAppBar(
                 title = { BasicText(
-                    text = stringResource(Res.string.ftp_server_title),
-                    style = OinkTheme.textStyles.body
+                    text = stringResource(Res.string.network_share_title),
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -151,8 +211,50 @@ fun FtpServerScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compact) 12.dp else 16.dp)
+                .imePadding()
         ) {
+            NetworkMountsSection(
+                repository = repository,
+                compact = compact,
+                onAdd = { mountDialog = MountDialogState(null) },
+                onEdit = { mountDialog = MountDialogState(it) },
+                onDelete = { mountToDelete = it },
+                onOpen = { mount ->
+                    scope.launch {
+                        runCatching {
+                            val result = withContext(Dispatchers.IO) {
+                                RemoteFileManager.testConnection(mount)
+                            }
+                            if (result.isSuccess) {
+                                val remotePath =
+                                    "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
+                                RemoteMountNavigationBus.requestOpen(remotePath)
+                                onBack()
+                            } else {
+                                val reason = result.exceptionOrNull()?.message.orEmpty()
+                                AppToast.state.show(openFailedTemplate.format(reason))
+                            }
+                        }.onFailure { e ->
+                            AppToast.state.show(openFailedTemplate.format(e.message.orEmpty()))
+                        }
+                    }
+                },
+            )
+
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+
+            item {
+                WebDavShareCard(
+                    repository = repository,
+                    scope = scope,
+                    clipboardManager = clipboardManager,
+                    textFieldShape = textFieldShape,
+                    textFieldColors = textFieldColors,
+                    compact = compact,
+                )
+            }
+
             item { StatusCard(isRunning = isRunning) }
 
             item {
@@ -170,21 +272,7 @@ fun FtpServerScreenContent(
                 )
             }
 
-            item {
-                StartStopButton(
-                    isRunning = isRunning,
-                    onToggle = {
-                        if (isRunning) {
-                            ftpManager.stop()
-                            stopFtpForegroundService()
-                        } else {
-                            requestNotificationPermission()
-                            startFtpForegroundService()
-                            ftpManager.start()
-                        }
-                    }
-                )
-            }
+            item { AlwaysOnServiceHint() }
 
             errorMessage?.let { error ->
                 item { ErrorMessageText(error = error) }
@@ -223,6 +311,525 @@ fun FtpServerScreenContent(
             }
         )
     }
+
+    mountDialog?.let { dialogState ->
+        val mount = dialogState.mount
+        AddFtpMountDialog(
+            initialId = mount?.id ?: 0,
+            initialDisplayName = mount?.displayName.orEmpty(),
+            initialHost = mount?.host.orEmpty(),
+            initialPort = mount?.port ?: 21,
+            initialUsername = mount?.username.orEmpty(),
+            initialPassword = mount?.password.orEmpty(),
+            initialPath = mount?.rootPath ?: "/",
+            initialProtocol = mount?.protocol ?: "ftp",
+            initialShareWithLan = mount?.shareWithLan ?: false,
+            initialShareReadOnly = mount?.shareReadOnly ?: true,
+            onConfirm = { entity ->
+                scope.launch {
+                    val isNew = entity.id == 0L
+                    runCatching {
+                        if (isNew) repository.add(entity) else repository.update(entity)
+                        AppToast.state.show(if (isNew) mountAddedMsg else mountUpdatedMsg)
+                    }
+                    mountDialog = null
+                }
+            },
+            onDismiss = { mountDialog = null },
+        )
+    }
+
+    mountToDelete?.let { mount ->
+        MessageDialog(
+            message = stringResource(Res.string.network_share_delete_mount_confirm, mount.displayName),
+            confirmLabel = stringResource(Res.string.confirm),
+            dismissLabel = stringResource(Res.string.cancel),
+            destructive = true,
+            onConfirm = {
+                scope.launch {
+                    runCatching {
+                        repository.remove(mount.id)
+                        AppToast.state.show(mountRemovedMsg)
+                    }
+                    mountToDelete = null
+                }
+            },
+            onDismiss = { mountToDelete = null },
+        )
+    }
+}
+
+@Composable
+fun FtpServerScreenContent(
+    onBack: () -> Unit,
+    ftpManager: FtpServerManager,
+) = NetworkShareScreenContent(onBack = onBack, ftpManager = ftpManager)
+
+@Composable
+private fun AlwaysOnServiceHint() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = OinkTheme.colors.well.copy(alpha = 0.4f)),
+    ) {
+        BasicText(
+            text = stringResource(Res.string.network_share_always_on),
+            modifier = Modifier.padding(16.dp),
+            style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current),
+        )
+    }
+}
+
+private fun LazyListScope.NetworkMountsSection(
+    repository: FtpMountRepository,
+    compact: Boolean,
+    onAdd: () -> Unit,
+    onEdit: (FtpMountEntity) -> Unit,
+    onDelete: (FtpMountEntity) -> Unit,
+    onOpen: (FtpMountEntity) -> Unit,
+) {
+    item {
+        val mounts by repository.mounts.collectAsState()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = OinkTheme.colors.well.copy(alpha = 0.45f)),
+        ) {
+            Column(modifier = Modifier.padding(if (compact) 14.dp else 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = stringResource(Res.string.network_share_mounts_section),
+                            style = OinkTheme.textStyles.h4.copy(
+                                fontSize = if (compact) 16.sp else 18.sp,
+                                color = LocalContentColor.current,
+                            ),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        BasicText(
+                            text = stringResource(Res.string.network_share_mounts_hint),
+                            style = OinkTheme.textStyles.caption.copy(
+                                fontSize = if (compact) 11.sp else 12.sp,
+                                color = OinkTheme.colors.text2,
+                            ),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = onAdd,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(),
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        BasicText(
+                            text = stringResource(Res.string.network_share_add_mount),
+                            style = OinkTheme.textStyles.body.copy(
+                                fontSize = if (compact) 12.sp else 13.sp,
+                                color = LocalContentColor.current,
+                            ),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (mounts.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(OinkTheme.colors.surface.copy(alpha = 0.6f))
+                            .padding(horizontal = 14.dp, vertical = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = stringResource(Res.string.network_share_no_mounts),
+                            style = OinkTheme.textStyles.caption.copy(
+                                fontSize = if (compact) 11.sp else 12.sp,
+                                color = OinkTheme.colors.text2,
+                            ),
+                        )
+                    }
+                } else {
+                    mounts.forEach { mount ->
+                        NetworkMountRow(
+                            mount = mount,
+                            compact = compact,
+                            onOpen = { onOpen(mount) },
+                            onEdit = { onEdit(mount) },
+                            onDelete = { onDelete(mount) },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkMountRow(
+    mount: FtpMountEntity,
+    compact: Boolean,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = OinkTheme.colors.surface.copy(alpha = 0.7f)),
+    ) {
+        Column(modifier = Modifier.padding(if (compact) 12.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(OinkTheme.colors.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = OinkTheme.colors.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            text = mount.displayName,
+                            style = OinkTheme.textStyles.bodyLarge.copy(
+                                fontSize = if (compact) 14.sp else 16.sp,
+                                color = LocalContentColor.current,
+                            ),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        ProtocolBadge(mount.protocol)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    BasicText(
+                        text = "${mount.host}:${mount.port} · ${mount.rootPath}",
+                        style = OinkTheme.textStyles.micro.copy(
+                            fontSize = if (compact) 10.sp else 11.sp,
+                            color = OinkTheme.colors.text2,
+                        ),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OinkTheme.colors.well,
+                    ),
+                ) {
+                    Icon(
+                        Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    BasicText(
+                        text = stringResource(Res.string.network_share_open_mount),
+                        style = OinkTheme.textStyles.body.copy(
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            color = OinkTheme.colors.text,
+                        ),
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(Res.string.network_share_edit_mount),
+                        tint = OinkTheme.colors.text2,
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "delete",
+                        tint = OinkTheme.colors.danger,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProtocolBadge(protocol: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(OinkTheme.colors.accentSoft)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        BasicText(
+            text = protocol.uppercase(),
+            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.accentText),
+        )
+    }
+}
+
+@Composable
+private fun WebDavShareCard(
+    repository: FtpMountRepository,
+    scope: CoroutineScope,
+    clipboardManager: ClipboardManager,
+    textFieldShape: RoundedCornerShape,
+    textFieldColors: TextFieldColors,
+    compact: Boolean,
+) {
+    val mounts by repository.mounts.collectAsState()
+    val webDavMounts = mounts.filter {
+        it.protocol.equals("webdav", true) || it.protocol.equals("webdavs", true)
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = OinkTheme.colors.well.copy(alpha = 0.45f)),
+    ) {
+        Column(modifier = Modifier.padding(if (compact) 14.dp else 16.dp)) {
+            BasicText(
+                text = stringResource(Res.string.network_share_webdav_section),
+                style = OinkTheme.textStyles.h4.copy(
+                    fontSize = if (compact) 16.sp else 18.sp,
+                    color = LocalContentColor.current,
+                ),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            BasicText(
+                text = stringResource(Res.string.network_share_webdav_hint),
+                style = OinkTheme.textStyles.caption.copy(
+                    fontSize = if (compact) 11.sp else 12.sp,
+                    color = LocalContentColor.current,
+                ),
+            )
+            BasicText(
+                text = stringResource(Res.string.network_share_auth_hint),
+                style = OinkTheme.textStyles.caption.copy(
+                    fontSize = if (compact) 11.sp else 12.sp,
+                    color = OinkTheme.colors.text2,
+                ),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (webDavMounts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(OinkTheme.colors.surface.copy(alpha = 0.6f))
+                        .padding(horizontal = 14.dp, vertical = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = stringResource(Res.string.network_share_no_webdav_mounts),
+                        style = OinkTheme.textStyles.caption.copy(
+                            fontSize = if (compact) 11.sp else 12.sp,
+                            color = OinkTheme.colors.text2,
+                        ),
+                    )
+                }
+            } else {
+                webDavMounts.forEach { mount ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = OinkTheme.colors.surface.copy(alpha = 0.7f),
+                        ),
+                    ) {
+                        Column(modifier = Modifier.padding(if (compact) 12.dp else 14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        BasicText(
+                                            text = mount.displayName,
+                                            style = OinkTheme.textStyles.bodyLarge.copy(
+                                                fontSize = if (compact) 14.sp else 16.sp,
+                                                color = LocalContentColor.current,
+                                            ),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        ProtocolBadge(mount.protocol)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    BasicText(
+                                        text = "${mount.host}:${mount.port}${mount.rootPath}",
+                                        style = OinkTheme.textStyles.micro.copy(
+                                            fontSize = if (compact) 10.sp else 11.sp,
+                                            color = OinkTheme.colors.text2,
+                                        ),
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    BasicText(
+                                        text = stringResource(Res.string.network_share_share_with_lan),
+                                        style = OinkTheme.textStyles.micro.copy(
+                                            fontSize = if (compact) 10.sp else 11.sp,
+                                            color = OinkTheme.colors.text2,
+                                        ),
+                                    )
+                                    PillSwitcher(
+                                        checked = mount.shareWithLan,
+                                        onCheckedChange = { checked ->
+                                            scope.launch {
+                                                runCatching {
+                                                    repository.update(mount.copy(shareWithLan = checked))
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+
+                            if (mount.shareWithLan) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(color = OinkTheme.colors.line.copy(alpha = 0.5f))
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    BasicText(
+                                        text = stringResource(Res.string.network_share_read_only),
+                                        modifier = Modifier.weight(1f),
+                                        style = OinkTheme.textStyles.caption.copy(
+                                            fontSize = if (compact) 11.sp else 12.sp,
+                                            color = LocalContentColor.current,
+                                        ),
+                                    )
+                                    PillSwitcher(
+                                        checked = mount.shareReadOnly,
+                                        onCheckedChange = { checked ->
+                                            scope.launch {
+                                                runCatching {
+                                                    repository.update(mount.copy(shareReadOnly = checked))
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = mount.username,
+                                    onValueChange = { value ->
+                                        scope.launch {
+                                            runCatching { repository.update(mount.copy(username = value)) }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = textFieldShape,
+                                    colors = textFieldColors,
+                                    label = {
+                                        BasicText(
+                                            text = stringResource(Res.string.network_share_auth_username),
+                                            style = OinkTheme.textStyles.body.copy(
+                                                color = LocalContentColor.current,
+                                            ),
+                                        )
+                                    },
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = mount.password,
+                                    onValueChange = { value ->
+                                        scope.launch {
+                                            runCatching { repository.update(mount.copy(password = value)) }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = textFieldShape,
+                                    colors = textFieldColors,
+                                    label = {
+                                        BasicText(
+                                            text = stringResource(Res.string.network_share_auth_password),
+                                            style = OinkTheme.textStyles.body.copy(
+                                                color = LocalContentColor.current,
+                                            ),
+                                        )
+                                    },
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                val url = WebDavShareServer.shareUrl(mount.id)
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = OinkTheme.colors.well.copy(alpha = 0.6f),
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            BasicText(
+                                                text = stringResource(Res.string.network_share_webdav_url),
+                                                style = OinkTheme.textStyles.micro.copy(
+                                                    color = OinkTheme.colors.text2,
+                                                ),
+                                            )
+                                            BasicText(
+                                                text = url,
+                                                style = OinkTheme.textStyles.body.copy(
+                                                    fontSize = if (compact) 12.sp else 13.sp,
+                                                    color = OinkTheme.colors.accent,
+                                                ),
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                runCatching {
+                                                    clipboardManager.setText(AnnotatedString(url))
+                                                }
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Default.ContentCopy,
+                                                contentDescription = "copy",
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+    }
 }
 
 // region Status
@@ -249,7 +856,7 @@ private fun StatusCard(isRunning: Boolean) {
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(Res.string.ftp_server_status),
-                    style = OinkTheme.textStyles.label
+                    style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = if (isRunning)
@@ -310,7 +917,7 @@ private fun ServerConfigCard(
                 onValueChange = { it.toIntOrNull()?.let(ftpManager::setPort) },
                 label = { BasicText(
                     text = stringResource(Res.string.ftp_port),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
@@ -331,7 +938,7 @@ private fun ServerConfigCard(
                     onValueChange = ftpManager::setSharedDir,
                     label = { BasicText(
                         text = stringResource(Res.string.ftp_shared_dir),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     modifier = Modifier.weight(1f),
                     shape = textFieldShape,
@@ -411,6 +1018,11 @@ private fun AuthSection(
         exit = shrinkVertically()
     ) {
         Column {
+            BasicText(
+                text = stringResource(Res.string.network_share_ftp_auth_hint),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -418,7 +1030,7 @@ private fun AuthSection(
                 BasicText(
                     text = stringResource(Res.string.ftp_anonymous),
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
                 PillSwitcher(
                     checked = anonymousEnabled,
@@ -434,7 +1046,7 @@ private fun AuthSection(
                 onValueChange = ftpManager::setUsername,
                 label = { BasicText(
                     text = stringResource(Res.string.ftp_username),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
@@ -450,7 +1062,7 @@ private fun AuthSection(
                 onValueChange = ftpManager::setPassword,
                 label = { BasicText(
                     text = stringResource(Res.string.ftp_password),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = textFieldShape,
@@ -482,7 +1094,7 @@ private fun StartStopButton(isRunning: Boolean, onToggle: () -> Unit) {
                 stringResource(Res.string.ftp_stop)
             else
                 stringResource(Res.string.ftp_start),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         )
     }
 }
@@ -519,7 +1131,7 @@ private fun BatteryOptimizationButton() {
         ) {
             BasicText(
                 text = stringResource(Res.string.ftp_request_battery_exemption),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
     }
@@ -557,7 +1169,7 @@ private fun ConnectionInfoCard(
 
     BasicText(
         text = stringResource(Res.string.ftp_connection_info),
-        style = OinkTheme.textStyles.h4
+        style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
     )
 
     Spacer(modifier = Modifier.height(8.dp))
@@ -614,7 +1226,7 @@ private fun ConnectionInfoCard(
                         protocol = "ftp"
                     )
                     selfTestResult = withContext(Dispatchers.IO) {
-                        FtpClientManager.listFiles(mount, "/")
+                        RemoteFileManager.listFiles(mount, "/")
                     }.fold(
                         onSuccess = { SelfTestResult.Success(it.size) },
                         onFailure = { SelfTestResult.Failure(it.message ?: "") }
@@ -686,7 +1298,7 @@ private fun LazyListScope.ConnectedClientsSection(clients: List<FtpClientInfo>) 
     item {
         BasicText(
             text = stringResource(Res.string.ftp_clients),
-            style = OinkTheme.textStyles.h4
+            style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
         )
         Spacer(modifier = Modifier.height(8.dp))
     }
@@ -709,7 +1321,7 @@ private fun LazyListScope.ConnectedClientsSection(clients: List<FtpClientInfo>) 
                 Column(modifier = Modifier.padding(12.dp)) {
                     BasicText(
                         text = client.address,
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     BasicText(
                         text = client.username,

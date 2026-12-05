@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
@@ -43,7 +44,7 @@ fun SoTopBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
                     text = fileName.ifBlank { stringResource(Res.string.so_viewer_title) },
-                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -87,7 +88,7 @@ fun SoTopBar(
                             Badge {
                                 BasicText(
                                     text = stringResource(Res.string.so_patches_badge, patchCount),
-                                    style = OinkTheme.textStyles.body.copy(fontSize = 10.sp)
+                                    style = OinkTheme.textStyles.body.copy(fontSize = 10.sp).copy(color = LocalContentColor.current)
                                 )
                             }
                         }

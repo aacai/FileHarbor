@@ -39,7 +39,6 @@ import java.io.File
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileobservers.core.util.ApkDecompileExporter
-import zhiqiu.app.fileobservers.data.FtpMountRepository
 import zhiqiu.app.fileobservers.data.SettingsRepository
 import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.ui.component.ApkFeaturesDialog
@@ -56,7 +55,6 @@ import zhiqiu.app.fileobservers.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.ApkDecompileViewModel
 import zhiqiu.app.fileobservers.ui.screen.apkextractor.components.ExtractionResultCard
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexMergeDialog
-import zhiqiu.app.fileobservers.ui.screen.ftp.AddFtpMountDialog
 
 /**
  * 渲染 FileListScreen 的全部对话框与叠加层（APK/签名/DEX 合并/归档/FTP/音频/反编译等）。
@@ -67,7 +65,6 @@ fun FileListDialogs(
     viewModel: FileManagerViewModel,
     decompileVm: ApkDecompileViewModel,
     settingsRepository: SettingsRepository,
-    ftpMountRepository: FtpMountRepository,
     dispatchers: List<FileActionDispatcher>,
     panels: List<PanelState>,
     activePanel: Int,
@@ -79,7 +76,6 @@ fun FileListDialogs(
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
     val fileLoadingState by viewModel.fileLoadingState.collectAsState()
     val dexMergeState by viewModel.dexMergeState.collectAsState()
-    val ftpDialogState by viewModel.ftpDialogState.collectAsState()
     val isDecodingResource by viewModel.isDecodingResource.collectAsState()
 
     ArchiveDialogs(viewModel = viewModel, panels = panels)
@@ -306,23 +302,6 @@ fun FileListDialogs(
             fileName = file.name,
             filePath = file.path,
             onDismiss = { viewModel.clearAudioPreview() }
-        )
-    }
-
-    if (ftpDialogState.show) {
-        AddFtpMountDialog(
-            initialHost = ftpDialogState.initialHost,
-            initialPort = ftpDialogState.initialPort,
-            initialUsername = ftpDialogState.initialUsername,
-            initialPassword = ftpDialogState.initialPassword,
-            initialPath = ftpDialogState.initialPath,
-            onConfirm = { entity ->
-                scope.launch {
-                    ftpMountRepository.add(entity)
-                    viewModel.dismissFtpMountDialog()
-                }
-            },
-            onDismiss = { viewModel.dismissFtpMountDialog() }
         )
     }
 

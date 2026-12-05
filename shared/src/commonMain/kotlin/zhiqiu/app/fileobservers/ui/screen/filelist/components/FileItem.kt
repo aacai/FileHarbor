@@ -121,6 +121,8 @@ internal fun FileItem(
     appBadgeIcon: ImageBitmap? = null,
     /** 由面板传入，避免每行再读 WindowSizeClass */
     showSelectionGutter: Boolean = false,
+    /** 小屏（WindowSizeClass.COMPACT）时缩小文件名与元信息字号 */
+    compact: Boolean = false,
     /** 由面板按主题计算一次后传入，避免每行读取系统配置 */
     selectionBackground: Color,
 ) {
@@ -191,6 +193,7 @@ internal fun FileItem(
         isPendingCompare = isPendingCompare,
         isLastOpened = isLastOpened,
         showSelectionGutter = showSelectionGutter,
+        compact = compact,
     )
 }
 
@@ -220,7 +223,10 @@ private fun FileItemContent(
     isPendingCompare: Boolean = false,
     isLastOpened: Boolean = false,
     showSelectionGutter: Boolean = false,
+    compact: Boolean = false,
 ) {
+    val nameFontSize = if (compact) 13.sp else 15.sp
+    val metaFontSize = if (compact) 10.sp else 11.sp
     // Android：左滑时用 graphicsLayer 平移行会触发 HWUI prepareTree 栈溢出闪退，
     // 故移动端不做行位移视觉，仅保留滑动选中；桌面端仍保留拖移反馈。
     Box(
@@ -351,7 +357,7 @@ private fun FileItemContent(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = fileInfo.name,
-                    style = OinkTheme.textStyles.caption.copy(fontSize = 15.sp).copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
+                    style = OinkTheme.textStyles.caption.copy(fontSize = nameFontSize).copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -365,7 +371,7 @@ private fun FileItemContent(
                                 append(fileInfo.size.formatFileSize())
                             }
                         },
-                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp).copy(color = metaColor),
+                        style = OinkTheme.textStyles.caption.copy(fontSize = metaFontSize).copy(color = metaColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

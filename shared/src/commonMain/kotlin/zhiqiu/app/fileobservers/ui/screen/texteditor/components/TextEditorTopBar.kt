@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

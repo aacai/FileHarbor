@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ fun ImagePickerSheet(
                 BasicText(
                     text = stringResource(Res.string.image_picker_pick_from_gallery),
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
             }
 
@@ -90,7 +91,7 @@ fun ImagePickerSheet(
                 BasicText(
                     text = stringResource(Res.string.image_picker_take_photo),
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
             }
         }

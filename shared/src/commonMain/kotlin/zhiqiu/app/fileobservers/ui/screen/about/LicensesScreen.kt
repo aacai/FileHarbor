@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.about
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.editor_back
@@ -50,7 +51,7 @@ fun LicensesScreenContent(
                 TopAppBar(
                     title = { BasicText(
                         text = stringResource(Res.string.licenses_title),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -106,7 +107,7 @@ private fun LicenseItem(
                 BasicText(
                     text = project.name,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = OinkTheme.textStyles.label,
+                    style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

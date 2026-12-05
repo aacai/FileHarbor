@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -366,7 +367,7 @@ fun ChatMessageBubble(
                                                     Column {
                                                         BasicText(
                                                             text = shortName,
-                                                            style = OinkTheme.textStyles.body
+                                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                                         )
                                                         BasicText(
                                                             text = model.providerName,

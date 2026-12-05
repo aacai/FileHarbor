@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.component
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.archive_password_optional
@@ -94,7 +95,9 @@ import fileobserverskm.shared.generated.resources.dex_merge_apk
 import fileobserverskm.shared.generated.resources.dex_merge_desc
 import fileobserverskm.shared.generated.resources.copied_to_clipboard
 import fileobserverskm.shared.generated.resources.file_detail_modified
+import fileobserverskm.shared.generated.resources.file_detail_mount
 import fileobserverskm.shared.generated.resources.file_detail_path
+import fileobserverskm.shared.generated.resources.file_detail_remote_path
 import fileobserverskm.shared.generated.resources.file_detail_permission
 import fileobserverskm.shared.generated.resources.file_detail_permission_apply
 import fileobserverskm.shared.generated.resources.file_detail_permission_edit
@@ -418,7 +421,7 @@ fun BatchRenameDialog(
         preview.forEach { p ->
             BasicText(
                 text = p,
-                style = OinkTheme.textStyles.caption,
+                style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -686,7 +689,7 @@ internal fun ArchiveOptionsDialog(
                                         onClick = { splitSizeInput = "100"; splitInGb = false },
                                         label = { BasicText(
                                             text = "100 MB",
-                                            style = OinkTheme.textStyles.body
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                         ) }
                                     )
                                     FilterChip(
@@ -694,7 +697,7 @@ internal fun ArchiveOptionsDialog(
                                         onClick = { splitSizeInput = "1"; splitInGb = true },
                                         label = { BasicText(
                                             text = "1 GB",
-                                            style = OinkTheme.textStyles.body
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                         ) }
                                     )
                                     FilterChip(
@@ -702,7 +705,7 @@ internal fun ArchiveOptionsDialog(
                                         onClick = { splitSizeInput = "4"; splitInGb = true },
                                         label = { BasicText(
                                             text = "4 GB (FAT32)",
-                                            style = OinkTheme.textStyles.body
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                         ) }
                                     )
                                 }
@@ -791,7 +794,7 @@ internal fun ArchiveTaskDialog(
         BasicText(
             text = stringResource(Res.string.archive_progress, progress),
             modifier = Modifier.padding(top = 8.dp),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         )
     }
 }
@@ -907,6 +910,18 @@ internal fun FileDetailDialog(
                 else -> fileInfo.size.formatFileSize()
             }
             DetailRow(label = strSizeLabel, value = sizeValue)
+            if (isFtp) {
+                DetailRow(
+                    label = stringResource(Res.string.file_detail_mount),
+                    value = FtpPathUtils.getProtocol(fileInfo.path)?.uppercase() ?: "REMOTE"
+                )
+                DetailRow(
+                    label = stringResource(Res.string.file_detail_remote_path),
+                    value = FtpPathUtils.getRemotePath(fileInfo.path),
+                    selectable = true,
+                    onClick = { copyToClipboard(FtpPathUtils.getRemotePath(fileInfo.path)) }
+                )
+            }
             DetailRow(
                 label = strModifiedLabel,
                 value = fileInfo.lastModified.formatDateTimeWithSeconds()
@@ -1423,7 +1438,7 @@ private fun ApkSignatureDetailsDialog(
                 BasicText(
                     text = stringResource(Res.string.apk_signature_cert_index, index + 1),
                     modifier = Modifier.padding(bottom = 4.dp),
-                    style = OinkTheme.textStyles.label
+                    style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current)
                 )
             }
             DetailRow(stringResource(Res.string.apk_signature_cert_subject), cert.subjectDn)
@@ -1477,7 +1492,7 @@ internal fun ApkFeaturesDialog(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(Res.string.dex_merge_apk),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = stringResource(Res.string.dex_merge_desc),
@@ -1502,7 +1517,7 @@ internal fun ApkFeaturesDialog(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(Res.string.apk_sign_title),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = stringResource(Res.string.apk_sign_desc),
@@ -1527,7 +1542,7 @@ internal fun ApkFeaturesDialog(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(Res.string.apk_decompile),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = stringResource(Res.string.apk_decompile_desc),
@@ -1675,7 +1690,7 @@ internal fun ApkSignDialog(
             ) {
                 BasicText(
                     text = stringResource(Res.string.keystore_import),
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 )
             }
             OutlinedButton(
@@ -1684,7 +1699,7 @@ internal fun ApkSignDialog(
             ) {
                 BasicText(
                     text = "PK8+PEM",
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 )
             }
             OutlinedButton(
@@ -1693,7 +1708,7 @@ internal fun ApkSignDialog(
             ) {
                 BasicText(
                     text = stringResource(Res.string.keystore_create),
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 )
             }
         }

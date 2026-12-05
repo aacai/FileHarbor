@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import zhiqiu.app.fileobservers.ui.screen.filelist.splitPathForBreadcrumb
 
 /**
@@ -36,7 +37,10 @@ fun PathBreadcrumb(
     onSegmentClick: (String) -> Unit,
     onSegmentLongPress: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
+    val crumbFontSize = if (compact) 11.sp else 13.sp
+    val crumbIconSize = if (compact) 14.dp else 16.dp
     val segments = remember(path) { splitPathForBreadcrumb(path) }
     val scrollState = rememberScrollState()
     // path 变了还不够：要等横向布局算出新的 maxValue，再滚到末尾，否则常见滚不动。
@@ -55,7 +59,7 @@ fun PathBreadcrumb(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(crumbIconSize),
                     tint = OinkTheme.colors.text2.copy(alpha = 0.55f),
                 )
             }
@@ -80,11 +84,11 @@ fun PathBreadcrumb(
                         onLongClick = { onSegmentLongPress(seg.path) },
                     )
                     .padding(horizontal = 8.dp, vertical = 5.dp),
-                style = OinkTheme.textStyles.caption.copy(color = if (isCurrent) {
-                    OinkTheme.colors.text
-                } else {
-                    OinkTheme.colors.text2
-                }, fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium),
+                style = OinkTheme.textStyles.caption.copy(
+                    fontSize = crumbFontSize,
+                    color = if (isCurrent) OinkTheme.colors.text else OinkTheme.colors.text2,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

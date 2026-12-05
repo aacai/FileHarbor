@@ -186,7 +186,7 @@ fun DialogInputField(
         onValueChange = onValueChange,
         label = { BasicText(
             text = label,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         singleLine = singleLine,
         modifier = modifier.fillMaxWidth()
@@ -206,7 +206,7 @@ fun DialogOutlinedInputField(
         onValueChange = onValueChange,
         label = { BasicText(
             text = label,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         singleLine = singleLine,
         modifier = modifier.fillMaxWidth()
@@ -254,7 +254,7 @@ fun <T> DialogDropdownField(
             readOnly = true,
             label = { BasicText(
                 text = label,
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
             modifier = Modifier
@@ -273,7 +273,7 @@ fun <T> DialogDropdownField(
                 LiquidGlassDropdownMenuItem(
                     text = { BasicText(
                         text = displayName(item),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     onClick = { onSelect(item); expanded = false }
                 )

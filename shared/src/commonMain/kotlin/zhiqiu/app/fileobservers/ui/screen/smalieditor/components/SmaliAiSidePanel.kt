@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -96,7 +97,7 @@ fun SmaliAiSidePanel(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = "AI 侧栏",
-                            style = OinkTheme.textStyles.label
+                            style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current)
                         )
                         BasicText(
                             text = currentModel?.modelName ?: "未选择模型",
@@ -222,7 +223,7 @@ private fun ContextChip(
         onClick = onClick,
         label = { BasicText(
             text = label,
-            style = OinkTheme.textStyles.body,
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
             maxLines = 1
         ) }
     )

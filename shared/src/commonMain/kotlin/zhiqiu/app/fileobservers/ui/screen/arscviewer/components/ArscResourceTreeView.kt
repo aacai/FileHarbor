@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -180,7 +181,7 @@ private fun ArscPackageRow(
         BasicText(
             text = displayName,
             modifier = Modifier.weight(1f),
-            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium)
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium).copy(color = LocalContentColor.current)
         )
         BasicText(
             text = "$childCount",
@@ -222,7 +223,7 @@ private fun ArscTypeRow(
         BasicText(
             text = type.name,
             modifier = Modifier.weight(1f),
-            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
         BasicText(
             text = "${type.entries.size}",

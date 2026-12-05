@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun ResourceLookupDialog(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { BasicText(
                     text = "输入 0x7f... 或资源名",
-                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp)
+                    style = OinkTheme.textStyles.body.copy(fontSize = 13.sp).copy(color = LocalContentColor.current)
                 ) },
                 singleLine = true,
                 textStyle = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)

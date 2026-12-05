@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +86,7 @@ fun LanSettingsScreenContent(
                 title = {
                     BasicText(
                         text = stringResource(Res.string.lan_settings_title),
-                        style = OinkTheme.textStyles.h3
+                        style = OinkTheme.textStyles.h3.copy(color = LocalContentColor.current)
                     )
                 },
                 navigationIcon = {
@@ -121,7 +122,7 @@ fun LanSettingsScreenContent(
                 onValueChange = { editedDeviceName = it },
                 placeholder = { BasicText(
                     text = stringResource(Res.string.lan_settings_device_name_hint),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -165,7 +166,7 @@ fun LanSettingsScreenContent(
                     },
                     placeholder = { BasicText(
                         text = stringResource(Res.string.lan_settings_pin_hint),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -187,7 +188,7 @@ fun LanSettingsScreenContent(
                 onValueChange = { editedReceiveDir = it },
                 placeholder = { BasicText(
                     text = getDefaultReceiveDir(),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -198,7 +199,7 @@ fun LanSettingsScreenContent(
                 Button(onClick = { editedReceiveDir = getDefaultReceiveDir() }) {
                     BasicText(
                         text = stringResource(Res.string.lan_recv_dir_default),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
                 OutlinedButton(onClick = {
@@ -210,7 +211,7 @@ fun LanSettingsScreenContent(
                 }) {
                     BasicText(
                         text = stringResource(Res.string.lan_recv_dir_apply),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
                 OutlinedButton(onClick = {
@@ -219,7 +220,7 @@ fun LanSettingsScreenContent(
                 }) {
                     BasicText(
                         text = stringResource(Res.string.lan_recv_dir_open),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -245,7 +246,7 @@ fun LanSettingsScreenContent(
             ) {
                 BasicText(
                     text = stringResource(Res.string.lan_chat_clear_all),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
 

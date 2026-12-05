@@ -1,4 +1,23 @@
 package zhiqiu.app.fileobservers.ui.screen.ftp
+import fileobserverskm.shared.generated.resources.Res
+import fileobserverskm.shared.generated.resources.cancel
+import fileobserverskm.shared.generated.resources.confirm
+import fileobserverskm.shared.generated.resources.mount_dialog_add_title
+import fileobserverskm.shared.generated.resources.mount_dialog_display_name
+import fileobserverskm.shared.generated.resources.mount_dialog_edit_title
+import fileobserverskm.shared.generated.resources.mount_dialog_host
+import fileobserverskm.shared.generated.resources.mount_dialog_host_webdav
+import fileobserverskm.shared.generated.resources.mount_dialog_password_optional
+import fileobserverskm.shared.generated.resources.mount_dialog_port
+import fileobserverskm.shared.generated.resources.mount_dialog_protocol
+import fileobserverskm.shared.generated.resources.mount_dialog_root_path
+import fileobserverskm.shared.generated.resources.mount_dialog_test
+import fileobserverskm.shared.generated.resources.mount_dialog_test_failed
+import fileobserverskm.shared.generated.resources.mount_dialog_test_success
+import fileobserverskm.shared.generated.resources.mount_dialog_testing
+import fileobserverskm.shared.generated.resources.mount_dialog_username_optional
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
@@ -26,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+import zhiqiu.app.fileobservers.core.remote.RemoteFileManager
 import zhiqiu.app.fileobservers.data.room.FtpMountEntity
 import zhiqiu.app.fileobservers.ui.component.AppDialog
 import zhiqiu.app.fileobservers.ui.component.DialogOutlinedInputField
@@ -35,49 +54,77 @@ import zhiqiu.app.fileobservers.ui.component.DialogTitle
 
 @Composable
 fun AddFtpMountDialog(
+    initialId: Long = 0,
+    initialDisplayName: String = "",
     initialHost: String = "",
     initialPort: Int = 21,
     initialUsername: String = "",
     initialPassword: String = "",
     initialPath: String = "",
+    initialProtocol: String = "ftp",
+    initialShareWithLan: Boolean = false,
+    initialShareReadOnly: Boolean = true,
     onConfirm: (FtpMountEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var displayName by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf(initialDisplayName) }
     var host by remember { mutableStateOf(initialHost) }
     var port by remember { mutableStateOf(initialPort.toString()) }
     var username by remember { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf(initialPassword) }
     var rootPath by remember { mutableStateOf(initialPath) }
-    var protocolIndex by remember { mutableIntStateOf(0) }
+    val protocols = listOf("FTP", "SFTP", "WebDAV", "WebDAVs")
+    val protocolValues = listOf("ftp", "sftp", "webdav", "webdavs")
+    var protocolIndex by remember {
+        mutableIntStateOf(protocolValues.indexOf(initialProtocol).takeIf { it >= 0 } ?: 0)
+    }
+    val isWebDav = protocolValues[protocolIndex].startsWith("webdav")
+    val defaultPort = when (protocolIndex) {
+        1 -> 22
+        2 -> 80
+        3 -> 443
+        else -> 21
+    }
 
     var isTesting by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
+    var testFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
-    val protocols = listOf("FTP", "SFTP")
-    val protocolValues = listOf("ftp", "sftp")
+    val testSuccessMsg = stringResource(Res.string.mount_dialog_test_success)
+    val testFailedTemplate = stringResource(Res.string.mount_dialog_test_failed)
 
     AppDialog(
         onDismiss = onDismiss,
-        title = { DialogTitle("添加 FTP 挂载") },
+        title = {
+            DialogTitle(
+                stringResource(
+                    if (initialId == 0L)
+                        Res.string.mount_dialog_add_title
+                    else
+                        Res.string.mount_dialog_edit_title
+                )
+            )
+        },
         buttons = {
-            DialogTextButton(label = "取消", onClick = onDismiss)
+            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
             DialogTextButton(
-                label = "确定",
+                label = stringResource(Res.string.confirm),
                 onClick = {
-                    val finalName = displayName.ifBlank { "${host}:${port}" }
-                    val finalPort = port.toIntOrNull() ?: if (protocolIndex == 1) 22 else 21
+                    val finalName = displayName.ifBlank { if (isWebDav) host else "${host}:${port}" }
+                    val finalPort = port.toIntOrNull() ?: defaultPort
                     val finalRoot = rootPath.ifBlank { "/" }
                     onConfirm(
                         FtpMountEntity(
+                            id = initialId,
                             displayName = finalName,
                             host = host,
                             port = finalPort,
                             username = username,
                             password = password,
                             rootPath = finalRoot,
-                            protocol = protocolValues[protocolIndex]
+                            protocol = protocolValues[protocolIndex],
+                            shareWithLan = initialShareWithLan,
+                            shareReadOnly = initialShareReadOnly
                         )
                     )
                 },
@@ -89,27 +136,31 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = displayName,
                 onValueChange = { displayName = it },
-                label = "显示名称（可选）"
+                label = stringResource(Res.string.mount_dialog_display_name)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             BasicText(
-                text = "协议",
+                text = stringResource(Res.string.mount_dialog_protocol),
                 modifier = Modifier.padding(bottom = 4.dp),
-                style = OinkTheme.textStyles.caption
+                style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 protocols.forEachIndexed { index, name ->
                     Surface(
                         onClick = {
                             protocolIndex = index
-                            if (index == 1 && port == "21") port = "22"
-                            if (index == 0 && port == "22") port = "21"
+                            port = when (index) {
+                                1 -> "22"
+                                2 -> "80"
+                                3 -> "443"
+                                else -> "21"
+                            }
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = if (index == 0) 4.dp else 0.dp),
+                            .padding(end = if (index < protocols.lastIndex) 4.dp else 0.dp),
                         shape = MaterialTheme.shapes.small,
                         color = if (protocolIndex == index)
                             OinkTheme.colors.accent
@@ -133,7 +184,12 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = host,
                 onValueChange = { host = it },
-                label = "主机地址 *"
+                label = stringResource(
+                    if (isWebDav)
+                        Res.string.mount_dialog_host_webdav
+                    else
+                        Res.string.mount_dialog_host
+                )
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -141,7 +197,7 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = port,
                 onValueChange = { port = it.filter { c -> c.isDigit() } },
-                label = "端口"
+                label = stringResource(Res.string.mount_dialog_port)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -149,7 +205,7 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = username,
                 onValueChange = { username = it },
-                label = "用户名（可选）"
+                label = stringResource(Res.string.mount_dialog_username_optional)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -157,7 +213,7 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = password,
                 onValueChange = { password = it },
-                label = "密码（可选）"
+                label = stringResource(Res.string.mount_dialog_password_optional)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -165,7 +221,7 @@ fun AddFtpMountDialog(
             DialogOutlinedInputField(
                 value = rootPath,
                 onValueChange = { rootPath = it },
-                label = "根路径（默认 /）"
+                label = stringResource(Res.string.mount_dialog_root_path)
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -176,25 +232,34 @@ fun AddFtpMountDialog(
                         if (host.isBlank()) return@Surface
                         isTesting = true
                         testResult = null
+                        testFailed = false
                         scope.launch {
-                            val finalPort = port.toIntOrNull() ?: if (protocolIndex == 1) 22 else 21
-                            val finalRoot = rootPath.ifBlank { "/" }
-                            val mount = FtpMountEntity(
-                                displayName = "test",
-                                host = host,
-                                port = finalPort,
-                                username = username,
-                                password = password,
-                                rootPath = finalRoot,
-                                protocol = protocolValues[protocolIndex]
-                            )
-                            val result = withContext(Dispatchers.IO) {
-                                FtpClientManager.listFiles(mount, finalRoot)
+                            runCatching {
+                                val finalPort = port.toIntOrNull() ?: defaultPort
+                                val finalRoot = rootPath.ifBlank { "/" }
+                                val mount = FtpMountEntity(
+                                    displayName = "test",
+                                    host = host,
+                                    port = finalPort,
+                                    username = username,
+                                    password = password,
+                                    rootPath = finalRoot,
+                                    protocol = protocolValues[protocolIndex]
+                                )
+                                val result = withContext(Dispatchers.IO) {
+                                    RemoteFileManager.testConnection(mount)
+                                }
+                                testFailed = result.isFailure
+                                testResult = result.fold(
+                                    onSuccess = { testSuccessMsg },
+                                    onFailure = { e ->
+                                        testFailedTemplate.format(e.message.orEmpty())
+                                    },
+                                )
+                            }.onFailure { e ->
+                                testFailed = true
+                                testResult = testFailedTemplate.format(e.message.orEmpty())
                             }
-                            testResult = result.fold(
-                                onSuccess = { files -> "连接成功！共 ${files.size} 个文件/目录" },
-                                onFailure = { e -> "连接失败：${e.message}" }
-                            )
                             isTesting = false
                         }
                     },
@@ -203,7 +268,12 @@ fun AddFtpMountDialog(
                     color = OinkTheme.colors.well
                 ) {
                     BasicText(
-                        text = if (isTesting) "测试中..." else "测试连接",
+                        text = stringResource(
+                            if (isTesting)
+                                Res.string.mount_dialog_testing
+                            else
+                                Res.string.mount_dialog_test
+                        ),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text)
                     )
@@ -217,7 +287,7 @@ fun AddFtpMountDialog(
 
             testResult?.let { result ->
                 Spacer(modifier = Modifier.height(8.dp))
-                val isError = result.startsWith("连接失败")
+                val isError = testFailed
                 BasicText(
                     text = result,
                     style = OinkTheme.textStyles.caption.copy(color = if (isError) OinkTheme.colors.danger else OinkTheme.colors.accent)

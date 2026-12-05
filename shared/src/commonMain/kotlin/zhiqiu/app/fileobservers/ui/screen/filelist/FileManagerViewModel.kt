@@ -6,14 +6,16 @@ import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.apk_info_failed_icon
 import fileobserverskm.shared.generated.resources.archive_apk_sign_failed
 import fileobserverskm.shared.generated.resources.error_file_not_found
-import fileobserverskm.shared.generated.resources.error_ftp_connection_failed
+import fileobserverskm.shared.generated.resources.error_remote_connection_failed
 import fileobserverskm.shared.generated.resources.error_ftp_invalid_path
 import fileobserverskm.shared.generated.resources.error_ftp_mount_not_found
 import fileobserverskm.shared.generated.resources.error_invalid_path
 import fileobserverskm.shared.generated.resources.error_no_permission
 import fileobserverskm.shared.generated.resources.error_no_permission_root_only
-import fileobserverskm.shared.generated.resources.error_no_permission_root_only_cmd
+import fileobserverskm.shared.generated.resources.error_no_permission_android
+import fileobserverskm.shared.generated.resources.error_no_permission_desktop_cmd
 import fileobserverskm.shared.generated.resources.error_no_permission_tcc
+import fileobserverskm.shared.generated.resources.error_permission_title
 import fileobserverskm.shared.generated.resources.error_read_failed
 import fileobserverskm.shared.generated.resources.error_unknown
 import fileobserverskm.shared.generated.resources.storage_access_android_data_cancelled
@@ -47,7 +49,7 @@ import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.core.saf.needsSafAuthorization
 import zhiqiu.app.fileobservers.core.saf.persistSafTreeForFilePath
 import zhiqiu.app.fileobservers.core.saf.resolveSafUriForFilePath
-import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+import zhiqiu.app.fileobservers.core.remote.RemoteFileManager
 import zhiqiu.app.fileobservers.ui.component.SafFolderRequest
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
 import zhiqiu.app.fileobservers.core.util.AndroidResourceDecoder
@@ -128,15 +130,6 @@ data class BatchProcessUiState(
 
 enum class DeepSearchState { IDLE, SEARCHING, DONE, CANCELLED }
 
-data class FtpMountDialogState(
-    val show: Boolean = false,
-    val initialHost: String = "",
-    val initialPort: Int = 21,
-    val initialUsername: String = "",
-    val initialPassword: String = "",
-    val initialPath: String = ""
-)
-
 data class FileLoadingState(
     val visible: Boolean = false,
     val title: String = "",
@@ -197,7 +190,7 @@ class FileManagerViewModel(
     companion object {
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
-        private val FTP_PATH_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
+        private val FTP_PATH_PATTERN = Regex("^(ftp|sftp|webdav|webdavs)://(\\d+)/(.*)$")
     }
 
     /** 供 Dispatcher 等外部挂起任务使用，与 Screen 同生命周期 */
@@ -212,7 +205,7 @@ class FileManagerViewModel(
         return true
     }
 
-    fun isFtpPath(path: String): Boolean = path.startsWith("ftp://") || path.startsWith("sftp://")
+    fun isFtpPath(path: String): Boolean = FtpPathUtils.isFtpPath(path)
 
     private val _panels = MutableStateFlow(List(2) { PanelState() })
     val panels: StateFlow<List<PanelState>> = _panels.asStateFlow()
@@ -260,9 +253,6 @@ class FileManagerViewModel(
 
     private val _dexMergeState = MutableStateFlow(DexMergeState())
     val dexMergeState: StateFlow<DexMergeState> = _dexMergeState.asStateFlow()
-
-    private val _ftpDialogState = MutableStateFlow(FtpMountDialogState())
-    val ftpDialogState: StateFlow<FtpMountDialogState> = _ftpDialogState.asStateFlow()
 
     private val _searchQueries = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
 
@@ -663,28 +653,6 @@ class FileManagerViewModel(
 
     fun clearDexMergeResult() {
         _dexMergeState.value = DexMergeState()
-    }
-
-    // --- FTP mount dialog ---
-    fun showFtpMountDialog(
-        host: String = "",
-        port: Int = 21,
-        username: String = "",
-        password: String = "",
-        path: String = ""
-    ) {
-        _ftpDialogState.value = FtpMountDialogState(
-            show = true,
-            initialHost = host,
-            initialPort = port,
-            initialUsername = username,
-            initialPassword = password,
-            initialPath = path
-        )
-    }
-
-    fun dismissFtpMountDialog() {
-        _ftpDialogState.value = FtpMountDialogState()
     }
 
     // --- Navigation ---
@@ -1351,6 +1319,7 @@ class FileManagerViewModel(
                 AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
                 val readFailedMsg = getString(Res.string.error_read_failed, e.message ?: "")
                 val unknownMsg = getString(Res.string.error_unknown)
+                var command: String? = null
                 val msg = when (e) {
                     is SecurityException -> {
                         val diagnostic = e.message
@@ -1358,22 +1327,28 @@ class FileManagerViewModel(
                             ?.substringBefore(";")
                             .orEmpty()
                         when (diagnostic) {
-                            "ROOT_ONLY" -> {
-                                val command = rootLaunchCommand()
+                            "ROOT_ONLY", "DESKTOP" -> {
+                                command = rootLaunchCommand()
                                 if (command.isNullOrBlank()) {
                                     getString(Res.string.error_no_permission_root_only)
                                 } else {
-                                    getString(Res.string.error_no_permission_root_only_cmd, command)
+                                    getString(Res.string.error_no_permission_desktop_cmd)
                                 }
                             }
                             "TCC" -> getString(Res.string.error_no_permission_tcc)
+                            "ANDROID" -> getString(Res.string.error_no_permission_android)
                             else -> getString(Res.string.error_no_permission)
                         }
                     }
                     is IOException -> readFailedMsg
                     else -> e.message ?: unknownMsg
                 }
-                updatePanel(panelIndex) { it.copy(fileListState = FileListState.Error(msg), listEpoch = it.listEpoch + 1) }
+                updatePanel(panelIndex) {
+                    it.copy(
+                        fileListState = FileListState.Error(msg, command),
+                        listEpoch = it.listEpoch + 1,
+                    )
+                }
             }
         }
     }
@@ -1405,7 +1380,7 @@ class FileManagerViewModel(
     private suspend fun loadFtpFiles(panelIndex: Int, path: String) {
         val ftpInvalidPath = getString(Res.string.error_ftp_invalid_path)
         val ftpMountNotFound = getString(Res.string.error_ftp_mount_not_found)
-        val ftpConnectionFailed = getString(Res.string.error_ftp_connection_failed)
+        val ftpConnectionFailed = getString(Res.string.error_remote_connection_failed)
 
         val match = FTP_PATH_PATTERN.find(path)
         if (match == null) {
@@ -1426,7 +1401,7 @@ class FileManagerViewModel(
         }
 
         val remotePath = "/${match.groupValues[3]}".ifBlank { "/" }
-        val result = FtpClientManager.listFiles(mount, remotePath)
+        val result = RemoteFileManager.listFiles(mount, remotePath)
 
         result.fold(
             onSuccess = { files ->

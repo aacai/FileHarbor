@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.texteditor
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -364,24 +365,24 @@ fun TextEditorScreenContent(
             onDismissRequest = { viewModel.onEvent(NativeEditorEvent.CancelLoadLargeFile) },
             title = { BasicText(
                 text = "大文件警告",
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             text = {
                 Column {
                     BasicText(
                         text = "文件大小: ${LargeFileStrategy.formatFileSize(warning.fileSize)}",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     BasicText(
                         text = "此文件较大，加载可能需要较长时间并占用较多内存。" +
                             "编辑器将以性能优化模式运行，部分功能可能受限。",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     BasicText(
                         text = "是否继续打开？",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             },
@@ -391,7 +392,7 @@ fun TextEditorScreenContent(
                 ) {
                     BasicText(
                         text = "继续打开",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             },
@@ -401,7 +402,7 @@ fun TextEditorScreenContent(
                 ) {
                     BasicText(
                         text = "取消",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             },

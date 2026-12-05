@@ -80,7 +80,9 @@ import zhiqiu.app.fileobservers.ui.navigation.DexViewerRoute
 import zhiqiu.app.fileobservers.ui.navigation.FtpServerRoute
 import zhiqiu.app.fileobservers.ui.navigation.ImagePreviewRoute
 import zhiqiu.app.fileobservers.ui.navigation.LanRoute
+import zhiqiu.app.fileobservers.ui.navigation.LocalFtpMountRepository
 import zhiqiu.app.fileobservers.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileobservers.ui.navigation.RemoteMountNavigationBus
 import zhiqiu.app.fileobservers.ui.navigation.QrScannerRoute
 import zhiqiu.app.fileobservers.ui.navigation.SettingsRoute
 import zhiqiu.app.fileobservers.ui.navigation.SoViewerRoute
@@ -101,11 +103,14 @@ import zhiqiu.app.fileobservers.ui.screen.filelist.components.FileSearchDialog
 @Composable
 fun FileListRoute(navController: NavHostController) {
     val settingsRepository = LocalSettingsRepository.current
+    val ftpMountRepository = LocalFtpMountRepository.current
     val viewModel: FileManagerViewModel =
         viewModel {
-            FileManagerViewModel(settingsRepository = settingsRepository)
+            FileManagerViewModel(
+                ftpMountRepository = ftpMountRepository,
+                settingsRepository = settingsRepository,
+            )
         }
-    val ftpMountRepository = viewModel.ftpMountRepository
 
     val welcomeToast = stringResource(Res.string.welcome_toast)
     LaunchedEffect(Unit) {
@@ -282,11 +287,18 @@ fun FileListScreenContent(
         viewModel.setShowHiddenFiles(showHiddenFiles == SettingsRepository.VALUE_TRUE)
     }
 
+    LaunchedEffect(Unit) {
+        RemoteMountNavigationBus.openPath.collect { path ->
+            if (path.isNullOrBlank()) return@collect
+            viewModel.navigateTo(viewModel.activePanel.value, path)
+            RemoteMountNavigationBus.consume()
+        }
+    }
+
     FileListDialogs(
         viewModel = viewModel,
         decompileVm = decompileVm,
         settingsRepository = settingsRepository,
-        ftpMountRepository = ftpMountRepository,
         dispatchers = dispatchers,
         panels = panels,
         activePanel = activePanel,
@@ -383,25 +395,28 @@ fun FileListScreenContent(
                                 navCallbacks.onNavigateToNativeEditor(path)
                             },
                             ftpMounts = ftpMounts,
-                            onAddFtpClick = { viewModel.showFtpMountDialog() },
                             onFtpMountClick = { mount ->
                                 scope.launch {
                                     drawerState.close()
-                                    val result =
-                                            withContext(Dispatchers.IO) {
-                                                zhiqiu.app.fileobservers.core.ftp.FtpClientManager
+                                    runCatching {
+                                        val result =
+                                                zhiqiu.app.fileobservers.core.remote.RemoteFileManager
                                                         .testConnection(mount)
-                                            }
-                                    if (result.isSuccess) {
-                                        val ftpPath =
-                                                "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
-                                        viewModel.navigateTo(activePanel, ftpPath)
-                                    } else {
-                                        val reason =
-                                                result.exceptionOrNull()?.message
-                                                        ?: ftpConnectionFailedMsg
+                                        if (result.isSuccess) {
+                                            val ftpPath =
+                                                    "${mount.protocol}://${mount.id}/${mount.rootPath.trimStart('/')}"
+                                            viewModel.navigateTo(activePanel, ftpPath)
+                                        } else {
+                                            val reason =
+                                                    result.exceptionOrNull()?.message
+                                                            ?: ftpConnectionFailedMsg
+                                            viewModel.toastState.show(
+                                                    ftpUnreachableMsg.format(reason)
+                                            )
+                                        }
+                                    }.onFailure { e ->
                                         viewModel.toastState.show(
-                                                ftpUnreachableMsg.format(reason)
+                                                ftpUnreachableMsg.format(e.message ?: ftpConnectionFailedMsg)
                                         )
                                     }
                                 }

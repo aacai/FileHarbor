@@ -20,6 +20,10 @@ actual object FtpMountPersistence {
         return database.ftpMountDao().insert(entity)
     }
 
+    actual suspend fun update(entity: FtpMountEntity) {
+        database.ftpMountDao().update(entity)
+    }
+
     actual suspend fun deleteById(id: Long) {
         database.ftpMountDao().deleteById(id)
     }

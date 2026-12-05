@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.ai.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.clickable
@@ -187,7 +188,7 @@ private fun SearchResultDetailDialog(
         title = {
             BasicText(
                 text = item.title,
-                style = OinkTheme.textStyles.label,
+                style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -206,7 +207,7 @@ private fun SearchResultDetailDialog(
                     Spacer(modifier = Modifier.height(10.dp))
                     BasicText(
                         text = "搜索摘要",
-                        style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold)
+                        style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     BasicText(
@@ -217,7 +218,7 @@ private fun SearchResultDetailDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 BasicText(
                     text = "页面预览",
-                    style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold)
+                    style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 when {
@@ -226,7 +227,7 @@ private fun SearchResultDetailDialog(
                         Spacer(modifier = Modifier.size(8.dp))
                         BasicText(
                             text = "正在抓取页面内容...",
-                            style = OinkTheme.textStyles.caption
+                            style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
                         )
                     }
                     error != null -> BasicText(
@@ -251,7 +252,7 @@ private fun SearchResultDetailDialog(
                     Spacer(modifier = Modifier.size(4.dp))
                     BasicText(
                         text = "浏览器打开",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -259,7 +260,7 @@ private fun SearchResultDetailDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { BasicText(
                 text = "关闭",
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) }
         }
     )

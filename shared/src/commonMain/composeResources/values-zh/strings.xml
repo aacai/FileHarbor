@@ -251,6 +251,9 @@
     <string name="error_no_permission_root_only">该目录属于系统用户（root）且仅允许所有者访问，普通启动的 App 无法读取。请用 root 启动后重试。</string>
     <string name="error_no_permission_root_only_cmd">该目录属于系统用户（root）且仅允许所有者访问，普通启动的 App 无法读取。请退出 App 后在终端执行以下命令，再重新打开：\n%1$s</string>
     <string name="error_no_permission_tcc">macOS 隐私限制：请在「系统设置 → 隐私与安全性 → 完全磁盘访问」中为本应用勾选授权，然后彻底退出并重新打开应用。</string>
+    <string name="error_no_permission_android">Android 无法访问该目录。请通过「选择文件夹」用 SAF 授权，或授予「全部文件访问」/ Shizuku 权限后重试。</string>
+    <string name="error_no_permission_desktop_cmd">当前用户没有读取该目录的 Unix 权限。请退出 App，在终端执行下面的命令以 root 启动，然后重新打开并访问该目录。</string>
+    <string name="error_permission_title">无法访问此目录</string>
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">需要访问文件夹</string>
@@ -765,11 +768,55 @@
     <!-- 应用抽屉 -->
     <string name="drawer_main_func">主功能</string>
     <string name="drawer_tools">工具</string>
-    <string name="drawer_ftp_mounts">FTP 挂载</string>
+    <string name="drawer_ftp_mounts">网络挂载</string>
     <string name="drawer_ai_chat">AI 对话</string>
     <string name="drawer_lan">局域网</string>
-    <string name="drawer_no_ftp_mounts">暂无挂载，点击下方按钮添加</string>
-    <string name="drawer_add_ftp_mount">添加 FTP 挂载</string>
+    <string name="drawer_no_ftp_mounts">暂无网络挂载，可在「网络共享」中添加</string>
+    <string name="webdav_mount">WebDAV 挂载</string>
+    <string name="file_detail_mount">所属挂载</string>
+    <string name="file_detail_remote_path">远端路径</string>
+    <string name="transfer_remote_download_failed">远端下载失败</string>
+    <string name="transfer_remote_upload_failed">远端上传失败</string>
+    <string name="remote_download_failed">下载远端文件失败</string>
+    <string name="error_remote_connection_failed">远端连接失败</string>
+    <string name="webdav_test_failed">WebDAV 测试失败：%1$s</string>
+    <string name="network_share_title">网络共享</string>
+    <string name="network_share_always_on">共享服务在 App 进程存活期间常驻；只有强制结束进程后才会停止。</string>
+    <string name="network_share_webdav_section">WebDAV 共享</string>
+    <string name="network_share_webdav_hint">开启已挂载的 WebDAV 后，同一局域网内已配对设备即可浏览。默认只读，写入需手动开启。</string>
+    <string name="network_share_no_webdav_mounts">暂无 WebDAV 挂载，请先在上方添加后再共享。</string>
+    <string name="network_share_share_with_lan">共享到局域网</string>
+    <string name="network_share_read_only">对端只读</string>
+    <string name="network_share_webdav_url">WebDAV 地址</string>
+    <string name="network_share_auth_username">用户名</string>
+    <string name="network_share_auth_password">密码</string>
+    <string name="network_share_auth_hint">用户名留空时对端无需认证；填写后对端需输入这里的用户名和密码（与连接远端 WebDAV 使用同一组凭据）。</string>
+    <string name="network_share_ftp_auth_hint">FTP 支持匿名访问（无需用户名密码）；也可以关闭匿名，使用下面设置的用户名密码。</string>
+    <string name="network_share_mounts_section">网络挂载</string>
+    <string name="network_share_mounts_hint">在这里管理远程服务器：可直接在文件列表中打开，也可把 WebDAV 挂载共享给同一局域网的设备。</string>
+    <string name="network_share_add_mount">添加挂载</string>
+    <string name="network_share_no_mounts">还没有挂载，点击「添加挂载」连接服务器。</string>
+    <string name="network_share_open_mount">在文件列表中打开</string>
+    <string name="network_share_edit_mount">编辑</string>
+    <string name="network_share_delete_mount_confirm">删除挂载「%1$s」？远端文件不会被删除。</string>
+    <string name="network_share_mount_added">挂载已添加</string>
+    <string name="network_share_mount_updated">挂载已更新</string>
+    <string name="network_share_mount_removed">挂载已删除</string>
+    <string name="network_share_open_mount_failed">连接失败：%1$s</string>
+    <string name="mount_dialog_add_title">添加网络挂载</string>
+    <string name="mount_dialog_edit_title">编辑网络挂载</string>
+    <string name="mount_dialog_display_name">显示名称（可选）</string>
+    <string name="mount_dialog_protocol">协议</string>
+    <string name="mount_dialog_host">主机地址 *</string>
+    <string name="mount_dialog_host_webdav">WebDAV 地址（如 https://dav.example.com 或主机名）*</string>
+    <string name="mount_dialog_port">端口</string>
+    <string name="mount_dialog_username_optional">用户名（可选）</string>
+    <string name="mount_dialog_password_optional">密码（可选）</string>
+    <string name="mount_dialog_root_path">根路径（默认 /）</string>
+    <string name="mount_dialog_test">测试连接</string>
+    <string name="mount_dialog_testing">测试中…</string>
+    <string name="mount_dialog_test_success">连接成功</string>
+    <string name="mount_dialog_test_failed">连接失败：%1$s</string>
 
     <!-- 文本对比 -->
     <string name="diff_title">对比</string>

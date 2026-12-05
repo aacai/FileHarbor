@@ -152,6 +152,12 @@ class FtpServerManager private constructor() {
         }
     }
 
+    /** App 进程存活期间保持服务；已运行则直接返回。 */
+    fun ensureStarted(): Boolean {
+        if (_state.value == ServerState.RUNNING) return true
+        return start()
+    }
+
     fun stop() {
         try {
             server?.stop()

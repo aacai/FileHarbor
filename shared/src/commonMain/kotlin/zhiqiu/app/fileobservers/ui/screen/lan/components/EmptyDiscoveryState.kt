@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -151,7 +152,7 @@ fun EmptyDiscoveryState(
                     Spacer(Modifier.width(6.dp))
                     BasicText(
                         text = "重试",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             } else {
@@ -164,7 +165,7 @@ fun EmptyDiscoveryState(
                     Spacer(Modifier.width(6.dp))
                     BasicText(
                         text = stringResource(Res.string.lan_refresh),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }

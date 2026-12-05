@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,7 @@ fun LocalDeviceBanner(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = deviceName,
-                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold),
+                    style = OinkTheme.textStyles.h4.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -112,7 +113,7 @@ fun LocalDeviceBanner(
                 ) {
                     BasicText(
                         text = "搜索",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }

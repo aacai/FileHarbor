@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ fun ReceiveConfirmDialog(
         title = {
             BasicText(
                 text = stringResource(Res.string.lan_receive_title),
-                style = OinkTheme.textStyles.h4
+                style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
             )
         },
         text = {

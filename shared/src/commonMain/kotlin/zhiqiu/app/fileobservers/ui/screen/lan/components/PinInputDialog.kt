@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.lan.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,7 @@ fun PinInputDialog(
         title = {
             BasicText(
                 text = stringResource(Res.string.lan_pin_verify_title),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         },
         text = {
@@ -61,7 +62,7 @@ fun PinInputDialog(
             ) {
                 BasicText(
                     text = stringResource(Res.string.lan_pin_verify_desc),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -77,11 +78,11 @@ fun PinInputDialog(
                     },
                     label = { BasicText(
                         text = stringResource(Res.string.lan_pin_code),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     placeholder = { BasicText(
                         text = stringResource(Res.string.lan_pin_placeholder),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     isError = showError || errorMessage != null,
                     singleLine = true,
@@ -114,7 +115,7 @@ fun PinInputDialog(
             ) {
                 BasicText(
                     text = stringResource(Res.string.confirm),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         },
@@ -122,7 +123,7 @@ fun PinInputDialog(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }

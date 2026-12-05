@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.cancel
@@ -159,7 +160,7 @@ fun DexSearchContent(
             Spacer(modifier = Modifier.width(8.dp))
             BasicText(
                 text = stringResource(Res.string.dex_search_button),
-                style = OinkTheme.textStyles.bodyLarge
+                style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
             )
         }
 
@@ -285,7 +286,7 @@ private fun SearchDialog(
                     },
                     label = { BasicText(
                         text = stringResource(Res.string.dex_search_input_label),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
@@ -294,7 +295,7 @@ private fun SearchDialog(
                             TextButton(onClick = { query = "" }) {
                                 BasicText(
                                     text = "✕",
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 )
                             }
                         }
@@ -329,7 +330,7 @@ private fun SearchDialog(
                                     text = {
                                         BasicText(
                                             text = historyItem,
-                                            style = OinkTheme.textStyles.body,
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -379,7 +380,7 @@ private fun SearchDialog(
                     readOnly = true,
                     label = { BasicText(
                         text = stringResource(Res.string.dex_search_scope_label),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     trailingIcon = {
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -405,7 +406,7 @@ private fun SearchDialog(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     BasicText(
                                         text = type.label(),
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     )
                                 }
                             },
@@ -493,7 +494,7 @@ private fun SearchPackagePathDialog(
                 BasicText(
                     text = if (pendingPackages.isEmpty()) stringResource(Res.string.select_all)
                     else stringResource(Res.string.deselect_all),
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -586,7 +587,7 @@ private fun SearchResultRow(
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = "${result.classInfo.name}.class",
-                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
 
             if (packageName.isNotBlank()) {

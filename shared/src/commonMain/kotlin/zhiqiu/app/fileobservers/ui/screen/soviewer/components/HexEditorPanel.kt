@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -231,7 +232,7 @@ private fun HexToolbar(
                 placeholder = {
                     BasicText(
                         text = stringResource(Res.string.so_go_to_addr),
-                        style = OinkTheme.textStyles.body.copy(fontSize = 11.sp),
+                        style = OinkTheme.textStyles.body.copy(fontSize = 11.sp).copy(color = LocalContentColor.current),
                         maxLines = 1
                     )
                 },
@@ -259,7 +260,7 @@ private fun HexToolbar(
             ) {
                 BasicText(
                     text = stringResource(Res.string.so_go),
-                    style = OinkTheme.textStyles.body.copy(fontSize = 12.sp)
+                    style = OinkTheme.textStyles.body.copy(fontSize = 12.sp).copy(color = LocalContentColor.current)
                 )
             }
             Spacer(modifier = Modifier.weight(1f))

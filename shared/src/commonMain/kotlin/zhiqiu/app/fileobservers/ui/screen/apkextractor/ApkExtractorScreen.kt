@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.apkextractor
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.apk_extractor_empty
@@ -130,7 +131,7 @@ fun ApkExtractorScreenContent(
             TopAppBar(
                 title = { BasicText(
                     text = stringResource(Res.string.apk_extractor_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -158,7 +159,7 @@ fun ApkExtractorScreenContent(
                                     ) {
                                         BasicText(
                                             text = stringResource(Res.string.apk_extractor_sort_by_name),
-                                            style = OinkTheme.textStyles.body
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                         )
                                         nameSortIndicator?.let {
                                             BasicText(
@@ -188,7 +189,7 @@ fun ApkExtractorScreenContent(
                                     ) {
                                         BasicText(
                                             text = stringResource(Res.string.apk_extractor_sort_by_time),
-                                            style = OinkTheme.textStyles.body
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                         )
                                         timeSortIndicator?.let {
                                             BasicText(
@@ -279,7 +280,7 @@ fun ApkExtractorScreenContent(
                                     onClick = { viewModel.setTab(tab) },
                                     label = { BasicText(
                                         text = stringResource(labelRes),
-                                        style = OinkTheme.textStyles.body
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                     ) }
                                 )
                             }

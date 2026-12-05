@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -96,7 +97,7 @@ fun ArscSearchResultView(
                     androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = entry.name,
-                            style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
+                            style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

@@ -8,7 +8,7 @@ import fileobserverskm.shared.generated.resources.Res
 import org.jetbrains.compose.resources.getString
 import fileobserverskm.shared.generated.resources.copy
 import fileobserverskm.shared.generated.resources.editor_back
-import fileobserverskm.shared.generated.resources.ftp_download_failed
+import fileobserverskm.shared.generated.resources.remote_download_failed
 import fileobserverskm.shared.generated.resources.speed_b
 import fileobserverskm.shared.generated.resources.speed_kb
 import fileobserverskm.shared.generated.resources.speed_mb
@@ -152,7 +152,7 @@ class FileActionDispatcher(
     private fun resolveAndOpenFtpFile(file: FileInfo, archiveEntry: FileInfo?) {
         viewModel.scope.launch {
             val downloading = getString(Res.string.editor_back)
-            val ftpFailed = getString(Res.string.ftp_download_failed)
+            val ftpFailed = getString(Res.string.remote_download_failed)
             val speedMb = getString(Res.string.speed_mb)
             val speedKb = getString(Res.string.speed_kb)
             val speedB = getString(Res.string.speed_b)

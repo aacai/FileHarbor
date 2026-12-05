@@ -208,7 +208,7 @@ fun FileListTopBar(
                             LiquidGlassDropdownMenuItem(
                                 text = { BasicText(
                                     text = strCopyAbsolutePath,
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 ) },
                                 leadingIcon = {
                                     Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -222,7 +222,7 @@ fun FileListTopBar(
                             LiquidGlassDropdownMenuItem(
                                 text = { BasicText(
                                     text = strOpenTerminal,
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 ) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Terminal, contentDescription = null)
@@ -344,7 +344,7 @@ fun FileSearchDialog(
                     },
                     placeholder = { BasicText(
                         text = stringResource(Res.string.search_files),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     singleLine = true,
                     modifier = Modifier
@@ -399,7 +399,7 @@ fun FileSearchDialog(
                                     text = {
                                         BasicText(
                                             text = historyItem,
-                                            style = OinkTheme.textStyles.body,
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -428,7 +428,7 @@ fun FileSearchDialog(
                 ) {
                     BasicText(
                         text = "Aa",
-                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, lineHeight = 14.sp)
+                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, lineHeight = 14.sp).copy(color = LocalContentColor.current)
                     )
                 }
                 SearchToggleButton(
@@ -441,7 +441,7 @@ fun FileSearchDialog(
                 ) {
                     BasicText(
                         text = ".*",
-                        style = OinkTheme.textStyles.body.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, lineHeight = 14.sp)
+                        style = OinkTheme.textStyles.body.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, lineHeight = 14.sp).copy(color = LocalContentColor.current)
                     )
                 }
 
@@ -575,7 +575,7 @@ fun FileSearchDialog(
                         onValueChange = { contentQuery = it },
                         placeholder = { BasicText(
                             text = strContentContains,
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         singleLine = true,
                         enabled = !effectiveIsFtpScope,
@@ -592,7 +592,7 @@ fun FileSearchDialog(
                         Checkbox(checked = onlyTextFiles, onCheckedChange = { onlyTextFiles = it }, enabled = !effectiveIsFtpScope)
                         BasicText(
                             text = strOnlyTextFiles,
-                            style = OinkTheme.textStyles.caption
+                            style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
                         )
                     }
                     if (effectiveIsFtpScope) {
@@ -762,7 +762,7 @@ private fun ScopeEntryRow(
         BasicText(
             text = name,
             modifier = Modifier.weight(1f),
-            style = OinkTheme.textStyles.body,
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -816,7 +816,7 @@ private fun SearchResultItem(
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = file.name,
-                style = OinkTheme.textStyles.body,
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -842,7 +842,7 @@ private fun SortMenuItems(
     LiquidGlassDropdownMenuItem(
         text = { BasicText(
             text = strName,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.NAME) {
@@ -855,7 +855,7 @@ private fun SortMenuItems(
     LiquidGlassDropdownMenuItem(
         text = { BasicText(
             text = strSize,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.SIZE) {
@@ -868,7 +868,7 @@ private fun SortMenuItems(
     LiquidGlassDropdownMenuItem(
         text = { BasicText(
             text = strTime,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         onClick = {
             val newOrder = if (currentConfig.field == SortField.LAST_MODIFIED) {
@@ -886,7 +886,7 @@ private fun SortIndicator(currentConfig: SortConfig, field: SortField) {
         val arrow = if (currentConfig.order == SortOrder.ASCENDING) "↑" else "↓"
         BasicText(
             text = arrow,
-            style = OinkTheme.textStyles.caption
+            style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
         )
     }
 }

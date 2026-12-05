@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -25,7 +26,7 @@ fun ArscTopBar(
     TopAppBar(
         title = { BasicText(
             text = stringResource(Res.string.arsc_viewer_title),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         navigationIcon = {
             IconButton(onClick = onBack) {

@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.settings
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.settings_appearance
@@ -187,7 +188,7 @@ fun SettingsScreenContent(
             TopAppBar(
                 title = { BasicText(
                     text = stringResource(Res.string.settings_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -727,7 +728,7 @@ private fun DarkModeBottomSheet(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.settings_dark_mode),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -752,7 +753,7 @@ private fun DarkModeBottomSheet(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -769,7 +770,7 @@ private fun LanguageSelectionDialog(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.settings_language),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -794,7 +795,7 @@ private fun LanguageSelectionDialog(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -821,7 +822,7 @@ private fun LanguageDialogOption(
         Spacer(modifier = Modifier.width(16.dp))
         BasicText(
             text = text,
-            style = OinkTheme.textStyles.bodyLarge
+            style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
         )
     }
 }
@@ -836,7 +837,7 @@ private fun TerminalTypeBottomSheet(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = "终端类型",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -861,7 +862,7 @@ private fun TerminalTypeBottomSheet(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -878,7 +879,7 @@ private fun ListMotionBottomSheet(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.settings_list_motion),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -898,7 +899,7 @@ private fun ListMotionBottomSheet(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -916,7 +917,7 @@ private fun EditorFontBottomSheet(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.settings_editor_font),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -933,7 +934,7 @@ private fun EditorFontBottomSheet(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -963,7 +964,7 @@ private fun DecompileBottomSheet(
         onDismissRequest = onDismiss,
         title = { BasicText(
             text = stringResource(Res.string.settings_default_decompiler),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column {
@@ -993,7 +994,7 @@ private fun DecompileBottomSheet(
             TextButton(onClick = onDismiss) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }

@@ -86,7 +86,7 @@ fun ResponsiveTopBarActions(
                                 leadingIcon = { Icon(item.icon, contentDescription = null) },
                                 text = { BasicText(
                                     text = item.label,
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 ) },
                                 enabled = item.enabled,
                                 onClick = {

@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.smalieditor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -72,13 +73,13 @@ fun UnsavedChangesDialog(
     ) {
         BasicText(
             text = stringResource(Res.string.smali_unsaved_message),
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         )
         modifiedItems.forEach { name ->
             BasicText(
                 text = "• $name",
                 modifier = Modifier.padding(top = 6.dp),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
     }
@@ -95,7 +96,7 @@ fun SavingDialog() {
             Spacer(modifier = Modifier.width(16.dp))
             BasicText(
                 text = stringResource(Res.string.editor_saved),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
     }
@@ -130,7 +131,7 @@ fun SmaliCodeMenuDialog(
                     .fillMaxWidth()
                     .clickable { action() }
                     .padding(vertical = 10.dp),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
     }
@@ -150,7 +151,7 @@ fun DecompileErrorDialog(
     ) {
         SelectionContainer { BasicText(
             text = error,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) }
     }
 }
@@ -301,7 +302,7 @@ private fun SmaliMemberFilterChip(
         onClick = onClick,
         label = { BasicText(
             text = label,
-            style = OinkTheme.textStyles.body,
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
             maxLines = 1
         ) }
     )
@@ -330,7 +331,7 @@ private fun SmaliMemberRow(
         Spacer(modifier = Modifier.width(8.dp))
         BasicText(
             text = displayName,
-            style = OinkTheme.textStyles.body,
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -359,7 +360,7 @@ private fun DecompileOption(
         BasicText(
             text = label,
             modifier = Modifier.weight(1f),
-            style = OinkTheme.textStyles.bodyLarge
+            style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
         )
         if (selected) {
             Icon(

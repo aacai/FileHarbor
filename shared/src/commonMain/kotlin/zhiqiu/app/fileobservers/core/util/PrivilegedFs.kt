@@ -17,7 +17,8 @@ expect fun tryFallbackListDirectory(path: String): List<FileInfo>?
  * 当目录不可列时，给出平台相关的诊断标记，供 UI 展示准确提示。
  *
  * @return `ROOT_ONLY`：目录属于 root 且当前用户无 POSIX 读权限；
- *         `TCC`：Unix 权限正常但被系统隐私限制拦截；其他情况返回 null。
+ *         `TCC`：Unix 权限正常但被系统隐私限制拦截；
+ *         `ANDROID` / `DESKTOP`：平台通用提示；其他情况返回 null。
  */
 expect fun describePermissionProblem(path: String): String?
 

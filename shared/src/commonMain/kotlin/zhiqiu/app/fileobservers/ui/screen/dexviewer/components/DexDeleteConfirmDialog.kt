@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -102,7 +103,7 @@ fun DexDeleteConfirmDialog(
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 BasicText(
                     text = stringResource(Res.string.dex_delete_safe),
-                    style = OinkTheme.textStyles.bodyLarge
+                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = stringResource(Res.string.dex_delete_safe_hint),
@@ -154,7 +155,7 @@ fun DexDeleteConfirmDialog(
                             BasicText(
                                 text = "• ${ref.fromClassName}  (${ref.reason})",
                                 modifier = Modifier.padding(vertical = 2.dp),
-                                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+                                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
                             )
                         }
                         if (references.size > MAX_VISIBLE_REFS) {

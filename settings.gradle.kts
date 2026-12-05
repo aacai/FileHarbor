@@ -26,6 +26,7 @@ dependencyResolutionManagement {
             filter {
                 includeGroup("io.github.tree-sitter")
                 includeGroup("cn.enaium.treesitter")
+                includeGroup("com.itsaky.androidide.treesitter")
             }
             forRepository {
                 mavenCentral()

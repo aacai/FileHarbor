@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -116,7 +117,7 @@ fun ArscDetailPanel(
                             onClick = { onDetailSubTabChanged(subTab) },
                             label = { BasicText(
                                 text = subTab.label,
-                                style = OinkTheme.textStyles.body.copy(fontSize = 12.sp)
+                                style = OinkTheme.textStyles.body.copy(fontSize = 12.sp).copy(color = LocalContentColor.current)
                             ) }
                         )
                     }
@@ -220,7 +221,7 @@ private fun TypeDetailHeader(
                     Spacer(modifier = Modifier.width(4.dp))
                     BasicText(
                         text = stringResource(Res.string.arsc_edit_xml),
-                        style = OinkTheme.textStyles.caption
+                        style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -245,13 +246,13 @@ private fun InteractiveXmlCodeView(
     ) {
         BasicText(
             text = "<?xml version='1.0' encoding='utf-8' ?>",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
 
         if (subTab == ArscDetailSubTab.TYPE_INFO) {
             BasicText(
                 text = "<type id=\"0x${Integer.toHexString(type.id)}\">",
-                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
             for (entry in type.entries) {
                 TypeInfoEntryLine(
@@ -263,12 +264,12 @@ private fun InteractiveXmlCodeView(
             }
             BasicText(
                 text = "</type>",
-                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
         } else {
             BasicText(
                 text = "<resources>",
-                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
             for (entry in type.entries) {
                 ContentEntryLine(
@@ -282,7 +283,7 @@ private fun InteractiveXmlCodeView(
             }
             BasicText(
                 text = "</resources>",
-                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+                style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
         }
     }
@@ -298,7 +299,7 @@ private fun TypeInfoEntryLine(
     Row(modifier = Modifier.padding(vertical = 1.dp)) {
         BasicText(
             text = "    <entry id=\"",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
         BasicText(
             text = "0x${Integer.toHexString(entry.resourceId)}",
@@ -306,7 +307,7 @@ private fun TypeInfoEntryLine(
         )
         BasicText(
             text = "\" name=\"",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
         Box {
             BasicText(
@@ -325,7 +326,7 @@ private fun TypeInfoEntryLine(
                 LiquidGlassDropdownMenuItem(
                     text = { BasicText(
                         text = "Copy ID: 0x${Integer.toHexString(entry.resourceId)}",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     onClick = {
                         showMenu = false
@@ -343,7 +344,7 @@ private fun TypeInfoEntryLine(
         }
         BasicText(
             text = "\" />",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }
@@ -361,7 +362,7 @@ private fun ContentEntryLine(
     Row(modifier = Modifier.padding(vertical = 1.dp)) {
         BasicText(
             text = "    <$tagName name=\"",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
         Box {
             BasicText(
@@ -380,7 +381,7 @@ private fun ContentEntryLine(
                 LiquidGlassDropdownMenuItem(
                     text = { BasicText(
                         text = "Copy ID: 0x${Integer.toHexString(entry.resourceId)}",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     onClick = {
                         showMenu = false
@@ -398,7 +399,7 @@ private fun ContentEntryLine(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = "Preview: ${entry.value}",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = {
                             showMenu = false
@@ -417,7 +418,7 @@ private fun ContentEntryLine(
         }
         BasicText(
             text = "\">",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
         BasicText(
             text = escapeXml(entry.value),
@@ -428,7 +429,7 @@ private fun ContentEntryLine(
         )
         BasicText(
             text = "</$tagName>",
-            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace)
+            style = xmlTextStyle().copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }
@@ -469,7 +470,7 @@ private fun FilePreviewDialog(
         title = {
             BasicText(
                 text = filePath ?: "Preview",
-                style = OinkTheme.textStyles.label.copy(fontFamily = FontFamily.Monospace),
+                style = OinkTheme.textStyles.label.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                 maxLines = 2
             )
         },
@@ -484,7 +485,7 @@ private fun FilePreviewDialog(
                             .fillMaxWidth()
                             .height(400.dp)
                             .verticalScroll(rememberScrollState()),
-                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp)
+                        style = OinkTheme.textStyles.caption.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp).copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -492,7 +493,7 @@ private fun FilePreviewDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { BasicText(
                 text = "Close",
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) }
         }
     )
@@ -561,7 +562,7 @@ private fun EntryDetailContent(
                 Spacer(modifier = Modifier.width(4.dp))
                 BasicText(
                     text = "Edit",
-                    style = OinkTheme.textStyles.caption
+                    style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -603,13 +604,13 @@ private fun EntryDetailContent(
                 TextButton(onClick = onCommitEdit) {
                     BasicText(
                         text = "OK",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
                 TextButton(onClick = onCancelEdit) {
                     BasicText(
                         text = "Cancel",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -641,7 +642,7 @@ private fun DetailRow(label: String, value: String) {
         SelectionContainer {
             BasicText(
                 text = value,
-                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
         }
     }

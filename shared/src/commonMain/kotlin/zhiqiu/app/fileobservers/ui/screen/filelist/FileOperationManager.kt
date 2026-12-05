@@ -13,8 +13,8 @@ import zhiqiu.app.fileobservers.core.saf.deleteSafPath
 import zhiqiu.app.fileobservers.core.saf.isSafPath
 import zhiqiu.app.fileobservers.core.saf.renameSafPath
 import zhiqiu.app.fileobservers.core.saf.safDisplayName
-import zhiqiu.app.fileobservers.core.ftp.FtpClientManager
 import zhiqiu.app.fileobservers.core.ftp.FtpFileResolver
+import zhiqiu.app.fileobservers.core.remote.RemoteFileManager
 import zhiqiu.app.fileobservers.core.ftp.FtpProgressCallback
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.core.util.FileUtils
@@ -45,8 +45,8 @@ import fileobserverskm.shared.generated.resources.transfer_copying
 import fileobserverskm.shared.generated.resources.transfer_failed_multi
 import fileobserverskm.shared.generated.resources.transfer_failed_single
 import fileobserverskm.shared.generated.resources.transfer_files_count
-import fileobserverskm.shared.generated.resources.transfer_ftp_download_failed
-import fileobserverskm.shared.generated.resources.transfer_ftp_upload_failed
+import fileobserverskm.shared.generated.resources.transfer_remote_download_failed
+import fileobserverskm.shared.generated.resources.transfer_remote_upload_failed
 import fileobserverskm.shared.generated.resources.transfer_move_done
 import fileobserverskm.shared.generated.resources.transfer_move_failed
 import fileobserverskm.shared.generated.resources.transfer_moving
@@ -138,7 +138,7 @@ internal class FileOperationManager(
         val tempDir = File(getTempDir(), "ftp_transfer").apply { mkdirs() }
         val tempFile = File(tempDir, "${hash}_$name")
         return withContext(Dispatchers.IO) {
-            FtpClientManager.downloadFile(mount, remotePath, tempFile, onProgress = onProgress)
+            RemoteFileManager.downloadFile(mount, remotePath, tempFile, onProgress = onProgress)
                 .map { tempFile }
                 .getOrNull()
         }
@@ -156,7 +156,7 @@ internal class FileOperationManager(
         val remoteDir = FtpPathUtils.getRemotePath(targetFtpDir).trimEnd('/')
         val remotePath = "$remoteDir/$remoteName"
         return withContext(Dispatchers.IO) {
-            FtpClientManager.uploadFile(mount, remotePath, localFile, onProgress).isSuccess
+            RemoteFileManager.uploadFile(mount, remotePath, localFile, onProgress).isSuccess
         }
     }
 
@@ -188,13 +188,13 @@ internal class FileOperationManager(
         when {
             isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
                 val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException(getString(Res.string.transfer_ftp_download_failed))
+                    ?: throw IOException(getString(Res.string.transfer_remote_download_failed))
                 uploadTempToFtp(temp, targetDirectoryPath, remoteName = name).also { temp.delete() }
-                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_ftp_upload_failed))
+                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_remote_upload_failed))
             }
             isFtpPath(sourcePath) && !isFtpPath(targetDirectoryPath) -> {
                 val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
-                    ?: throw IOException(getString(Res.string.transfer_ftp_download_failed))
+                    ?: throw IOException(getString(Res.string.transfer_remote_download_failed))
                 val targetFile = File(targetDirectoryPath, name)
                 targetFile.parentFile?.mkdirs()
                 FileUtils.copyFileContent(temp, targetFile)
@@ -202,7 +202,7 @@ internal class FileOperationManager(
             }
             !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
                 uploadTempToFtp(File(sourcePath), targetDirectoryPath, onProgress = ftpProgressHandler(name))
-                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_ftp_upload_failed))
+                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_remote_upload_failed))
                 if (deleteSource) File(sourcePath).delete()
             }
             else -> {

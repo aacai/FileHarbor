@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.translate
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,7 +137,7 @@ fun TranslateScreenContent(
             TopAppBar(
                 title = { BasicText(
                     text = stringResource(Res.string.translate_title),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -286,7 +287,7 @@ fun TranslateScreenContent(
                     }
                     BasicText(
                         text = stringResource(Res.string.translate_action),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                 }
             }
@@ -316,7 +317,7 @@ private fun LanguageSelector(
             readOnly = true,
             label = { BasicText(
                 text = label,
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
@@ -332,7 +333,7 @@ private fun LanguageSelector(
                 DropdownMenuItem(
                     text = { BasicText(
                         text = lang.displayName,
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     onClick = {
                         onSelected(lang)
@@ -368,7 +369,7 @@ private fun ProviderSelector(
                     shape = SegmentedButtonDefaults.itemShape(index, providers.size),
                     label = { BasicText(
                         text = provider.displayName,
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     modifier = Modifier.widthIn(min = 72.dp)
                 )
@@ -393,7 +394,7 @@ private fun SourceCard(
             if (hasContent) {
                 TextButton(onClick = onClear) { BasicText(
                     text = stringResource(Res.string.translate_clear),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         }
@@ -403,7 +404,7 @@ private fun SourceCard(
             onValueChange = onTextChange,
             placeholder = { BasicText(
                 text = stringResource(Res.string.translate_input_hint),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             ) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -437,7 +438,7 @@ private fun TargetCard(
             if (hasContent && error == null) {
                 TextButton(onClick = onCopy) { BasicText(
                     text = stringResource(Res.string.translate_copy),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         }
@@ -459,7 +460,7 @@ private fun TargetCard(
                     BasicText(
                         text = text,
                         modifier = Modifier.fillMaxWidth(),
-                        style = OinkTheme.textStyles.bodyLarge
+                        style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
                     )
                 }
                 else -> BasicText(

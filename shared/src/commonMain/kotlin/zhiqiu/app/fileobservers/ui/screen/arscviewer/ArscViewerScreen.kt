@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.arscviewer
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
@@ -232,7 +233,7 @@ private fun ArscSearchTab(
                 placeholder = {
                     BasicText(
                         text = stringResource(Res.string.arsc_search_placeholder),
-                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp)
+                        style = OinkTheme.textStyles.body.copy(fontSize = 13.sp).copy(color = LocalContentColor.current)
                     )
                 },
                 singleLine = true,

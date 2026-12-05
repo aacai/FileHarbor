@@ -26,7 +26,7 @@ import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscViewerViewModel
 import zhiqiu.app.fileobservers.ui.screen.arscviewer.ArscXmlEditorScreenContent
 import zhiqiu.app.fileobservers.ui.screen.dexviewer.DexViewerScreenContent
 import zhiqiu.app.fileobservers.ui.screen.filelist.FileListRoute
-import zhiqiu.app.fileobservers.ui.screen.ftp.FtpServerScreenContent
+import zhiqiu.app.fileobservers.ui.screen.ftp.NetworkShareScreenContent
 import zhiqiu.app.fileobservers.ui.screen.imagepreview.ImagePreviewContent
 import zhiqiu.app.fileobservers.ui.screen.iranalyzer.IrAnalysisScreenContent
 import zhiqiu.app.fileobservers.ui.screen.lan.DeviceChatContent
@@ -78,9 +78,10 @@ fun AppNavHost(
             )
         }
         composable<FtpServerRoute> {
-            FtpServerScreenContent(
+            NetworkShareScreenContent(
                 onBack = { navController.popBackStackIfPossible() },
                 ftpManager = FtpServerManager.instance,
+                ftpMountRepository = LocalFtpMountRepository.current,
             )
         }
         composable<QrScannerRoute> {

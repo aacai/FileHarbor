@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.qrscanner
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import fileobserverskm.shared.generated.resources.Res
@@ -85,7 +86,7 @@ fun QrScannerScreenContent(
             TopAppBar(
                 title = { BasicText(
                     text = stringResource(Res.string.ftp_scan_to_connect),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -121,11 +122,11 @@ fun QrScannerScreenContent(
                 onValueChange = { inputUrl = it },
                 label = { BasicText(
                     text = "URL",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 placeholder = { BasicText(
                     text = "ftp:// or https://",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
@@ -145,7 +146,7 @@ fun QrScannerScreenContent(
                 BasicText(
                     text = if (isFtpUrl) stringResource(Res.string.confirm)
                     else "Open in Browser",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
 
@@ -154,7 +155,7 @@ fun QrScannerScreenContent(
             TextButton(onClick = onBack) {
                 BasicText(
                     text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
             }
         }

@@ -13,5 +13,7 @@ data class FtpMountEntity(
     @ColumnInfo(name = "username") val username: String = "",
     @ColumnInfo(name = "password") val password: String = "",
     @ColumnInfo(name = "root_path") val rootPath: String = "/",
-    @ColumnInfo(name = "protocol") val protocol: String = "ftp"
+    @ColumnInfo(name = "protocol") val protocol: String = "ftp",
+    @ColumnInfo(name = "share_with_lan") val shareWithLan: Boolean = false,
+    @ColumnInfo(name = "share_read_only") val shareReadOnly: Boolean = true
 )

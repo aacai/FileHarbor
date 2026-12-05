@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.soviewer
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -248,7 +249,7 @@ fun SoViewerScreenContent(
                             )
                             BasicText(
                                 text = stringResource(Res.string.so_saving),
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             )
                         }
                     }
@@ -330,7 +331,7 @@ private fun SegmentRow(seg: ElfProgram, onClick: () -> Unit = {}) {
             BasicText(
                 text = seg.typeName,
                 modifier = Modifier.weight(1f),
-                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
             BasicText(
                 text = seg.flagsName,
@@ -382,7 +383,7 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
                     label = {
                         BasicText(
                             text = "${filter.name.lowercase().replaceFirstChar { it.uppercase() }} ($count)",
-                            style = OinkTheme.textStyles.body.copy(fontSize = 11.sp)
+                            style = OinkTheme.textStyles.body.copy(fontSize = 11.sp).copy(color = LocalContentColor.current)
                         )
                     }
                 )
@@ -394,7 +395,7 @@ private fun SymbolsTab(state: SoViewerState, viewModel: SoViewerViewModel) {
             onValueChange = { viewModel.setSearchQuery(it) },
             label = { BasicText(
                 text = "Search symbols...",
-                style = OinkTheme.textStyles.body.copy(fontSize = 12.sp)
+                style = OinkTheme.textStyles.body.copy(fontSize = 12.sp).copy(color = LocalContentColor.current)
             ) },
             singleLine = true,
             modifier = Modifier
@@ -482,7 +483,7 @@ private fun SymbolRow(sym: ElfSymbol, onClick: () -> Unit = {}) {
             BasicText(
                 text = sym.name,
                 modifier = Modifier.weight(1f),
-                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
+                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -549,7 +550,7 @@ private fun SectionRow(sec: ElfSection, onClick: () -> Unit = {}) {
                 BasicText(
                     text = sec.name.ifEmpty { "(unnamed)" },
                     modifier = Modifier.weight(1f),
-                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
+                    style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -603,7 +604,7 @@ private fun DependenciesTab(state: SoViewerState) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace)
+                    style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
                 )
             }
         }
@@ -620,7 +621,7 @@ private fun DependenciesTab(state: SoViewerState) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
                     )
                 }
                 Spacer(modifier = Modifier.height(2.dp))
@@ -640,7 +641,7 @@ private fun DependenciesTab(state: SoViewerState) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 4.dp),
-                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
+                        style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -666,7 +667,7 @@ private fun DependenciesTab(state: SoViewerState) {
                         BasicText(
                             text = sym.name,
                             modifier = Modifier.weight(1f),
-                            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace),
+                            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -712,7 +713,7 @@ private fun InfoRow(label: String, value: String) {
         )
         BasicText(
             text = value,
-            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace)
+            style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
         )
     }
 }

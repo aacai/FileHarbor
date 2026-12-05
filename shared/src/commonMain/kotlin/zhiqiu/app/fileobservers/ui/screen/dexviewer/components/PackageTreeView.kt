@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.dex_delete
@@ -337,7 +338,7 @@ private fun LoadMoreRow(
         TextButton(onClick = onClick) {
             BasicText(
                 text = stringResource(Res.string.dex_tree_load_more, remaining),
-                style = OinkTheme.textStyles.body
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
     }
@@ -396,7 +397,7 @@ internal fun PackageRow(
         BasicText(
             text = displayName,
             modifier = Modifier.weight(1f),
-            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium)
+            style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium).copy(color = LocalContentColor.current)
         )
         BasicText(
             text = "$childCount",
@@ -466,7 +467,7 @@ private fun ClassRow(
             Spacer(modifier = Modifier.width(8.dp))
             BasicText(
                 text = "${simpleClassName(cls.name)}.class",
-                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
         }
 
@@ -477,7 +478,7 @@ private fun ClassRow(
             LiquidGlassDropdownMenuItem(
                 text = { BasicText(
                     text = stringResource(Res.string.dex_select_mode),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 onClick = {
                     showDropdown = false
@@ -494,7 +495,7 @@ private fun ClassRow(
             LiquidGlassDropdownMenuItem(
                 text = { BasicText(
                     text = stringResource(Res.string.dex_delete),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) },
                 onClick = {
                     showDropdown = false

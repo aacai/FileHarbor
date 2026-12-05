@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.textdiff
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import androidx.compose.foundation.text.BasicText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
@@ -336,11 +337,11 @@ private fun TextDiffTopBar(
                 Column {
                     BasicText(
                         text = stringResource(Res.string.diff_title),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     BasicText(
                         text = "${stateLeft.fileName} ↔ ${stateRight.fileName}",
-                        style = OinkTheme.textStyles.micro
+                        style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                     )
                 }
             },
@@ -356,7 +357,7 @@ private fun TextDiffTopBar(
                 BasicText(
                     text = "${ui.currentBlock}/${ui.diffBlockCount}",
                     modifier = Modifier.testTag(TextDiffTestTags.COUNT_BADGE).padding(horizontal = 8.dp),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 if (ui.computing) {
                     CircularProgressIndicator(
@@ -426,7 +427,7 @@ private fun TooltipAction(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = { BasicText(
             text = tooltip,
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
     ) {
         IconButton(
@@ -604,7 +605,7 @@ private fun TextDiffCell(
             modifier = modifier.fillMaxWidth()
                                 .background(DIFF_GAP_BG)
                                 .padding(start = DIFF_GUTTER_WIDTH + 4.dp),
-            style = cellStyle
+            style = cellStyle.copy(color = LocalContentColor.current)
         )
         return
     }
@@ -650,7 +651,7 @@ private fun TextDiffCell(
                     text = annotated,
                     modifier = Modifier.fillMaxSize()
                                         .testTag("diff_annot_${side.name}_$real"),
-                    style = cellStyle,
+                    style = cellStyle.copy(color = LocalContentColor.current),
                     overflow = TextOverflow.Clip,
                     softWrap = false
                 )
@@ -880,11 +881,11 @@ private fun TextUnifiedDiffView(
                 BasicText(
                     text = sign,
                     modifier = Modifier.width(16.dp),
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 )
                 BasicText(
                     text = row.text,
-                    style = OinkTheme.textStyles.caption,
+                    style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current),
                     softWrap = false
                 )
             }

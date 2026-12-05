@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -94,7 +95,7 @@ fun SmaliNativeEditorTopBar(
             BasicText(
                 text = if (editorState.isModified) "${editorState.fileName} *" else editorState.fileName,
                 modifier = Modifier.clickable(onClick = onTitleClick),
-                style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                style = OinkTheme.textStyles.label.copy(fontSize = 14.sp).copy(color = LocalContentColor.current),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -201,7 +202,7 @@ fun SmaliNativeEditorTopBar(
                         LiquidGlassDropdownMenuItem(
                             text = { BasicText(
                                 text = stringResource(Res.string.editor_annotate_resources),
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             ) },
                             onClick = { showOverflow = false; onToggleAnnotate() },
                             leadingIcon = {
@@ -222,7 +223,7 @@ fun SmaliNativeEditorTopBar(
                         LiquidGlassDropdownMenuItem(
                             text = { BasicText(
                                 text = stringResource(Res.string.editor_resource_lookup),
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             ) },
                             onClick = { showOverflow = false; onResourceLookup() },
                             leadingIcon = {
@@ -234,7 +235,7 @@ fun SmaliNativeEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_java_decompile),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = { showOverflow = false; onDecompileClick() },
                         leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) }
@@ -242,7 +243,7 @@ fun SmaliNativeEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_decompile_options),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = { showOverflow = false; onDecompileLongClick() },
                         leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
@@ -250,7 +251,7 @@ fun SmaliNativeEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_ir_analysis),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = { showOverflow = false; onIrAnalysisClick() },
                         leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null) }
@@ -260,7 +261,7 @@ fun SmaliNativeEditorTopBar(
                         LiquidGlassDropdownMenuItem(
                             text = { BasicText(
                                 text = stringResource(Res.string.action_ai),
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             ) },
                             onClick = { showOverflow = false; onAiClick() },
                             leadingIcon = {
@@ -276,7 +277,7 @@ fun SmaliNativeEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_go_to_line),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = { showOverflow = false; onJumpToLine() },
                         leadingIcon = {
@@ -286,7 +287,7 @@ fun SmaliNativeEditorTopBar(
                     LiquidGlassDropdownMenuItem(
                         text = { BasicText(
                             text = stringResource(Res.string.editor_copy_selection),
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         ) },
                         onClick = { showOverflow = false; onCopySelection() },
                         leadingIcon = {

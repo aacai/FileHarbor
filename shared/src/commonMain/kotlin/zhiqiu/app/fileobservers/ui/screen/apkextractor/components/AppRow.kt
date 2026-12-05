@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.apkextractor.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,7 +73,7 @@ fun AppRow(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = app.appName,
-                    style = OinkTheme.textStyles.label,
+                    style = OinkTheme.textStyles.label.copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.smalinativeeditor
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
@@ -476,7 +477,7 @@ private fun JavaDecompileNativeTopBar(
             title = {
                 BasicText(
                     text = fileName,
-                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp),
+                    style = OinkTheme.textStyles.label.copy(fontSize = 14.sp).copy(color = LocalContentColor.current),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )

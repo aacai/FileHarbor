@@ -1,16 +1,19 @@
 package zhiqiu.app.fileobservers.core.util
 
 /**
- * FTP/SFTP 路径解析工具
- * 统一管理 FTP 路径相关的正则表达式和操作
+ * 远端挂载路径解析工具（FTP / SFTP / WebDAV / WebDAVs）
  */
 object FtpPathUtils {
-    private val FTP_PATTERN = Regex("^(ftp|sftp)://(\\d+)/(.*)$")
+    private val FTP_PATTERN = Regex("^(ftp|sftp|webdav|webdavs)://(\\d+)/(.*)$")
+    private val REMOTE_PREFIXES = listOf("ftp://", "sftp://", "webdav://", "webdavs://")
 
     /**
-     * 检查路径是否为 FTP/SFTP 路径
+     * 检查路径是否为远端挂载路径。
      */
-    fun isFtpPath(path: String): Boolean = path.startsWith("ftp://") || path.startsWith("sftp://")
+    fun isFtpPath(path: String): Boolean = REMOTE_PREFIXES.any { path.startsWith(it) }
+
+    /** 语义化别名，供非 FTP 代码使用。 */
+    fun isRemotePath(path: String): Boolean = isFtpPath(path)
 
     /**
      * 获取 FTP 路径的父路径

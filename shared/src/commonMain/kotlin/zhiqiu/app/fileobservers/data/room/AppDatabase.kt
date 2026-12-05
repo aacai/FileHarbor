@@ -5,7 +5,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 
-@Database(entities = [SettingsEntity::class, FtpMountEntity::class, LanDeviceEntity::class, TransferRecordEntity::class], version = 4, exportSchema = false)
+@Database(entities = [SettingsEntity::class, FtpMountEntity::class, LanDeviceEntity::class, TransferRecordEntity::class], version = 5, exportSchema = false)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao

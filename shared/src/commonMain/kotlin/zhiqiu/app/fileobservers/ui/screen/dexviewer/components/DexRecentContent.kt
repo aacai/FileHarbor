@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.dexviewer.components
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,7 @@ fun DexRecentContent(
         ) {
             BasicText(
                 text = "Recent",
-                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold)
+                style = OinkTheme.textStyles.label.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
             )
             Spacer(modifier = Modifier.weight(1f))
             FilterChip(
@@ -72,7 +73,7 @@ fun DexRecentContent(
                 onClick = { onSortOrderChanged(RecentSortOrder.TIME) },
                 label = { BasicText(
                     text = "Time",
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 ) }
             )
             FilterChip(
@@ -80,7 +81,7 @@ fun DexRecentContent(
                 onClick = { onSortOrderChanged(RecentSortOrder.NAME) },
                 label = { BasicText(
                     text = "Name",
-                    style = OinkTheme.textStyles.micro
+                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 ) }
             )
             if (recentClasses.isNotEmpty()) {
@@ -162,7 +163,7 @@ private fun RecentClassRow(
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = "$simpleName.class",
-                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+                style = OinkTheme.textStyles.body.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
             )
 
             if (packageName.isNotBlank()) {

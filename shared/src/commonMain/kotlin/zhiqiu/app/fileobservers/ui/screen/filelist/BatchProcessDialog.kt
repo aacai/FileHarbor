@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.filelist
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
@@ -53,30 +54,30 @@ fun BatchProcessDialog(
             when {
                 state?.running == true -> TextButton(onClick = { viewModel.cancelBatchProcess() }) { BasicText(
                     text = "取消",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
                 state?.done == true -> TextButton(onClick = {
                     viewModel.clearBatchProcessState()
                     onDismiss()
                 }) { BasicText(
                     text = "完成",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
                 else -> TextButton(onClick = {
                     viewModel.startBatchProcess(panelIndex, mode, conflict, useMove, customDir.ifBlank { null })
                 }) { BasicText(
                     text = "开始",
-                    style = OinkTheme.textStyles.body
+                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                 ) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { BasicText(
             text = "关闭",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) } },
         title = { BasicText(
             text = "批量处理",
-            style = OinkTheme.textStyles.body
+            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         text = {
             Column(
@@ -91,7 +92,7 @@ fun BatchProcessDialog(
                     if (s != null) {
                         BasicText(
                             text = "进度：${s.processed} / ${s.total}",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -102,7 +103,7 @@ fun BatchProcessDialog(
                                 val cancelText = if (sum.cancelled) "（已取消）" else ""
                                 BasicText(
                                     text = "成功：${sum.succeeded}　失败：${sum.failed}$cancelText",
-                                    style = OinkTheme.textStyles.body
+                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                                 )
                             }
                         }
@@ -110,7 +111,7 @@ fun BatchProcessDialog(
                 } else {
                     BasicText(
                         text = "输出目标",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     listOf(
                         OutputMode.OTHER_PANEL to "对侧面板目录",
@@ -121,7 +122,7 @@ fun BatchProcessDialog(
                             RadioButton(selected = mode == m, onClick = { mode = m })
                             BasicText(
                                 text = label,
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             )
                         }
                     }
@@ -132,7 +133,7 @@ fun BatchProcessDialog(
                             onValueChange = { customDir = it },
                             label = { BasicText(
                                 text = "目标目录路径",
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             ) },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -140,7 +141,7 @@ fun BatchProcessDialog(
                     Spacer(Modifier.height(8.dp))
                     BasicText(
                         text = "冲突策略",
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     )
                     listOf(
                         ConflictStrategy.SKIP to "跳过",
@@ -151,7 +152,7 @@ fun BatchProcessDialog(
                             RadioButton(selected = conflict == c, onClick = { conflict = c })
                             BasicText(
                                 text = label,
-                                style = OinkTheme.textStyles.body
+                                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                             )
                         }
                     }
@@ -160,13 +161,13 @@ fun BatchProcessDialog(
                         RadioButton(selected = !useMove, onClick = { useMove = false })
                         BasicText(
                             text = "复制",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                         Spacer(Modifier.width(16.dp))
                         RadioButton(selected = useMove, onClick = { useMove = true })
                         BasicText(
                             text = "移动",
-                            style = OinkTheme.textStyles.body
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                         )
                     }
                 }

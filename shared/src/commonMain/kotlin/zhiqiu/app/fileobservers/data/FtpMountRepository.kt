@@ -22,6 +22,11 @@ class FtpMountRepository {
         id
     }
 
+    suspend fun update(entity: FtpMountEntity) = withContext(Dispatchers.IO) {
+        FtpMountPersistence.update(entity)
+        load()
+    }
+
     suspend fun remove(id: Long) = withContext(Dispatchers.IO) {
         FtpMountPersistence.deleteById(id)
         load()

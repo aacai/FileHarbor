@@ -1,4 +1,5 @@
 package zhiqiu.app.fileobservers.ui.screen.about
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileobserverskm.shared.generated.resources.Res
 import fileobserverskm.shared.generated.resources.about_app
@@ -56,7 +57,7 @@ Scaffold(
                 TopAppBar(
                     title = { BasicText(
                         text = stringResource(Res.string.about_title),
-                        style = OinkTheme.textStyles.body
+                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
                     ) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -85,7 +86,7 @@ Scaffold(
                     Spacer(modifier = Modifier.height(20.dp))
                     BasicText(
                         text = stringResource(Res.string.app_name),
-                        style = OinkTheme.textStyles.h4
+                        style = OinkTheme.textStyles.h4.copy(color = LocalContentColor.current)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Spacer(modifier = Modifier.height(12.dp))
@@ -173,7 +174,7 @@ private fun AboutItemRow(
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = title,
-                style = OinkTheme.textStyles.bodyLarge
+                style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
             )
             BasicText(
                 text = summary,

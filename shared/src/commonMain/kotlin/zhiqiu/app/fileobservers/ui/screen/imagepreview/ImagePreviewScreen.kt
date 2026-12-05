@@ -4,11 +4,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import zhiqiu.app.fileobservers.ui.m3.Icon
 import zhiqiu.app.fileobservers.ui.m3.IconButton
 import androidx.compose.runtime.Composable
@@ -30,13 +33,21 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +57,7 @@ import coil3.compose.SubcomposeAsyncImage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileobservers.core.util.needsPlatformImageDecoder
 import zhiqiu.app.fileobservers.extractImageThumbnail
@@ -71,10 +83,13 @@ fun ImagePreviewContent(
     initialIndex: Int,
     onBack: () -> Unit
 ) {
+    val lastIndex = (imagePaths.size - 1).coerceAtLeast(0)
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, (imagePaths.size - 1).coerceAtLeast(0)),
+        initialPage = initialIndex.coerceIn(0, lastIndex),
         pageCount = { imagePaths.size }
     )
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
     var systemBarsVisible by remember { mutableStateOf(true) }
     var isZoomed by remember { mutableStateOf(false) }
     val barsAlpha by animateFloatAsState(
@@ -83,10 +98,49 @@ fun ImagePreviewContent(
         label = "bars_alpha"
     )
 
+    val currentPage = pagerState.currentPage
+    val targetPage = pagerState.targetPage
+
+    fun switchTo(index: Int) {
+        val next = index.coerceIn(0, lastIndex)
+        if (next == pagerState.targetPage) return
+        scope.launch {
+            runCatching { pagerState.animateScrollToPage(next) }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (keyEvent.key) {
+                    Key.DirectionLeft, Key.DirectionUp -> {
+                        if (pagerState.targetPage <= 0) {
+                            false
+                        } else {
+                            switchTo(pagerState.targetPage - 1)
+                            true
+                        }
+                    }
+                    Key.DirectionRight, Key.DirectionDown -> {
+                        if (pagerState.targetPage >= lastIndex) {
+                            false
+                        } else {
+                            switchTo(pagerState.targetPage + 1)
+                            true
+                        }
+                    }
+                    else -> false
+                }
+            }
     ) {
         HorizontalPager(
             state = pagerState,
@@ -123,7 +177,6 @@ fun ImagePreviewContent(
                         tint = Color.White
                     )
                 }
-                val currentPage = pagerState.currentPage
                 val name = File(imagePaths[currentPage]).name
                 BasicText(
                     text = name,
@@ -135,9 +188,9 @@ fun ImagePreviewContent(
             }
         }
 
-        // Bottom page indicator
+        // Bottom page controls
         if (imagePaths.size > 1) {
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -145,15 +198,36 @@ fun ImagePreviewContent(
                     .graphicsLayer { alpha = barsAlpha }
                     .zIndex(2f)
                     .background(
-                        color = Color.White.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(12.dp)
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(16.dp)
                     )
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (targetPage > 0) {
+                    IconButton(onClick = { switchTo(targetPage - 1) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "上一张",
+                            tint = Color.White,
+                        )
+                    }
+                }
                 BasicText(
-                    text = "${pagerState.currentPage + 1} / ${imagePaths.size}",
-                    style = OinkTheme.textStyles.caption.copy(color = Color.White)
+                    text = "${currentPage + 1} / ${imagePaths.size}",
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    style = OinkTheme.textStyles.caption.copy(color = Color.White),
                 )
+                if (targetPage < lastIndex) {
+                    IconButton(onClick = { switchTo(targetPage + 1) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "下一张",
+                            tint = Color.White,
+                        )
+                    }
+                }
             }
         }
     }
