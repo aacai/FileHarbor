@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # 编辑器组件是 libs/ComposeCodeEditor 私有 submodule；GITHUB_TOKEN 读不到它时用 PAT
           submodules: recursive
