@@ -1,8 +1,9 @@
 version: 2
 updates:
-  # Gradle 依赖与版本目录（gradle/libs.versions.toml），覆盖根 build 的所有 included
-  # 模块（androidApp / desktopApp / shared / switcher / mcpServer / headless 等）。
-  # submodule（libs/ComposeCodeEditor、okui）是独立仓库，需在各自主仓库配置 Dependabot。
+  # Gradle 依赖（含 gradle/libs.versions.toml 版本目录与 Gradle Wrapper），
+  # 覆盖根 build 的所有 included 模块：androidApp / desktopApp / shared /
+  # switcher / mcpServer / headless / codeeditor / applewidgets-ui / oink。
+  # 注意：submodule（libs/ComposeCodeEditor、okui）是独立仓库，其内部依赖需在各自主仓库配置。
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
@@ -14,16 +15,8 @@ updates:
     labels:
       - "dependencies"
       - "gradle"
-    commit-prefix: "chore(deps)"
-    groups:
-      kotlin-and-compose:
-        patterns:
-          - "org.jetbrains.kotlin*"
-          - "org.jetbrains.compose*"
-          - "org.jetbrains.androidx*"
-          - "androidx.compose*"
-          - "androidx.lifecycle*"
-          - "androidx.activity*"
+    commit-message:
+      prefix: "chore(deps)"
 
   # CI workflow 中的 actions 版本（actions/checkout 等）
   - package-ecosystem: "github-actions"
@@ -37,4 +30,5 @@ updates:
     labels:
       - "dependencies"
       - "github-actions"
-    commit-prefix: "chore(deps)"
+    commit-message:
+      prefix: "chore(deps)"
