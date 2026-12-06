@@ -12,7 +12,7 @@
 - 本项目是 **KMP 项目**（Android + Desktop/JVM + 其它），两套产物的保护路径完全不同：
   - **Android**：DEX VMP（开源方案 `nmmp-vm` / `DexVMP` 系列可用）或商业加固。
   - **Desktop/JVM**：class 文件级混淆/虚拟化（`Grunt`、`skidfuscator`、`jar-obfuscator` 等），但**没有成熟的开源 JVM VMP**，成本更高。
-- **不要重复造轮子**：项目已有 `crypto/crypto-core`（纯 Kotlin KMP、零依赖、AES-256-GCM / ChaCha20-Poly1305 / Argon2id / PBKDF2 / HMAC / SHA 等，且过权威测试向量）。VMP 的指令流加密、密钥派生、完整性校验**直接复用它**。
+- **不要重复造轮子**：项目已有 `crypto/crypto-core`（纯 Kotlin KMP、零依赖、ChaCha20-Poly1305 / Argon2id / PBKDF2 / HMAC / SHA 等，且过权威测试向量）。VMP 的指令流加密、密钥派生、完整性校验**统一使用 ChaCha20-Poly1305，直接复用它**。
 - **推荐分三阶段落地**：①先用 crypto-core 做字符串/常量加密 + 完整性校验（低风险、立即见效）→ ②Android 端对少数核心方法做 DEX VMP 试点 → ③评估 Desktop 端 JVM 混淆。
 - **风险**：VMP 会带来体积、启动耗时、崩溃栈不可读、兼容性（Android 版本/ART/JIT）等问题；只保护 3~8 个真正高价值方法，切忌全 App 虚拟化。
 
@@ -51,7 +51,7 @@
 
 ### 3.1 现状
 
-- **凭据已加密**：FTP/WebDAV 的用户名/密码已在 `FtpMountPersistence` 持久化边界用 AES-GCM 加密（Android 用 AndroidKeyStore，Desktop 用 0600 密钥文件）。此项已完成，不属于 VMP 范畴。
+- **凭据已加密**：FTP/WebDAV 的用户名/密码已在 `FtpMountPersistence` 持久化边界用 **ChaCha20-Poly1305**（crypto-core）加密（Android 密钥由 AndroidKeyStore 包裹，Desktop 用 0600 密钥文件）。此项已完成，不属于 VMP 范畴。
 - **已有混淆**：Android release 走 R8；Desktop release 走 ProGuard，只 shrink 不改名（`compose-desktop.pro`，因 `optimize=false` 且需保留崩溃栈可还原）。
 - **现成密码学轮子**：`crypto/crypto-core`（见 §4），尚未 include 进主项目。
 
@@ -81,8 +81,8 @@ VMP 只保护少量高价值方法，建议候选：
 | 文件 | 关键 API | 用途 |
 |---|---|---|
 | `Crypto.kt` | `sha256/sha512`、`hmacSha256/512`、`pbkdf2HmacSha256`、`toHex/fromHex`、`constantTimeEquals` | 摘要、MAC、KDF、编码 |
-| `AesGcm.kt` | `aes256GcmEncrypt/Decrypt/OrNull(key, iv, data, tag)` | 指令流认证加密（AEAD） |
-| `ChaCha.kt` | `chacha20Poly1305Seal/Open(key, nonce, data)` | AEAD，无填充、快 |
+| `ChaCha.kt` | `chacha20Poly1305Seal/Open(key, nonce, data)` | **本项目统一选用的 AEAD**：无填充、快、纯 Kotlin、双端一致（指令流/凭据/常量加密均用它） |
+| `AesGcm.kt` | `aes256GcmEncrypt/Decrypt/OrNull(key, iv, data, tag)` | 备用 AEAD（仅在必须兼容 AES 生态时使用） |
 | `Argon2id.kt` | `argon2id(password, salt, t, m, p)` | 内存硬口令派生，抗 GPU/ASIC |
 | `BlockCipher.kt` | `aes256Cbc*` | 分块加密（不推荐单独用，无认证） |
 | `Blake2b.kt` | `blake2b*` | 摘要 |
@@ -114,10 +114,10 @@ VMP 只保护少量高价值方法，建议候选：
 
 ```
 构建期：
-  plain --[Argon2id(构建口令, salt) 派生密钥]--> AES-GCM --> 密文常量写入代码
+  plain --[Argon2id(构建口令, salt) 派生 32 字节密钥]--> ChaCha20-Poly1305 --> 密文常量写入代码
 
 运行期：
-  BuildConfig.VM_KEY（或被混淆拆分的片段） --> AES-GCM 解密 --> 明文
+  BuildConfig.VM_KEY（或被混淆拆分的片段） --> ChaCha20-Poly1305 解密 --> 明文
 ```
 
 - **密钥来源**：Android 用 `AndroidKeyStore` 持有主密钥；Desktop 用已实现的 0600 密钥文件。
@@ -134,7 +134,7 @@ VMP 只保护少量高价值方法，建议候选：
 落地要点：
 
 1. **只虚拟化 §3.2 的 1~2 个 P0 方法**，先做 PoC；用 NDK/JNI 实现解释器，指令流密文放 assets 或 DEX 字节数组。
-2. **指令流加密**用 crypto-core 的 `aes256GcmEncrypt` + `SecureRandom` 生成 IV，密钥由 AndroidKeyStore 主密钥保护。
+2. **指令流加密**用 crypto-core 的 `chacha20Poly1305Seal/Open` + `SecureRandom` 生成 12 字节 nonce，密钥由 AndroidKeyStore 主密钥保护。
 3. **反向防护**（看雪社区文章建议）：对 JNIEnv 函数指针表做偏移计算隐藏调用，检测 JNI 函数是否被 hook（防 jnitrace/frida），核心逻辑与解密算法做嵌套 VM。
 4. **兼容性验证**：覆盖 minSdk 到 targetSdk 的主流 ART；确认 R8 不会把被保护方法优化掉（在 `proguard-rules.pro` 加 `-keep`）。
 5. **崩溃栈**：虚拟化方法内崩溃不会给出有意义 Kotlin 栈，需自建 VM 内的行号映射或日志。

@@ -12,6 +12,12 @@ class CredentialCipherTest {
         val stored = encodeCredential(plain)
         assertTrue(isEncryptedCredential(stored), "存储值应为密文格式")
         assertFalse(stored.contains(plain), "密文不应包含明文")
+        // ChaCha20-Poly1305 信封：ENCE1:<nonceHex>.<ciphertextAndTagHex>
+        val body = stored.removePrefix("ENCE1:")
+        assertTrue(body.contains('.'), "应含 nonce 与密文分隔点")
+        val parts = body.split(".", limit = 2)
+        assertEquals(24, parts[0].length, "nonce 应为 12 字节 = 24 位十六进制")
+        assertEquals(plain.encodeToByteArray().size * 2 + 32, parts[1].length, "密文应含 16 字节 Poly1305 tag")
         assertEquals(plain, decodeCredential(stored))
     }
 
