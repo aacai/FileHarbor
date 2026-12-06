@@ -56,4 +56,3 @@ project(":oink").projectDir = file("okui/oink")
 // 纯 Kotlin 多平台密码学原语（ChaCha20-Poly1305 / Argon2id / SHA 等，零第三方依赖）
 include(":crypto-core")
 project(":crypto-core").projectDir = file("crypto/crypto-core")
-include(":crypto:crypto-core")
