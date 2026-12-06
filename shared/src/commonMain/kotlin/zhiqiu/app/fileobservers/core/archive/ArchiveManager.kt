@@ -24,6 +24,7 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream
+import org.tukaani.xz.LZMA2Options
 import zhiqiu.app.fileobservers.core.util.FileTypeUtils
 import zhiqiu.app.fileobservers.domain.model.FileInfo
 import java.io.BufferedInputStream
@@ -805,25 +806,34 @@ data class ArchiveEntryInfo(
 
         val emit = makeProgressEmitter(onProgress)
         openSeekableChannel(outputFile).use { channel ->
-            SevenZOutputFile(channel).apply {
+            // 密码必须在构造函数传入（SevenZOutputFile 没有 setPassword）；
+            // 之前用单参构造导致勾了「加密」仍写出明文 7z。
+            val sevenZPassword = options.password?.takeIf { it.isNotBlank() }?.toCharArray()
+            SevenZOutputFile(channel, sevenZPassword).apply {
+                val level = when (options.compressionLevel) {
+                    CompressionLevel.FASTEST -> 1
+                    CompressionLevel.FAST -> 3
+                    CompressionLevel.NORMAL -> 5
+                    CompressionLevel.MAXIMUM -> 7
+                    CompressionLevel.ULTRA -> 9
+                }
+                // SevenZMethodConfiguration 的 options 语义随方法而变：
+                // - LZMA2 的 Number 是字典「字节数」（最小 4 KiB），不是压缩级别，
+                //   要表达级别必须传 LZMA2Options(preset)；
+                // - DEFLATE/BZIP2 的 Number 才是 1..9 的级别/块大小；
+                // - COPY/LZMA 不接受 options，必须用单参构造。
                 setContentMethods(
                     listOf(
-                        SevenZMethodConfiguration(
-                            when (options.sevenZMethod) {
-                                SevenZCompressionMethod.STORE -> SevenZMethod.COPY
-                                SevenZCompressionMethod.LZMA -> SevenZMethod.LZMA
-                                SevenZCompressionMethod.LZMA2 -> SevenZMethod.LZMA2
-                                SevenZCompressionMethod.DEFLATE -> SevenZMethod.DEFLATE
-                                SevenZCompressionMethod.BZIP2 -> SevenZMethod.BZIP2
-                            },
-                            when (options.compressionLevel) {
-                                CompressionLevel.FASTEST -> 1
-                                CompressionLevel.FAST -> 3
-                                CompressionLevel.NORMAL -> 5
-                                CompressionLevel.MAXIMUM -> 7
-                                CompressionLevel.ULTRA -> 9
-                            }
-                        )
+                        when (options.sevenZMethod) {
+                            SevenZCompressionMethod.STORE -> SevenZMethodConfiguration(SevenZMethod.COPY)
+                            SevenZCompressionMethod.LZMA -> SevenZMethodConfiguration(SevenZMethod.LZMA)
+                            SevenZCompressionMethod.LZMA2 -> SevenZMethodConfiguration(
+                                SevenZMethod.LZMA2,
+                                LZMA2Options(level),
+                            )
+                            SevenZCompressionMethod.DEFLATE -> SevenZMethodConfiguration(SevenZMethod.DEFLATE, level)
+                            SevenZCompressionMethod.BZIP2 -> SevenZMethodConfiguration(SevenZMethod.BZIP2, level)
+                        }
                     )
                 )
             }.use { sz ->
