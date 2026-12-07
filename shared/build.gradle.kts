@@ -16,7 +16,6 @@ kotlin {
 
     sourceSets {
         val commonMain by getting {
-            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
             dependencies {
                 // 纯 KMP 密码学原语：凭据加密用 ChaCha20-Poly1305
                 implementation(projects.cryptoCore)
