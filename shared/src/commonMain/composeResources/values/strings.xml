@@ -146,11 +146,14 @@
     <string name="file_detail_permission_apply">Apply</string>
     <string name="file_detail_permission_saved">Permissions updated</string>
     <string name="file_detail_permission_failed">Failed to change permissions</string>
-    <string name="file_detail_checksum">Checksum (SHA-256)</string>
+    <string name="file_detail_checksum">Checksums</string>
+    <string name="file_detail_md5">MD5</string>
+    <string name="file_detail_sha256">SHA-256</string>
+    <string name="file_detail_sha1">SHA-1</string>
     <string name="file_detail_computing">Calculating…</string>
     <string name="file_detail_copy">Copy</string>
     <string name="file_detail_click_to_copy">Tap to copy</string>
-    <string name="file_detail_checksum_compute">Compute checksum</string>
+    <string name="file_detail_checksum_compute">Compute MD5 / SHA-256 / SHA-1</string>
     <string name="permission_allowed">Allowed</string>
     <string name="permission_denied">Denied</string>
     <string name="type_folder">Folder</string>

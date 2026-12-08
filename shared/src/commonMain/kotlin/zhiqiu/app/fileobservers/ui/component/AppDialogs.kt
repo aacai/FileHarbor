@@ -133,6 +133,9 @@ import fileobserverskm.shared.generated.resources.file_detail_checksum
 import fileobserverskm.shared.generated.resources.file_detail_checksum_compute
 import fileobserverskm.shared.generated.resources.file_detail_computing
 import fileobserverskm.shared.generated.resources.file_detail_click_to_copy
+import fileobserverskm.shared.generated.resources.file_detail_md5
+import fileobserverskm.shared.generated.resources.file_detail_sha256
+import fileobserverskm.shared.generated.resources.file_detail_sha1
 import fileobserverskm.shared.generated.resources.type_folder
 import fileobserverskm.shared.generated.resources.type_unknown
 import org.jetbrains.compose.resources.stringResource
@@ -217,6 +220,7 @@ import zhiqiu.app.fileobservers.getPlatform
 import zhiqiu.app.fileobservers.core.util.formatDateTimeWithSeconds
 import zhiqiu.app.fileobservers.core.util.FtpPathUtils
 import zhiqiu.app.fileobservers.core.util.HashUtil
+import zhiqiu.app.fileobservers.core.util.FileHashes
 import zhiqiu.app.fileobservers.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileobservers.core.util.ApkSignatureDetails
 import zhiqiu.app.fileobservers.core.util.ApkSigner
@@ -819,7 +823,9 @@ internal fun FileDetailDialog(
     val strPermissionApply = stringResource(Res.string.file_detail_permission_apply)
     val strPermissionSaved = stringResource(Res.string.file_detail_permission_saved)
     val strPermissionFailed = stringResource(Res.string.file_detail_permission_failed)
-    val strChecksumLabel = stringResource(Res.string.file_detail_checksum)
+    val strMd5Label = stringResource(Res.string.file_detail_md5)
+    val strSha256Label = stringResource(Res.string.file_detail_sha256)
+    val strSha1Label = stringResource(Res.string.file_detail_sha1)
     val strComputing = stringResource(Res.string.file_detail_computing)
     val strChecksumCompute = stringResource(Res.string.file_detail_checksum_compute)
     val strClickToCopy = stringResource(Res.string.file_detail_click_to_copy)
@@ -839,9 +845,9 @@ internal fun FileDetailDialog(
         }
     }
 
-    // SHA-256 校验和（普通文件）：点击才计算，结果可点击复制。
-    var checksum by remember(fileInfo.path) { mutableStateOf<String?>(null) }
-    var isComputingChecksum by remember(fileInfo.path) { mutableStateOf(false) }
+    // 三种摘要（普通文件）：点击才计算，一次读取同时算完，结果逐行可点击复制。
+    var hashes by remember(fileInfo.path) { mutableStateOf<FileHashes?>(null) }
+    var isComputingHashes by remember(fileInfo.path) { mutableStateOf(false) }
 
     var permissionBits by remember(fileInfo.path) { mutableStateOf(loadPermissionBits(file)) }
     var editingPermissions by remember(fileInfo.path) { mutableStateOf(false) }
@@ -852,13 +858,13 @@ internal fun FileDetailDialog(
         toastState.show(strCopied)
     }
 
-    fun computeChecksum() {
-        if (isComputingChecksum) return
-        isComputingChecksum = true
+    fun computeHashes() {
+        if (isComputingHashes || hashes != null) return
+        isComputingHashes = true
         scope.launch(Dispatchers.IO) {
-            val result = runCatching { HashUtil.sha256File(fileInfo.path) }.getOrNull()
-            checksum = result
-            isComputingChecksum = false
+            val result = runCatching { HashUtil.hashFile(fileInfo.path) }.getOrNull()
+            hashes = result
+            isComputingHashes = false
         }
     }
 
@@ -951,20 +957,38 @@ internal fun FileDetailDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
-                val checksumValue = when {
-                    checksum != null -> checksum!!
-                    isComputingChecksum -> strComputing
-                    else -> strChecksumCompute
+                val currentHashes = hashes
+                if (currentHashes == null) {
+                    DetailRow(
+                        label = stringResource(Res.string.file_detail_checksum),
+                        value = if (isComputingHashes) strComputing else strChecksumCompute,
+                        onClick = { computeHashes() },
+                    )
+                } else {
+                    DetailRow(
+                        label = strMd5Label,
+                        value = currentHashes.md5,
+                        selectable = true,
+                        onClick = { copyToClipboard(currentHashes.md5) },
+                    )
+                    DetailRow(
+                        label = strSha256Label,
+                        value = currentHashes.sha256,
+                        selectable = true,
+                        onClick = { copyToClipboard(currentHashes.sha256) },
+                    )
+                    DetailRow(
+                        label = strSha1Label,
+                        value = currentHashes.sha1,
+                        selectable = true,
+                        onClick = { copyToClipboard(currentHashes.sha1) },
+                    )
+                    BasicText(
+                        text = strClickToCopy,
+                        modifier = Modifier.padding(start = 96.dp, top = 4.dp),
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
+                    )
                 }
-                DetailRow(
-                    label = strChecksumLabel,
-                    value = checksumValue,
-                    selectable = checksum != null,
-                    onClick = {
-                        if (checksum != null) copyToClipboard(checksum!!)
-                        else computeChecksum()
-                    }
-                )
             }
         }
     }
