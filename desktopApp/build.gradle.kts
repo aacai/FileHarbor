@@ -31,7 +31,7 @@ if (gradle.startParameter.taskNames.any { it.endsWith("runPreview") }) {
 
 // dmg 的包名与版本；下面自己重打 dmg 壳时要拼出同一个产物路径，所以只写一处
 val dmgPackageName = "zhiqiu.app.fileharbor"
-val dmgPackageVersion = "1.0.0"
+val dmgPackageVersion = libs.versions.appVersion.get()
 
 compose.desktop {
     application {

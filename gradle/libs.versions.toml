@@ -1,4 +1,7 @@
 [versions]
+# 应用发布版本（Android versionName 与桌面安装包版本共用一处）
+appVersion = "1.0.0"
+appVersionCode = "1"
 agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "24"
