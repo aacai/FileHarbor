@@ -799,7 +799,7 @@
     <string name="error_remote_connection_failed">Remote connection failed</string>
     <string name="webdav_test_failed">WebDAV test failed: %1$s</string>
     <string name="network_share_title">Network Sharing</string>
-    <string name="network_share_always_on">Sharing stays on while the app process is alive. It stops only when the app is force-closed.</string>
+    <string name="network_share_always_on">FTP / WebDAV sharing runs in a foreground service and recovers after backgrounding, screen-off, or network changes. It stops only when you stop it or force-close the app.</string>
     <string name="network_share_webdav_section">WebDAV shares</string>
     <string name="network_share_webdav_hint">Turn on a mounted WebDAV share to let paired devices on the same LAN browse it. Writes are disabled by default.</string>
     <string name="network_share_no_webdav_mounts">No WebDAV mounts yet. Add one above to share it on the LAN.</string>

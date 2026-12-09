@@ -787,7 +787,7 @@
     <string name="error_remote_connection_failed">远端连接失败</string>
     <string name="webdav_test_failed">WebDAV 测试失败：%1$s</string>
     <string name="network_share_title">网络共享</string>
-    <string name="network_share_always_on">共享服务在 App 进程存活期间常驻；只有强制结束进程后才会停止。</string>
+    <string name="network_share_always_on">FTP / WebDAV 共享由前台服务常驻；切后台、黑屏、网络恢复后会自动保持或恢复，只有主动停止或强制结束进程后才会停止。</string>
     <string name="network_share_webdav_section">WebDAV 共享</string>
     <string name="network_share_webdav_hint">开启已挂载的 WebDAV 后，同一局域网内已配对设备即可浏览。默认只读，写入需手动开启。</string>
     <string name="network_share_no_webdav_mounts">暂无 WebDAV 挂载，请先在上方添加后再共享。</string>

@@ -33,6 +33,7 @@ import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalThemeAnimationState
 import zhiqiu.app.fileharbor.ui.navigation.LocaleProvider
+import zhiqiu.app.fileharbor.ui.platform.OnAppResume
 import zhiqiu.app.fileharbor.ui.theme.FileHarborTheme
 import zhiqiu.app.fileharbor.ui.theme.ThemeAnimationState
 import zhiqiu.app.fileharbor.ui.theme.rememberTitleBarContentInset
@@ -69,6 +70,14 @@ fun App(
         remember(coroutineScope, settingsRepository) {
             ThemeAnimationState(coroutineScope, settingsRepository)
         }
+    val refreshShareServices: () -> Unit = remember(ftpMountRepository) {
+        {
+            runCatching { startFtpForegroundService() }
+            runCatching { WebDavShareServer.ensureStarted() }
+            runCatching { FtpServerManager.instance.ensureStarted() }
+            Unit
+        }
+    }
 
     CompositionLocalProvider(
         LocalSettingsRepository provides settingsRepository,
@@ -79,6 +88,7 @@ fun App(
         // Locale 只更新 CompositionLocal，不拆 NavHost，避免 FileList 栈被重建
         LocaleProvider(languageCode = language) {
             FileHarborTheme(settingsRepository = settingsRepository) {
+                OnAppResume(refreshShareServices)
                 val topInset = rememberTitleBarContentInset()
                 // 整棵 UI 进 layerBackdrop，下拉菜单 GlassSurface 才能采到真模糊（同 ClipSync）
                 AppBackdropRoot(

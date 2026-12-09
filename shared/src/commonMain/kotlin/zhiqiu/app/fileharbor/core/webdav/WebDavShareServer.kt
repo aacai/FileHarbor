@@ -56,6 +56,8 @@ object WebDavShareServer {
         this.repository = repository
     }
 
+    fun hasRepository(): Boolean = repository != null
+
     fun setPort(port: Int) {
         _port.value = port.coerceIn(1, 65535)
     }
@@ -88,6 +90,11 @@ object WebDavShareServer {
         } catch (e: Exception) {
             _state.value = ServerState.ERROR
         }
+    }
+
+    fun restart() {
+        stop()
+        ensureStarted()
     }
 
     fun stop() {
