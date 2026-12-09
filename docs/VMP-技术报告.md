@@ -1,4 +1,4 @@
-# VMP 代码保护技术报告（FileObserversKm）
+# VMP 代码保护技术报告（FileHarbor）
 
 > 日期：2026-12-06
 > 范围：评估在本项目引入 VMP（Virtual Machine Protection，虚拟机保护）的可行性、方案与落地路线。

@@ -7,7 +7,7 @@
 #
 # 可选环境变量：
 #   SERIAL    默认优先 emulator-*，避免真机+模拟器并存时误连真机
-#   PACKAGE   默认 zhiqiu.app.fileobservers
+#   PACKAGE   默认 zhiqiu.app.fileharbor
 #   FILE      默认 /sdcard/Download/TextView.java（需已 adb push）
 #   TAP_X/Y   点击编辑区坐标，默认 700 1400
 #   WAIT_SEC  启动后等待秒数，默认 20
@@ -18,7 +18,7 @@
 
 set -euo pipefail
 
-PACKAGE="${PACKAGE:-zhiqiu.app.fileobservers}"
+PACKAGE="${PACKAGE:-zhiqiu.app.fileharbor}"
 ACTIVITY="${ACTIVITY:-$PACKAGE/.MainActivity}"
 FILE="${FILE:-/sdcard/Download/TextView.java}"
 TAP_X="${TAP_X:-700}"

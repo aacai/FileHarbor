@@ -1,0 +1,439 @@
+package zhiqiu.app.fileharbor.ui.screen.lan
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiFind
+import zhiqiu.app.fileharbor.ui.m3.Card
+import zhiqiu.app.fileharbor.ui.m3.CardDefaults
+import zhiqiu.app.fileharbor.ui.m3.CircularProgressIndicator
+import zhiqiu.app.fileharbor.ui.m3.ExperimentalMaterial3Api
+import zhiqiu.app.fileharbor.ui.m3.FilledTonalButton
+import zhiqiu.app.fileharbor.ui.m3.Icon
+import zhiqiu.app.fileharbor.ui.m3.IconButton
+import zhiqiu.app.fileharbor.ui.m3.LinearProgressIndicator
+import zhiqiu.app.fileharbor.ui.m3.OutlinedButton
+import zhiqiu.app.fileharbor.ui.m3.OutlinedTextField
+import zhiqiu.app.fileharbor.ui.m3.Scaffold
+import zhiqiu.app.fileharbor.ui.m3.TextButton
+import zhiqiu.app.fileharbor.ui.m3.TopAppBar
+import zhiqiu.app.fileharbor.ui.m3.TopAppBarDefaults
+import zhiqiu.app.fileharbor.ui.m3.PullToRefreshBox
+import zhiqiu.app.fileharbor.ui.m3.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collectLatest
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileharbor.domain.model.DeviceType
+import zhiqiu.app.fileharbor.domain.model.FileTransfer
+import zhiqiu.app.fileharbor.domain.model.LanDevice
+import zhiqiu.app.fileharbor.ui.screen.lan.components.PinInputDialog
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastVariant
+import zhiqiu.app.fileharbor.ui.screen.lan.components.ReceiveConfirmDialog
+import zhiqiu.app.fileharbor.ui.screen.lan.components.LocalDeviceBanner
+import zhiqiu.app.fileharbor.ui.screen.lan.components.EmptyDiscoveryState
+import zhiqiu.app.fileharbor.ui.screen.lan.components.PairingDeviceRow
+import zhiqiu.app.fileharbor.ui.screen.lan.components.LanDebugSection
+import zhiqiu.app.fileharbor.ui.screen.lan.components.LanPrimary
+import zhiqiu.app.fileharbor.ui.screen.lan.components.PairBlue
+import zhiqiu.app.fileharbor.ui.screen.lan.components.PairBlueDark
+import zhiqiu.app.fileharbor.ui.screen.lan.components.PairOnline
+import zhiqiu.app.fileharbor.ui.screen.lan.model.ConnectionStatus
+import zhiqiu.app.fileharbor.ui.screen.lan.model.DiscoveryLog
+import zhiqiu.app.fileharbor.ui.screen.lan.model.LanDiscoveryPhase
+import zhiqiu.app.fileharbor.ui.screen.lan.model.LanEffect
+import zhiqiu.app.fileharbor.ui.screen.lan.model.LanEvent
+import zhiqiu.app.fileharbor.ui.screen.lan.model.NetworkDebugInfo
+import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.lan_back
+import fileharbor.shared.generated.resources.lan_device_connected
+import fileharbor.shared.generated.resources.lan_device_none
+import fileharbor.shared.generated.resources.lan_device_offline
+import fileharbor.shared.generated.resources.lan_device_searching
+import fileharbor.shared.generated.resources.lan_refresh
+import fileharbor.shared.generated.resources.lan_screen_title
+import fileharbor.shared.generated.resources.lan_settings
+
+/**
+ * 局域网配对页：只负责发现附近设备；点击设备进入聊天页。
+ */
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LanScreenContent(
+    onBack: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onOpenDevice: (LanDevice) -> Unit,
+    viewModel: LanViewModel = remember { LanViewModelHolder.getViewModel() }
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val toastState = viewModel.toastState
+
+    var showReceiveConfirmDialog by remember { mutableStateOf<FileTransfer?>(null) }
+    var showPinInputDialog by remember { mutableStateOf(false) }
+    var pendingSessionId by remember { mutableStateOf<String?>(null) }
+    var permissionTrigger by remember { mutableStateOf(0) }
+    var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
+    var debugExpanded by remember { mutableStateOf(false) }
+    var advancedExpanded by remember { mutableStateOf(false) }
+
+    RequestLanLocalNetworkPermission(permissionTrigger) { granted ->
+        permissionGranted = granted
+        if (!granted) {
+            toastState.show("需要「本地网络」权限才能搜索附近设备", variant = OinkToastVariant.Danger)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        permissionTrigger++
+    }
+
+    LaunchedEffect(permissionGranted) {
+        if (permissionGranted == true) {
+            viewModel.onEvent(LanEvent.StartDiscovery)
+        }
+    }
+
+    // 真正退出局域网功能（返回上级）时彻底关闭所有服务
+    val exitLan: () -> Unit = {
+        viewModel.shutdownAll()
+        LanViewModelHolder.clearViewModel()
+        onBack()
+    }
+
+    LaunchedEffect(viewModel.effect) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is LanEffect.ShowReceiveRequest -> showReceiveConfirmDialog = effect.transfer
+                is LanEffect.ShowMessage -> {
+                    toastState.show(
+                        "${effect.message.senderDevice.deviceName}: ${effect.message.content}",
+                        variant = OinkToastVariant.Info,
+                    )
+                }
+                is LanEffect.ShowError -> {
+                    toastState.show(effect.message, variant = OinkToastVariant.Danger)
+                }
+                is LanEffect.ShowPinInputDialog -> {
+                    pendingSessionId = effect.sessionId
+                    showPinInputDialog = true
+                }
+                is LanEffect.NavigateToSettings -> onNavigateToSettings()
+                is LanEffect.NavigateToChat -> onOpenDevice(effect.device)
+                is LanEffect.NavigateBack -> exitLan()
+                is LanEffect.ShowTransferProgress -> Unit
+            }
+        }
+    }
+
+    showReceiveConfirmDialog?.let { transfer ->
+        ReceiveConfirmDialog(
+            fileTransfer = transfer,
+            onAccept = { viewModel.onEvent(LanEvent.AcceptReceive(transfer.sessionId)) },
+            onReject = { viewModel.onEvent(LanEvent.RejectReceive(transfer.sessionId)) },
+            onDismiss = { showReceiveConfirmDialog = null }
+        )
+    }
+
+    if (showPinInputDialog && pendingSessionId != null) {
+        PinInputDialog(
+            onConfirm = { pin ->
+                viewModel.onEvent(LanEvent.ValidatePinForReceive(pendingSessionId!!, pin))
+                showPinInputDialog = false
+                pendingSessionId = null
+            },
+            onDismiss = {
+                showPinInputDialog = false
+                pendingSessionId = null
+            }
+        )
+    }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OinkTheme.colors.bg),
+        topBar = {
+                TopAppBar(
+                    title = {
+                        BasicText(
+                            text = stringResource(Res.string.lan_screen_title),
+                            style = OinkTheme.textStyles.h3.copy(fontWeight = FontWeight.SemiBold).copy(color = LocalContentColor.current)
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = exitLan) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.lan_back)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { viewModel.onEvent(LanEvent.RefreshDiscovery) },
+                            enabled = state.discoveryPhase != LanDiscoveryPhase.Scanning &&
+                                state.discoveryPhase != LanDiscoveryPhase.Preparing &&
+                                !state.isRefreshing
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(Res.string.lan_refresh),
+                                tint = if (
+                                    state.discoveryPhase == LanDiscoveryPhase.Scanning ||
+                                    state.discoveryPhase == LanDiscoveryPhase.Preparing ||
+                                    state.isRefreshing
+                                ) {
+                                    OinkTheme.colors.text2.copy(alpha = 0.4f)
+                                } else {
+                                    LanPrimary
+                                }
+                            )
+                        }
+                        IconButton(onClick = onNavigateToSettings) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = stringResource(Res.string.lan_settings)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = OinkTheme.colors.surface
+                    )
+                )
+            }
+        ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.onEvent(LanEvent.RefreshDiscovery) },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                LocalDeviceBanner(
+                    deviceName = state.deviceName.ifBlank { "本机" },
+                    localIp = state.localIpAddress,
+                    phase = state.discoveryPhase,
+                    statusMessage = state.discoveryStatusMessage,
+                    deviceCount = state.discoveredDevices.size,
+                    onSearch = { permissionTrigger++ }
+                )
+
+                // 扫描进度（内联细条，紧跟本机卡，不单独成块）
+                if (state.isDiscovering) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = LanPrimary,
+                            trackColor = LanPrimary.copy(alpha = 0.15f)
+                        )
+                        BasicText(
+                            text = when {
+                                state.remainingSeconds > 0 -> "剩余 ${state.remainingSeconds}s"
+                                state.discoveredDevices.isNotEmpty() -> "已发现 ${state.discoveredDevices.size} 台"
+                                else -> when (state.discoveryPhase) {
+                                    LanDiscoveryPhase.Scanning -> "HTTP扫描中…"
+                                    LanDiscoveryPhase.Preparing -> "UDP广播中…"
+                                    else -> state.discoveryStatusMessage
+                                }
+                            },
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
+                        )
+                    }
+                }
+
+                if (state.discoveredDevices.isEmpty()) {
+                    EmptyDiscoveryState(
+                        phase = state.discoveryPhase,
+                        statusMessage = state.discoveryStatusMessage,
+                        onSearch = { permissionTrigger++ },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                } else {
+                    BasicText(
+                        text = "附近设备 · ${state.discoveredDevices.size}",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
+                    )
+                    val displayDevices = remember(state.discoveredDevices) {
+                        state.discoveredDevices
+                            .distinctBy { it.deviceId }
+                            .sortedByDescending { it.lastSeenTime }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(
+                            items = displayDevices,
+                            key = { it.deviceId }
+                        ) { device ->
+                            val isConnecting =
+                                state.connectionStatus == ConnectionStatus.Connecting &&
+                                    state.selectedDevice?.deviceId == device.deviceId
+                            PairingDeviceRow(
+                                device = device,
+                                isConnecting = isConnecting,
+                                enabled = state.connectionStatus != ConnectionStatus.Connecting,
+                                onClick = {
+                                    viewModel.onEvent(LanEvent.ConnectToDevice(device))
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // 底部「更多选项」：手动连接 + 调试信息，默认折叠，主界面更清爽
+                Column(modifier = Modifier.fillMaxWidth().background(OinkTheme.colors.surface)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { advancedExpanded = !advancedExpanded }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = OinkTheme.colors.text2,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        BasicText(
+                            text = "更多选项",
+                            style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text2)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            imageVector = if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = OinkTheme.colors.text2,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = advancedExpanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val ipRegex = remember { Regex("^192\\.168\\.\\d{1,3}\\.\\d{1,3}$") }
+                            val isManualIpValid = state.manualIpInput.matches(ipRegex) &&
+                                state.manualIpInput.split(".").all { it.toIntOrNull()?.let { n -> n in 0..255 } ?: false }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = state.manualIpInput,
+                                    onValueChange = { input ->
+                                        if (input.length <= 15 && input.all { it.isDigit() || it == '.' }) {
+                                            viewModel.onEvent(LanEvent.ManualIpChanged(input))
+                                        }
+                                    },
+                                    label = { BasicText(
+                                        text = "手动连接 IP",
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                    ) },
+                                    placeholder = { BasicText(
+                                        text = "192.168.x.x",
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                    ) },
+                                    singleLine = true,
+                                    isError = state.manualIpInput.isNotBlank() && !isManualIpValid,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                FilledTonalButton(
+                                    onClick = { viewModel.onEvent(LanEvent.ManualConnect(state.manualIpInput)) },
+                                    enabled = isManualIpValid
+                                ) {
+                                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+
+                            LanDebugSection(
+                                networkDebugInfo = state.networkDebugInfo,
+                                discoveryPhase = state.discoveryPhase,
+                                deviceCount = state.discoveredDevices.size,
+                                debugLogs = state.debugLogs,
+                                errorLogs = state.errorLogs,
+                                expanded = debugExpanded,
+                                onToggle = { debugExpanded = !debugExpanded }
+                            )
+                        }
+                    }
+                }
+            }
+
+        }
+    }
+}

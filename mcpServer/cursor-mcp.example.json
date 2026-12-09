@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "fileobservers-apk": {
+    "fileharbor-apk": {
       "command": "./gradlew",
       "args": [":mcpServer:run", "--quiet"],
-      "cwd": "/Users/zhiqiu_1/AndroidStudioProjects/fileobserverskm"
+      "cwd": "/Users/zhiqiu_1/AndroidStudioProjects/fileharbor"
     }
   }
 }

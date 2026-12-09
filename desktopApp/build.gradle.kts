@@ -30,15 +30,15 @@ if (gradle.startParameter.taskNames.any { it.endsWith("runPreview") }) {
 }
 
 // dmg 的包名与版本；下面自己重打 dmg 壳时要拼出同一个产物路径，所以只写一处
-val dmgPackageName = "zhiqiu.app.fileobservers"
+val dmgPackageName = "zhiqiu.app.fileharbor"
 val dmgPackageVersion = "1.0.0"
 
 compose.desktop {
     application {
         mainClass = if (project.findProperty("preview") == "true") {
-            "zhiqiu.app.fileobservers.PreviewMainKt"
+            "zhiqiu.app.fileharbor.PreviewMainKt"
         } else {
-            "zhiqiu.app.fileobservers.MainKt"
+            "zhiqiu.app.fileharbor.MainKt"
         }
 
         jvmArgs += listOf(

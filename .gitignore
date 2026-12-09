@@ -23,7 +23,7 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
-FileObserversAndroid/
+FileHarborAndroid/
 compose-webview-multiplatform-main/
 
 # Native libraries

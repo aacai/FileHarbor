@@ -1,4 +1,4 @@
-# Mobile Panel Design for FileObservers
+# Mobile Panel Design for FileHarbor
 
 ## 核心理念
 
@@ -280,7 +280,7 @@
 
 ```
 ┌──────────────────────┐
-│  FileObservers   🌙  │  ← 标题 + 暗色模式切换
+│  FileHarbor   🌙  │  ← 标题 + 暗色模式切换
 │  ─────────────────── │
 │                      │
 │  📁 文件管理          │  ← 当前页（高亮）

@@ -1,0 +1,344 @@
+package zhiqiu.app.fileharbor.ui.screen.filelist
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import zhiqiu.app.fileharbor.platform.resolveTerminalCommand
+
+/**
+ * FileListScreen 纯逻辑层 UI 状态推导测试（docs/ui-test-spec.md 模式 C）。
+ * 直接验证各类 decide* 纯决策函数的行为，不依赖 UI 与本地化资源，可跨平台运行。
+ *
+ * 涵盖：
+ *  - 返回键状态机（decideBackAction）
+ *  - 文本对比入口决策（decideCompareAction）
+ */
+class FileListScreenTest {
+
+    // region 返回键状态机（decideBackAction）
+
+    @Test
+    fun drawerOpen_returnsCloseDrawer() {
+        val r = decideBackAction(
+            drawerOpen = true,
+            hasSelection = true,
+            canNavigateUp = true,
+            lastBackPressedAt = 0L,
+            now = 100L,
+        )
+        assertEquals(BackDecision.CloseDrawer, r)
+    }
+
+    @Test
+    fun selectionTakesPriorityOverNavigateUp() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = true,
+            canNavigateUp = true,
+            lastBackPressedAt = 0L,
+            now = 100L,
+        )
+        assertEquals(BackDecision.ClearSelection, r)
+    }
+
+    @Test
+    fun navigateUpWhenNoSelection() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = true,
+            lastBackPressedAt = 0L,
+            now = 100L,
+        )
+        assertEquals(BackDecision.NavigateUp, r)
+    }
+
+    @Test
+    fun firstPress_showsExitToast() {
+        // lastBackPressedAt=0 表示从未按下，now 为真实时间戳（远大于 2000ms 窗口）
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = false,
+            lastBackPressedAt = 0L,
+            now = 5000L,
+        )
+        assertEquals(BackDecision.ShowExitToast, r)
+    }
+
+    @Test
+    fun secondPressWithinWindow_finishesApp() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = false,
+            lastBackPressedAt = 1000L,
+            now = 3000L, // 2000ms 窗口内
+        )
+        assertEquals(BackDecision.FinishApp, r)
+    }
+
+    @Test
+    fun secondPressAtExactWindowBoundary_finishesApp() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = false,
+            lastBackPressedAt = 1000L,
+            now = 3000L, // 恰好 2000ms
+        )
+        assertEquals(BackDecision.FinishApp, r)
+    }
+
+    @Test
+    fun secondPressAfterWindow_showsToastAgain() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = false,
+            lastBackPressedAt = 1000L,
+            now = 3001L, // 超过 2000ms 窗口
+        )
+        assertEquals(BackDecision.ShowExitToast, r)
+    }
+
+    @Test
+    fun drawerIgnoredWhenHandleDrawerFalse() {
+        val r = decideBackAction(
+            drawerOpen = true,
+            hasSelection = false,
+            canNavigateUp = true,
+            lastBackPressedAt = 0L,
+            now = 100L,
+            handleDrawer = false,
+        )
+        assertEquals(BackDecision.NavigateUp, r)
+    }
+
+    @Test
+    fun exitDisabledWithSelection_stillClears() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = true,
+            canNavigateUp = false,
+            lastBackPressedAt = 0L,
+            now = 100L,
+            handleExit = false,
+        )
+        assertEquals(BackDecision.ClearSelection, r)
+    }
+
+    @Test
+    fun exitDisabledAndNothingToDo_ignores() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = false,
+            lastBackPressedAt = 0L,
+            now = 100L,
+            handleExit = false,
+        )
+        assertEquals(BackDecision.Ignore, r)
+    }
+
+    @Test
+    fun exitDisabledNavigatesUp() {
+        val r = decideBackAction(
+            drawerOpen = false,
+            hasSelection = false,
+            canNavigateUp = true,
+            lastBackPressedAt = 0L,
+            now = 100L,
+            handleExit = false,
+        )
+        assertEquals(BackDecision.NavigateUp, r)
+    }
+
+    // endregion
+
+    // region 文本对比入口决策（decideCompareAction）
+
+    private val a = "/sdcard/a.txt"
+    private val b = "/sdcard/b.txt"
+
+    @Test
+    fun localTwoSelected_returnsCompare() {
+        val r = decideCompareAction(a, setOf(a, b), emptySet())
+        assertEquals(CompareAction(a, b), r)
+    }
+
+    @Test
+    fun crossPanelSelected_returnsCompare() {
+        val r = decideCompareAction(a, setOf(a), setOf(b))
+        assertEquals(CompareAction(a, b), r)
+    }
+
+    @Test
+    fun noSelection_returnsNull() {
+        assertNull(decideCompareAction(a, emptySet(), emptySet()))
+    }
+
+    @Test
+    fun singleLocalSelection_returnsNull() {
+        assertNull(decideCompareAction(a, setOf(a), emptySet()))
+    }
+
+    @Test
+    fun threeLocalSelected_returnsNull() {
+        val c = "/sdcard/c.txt"
+        assertNull(decideCompareAction(a, setOf(a, b, c), emptySet()))
+    }
+
+    @Test
+    fun crossPanelWithExtraLocalSelection_returnsNull() {
+        assertNull(decideCompareAction(a, setOf(a, b), setOf(b)))
+    }
+
+    @Test
+    fun longPressUnselectedFile_returnsNull() {
+        assertNull(decideCompareAction(a, setOf(b), emptySet()))
+    }
+
+    // endregion
+
+    // region 路径面包屑拆分（splitPathForBreadcrumb）
+
+    @Test
+    fun unixPath_segmentsAndPaths() {
+        val segs = splitPathForBreadcrumb("/a/b/c")
+        assertEquals(
+            listOf(
+                BreadcrumbSegment("/", "/"),
+                BreadcrumbSegment("a", "/a"),
+                BreadcrumbSegment("b", "/a/b"),
+                BreadcrumbSegment("c", "/a/b/c"),
+            ),
+            segs
+        )
+    }
+
+    @Test
+    fun windowsPath_driveAndSegments() {
+        val segs = splitPathForBreadcrumb("C:\\a\\b")
+        assertEquals(
+            listOf(
+                BreadcrumbSegment("C:\\", "C:\\"),
+                BreadcrumbSegment("a", "C:\\a"),
+                BreadcrumbSegment("b", "C:\\a\\b"),
+            ),
+            segs
+        )
+    }
+
+    @Test
+    fun rootPath_singleSegment() {
+        assertEquals(listOf(BreadcrumbSegment("/", "/")), splitPathForBreadcrumb("/"))
+    }
+
+    @Test
+    fun trailingSlash_ignored() {
+        val segs = splitPathForBreadcrumb("/a/b/")
+        assertEquals(listOf("/", "/a", "/a/b"), segs.map { it.path })
+    }
+
+    @Test
+    fun ftpPath_schemeAuthorityFirstSegment() {
+        val segs = splitPathForBreadcrumb("ftp://12/path")
+        assertEquals(
+            listOf(
+                BreadcrumbSegment("ftp://12", "ftp://12"),
+                BreadcrumbSegment("path", "ftp://12/path"),
+            ),
+            segs
+        )
+    }
+
+    @Test
+    fun blankPath_empty() {
+        assertEquals(emptyList(), splitPathForBreadcrumb("   "))
+    }
+
+    // endregion
+
+    // region 打开终端命令解析（resolveTerminalCommand）
+
+    @Test
+    fun mac_usesOpenTerminal() {
+        assertEquals(
+            listOf("open", "-a", "Terminal", "/tmp/x"),
+            resolveTerminalCommand("Mac OS X", "system", "/tmp/x")
+        )
+    }
+
+    @Test
+    fun windows_cmd_default() {
+        assertEquals(
+            listOf("cmd", "/c", "start", "cmd", "/k", "cd /d C:\\x"),
+            resolveTerminalCommand("Windows 10", "system", "C:\\x")
+        )
+    }
+
+    @Test
+    fun windows_cmd_explicit() {
+        assertEquals(
+            listOf("cmd", "/c", "start", "cmd", "/k", "cd /d C:\\x"),
+            resolveTerminalCommand("Windows 11", "cmd", "C:\\x")
+        )
+    }
+
+    @Test
+    fun windows_powershell() {
+        assertEquals(
+            listOf("powershell", "-NoExit", "-Command", "Set-Location -Path 'C:\\x'"),
+            resolveTerminalCommand("Windows 10", "powershell", "C:\\x")
+        )
+    }
+
+    @Test
+    fun linux_usesXTerminalEmulator() {
+        assertEquals(
+            listOf("x-terminal-emulator", "--working-directory", "/tmp/x"),
+            resolveTerminalCommand("Linux", "system", "/tmp/x")
+        )
+    }
+
+    @Test
+    fun blankPath_returnsNull() {
+        assertNull(resolveTerminalCommand("Linux", "system", ""))
+    }
+
+    // endregion
+
+    // region 目录应用图标识别
+
+    @Test
+    fun appBundleNameDetection() {
+        assertTrue(zhiqiu.app.fileharbor.isAppBundleName("AlgerMusicPlayer.app"))
+        assertTrue(zhiqiu.app.fileharbor.isAppBundleName("APP.APP"))
+        assertFalse(zhiqiu.app.fileharbor.isAppBundleName("SomeApp"))
+        assertFalse(zhiqiu.app.fileharbor.isAppBundleName("readme.apk"))
+    }
+
+    @Test
+    fun androidDataPackageNameExtraction() {
+        assertEquals(
+            "com.example.app",
+            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/com.example.app"),
+        )
+        assertEquals(
+            "com.tencent.mm",
+            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/storage/emulated/0/Android/data/com.tencent.mm/files"),
+        )
+        assertEquals(
+            "com.foo.bar",
+            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("C:\\Android\\data\\com.foo.bar"),
+        )
+        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Download/com.example.app"))
+        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/"))
+        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/1bad-package"))
+    }
+
+    // endregion
+}

@@ -45,11 +45,11 @@ dependencies {
 }
 
 android {
-    namespace = "zhiqiu.app.fileobservers"
+    namespace = "zhiqiu.app.fileharbor"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "zhiqiu.app.fileobservers"
+        applicationId = "zhiqiu.app.fileharbor"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

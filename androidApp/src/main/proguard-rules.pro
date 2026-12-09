@@ -1,5 +1,5 @@
 # ============================================================================
-# FileObservers R8 / ProGuard 混淆规则
+# FileHarbor R8 / ProGuard 混淆规则
 # 适用范围：androidApp release 构建（R8）
 # 备注：shared 模块作为 AAR 依赖进 app，但下列库为纯 JVM jar，
 #       不带 consumer rules 且重度使用反射，必须在 app 层保留。

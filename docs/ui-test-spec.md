@@ -11,12 +11,12 @@
 ```
 shared/src/
   commonTest/                        ← 共享逻辑 + 共享 UI 测试（桌面可运行）
-    kotlin/zhiqiu/app/fileobservers/
+    kotlin/zhiqiu/app/fileharbor/
       ui/screen/
         smalinativeeditor/            ← 已有 Unit 测试
         filelist/                     ← 已有 Unit 测试
   jvmTest/                           ← 桌面专属测试（含 Skiko 运行时）
-    kotlin/zhiqiu/app/fileobservers/
+    kotlin/zhiqiu/app/fileharbor/
       ui/screen/
         filelist/uitest/              ← FileOperationManagerDropTest (纯单元测试)
         texteditor/                   ← TextEditorScreenTest（编辑器屏幕级 UI 回归）

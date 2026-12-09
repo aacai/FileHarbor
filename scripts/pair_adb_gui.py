@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ADB = os.environ.get("ADB", "adb")
 QRENCODE = os.environ.get("QRENCODE", "qrencode")
-CONFIG_DIR = os.path.expanduser("~/.config/fileobserverskm")
+CONFIG_DIR = os.path.expanduser("~/.config/fileharbor")
 STORE = os.path.join(CONFIG_DIR, "adb-devices.txt")
 PORT = int(os.environ.get("ADB_GUI_PORT", "8765"))
 os.makedirs(CONFIG_DIR, exist_ok=True)

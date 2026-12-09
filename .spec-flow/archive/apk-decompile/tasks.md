@@ -13,7 +13,7 @@
 
 - [x] **T-001**: 新增 `SmaliBatchExporter.kt`（`shared/.../core/util/`）骨架
   - Complexity: Low
-  - Files: `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/core/util/SmaliBatchExporter.kt` (create)
+  - Files: `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/core/util/SmaliBatchExporter.kt` (create)
   - Dependencies: 无
   - AC: 文件存在，含 object `SmaliBatchExporter` + `ExportOptions(annotateResources=true)` +
     `ExportResult(success/successed/failed/skippedDuplicate/message)` 编译通过。
@@ -68,7 +68,7 @@
 
 - [x] **T-008**: 新增 `SmaliBatchExporterTest.kt`
   - Complexity: Medium
-  - Files: `shared/src/commonTest/kotlin/zhiqiu/app/fileobservers/core/util/SmaliBatchExporterTest.kt` (create)
+  - Files: `shared/src/commonTest/kotlin/zhiqiu/app/fileharbor/core/util/SmaliBatchExporterTest.kt` (create)
   - Dependencies: T-002~T-006
   - AC: kotlin.test 覆盖 AC-1~AC-8（全量导出/路径、与 extractSmaliCode 内容一致、
     去重、失败隔离、进度推进、资源标注、不覆盖已存在）。

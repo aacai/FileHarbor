@@ -47,7 +47,7 @@ VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle �
   - **跳过失效连接并报错**：设备若处于 `unauthorized` / `offline` / 连接已失效，会被跳过并打印 `!! 跳过 (状态=…)`，不会静默吞掉，方便你发现哪台没装上。
   - 实现上不再依赖 Gradle 的 `installDebug`（它在多设备 + 无线调试下容易因某个失效连接卡住/失败），改用 `assembleDebug` 产物 + 逐台 `adb install`，更可控。
 - **⚠️ 签名冲突**：若报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`，说明设备上已装有**同包名但签名不同**的旧版（如之前用 Android Studio / release 包装的）。`install -r` 不会自动卸载，需先卸载：任务 `Android: Uninstall from all devices`，或一步到位用 `Android: Reinstall & Launch (all devices)`（先卸载全部 → 装 debug → 逐台打开）。
-- **仅重新打开 App（多设备）**：任务 `Android: Launch App on all devices (adb)`（不重新构建，对每台设备 `am start` 拉起 `zhiqiu.app.fileobservers/.MainActivity`）
+- **仅重新打开 App（多设备）**：任务 `Android: Launch App on all devices (adb)`（不重新构建，对每台设备 `am start` 拉起 `zhiqiu.app.fileharbor/.MainActivity`）
 - **打包桌面安装包**：任务 `Desktop` 或命令 `./gradlew :desktopApp:packageDistributionForCurrentOS`
 
 ### 无线调试 / WiFi 配对设备
@@ -64,7 +64,7 @@ VSCode 通过 **Kotlin 语言服务器** 提供智能提示，通过 **Gradle �
   - 手动配对 / 连接 / 一键重连所有设备 / 查看 `adb devices`。
   - 仅用 Python 标准库；二维码图片需系统已装 `qrencode`（`brew install qrencode`）。
 - **命令行版**：`bash scripts/pair-adb.sh`（交互式）；也支持 `./scripts/pair-adb.sh --connect-all` 一键重连。
-- 已配对设备的连接地址记录在 `~/.config/fileobserverskm/adb-devices.txt`，重连时免输配对码。
+- 已配对设备的连接地址记录在 `~/.config/fileharbor/adb-devices.txt`，重连时免输配对码。
 
 ## 5. 调试 Desktop（断点）
 

@@ -70,5 +70,5 @@
 ## 实施状态
 
 - 已完成：阶段 1（路径/表单/Repository update）、阶段 2（WebDAV client）、阶段 3（列表/上传下载/编辑回写）、阶段 4 的对话框与文案部分。
-- 待完成：阶段 4 的 LAN 对端代理路由（`/fo/dav/{mountId}/...`）及 LAN 发现能力标记。
+- 待完成：阶段 4 的 LAN 对端代理路由（`/fh/dav/{mountId}/...`）及 LAN 发现能力标记。
 - 验证：`./gradlew :shared:compileKotlinJvm` 构建通过。

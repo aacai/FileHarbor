@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FileObservers</string>
+    <string name="app_name">FileHarbor</string>
 
     <!-- Common -->
     <string name="close">Close</string>
@@ -260,7 +260,7 @@
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">Allow folder access</string>
-    <string name="storage_access_body">FileObservers needs access to folders you choose so it can list, open, rename, and delete files on this device.\n\nTap “Choose folder” to grant access via the system file picker (recommended). You can also grant “All files access” if you need to browse the entire shared storage.</string>
+    <string name="storage_access_body">FileHarbor needs access to folders you choose so it can list, open, rename, and delete files on this device.\n\nTap “Choose folder” to grant access via the system file picker (recommended). You can also grant “All files access” if you need to browse the entire shared storage.</string>
     <string name="storage_access_choose_folder">Choose folder</string>
     <string name="storage_access_all_files">Grant all files access</string>
     <string name="storage_access_android_data_title">Folder access required</string>
@@ -777,7 +777,7 @@
     <!-- Large File Warning -->
 
     <!-- FileList -->
-    <string name="welcome_toast">Welcome to FileObservers</string>
+    <string name="welcome_toast">Welcome to FileHarbor</string>
     <string name="press_back_again_to_exit">Press back again to exit</string>
     <string name="ftp_unreachable">FTP unreachable: %1$s</string>
     <string name="ftp_connection_failed">connection failed</string>
@@ -855,6 +855,6 @@
     <string name="about_app">A multi-function file manager &amp; APK analysis tool.</string>
     <string name="about_opensource_licenses">Open Source Licenses</string>
     <string name="about_opensource_licenses_summary">Third-party open-source projects used by this app</string>
-    <string name="about_copyright">© 2026 FileObservers</string>
+    <string name="about_copyright">© 2026 FileHarbor</string>
     <string name="licenses_title">Open Source Licenses</string>
 </resources>

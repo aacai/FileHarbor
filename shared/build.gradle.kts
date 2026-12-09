@@ -26,7 +26,7 @@ kotlin {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "fileobserverskm.shared.generated.resources"
+    packageOfResClass = "fileharbor.shared.generated.resources"
     generateResClass = always
 }
 
@@ -34,7 +34,7 @@ kotlin {
     jvm()
 
     android {
-       namespace = "zhiqiu.app.fileobservers.shared"
+       namespace = "zhiqiu.app.fileharbor.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
        minSdk = libs.versions.android.minSdk.get().toInt()
 

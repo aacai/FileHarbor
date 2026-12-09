@@ -9,7 +9,7 @@
 统一使用项目内工具：
 
 ```kotlin
-zhiqiu.app.fileobservers.ui.util.rememberWindowSizeClass()
+zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass()
 ```
 
 它基于 `LocalWindowInfo.current.containerSize` 和 `LocalDensity` 换算成 dp，不依赖 `material3-adaptive`。
@@ -85,7 +85,7 @@ fun SomeScreen() {
 
 ## 6. 相关实现
 
-- `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/util/WindowSizeClass.kt`
-- `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/screen/filelist/components/FilePanel.kt`
-- `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/screen/filelist/components/FileItem.kt`
-- `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/screen/filelist/components/PathBreadcrumb.kt`
+- `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/util/WindowSizeClass.kt`
+- `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/filelist/components/FilePanel.kt`
+- `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/filelist/components/FileItem.kt`
+- `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/filelist/components/PathBreadcrumb.kt`

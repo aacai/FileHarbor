@@ -41,7 +41,7 @@
 - 进入目录：点击/双击文件夹。
 - 返回上级：顶栏/工具栏返回键、快捷键、面板 `..` 项。
 - 压缩包内导航：进入后显示内部条目，逐级向上直到根目录再返回原目录。
-- 路径记忆：面板路径用文件持久化（`PanelStateManager`，存于 `getTempDir()/fileobservers_panel_state.txt`），重启后恢复。若退出前停在压缩包/APK 虚拟视图，只恢复该包**所在目录**，不再重新进入虚拟 ZIP/APK 列表。**FTP 路径不持久化**。
+- 路径记忆：面板路径用文件持久化（`PanelStateManager`，存于 `getTempDir()/fileharbor_panel_state.txt`），重启后恢复。若退出前停在压缩包/APK 虚拟视图，只恢复该包**所在目录**，不再重新进入虚拟 ZIP/APK 列表。**FTP 路径不持久化**。
 
 ### 2. 排序
 字段：名称 / 大小 / 最后修改时间；同字段重复点击切换升/降序；通过 `_sortConfig` 流实时作用于所有已加载面板；隐藏文件开关变化、加载文件后都会按当前排序重排。
@@ -132,7 +132,7 @@
 
 ### 13. 提示与反馈
 - `CustomToastHost` + `toastState` / `snackbarMessage`：操作结果统一 Toast（复制完成/失败、移动、删除失败列表、FTP 不可达、反编译结果等）。
-- 进入欢迎 Toast：「欢迎使用 FileObservers」。
+- 进入欢迎 Toast：「欢迎使用 FileHarbor」。
 - 进度对话框：`ProgressLoadingDialog`（加载/解压/压缩/DEX 转换/合并/APK 签名/资源解码/APK 详情加载）；资源解码不可取消；`ProgressOverlay`（反编译）；`ArchiveTaskDialog`（压缩/解压，可取消）。
 
 ### 14. 与 APK 提取页联动（`ApkExtractorBus`）

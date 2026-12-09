@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FileObservers</string>
+    <string name="app_name">文件港</string>
 
     <!-- Common -->
     <string name="close">关闭</string>
@@ -260,7 +260,7 @@
 
     <!-- Storage access (SAF) -->
     <string name="storage_access_title">需要访问文件夹</string>
-    <string name="storage_access_body">FileObservers 需要访问您选择的文件夹，才能在本机浏览、打开、重命名和删除文件。\n\n请先点击「选择文件夹」，通过系统文件选择器授权（推荐）。若需要浏览整块共享存储，也可授予「全部文件访问」权限。</string>
+    <string name="storage_access_body">FileHarbor 需要访问您选择的文件夹，才能在本机浏览、打开、重命名和删除文件。\n\n请先点击「选择文件夹」，通过系统文件选择器授权（推荐）。若需要浏览整块共享存储，也可授予「全部文件访问」权限。</string>
     <string name="storage_access_choose_folder">选择文件夹</string>
     <string name="storage_access_all_files">授予全部文件访问</string>
     <string name="storage_access_android_data_title">需要授权访问</string>
@@ -765,7 +765,7 @@
     <!-- 大文件警告 -->
 
     <!-- 文件列表 -->
-    <string name="welcome_toast">欢迎使用 FileObservers</string>
+    <string name="welcome_toast">欢迎使用 FileHarbor</string>
     <string name="press_back_again_to_exit">再按一次返回键退出应用</string>
     <string name="ftp_unreachable">FTP 不可达：%1$s</string>
     <string name="ftp_connection_failed">连接失败</string>
@@ -843,6 +843,6 @@
     <string name="about_app">多功能文件管理与 APK 分析工具。</string>
     <string name="about_opensource_licenses">开源许可</string>
     <string name="about_opensource_licenses_summary">本应用所引用的第三方开源项目</string>
-    <string name="about_copyright">© 2026 FileObservers</string>
+    <string name="about_copyright">© 2026 FileHarbor</string>
     <string name="licenses_title">开源许可证</string>
 </resources>

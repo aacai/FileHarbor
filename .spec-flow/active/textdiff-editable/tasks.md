@@ -13,7 +13,7 @@
 
 - [ ] **T-001**: 新增单行可编辑单元 `EditableDiffLine`
   - Complexity: Medium
-  - Files: `shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/screen/textdiff/`（新文件或 TextDiffScreen 内）
+  - Files: `shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/textdiff/`（新文件或 TextDiffScreen 内）
   - Dependencies: —
   - AC: `EditableDiffLine(text, realLine, bg, inline, onLineChange, onEnter, onCursor)` 用
     `BasicTextField` 单行渲染，`onValueChange→onLineChange`、Enter→`onEnter(real,col)`、点击/tap→
@@ -56,7 +56,7 @@
 
 - [ ] **T-006**: 新增 `TextDiffEditableTest.kt`
   - Complexity: Medium
-  - Files: `shared/src/jvmTest/kotlin/zhiqiu/app/fileobservers/ui/screen/textdiff/TextDiffEditableTest.kt`（新建）
+  - Files: `shared/src/jvmTest/kotlin/zhiqiu/app/fileharbor/ui/screen/textdiff/TextDiffEditableTest.kt`（新建）
   - Dependencies: T-002~T-004
   - AC: 
     - AC-001：点击左格可输入，右侧内容不变
@@ -67,7 +67,7 @@
 
 - [ ] **T-007**: 更新既有 `TextDiffScreenTest` / `TextDiffUIAlignTest` / `TextDiffScreenSwapTest`
   - Complexity: Medium
-  - Files: `shared/src/jvmTest/kotlin/zhiqiu/app/fileobservers/ui/screen/textdiff/` 对应三个测试文件
+  - Files: `shared/src/jvmTest/kotlin/zhiqiu/app/fileharbor/ui/screen/textdiff/` 对应三个测试文件
   - Dependencies: T-002
   - AC: 对 tag 差（cell 输入节点）适配；对齐/diff 行为断言不变；`jvmTest` 全绿。
 

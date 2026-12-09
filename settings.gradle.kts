@@ -1,4 +1,4 @@
-rootProject.name = "FileObersersKm"
+rootProject.name = "FileHarbor"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

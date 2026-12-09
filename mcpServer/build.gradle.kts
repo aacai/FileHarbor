@@ -12,7 +12,7 @@ dependencies {
 }
 
 application {
-    mainClass.set("zhiqiu.app.fileobservers.mcp.MainKt")
+    mainClass.set("zhiqiu.app.fileharbor.mcp.MainKt")
 }
 
 tasks.named<JavaExec>("run") {
