@@ -77,6 +77,107 @@ internal class FileOperationManager(
         provider.loadFiles(panelIndex, path)
     }
 
+    private fun otherPanelIndex(panelIndex: Int): Int? {
+        val other = 1 - panelIndex
+        return other.takeIf { it in 0 until provider.panelCount() }
+    }
+
+    private fun isCoveredByDeleted(path: String, deletedPaths: List<String>): Boolean {
+        if (path.isBlank()) return false
+        if (isSafPath(path) || FtpPathUtils.isFtpPath(path)) return false
+        val normalized = runCatching { File(path).absolutePath }.getOrDefault(path)
+        return deletedPaths.any { deleted ->
+            if (isSafPath(deleted) || FtpPathUtils.isFtpPath(deleted)) {
+                false
+            } else {
+                val deletedPath = runCatching { File(deleted).absolutePath }.getOrDefault(deleted)
+                normalized == deletedPath ||
+                    normalized.startsWith(deletedPath + File.separator)
+            }
+        }
+    }
+
+    /** 若当前目录本身被删，退到最近的可用上级；否则原样返回。 */
+    private fun nearestExistingPath(path: String, deletedPaths: List<String>): String? {
+        if (path.isBlank()) return null
+        if (isSafPath(path) || FtpPathUtils.isFtpPath(path)) return path
+        var candidate = runCatching { File(path).absolutePath }.getOrDefault(path)
+        while (isCoveredByDeleted(candidate, deletedPaths)) {
+            val parent = File(candidate).parent ?: return null
+            if (parent == candidate) return null
+            candidate = parent
+        }
+        return candidate.takeIf { File(it).isDirectory }
+    }
+
+    private fun clearOtherPanelDeletedSelection(panelIndex: Int, deletedPaths: List<String>) {
+        val other = otherPanelIndex(panelIndex) ?: return
+        val deleted = deletedPaths.toSet()
+        provider.updatePanel(other) { current ->
+            val remaining = current.selectedFiles - deleted
+            if (remaining.size == current.selectedFiles.size) {
+                current
+            } else {
+                current.copy(
+                    selectedFiles = remaining,
+                    swipeAnchorPath = current.swipeAnchorPath
+                        ?.takeIf { anchor -> anchor !in deleted && remaining.isNotEmpty() },
+                    isMultiSelectMode = remaining.isNotEmpty(),
+                )
+            }
+        }
+    }
+
+    /**
+     * 删除后联动刷新另一侧：路径不变时用 silent 加载，保留 FilePanel 按 path 缓存的滚动状态；
+     * 另一侧正停留在被删目录内时，退到最近可用上级再刷新。
+     */
+    private fun refreshOtherPanelAfterDelete(panelIndex: Int, deletedPaths: List<String>) {
+        val other = otherPanelIndex(panelIndex) ?: return
+        clearOtherPanelDeletedSelection(panelIndex, deletedPaths)
+        val otherPanel = provider.getPanel(other)
+        if (otherPanel.path.isBlank()) return
+
+        val preview = otherPanel.archivePreview
+        if (preview != null) {
+            if (!isCoveredByDeleted(preview.archivePath, deletedPaths)) return
+            val fallback =
+                sequenceOf(preview.originPath, File(preview.archivePath).parent)
+                    .mapNotNull { it?.takeIf { path -> path.isNotBlank() } }
+                    .firstOrNull { path -> File(path).isDirectory }
+                    ?: return
+            provider.updatePanel(other) { panel ->
+                panel.copy(
+                    path = fallback,
+                    archivePreview = null,
+                    selectedFiles = emptySet(),
+                    swipeAnchorPath = null,
+                    isMultiSelectMode = false,
+                    lastOpenedPath = null,
+                    isReturningFromArchiveFile = false,
+                )
+            }
+            cache.remove(fallback)
+            provider.loadFiles(other, fallback, silent = true)
+            return
+        }
+
+        val refreshPath = nearestExistingPath(otherPanel.path, deletedPaths) ?: return
+        if (refreshPath != otherPanel.path) {
+            provider.updatePanel(other) { panel ->
+                panel.copy(
+                    path = refreshPath,
+                    selectedFiles = emptySet(),
+                    swipeAnchorPath = null,
+                    isMultiSelectMode = false,
+                    lastOpenedPath = null,
+                )
+            }
+        }
+        cache.remove(refreshPath)
+        provider.loadFiles(other, refreshPath, silent = true)
+    }
+
     fun createNewFolder(panelIndex: Int) {
         val panel = provider.getPanel(panelIndex)
         val basePath = if (panel.archivePreview != null) {
@@ -311,6 +412,7 @@ internal class FileOperationManager(
             }
             provider.loadFiles(panelIndex, panel.path)
             val deleted = result.processed - result.failures.size
+            if (deleted > 0) refreshOtherPanelAfterDelete(panelIndex, paths)
             when {
                 result.failures.isEmpty() -> provider.toastState.show(getString(Res.string.delete_success, selectedCount))
                 result.cancelled -> provider.toastState.show(
@@ -328,13 +430,6 @@ internal class FileOperationManager(
             val panel = provider.getPanel(panelIndex)
             val name = if (isSafPath(path)) safDisplayName(path) else File(path).name
             val result = deleteItemsWithProgress(panelIndex, listOf(path))
-            if (result.failures.isEmpty()) {
-                provider.toastState.show(getString(Res.string.delete_success_single))
-            } else {
-                provider.toastState.show(
-                    getString(Res.string.delete_failed_single, name, result.failures.first())
-                )
-            }
             cache.remove(panel.path)
             provider.updatePanel(panelIndex) {
                 val selectedFiles = it.selectedFiles - path
@@ -345,6 +440,15 @@ internal class FileOperationManager(
                 )
             }
             provider.loadFiles(panelIndex, panel.path)
+            val deleted = result.processed - result.failures.size
+            if (deleted > 0) refreshOtherPanelAfterDelete(panelIndex, listOf(path))
+            if (result.failures.isEmpty()) {
+                provider.toastState.show(getString(Res.string.delete_success_single))
+            } else {
+                provider.toastState.show(
+                    getString(Res.string.delete_failed_single, name, result.failures.first())
+                )
+            }
         }
     }
 

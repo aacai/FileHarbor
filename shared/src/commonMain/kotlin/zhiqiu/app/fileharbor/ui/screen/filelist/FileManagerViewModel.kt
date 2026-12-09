@@ -946,6 +946,11 @@ class FileManagerViewModel(
         updatePanel(panelIndex) { it.copy(lastOpenedPath = path) }
     }
 
+    /** 桌面端单击聚焦：替换原有多选，仅当前项保持选中背景，空格/回车作用于它。 */
+    fun focusFile(panelIndex: Int, path: String) {
+        updatePanel(panelIndex) { focusEntry(it, path) }
+    }
+
     fun moveSelection(panelIndex: Int, delta: Int) {
         val panel = _panels.value.getOrElse(panelIndex) { return }
         updatePanel(panelIndex) { moveSelection(it, delta) }

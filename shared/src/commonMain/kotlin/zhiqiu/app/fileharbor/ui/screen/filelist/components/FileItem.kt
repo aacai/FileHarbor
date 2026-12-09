@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -103,9 +104,12 @@ internal val SelectionGutterWidth = 18.dp
 internal fun FileItem(
     fileInfo: FileInfo,
     isSelected: Boolean,
+    isFocused: Boolean = false,
     onClick: () -> Unit,
     isLastOpened: Boolean = false,
+    isHidden: Boolean = false,
     onLongClick: () -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
     onSwipeSelect: (() -> Unit)?,
     isPendingCompare: Boolean = false,
     modifier: Modifier = Modifier,
@@ -146,6 +150,7 @@ internal fun FileItem(
         isArchiveDragOver -> OinkTheme.colors.accentTint
         isFolderDragOver -> OinkTheme.colors.accentTint
         isPendingCompare -> OinkTheme.colors.accentTint
+        isFocused -> OinkTheme.colors.accentTint
         isSelected -> selectionBackground
         swipeOffset != 0f -> selectionBackground.copy(alpha = 0.35f)
         else -> Color.Transparent
@@ -164,9 +169,10 @@ internal fun FileItem(
         },
         label = "fileItemSwipe"
     )
-    val contentColor = OinkTheme.colors.text
+    val contentColor = if (isHidden) OinkTheme.colors.text.copy(alpha = 0.65f) else OinkTheme.colors.text
     // 时间/大小改用 text2（onSurfaceVariant）：暗色下 outline 只有 15% 白，几乎看不清
-    val metaColor = OinkTheme.colors.text2
+    val metaColor =
+        if (isHidden) OinkTheme.colors.text2.copy(alpha = 0.75f) else OinkTheme.colors.text2
 
     FileItemContent(
         fileInfo = fileInfo,
@@ -186,12 +192,14 @@ internal fun FileItem(
         onSwipeOffsetChange = { swipeOffset = it },
         onClick = onClick,
         onLongClick = onLongClick,
+        onDoubleClick = onDoubleClick,
         onExternalMoveCompleted = onExternalMoveCompleted,
         onDropOntoArchive = onDropOntoArchive,
         folderDropEnabled = folderDropEnabled,
         onDropIntoFolder = onDropIntoFolder,
         isPendingCompare = isPendingCompare,
         isLastOpened = isLastOpened,
+        isHidden = isHidden,
         showSelectionGutter = showSelectionGutter,
         compact = compact,
     )
@@ -216,12 +224,14 @@ private fun FileItemContent(
     onSwipeOffsetChange: (Float) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onDoubleClick: (() -> Unit)?,
     onExternalMoveCompleted: (List<String>) -> Unit,
     onDropOntoArchive: (paths: List<String>, sourcePanelIndex: Int?) -> Unit,
     folderDropEnabled: Boolean = false,
     onDropIntoFolder: (paths: List<String>, isCopy: Boolean, sourcePanelIndex: Int?) -> Unit,
     isPendingCompare: Boolean = false,
     isLastOpened: Boolean = false,
+    isHidden: Boolean = false,
     showSelectionGutter: Boolean = false,
     compact: Boolean = false,
 ) {
@@ -330,7 +340,8 @@ private fun FileItemContent(
                 )
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onLongClick
+                    onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
                 )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -339,7 +350,7 @@ private fun FileItemContent(
                 fileInfo = fileInfo,
                 thumbnail = thumbnail,
                 appBadgeIcon = appBadgeIcon,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(24.dp).alpha(if (isHidden) 0.65f else 1f),
             )
 
             Spacer(modifier = Modifier.width(12.dp))

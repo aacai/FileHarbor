@@ -40,9 +40,12 @@ import zhiqiu.app.fileharbor.ui.theme.rememberTitleBarContentInset
 
 @Composable
 fun App(
-    settingsRepository: SettingsRepository = SettingsRepository(),
-    keystoreRepository: KeystoreRepository = KeystoreRepository(),
-    ftpMountRepository: FtpMountRepository = FtpMountRepository(),
+    // 默认参数每次重组都会重新求值，等于每次新建一个仓库实例，
+    // 会把设置状态（显示隐藏文件、隐藏文件夹展开数量等）重置回默认值。
+    // 这里用 remember 固定为同一实例，保证设置状态与持久化一致。
+    settingsRepository: SettingsRepository = remember { SettingsRepository() },
+    keystoreRepository: KeystoreRepository = remember { KeystoreRepository() },
+    ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
 ) {
     // 必须在渲染主题相关 UI 之前完成设置加载，否则首次组合/页面重建时
     // darkMode 仍处于初始的 FOLLOW_SYSTEM，若系统此刻未上报夜间模式，

@@ -14,7 +14,7 @@ class SettingsRepository {
         const val KEY_DARK_MODE = "dark_mode"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHOW_HIDDEN_FILES = "show_hidden_files"
-        /** 隐藏文件夹区块是否展开，默认收起以保持文件列表清爽 */
+        /** 隐藏文件夹展开状态（仅页面内状态，不再持久化可见数量） */
         const val KEY_HIDDEN_FOLDERS_EXPANDED = "hidden_folders_expanded"
         const val KEY_DECOMPILE_TYPE = "decompile_type"
         const val KEY_DECOMPILE_JADX_MODE = "decompile_jadx_mode"

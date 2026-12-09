@@ -10,7 +10,7 @@ import fileharbor.shared.generated.resources.empty_dir_hint
 import fileharbor.shared.generated.resources.error_permission_title
 import fileharbor.shared.generated.resources.hidden_folders_collapse
 import fileharbor.shared.generated.resources.hidden_folders_expand
-import fileharbor.shared.generated.resources.hidden_folders_title
+import fileharbor.shared.generated.resources.hidden_folders_expand_more
 import fileharbor.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
 
@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,10 +44,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -67,7 +65,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,11 +108,53 @@ private data class FolderRenderTarget(
     val listState: FileListState,
 )
 
-/** 把隐藏文件夹从主列表分出，返回 (普通项, 隐藏文件夹)。隐藏文件仍留在主列表。 */
-internal fun partitionHiddenFolders(files: List<FileInfo>): Pair<List<FileInfo>, List<FileInfo>> {
-    val hidden = files.filter { it.isDirectory && it.name.startsWith(".") }
-    val normal = files.filterNot { it.isDirectory && it.name.startsWith(".") }
-    return normal to hidden
+/** 隐藏项与普通项混排，仅通过浅色文字/图标区分；「..」是返回上级行，不算隐藏项。 */
+internal fun isHiddenEntry(file: FileInfo): Boolean =
+    file.name.startsWith(".") && file.name != ".."
+
+internal const val HIDDEN_FOLDER_PAGE_SIZE = 3
+
+/** 文件行或隐藏文件夹的内联展开/收回 item；fileIndex 对应原始排序列表。 */
+internal sealed interface FileListDisplayItem {
+    data class Entry(val file: FileInfo, val fileIndex: Int) : FileListDisplayItem
+    object ExpandHiddenFolders : FileListDisplayItem
+    object CollapseHiddenFolders : FileListDisplayItem
+}
+
+/** 展开：3 → 6 → 12 → 24 …，每次翻倍。 */
+internal fun nextHiddenFoldersVisibleCount(current: Int): Int {
+    val base = current.coerceAtLeast(HIDDEN_FOLDER_PAGE_SIZE).toLong()
+    return (base * 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+}
+
+/** 收回：24 → 12 → 6 → 3，与展开对称，最低保留一页。 */
+internal fun previousHiddenFoldersVisibleCount(current: Int): Int =
+    maxOf(HIDDEN_FOLDER_PAGE_SIZE, current / 2)
+
+/** 展开/收回 item 固定插在「已显示的最后一个隐藏文件夹」与「第一个非隐藏项」之间。 */
+internal fun buildFileListDisplayItems(
+    files: List<FileInfo>,
+    visibleHiddenCount: Int,
+): List<FileListDisplayItem> {
+    val hiddenIndexes = files.indices.filter { files[it].isDirectory && isHiddenEntry(files[it]) }
+    val count = visibleHiddenCount.coerceAtLeast(HIDDEN_FOLDER_PAGE_SIZE)
+    val shownList = hiddenIndexes.take(count)
+    val shown = shownList.toSet()
+    val lastShownIndex = shownList.lastOrNull()
+    val hasMore = hiddenIndexes.size > shown.size
+    val canCollapse = count > HIDDEN_FOLDER_PAGE_SIZE
+    return buildList {
+        files.forEachIndexed { index, file ->
+            if (file.isDirectory && isHiddenEntry(file) && index !in shown) {
+                return@forEachIndexed
+            }
+            add(FileListDisplayItem.Entry(file, index))
+            if (index == lastShownIndex) {
+                if (canCollapse) add(FileListDisplayItem.CollapseHiddenFolders)
+                if (hasMore) add(FileListDisplayItem.ExpandHiddenFolders)
+            }
+        }
+    }
 }
 
 /** 按路径记住的列表滚动位置（进入压缩包/子目录再返回时恢复） */
@@ -146,9 +185,6 @@ internal fun FilePanel(
     val strLoading = stringResource(Res.string.loading)
     val strEmptyDir = stringResource(Res.string.empty_dir)
     val strEmptyDirHint = stringResource(Res.string.empty_dir_hint)
-    val strHiddenFolders = stringResource(Res.string.hidden_folders_title)
-    val strHiddenFoldersExpand = stringResource(Res.string.hidden_folders_expand)
-    val strHiddenFoldersCollapse = stringResource(Res.string.hidden_folders_collapse)
     var isRefreshing by remember { mutableStateOf(false) }
     // LazyListState 必须在 AnimatedContent 页内创建：进出目录/APK 时若共用外层 state，
     // 过渡后常出现「一片空白，滑几下才出来」。
@@ -168,14 +204,13 @@ internal fun FilePanel(
     // 每行都要用选区色，配置读取放在面板层，避免滚动时每行都查一次系统主题
     val selectionBackground = if (isSystemInDarkTheme()) SelectionBackgroundDark else SelectionBackgroundLight
     val settingsRepository = LocalSettingsRepository.current
-    val panelScope = rememberCoroutineScope()
     val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
-    val hiddenFoldersExpandedFlag by settingsRepository.hiddenFoldersExpanded.collectAsState(
-        initial = SettingsRepository.VALUE_FALSE
-    )
-    val hiddenFoldersExpanded = hiddenFoldersExpandedFlag == SettingsRepository.VALUE_TRUE
+    // 展开数量只在当前页面内保留，默认 3，不写入偏好设置
+    var hiddenFolderVisibleCount by remember(panelIndex) {
+        mutableStateOf(HIDDEN_FOLDER_PAGE_SIZE)
+    }
     // 不透明页底，切换时旧列表文字不会透到新页上
     val pageBackground = OinkTheme.colors.surface
 
@@ -319,31 +354,28 @@ internal fun FilePanel(
                         )
                     }
                 }
-                // 隐藏文件夹从主列表抽出来单独成组；displayFiles 供拖拽选区做索引映射。
-                val successFiles =
+                // 隐藏项与普通项同一列表混排，顺序即 ViewModel 的目录优先 + 文件名排序。
+                // 隐藏文件夹默认只放前 3 个，后面插入内联展开图标，点击后按批追加。
+                val allFiles =
                     (target.listState as? FileListState.Success)?.files.orEmpty()
-                val (normalFiles, hiddenFolders) = remember(successFiles) {
-                    partitionHiddenFolders(successFiles)
+                val displayItems = remember(allFiles, hiddenFolderVisibleCount) {
+                    buildFileListDisplayItems(allFiles, hiddenFolderVisibleCount)
                 }
-                val displayFiles = remember(normalFiles, hiddenFolders, hiddenFoldersExpanded) {
-                    if (hiddenFoldersExpanded && hiddenFolders.isNotEmpty()) {
-                        normalFiles + hiddenFolders
-                    } else {
-                        normalFiles
-                    }
+                val remainingHiddenFolders = remember(allFiles, hiddenFolderVisibleCount) {
+                    val total = allFiles.count { it.isDirectory && isHiddenEntry(it) }
+                    (total - hiddenFolderVisibleCount).coerceAtLeast(0)
                 }
                 // 从子页面（文本编辑器/图片预览等）返回时，恢复选中 + 滚动到刚才打开的文件
-                LaunchedEffect(target.path, displayFiles) {
+                LaunchedEffect(target.path, displayItems) {
                     val pendingPath = lastOpenedFileByPanel.remove(panelIndex) ?: return@LaunchedEffect
                     var located = false
                     snapshotFlow {
-                        displayFiles.indexOfFirst { it.path == pendingPath }
-                    }.collect { displayIndex ->
-                        if (!located && displayIndex >= 0) {
+                        displayItems.indexOfFirst {
+                            it is FileListDisplayItem.Entry && it.file.path == pendingPath
+                        }
+                    }.collect { lazyIndex ->
+                        if (!located && lazyIndex >= 0) {
                             located = true
-                            // 隐藏区块的标题行占一个 item，展开后其条目要跳过标题。
-                            val lazyIndex =
-                                if (displayIndex < normalFiles.size) displayIndex else displayIndex + 1
                             pageListState.scrollToItem(lazyIndex)
                             dispatcher.onSelectFileForHighlight(pendingPath)
                         }
@@ -465,89 +497,89 @@ internal fun FilePanel(
                                     val selectedFiles = panelState.selectedFiles
                                     val selectedFilesList = remember(selectedFiles) { selectedFiles.toList() }
                                     LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .pointerInput(
-                                                isWideLayout,
-                                                pageListState,
-                                                dispatcher,
-                                                displayFiles,
-                                                normalFiles.size,
-                                            ) {
-                                                if (!isWideLayout) return@pointerInput
-                                                val files = displayFiles
-                                                if (files.isEmpty()) return@pointerInput
-                                                val gutterPx =
-                                                    with(density) { (SelectionGutterWidth + 8.dp).toPx() }
-                                                // LazyColumn 里隐藏区块标题占一个 item，映射回可见文件序列时要跳过它。
-                                                val indexAtY: (Float) -> Int? = { y ->
-                                                    pageListState.layoutInfo.visibleItemsInfo
-                                                        .firstOrNull { y >= it.offset && y < it.offset + it.size }
-                                                        ?.index
-                                                        ?.let { lazyIndex ->
-                                                            when {
-                                                                lazyIndex < normalFiles.size -> lazyIndex
-                                                                lazyIndex == normalFiles.size -> null
-                                                                else -> lazyIndex - 1
-                                                            }
-                                                        }
-                                                        ?.takeIf { it in files.indices }
-                                                }
-                                                awaitEachGesture {
-                                                    val down =
-                                                        awaitFirstDown(pass = PointerEventPass.Initial)
-                                                    if (down.position.x >= gutterPx) return@awaitEachGesture
-                                                    down.consume()
-                                                    val startIndex =
-                                                        indexAtY(down.position.y) ?: return@awaitEachGesture
-                                                    val selectRange: (Int, Int) -> Unit = { from, to ->
-                                                        val a = from.coerceIn(files.indices)
-                                                        val b = to.coerceIn(files.indices)
-                                                        val (lo, hi) = if (a <= b) a to b else b to a
-                                                        dispatcher.onRangeSelect(
-                                                            files[lo].path,
-                                                            files[hi].path,
-                                                        )
-                                                    }
-                                                    selectRange(startIndex, startIndex)
-                                                    var lastIndex = startIndex
-                                                    while (true) {
-                                                        val event =
-                                                            awaitPointerEvent(PointerEventPass.Initial)
-                                                        val change =
-                                                            event.changes.firstOrNull { it.pressed }
-                                                                ?: break
-                                                        val edge = with(density) { 48.dp.toPx() }
-                                                        val bottom = size.height.toFloat() - edge
-                                                        val speed = with(density) { 16.dp.toPx() }
-                                                        val delta = when {
-                                                            change.position.y < edge ->
-                                                                -((edge - change.position.y) / edge) * speed
-                                                            change.position.y > bottom ->
-                                                                ((change.position.y - bottom) / edge) * speed
-                                                            else -> 0f
-                                                        }
-                                                        if (delta != 0f) pageListState.dispatchRawDelta(delta)
-                                                        val idx =
-                                                            indexAtY(change.position.y) ?: lastIndex
-                                                        if (idx != lastIndex) {
-                                                            lastIndex = idx
-                                                            selectRange(startIndex, idx)
-                                                        }
-                                                        if (event.changes.all { !it.pressed }) break
-                                                    }
-                                                }
-                                            },
+                                        modifier = Modifier.fillMaxSize(),
                                         state = pageListState
                                     ) {
-                                        fun LazyListScope.fileItems(
-                                            list: List<FileInfo>,
-                                            keyPrefix: String,
-                                        ) {
-                                            items(
-                                                items = list,
-                                                key = { keyPrefix + it.path }
-                                            ) { file ->
+                                        items(
+                                            items = displayItems,
+                                            key = { item ->
+                                                when (item) {
+                                                    is FileListDisplayItem.Entry -> item.file.path
+                                                    FileListDisplayItem.ExpandHiddenFolders -> "expand_hidden_folders"
+                                                    FileListDisplayItem.CollapseHiddenFolders -> "collapse_hidden_folders"
+                                                }
+                                            }
+                                        ) { displayItem ->
+                                            when (displayItem) {
+                                                FileListDisplayItem.CollapseHiddenFolders -> {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .animateItem()
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                hiddenFolderVisibleCount =
+                                                                    previousHiddenFoldersVisibleCount(
+                                                                        hiddenFolderVisibleCount
+                                                                    )
+                                                            }
+                                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.KeyboardArrowUp,
+                                                            contentDescription = stringResource(
+                                                                Res.string.hidden_folders_collapse
+                                                            ),
+                                                            tint = OinkTheme.colors.text2,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        BasicText(
+                                                            text = stringResource(
+                                                                Res.string.hidden_folders_collapse
+                                                            ),
+                                                            style = OinkTheme.textStyles.label.copy(
+                                                                color = OinkTheme.colors.text2,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+                                                FileListDisplayItem.ExpandHiddenFolders -> {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .animateItem()
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                hiddenFolderVisibleCount =
+                                                                    nextHiddenFoldersVisibleCount(
+                                                                        hiddenFolderVisibleCount
+                                                                    )
+                                                            }
+                                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                                            contentDescription = stringResource(
+                                                                Res.string.hidden_folders_expand
+                                                            ),
+                                                            tint = OinkTheme.colors.text2,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        BasicText(
+                                                            text = stringResource(
+                                                                Res.string.hidden_folders_expand_more,
+                                                                remainingHiddenFolders,
+                                                            ),
+                                                            style = OinkTheme.textStyles.label.copy(
+                                                                color = OinkTheme.colors.text2,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+                                                is FileListDisplayItem.Entry -> {
+                                                    val file = displayItem.file
                                             val isSelected = file.path in selectedFiles
                                             val isLastOpened = file.path == panelState.lastOpenedPath
                                             val dragPaths = remember(file.path, selectedFilesList) {
@@ -564,14 +596,24 @@ internal fun FilePanel(
                                                     dispatcher.onDropFilesToPath(file.path, paths, isCopy, sourcePanel)
                                                 }
                                             }
-                                            val onFileClick = remember(file.path, isSelectionMode) {
+                                            val onFileClick = remember(file.path, isSelectionMode, isDesktop) {
                                                 {
                                                     onActivate()
-                                                    if (isSelectionMode) {
-                                                        dispatcher.onSelectionToggle(file.path)
-                                                    } else {
+                                                    when {
+                                                        isDesktop -> dispatcher.onFocusFile(file.path)
+                                                        isSelectionMode -> dispatcher.onSelectionToggle(file.path)
+                                                        else -> dispatcher.onFileClick(file)
+                                                    }
+                                                }
+                                            }
+                                            val onFileDoubleClick = remember(file.path, isDesktop) {
+                                                if (isDesktop) {
+                                                    {
+                                                        onActivate()
                                                         dispatcher.onFileClick(file)
                                                     }
+                                                } else {
+                                                    null
                                                 }
                                             }
                                             val onFileLongClick = remember(file.path) {
@@ -592,11 +634,15 @@ internal fun FilePanel(
                                                 { paths: List<String> -> dispatcher.onExternalMoveCompleted(paths) }
                                             }
                                             FileItem(
+                                                modifier = Modifier.animateItem(),
                                                 fileInfo = file,
                                                 isSelected = isSelected,
+                                                isFocused = isDesktop && !isSelectionMode && isSelected,
                                                 isLastOpened = isLastOpened,
+                                                isHidden = isHiddenEntry(file),
                                                 onClick = onFileClick,
                                                 onLongClick = onFileLongClick,
+                                                onDoubleClick = onFileDoubleClick,
                                                 onSwipeSelect = onSwipeSelect,
                                                 dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
                                                 dragPaths = dragPaths,
@@ -612,43 +658,7 @@ internal fun FilePanel(
                                                 compact = windowSizeClass == WindowSizeClass.COMPACT,
                                                 selectionBackground = selectionBackground,
                                             )
-                                        }
-                                        }
-
-                                        fileItems(normalFiles, "")
-                                        if (hiddenFolders.isNotEmpty()) {
-                                            item(key = "hidden_folders_header") {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable {
-                                                            panelScope.launch {
-                                                                settingsRepository.setHiddenFoldersExpanded(
-                                                                    !hiddenFoldersExpanded
-                                                                )
-                                                            }
-                                                        }
-                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Icon(
-                                                        imageVector =
-                                                            if (hiddenFoldersExpanded) Icons.Default.KeyboardArrowUp
-                                                            else Icons.Default.KeyboardArrowDown,
-                                                        contentDescription =
-                                                            if (hiddenFoldersExpanded) strHiddenFoldersCollapse
-                                                            else strHiddenFoldersExpand,
-                                                    )
-                                                    BasicText(
-                                                        text = "$strHiddenFolders (${hiddenFolders.size})",
-                                                        style = OinkTheme.textStyles.label.copy(
-                                                            color = LocalContentColor.current,
-                                                        ),
-                                                    )
                                                 }
-                                            }
-                                            if (hiddenFoldersExpanded) {
-                                                fileItems(hiddenFolders, "hidden:")
                                             }
                                         }
                                     }

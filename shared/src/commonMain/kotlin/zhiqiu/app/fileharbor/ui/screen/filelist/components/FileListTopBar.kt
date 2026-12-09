@@ -42,15 +42,18 @@ import fileharbor.shared.generated.resources.sort_by_time
 import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -86,8 +89,6 @@ import zhiqiu.app.fileharbor.ui.m3.IconButtonDefaults
 import zhiqiu.app.fileharbor.ui.m3.LocalContentColor
 import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
 import zhiqiu.app.fileharbor.ui.m3.OutlinedTextField
-import zhiqiu.app.fileharbor.ui.m3.TextField
-import zhiqiu.app.fileharbor.ui.m3.TextFieldDefaults
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.Checkbox
 import zhiqiu.app.fileharbor.ui.m3.TopAppBar
@@ -101,6 +102,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -159,13 +161,15 @@ fun FileListTopBar(
     val isDesktop = !getPlatform().name.startsWith("Android")
     val windowSizeClass = rememberWindowSizeClass()
     val pathFocusRequester = remember { FocusRequester() }
-    var pathDraft by remember { mutableStateOf(TextFieldValue(panelState.path)) }
+    var pathDraft by remember {
+        mutableStateOf(TextFieldValue(panelState.path, TextRange(panelState.path.length)))
+    }
     var pathWasFocused by remember { mutableStateOf(false) }
     LaunchedEffect(isPathEditing) {
         if (isPathEditing) {
-            pathDraft = TextFieldValue(panelState.path, TextRange(panelState.path.length))
             pathWasFocused = false
             pathFocusRequester.requestFocus()
+            pathDraft = TextFieldValue(panelState.path, TextRange(panelState.path.length))
         } else {
             pathWasFocused = false
         }
@@ -192,12 +196,14 @@ fun FileListTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (isPathEditing) {
-                        TextField(
+                        BasicTextField(
                             value = pathDraft,
                             onValueChange = { pathDraft = it },
                             modifier =
                                 Modifier.weight(1f)
                                     .height(44.dp)
+                                    .background(OinkTheme.colors.card, RoundedCornerShape(8.dp))
+                                    .border(1.dp, OinkTheme.colors.line, RoundedCornerShape(8.dp))
                                     .focusRequester(pathFocusRequester)
                                     .onFocusChanged { focusState ->
                                         if (focusState.isFocused) {
@@ -223,14 +229,18 @@ fun FileListTopBar(
                                         }
                                     },
                             singleLine = true,
-                            textStyle = OinkTheme.textStyles.label,
+                            textStyle = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text),
+                            cursorBrush = SolidColor(OinkTheme.colors.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { submitPath() }),
-                            colors =
-                                TextFieldDefaults.colors(
-                                    focusedContainerColor = OinkTheme.colors.card,
-                                    unfocusedContainerColor = OinkTheme.colors.card,
-                                ),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    innerTextField()
+                                }
+                            },
                         )
                         IconButton(onClick = { onPathEditingChange(false) }) {
                             Icon(Icons.Default.Edit, contentDescription = "关闭路径输入")

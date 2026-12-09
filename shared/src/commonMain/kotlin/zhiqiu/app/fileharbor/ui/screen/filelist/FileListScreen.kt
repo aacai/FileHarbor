@@ -205,6 +205,7 @@ fun FileListScreenContent(
     val sortConfig by viewModel.sortConfig.collectAsState()
     val activePanel by viewModel.activePanel.collectAsState()
     val activePanelState = panels.getOrElse(activePanel) { panels.first() }
+    val isDesktop = getPlatform().name.startsWith("Java")
     val clipboard = LocalClipboardManager.current
     val copiedPathMsg = stringResource(Res.string.copied_path_to_clipboard)
     val openTerminalFailedMsg = stringResource(Res.string.open_terminal_failed)
@@ -514,6 +515,7 @@ fun FileListScreenContent(
                                                     Key.DirectionDown,
                                                     Key.Enter,
                                                     Key.NumPadEnter,
+                                                    Key.Spacebar,
                                                 )
                                         ) {
                                             return@onPreviewKeyEvent false
@@ -661,6 +663,17 @@ fun FileListScreenContent(
                                                     dispatchers[activePanel].onFileClick(file)
                                                 }
                                                 true
+                                            }
+                                            Key.Spacebar -> {
+                                                if (isDesktop) {
+                                                    AppLogger.logger.d(tag = "FileListScreen") {
+                                                        "Space -> openFocusedFile"
+                                                    }
+                                                    dispatchers[activePanel].onOpenFocusedWithSpace()
+                                                    true
+                                                } else {
+                                                    false
+                                                }
                                             }
                                             else -> {
                                                 if (keyEvent.key == Key.A &&

@@ -28,6 +28,7 @@ import zhiqiu.app.fileharbor.core.util.isImageFile
 import zhiqiu.app.fileharbor.core.util.isSoFile
 import zhiqiu.app.fileharbor.core.util.isVideoFile
 import zhiqiu.app.fileharbor.domain.model.FileInfo
+import zhiqiu.app.fileharbor.domain.model.FileListState
 import zhiqiu.app.fileharbor.ui.component.CustomToastState
 import zhiqiu.app.fileharbor.core.util.ResourceIdResolver
 import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexArchiveContext
@@ -277,6 +278,23 @@ class FileActionDispatcher(
         return name.endsWith(".jks") || name.endsWith(".keystore") || name.endsWith(".bks")
     }
     private fun isPk8File(file: FileInfo): Boolean = file.name.lowercase().endsWith(".pk8")
+
+    /** 桌面端单击：只聚焦目标项，不改变其它项的选择状态。 */
+    fun onFocusFile(path: String) = viewModel.focusFile(panelIndex, path)
+
+    /**
+     * 空格键：文件夹弹出详情对话框（不直接进目录），文件按既有逻辑打开。
+     */
+    fun onOpenFocusedWithSpace() {
+        val panel = viewModel.panels.value.getOrElse(panelIndex) { return }
+        val files = (panel.fileListState as? FileListState.Success)?.files ?: return
+        val focused = files.firstOrNull { it.path in panel.selectedFiles } ?: return
+        if (focused.isDirectory) {
+            fileDialog = FileDialog.Detail(focused)
+        } else {
+            onFileClick(focused)
+        }
+    }
 
     fun onSelectionToggle(path: String) = viewModel.toggleFileSelection(panelIndex, path)
     fun onSelectFileForHighlight(path: String) = viewModel.selectFile(panelIndex, path)

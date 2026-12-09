@@ -83,6 +83,15 @@ internal fun selectAll(panel: PanelState): PanelState {
     )
 }
 
+/** 桌面端单击聚焦：只保留目标项作为当前选中，退出多选与锚点状态。 */
+internal fun focusEntry(panel: PanelState, path: String): PanelState =
+    panel.copy(
+        selectedFiles = setOf(path),
+        isMultiSelectMode = false,
+        swipeAnchorPath = null,
+        lastOpenedPath = null,
+    )
+
 internal fun clearSelection(panel: PanelState): PanelState {
     return panel.copy(
         selectedFiles = emptySet(),

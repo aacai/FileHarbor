@@ -1,8 +1,3 @@
-# Compose Desktop release 包（packageRelease* / createReleaseDistributable / runRelease）的 ProGuard 配置。
-# 插件自带的 default-compose-desktop-rules.pro 已覆盖 Skia / kotlin / coroutines / serialization 运行时，
-# 这里只补本仓库依赖中「按名反射 / JNI / ServiceLoader」会被改名或裁掉的部分。
-# 只在 release 任务链生效，debug 包不过 ProGuard。
-
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, Exceptions
 
 # Room：KSP 生成的 AppDatabase_Impl / *DAO_Impl 只被反射拿到，不显式保留会被当死代码删掉
@@ -20,6 +15,17 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# liquidglass 的下拉定位器等私有类在 release 裁剪时必须保留，避免包内残留旧包名引用时
+# 运行期抛 NoClassDefFoundError。
+# -keep class zhiqiu.app.fileharbor.ui.component.liquidglass.** { *; }
+
+# backdrop 的可选模糊效果引用了当前 Compose Skia 版本里不存在的重载；该效果有实色兜底，
+# 缺少这些重载不影响主流程，仅抑制 ProGuard 的初始化警告。
+-dontwarn com.kashif_e.backdrop.**
+
+# ktor-openapi 的可选 JWT 鉴权注解在桌面端不使用。
+-dontwarn io.ktor.server.routing.openapi.**
 
 # JCEF：原生侧用 FindClass 按名回调 Java，改名即崩
 -keep class org.cef.** { *; }
