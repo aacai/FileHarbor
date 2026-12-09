@@ -27,3 +27,8 @@ expect fun describePermissionProblem(path: String): String?
  * 移动端返回 null。
  */
 expect fun rootLaunchCommand(): String?
+
+/**
+ * 进入文件列表页时尝试申请平台特权访问（Android 为 Shizuku 授权，桌面无操作）。
+ */
+expect fun requestPrivilegedAccess()

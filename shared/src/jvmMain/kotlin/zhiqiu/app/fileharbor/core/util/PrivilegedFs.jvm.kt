@@ -15,6 +15,8 @@ import java.nio.file.attribute.PosixFilePermission
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     DesktopFallbackFs.listDirectory(path)
 
+actual fun requestPrivilegedAccess() = Unit
+
 actual fun describePermissionProblem(path: String): String? {
     val os = System.getProperty("os.name").orEmpty().lowercase()
     val isMac = os.contains("mac") || os.contains("darwin")

@@ -13,7 +13,6 @@ import fileharbor.shared.generated.resources.directory_picker_go_up
 import fileharbor.shared.generated.resources.editor_match_case
 import fileharbor.shared.generated.resources.editor_regex
 import fileharbor.shared.generated.resources.editor_regex_invalid
-import fileharbor.shared.generated.resources.file_manager
 import fileharbor.shared.generated.resources.menu
 import fileharbor.shared.generated.resources.more
 import fileharbor.shared.generated.resources.open_terminal_here
@@ -47,6 +46,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,6 +86,8 @@ import zhiqiu.app.fileharbor.ui.m3.IconButtonDefaults
 import zhiqiu.app.fileharbor.ui.m3.LocalContentColor
 import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
 import zhiqiu.app.fileharbor.ui.m3.OutlinedTextField
+import zhiqiu.app.fileharbor.ui.m3.TextField
+import zhiqiu.app.fileharbor.ui.m3.TextFieldDefaults
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.Checkbox
 import zhiqiu.app.fileharbor.ui.m3.TopAppBar
@@ -100,8 +103,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,6 +132,8 @@ import zhiqiu.app.fileharbor.core.util.DeepSearchProgress
 import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenuItem
 import zhiqiu.app.fileharbor.ui.screen.filelist.PanelState
+import zhiqiu.app.fileharbor.ui.util.WindowSizeClass
+import zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -133,13 +147,36 @@ fun FileListTopBar(
     onSearchClick: () -> Unit,
     onSort: (SortConfig) -> Unit,
     sortConfig: SortConfig,
+    onNavigatePath: (String) -> Unit,
+    onCopyPath: (String) -> Unit,
+    isPathEditing: Boolean = false,
+    onPathEditingChange: (Boolean) -> Unit = {},
     onOpenTerminal: () -> Unit = {},
     onCopyAbsolutePath: () -> Unit = {},
 ) {
     var isSortExpanded by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
-    val strFileManager = stringResource(Res.string.file_manager)
+    val windowSizeClass = rememberWindowSizeClass()
+    val pathFocusRequester = remember { FocusRequester() }
+    var pathDraft by remember { mutableStateOf(TextFieldValue(panelState.path)) }
+    var pathWasFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(isPathEditing) {
+        if (isPathEditing) {
+            pathDraft = TextFieldValue(panelState.path, TextRange(panelState.path.length))
+            pathWasFocused = false
+            pathFocusRequester.requestFocus()
+        } else {
+            pathWasFocused = false
+        }
+    }
+
+    fun submitPath() {
+        val typed = pathDraft.text.trim()
+        if (typed.isNotBlank()) onNavigatePath(typed)
+        onPathEditingChange(false)
+    }
+
     val strMenu = stringResource(Res.string.menu)
     val strSearch = stringResource(Res.string.search)
     val strSort = stringResource(Res.string.sort)
@@ -150,12 +187,67 @@ fun FileListTopBar(
     Column(modifier = Modifier.fillMaxWidth()) {
         TopAppBar(
             title = {
-                BasicText(
-                    text = strFileManager,
-                    style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isPathEditing) {
+                        TextField(
+                            value = pathDraft,
+                            onValueChange = { pathDraft = it },
+                            modifier =
+                                Modifier.weight(1f)
+                                    .height(44.dp)
+                                    .focusRequester(pathFocusRequester)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            pathWasFocused = true
+                                        } else if (pathWasFocused && isPathEditing) {
+                                            onPathEditingChange(false)
+                                        }
+                                    }
+                                    .onPreviewKeyEvent { keyEvent ->
+                                        if (keyEvent.type != KeyEventType.KeyDown) {
+                                            return@onPreviewKeyEvent false
+                                        }
+                                        when (keyEvent.key) {
+                                            Key.Escape -> {
+                                                onPathEditingChange(false)
+                                                true
+                                            }
+                                            Key.Enter, Key.NumPadEnter -> {
+                                                submitPath()
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    },
+                            singleLine = true,
+                            textStyle = OinkTheme.textStyles.label,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onGo = { submitPath() }),
+                            colors =
+                                TextFieldDefaults.colors(
+                                    focusedContainerColor = OinkTheme.colors.card,
+                                    unfocusedContainerColor = OinkTheme.colors.card,
+                                ),
+                        )
+                        IconButton(onClick = { onPathEditingChange(false) }) {
+                            Icon(Icons.Default.Edit, contentDescription = "关闭路径输入")
+                        }
+                    } else {
+                        PathBreadcrumb(
+                            path = panelState.path,
+                            onSegmentClick = onNavigatePath,
+                            onSegmentLongPress = onCopyPath,
+                            modifier = Modifier.weight(1f),
+                            compact = windowSizeClass == WindowSizeClass.COMPACT,
+                        )
+                        IconButton(onClick = { onPathEditingChange(true) }) {
+                            Icon(Icons.Default.Edit, contentDescription = "输入路径")
+                        }
+                    }
+                }
             },
             navigationIcon = {
                 IconButton(onClick = onMenuClick) {

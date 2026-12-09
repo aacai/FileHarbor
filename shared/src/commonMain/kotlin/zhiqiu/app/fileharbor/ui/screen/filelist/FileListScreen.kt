@@ -68,7 +68,9 @@ import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileharbor.core.util.AppLogger
 import zhiqiu.app.fileharbor.core.util.FileUtils
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
+import zhiqiu.app.fileharbor.core.util.requestPrivilegedAccess
 import zhiqiu.app.fileharbor.currentTimeMillis
+import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.openTerminal
 import zhiqiu.app.fileharbor.data.FtpMountRepository
 import zhiqiu.app.fileharbor.data.SettingsRepository
@@ -116,6 +118,13 @@ fun FileListRoute(navController: NavHostController) {
     LaunchedEffect(Unit) {
         if (viewModel.consumeWelcomeToast()) {
             viewModel.toastState.show(welcomeToast)
+        }
+    }
+
+    // 进入文件页时尝试申请 Shizuku 授权（仅 Android，其余平台为空实现）
+    LaunchedEffect(Unit) {
+        if (getPlatform().name.startsWith("Android")) {
+            requestPrivilegedAccess()
         }
     }
 
@@ -202,8 +211,9 @@ fun FileListScreenContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
-    // 哪个面板处于「面包屑路径输入」模式（Ctrl+L / 图标按钮进入）
-    var pathEditingPanel by remember { mutableStateOf<Int?>(null) }
+    // 顶栏仅在编辑活跃窗口的路径（Ctrl+L / 图标按钮进入）
+    var isPathEditing by remember { mutableStateOf(false) }
+    LaunchedEffect(activePanel) { isPathEditing = false }
     var lastBackPressedAt by remember { mutableStateOf(0L) }
     val finishApp = rememberFinishApp()
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
@@ -440,6 +450,13 @@ fun FileListScreenContent(
                             onSearchClick = { showFileSearchDialog = true },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
+                            onNavigatePath = { path -> viewModel.navigateTo(activePanel, path) },
+                            onCopyPath = { path ->
+                                clipboard.setText(AnnotatedString(path))
+                                viewModel.toastState.show(copiedPathMsg)
+                            },
+                            isPathEditing = isPathEditing,
+                            onPathEditingChange = { isPathEditing = it },
                             onOpenTerminal = {
                                 val ok = openTerminal(
                                     activePanelState.path,
@@ -487,7 +504,7 @@ fun FileListScreenContent(
 
                                         // 路径输入态：Esc 交给输入框取消，方向键/回车等交给输入框，
                                         // 不触发文件列表的全局快捷键（避免误删/误导航）
-                                        if (pathEditingPanel != null &&
+                                        if (isPathEditing &&
                                                 keyEvent.key in
                                                 setOf(
                                                     Key.Escape,
@@ -659,11 +676,11 @@ fun FileListScreenContent(
                                                         (keyEvent.isCtrlPressed ||
                                                                 keyEvent.isMetaPressed)
                                                 ) {
-                                                    // Ctrl/Cmd+L：文件管理器惯例，聚焦活动面板的路径输入框
+                                                    // Ctrl/Cmd+L：文件管理器惯例，聚焦顶栏中的活跃窗口路径输入框
                                                     AppLogger.logger.d(tag = "FileListScreen") {
                                                         "Ctrl/Cmd+L -> editPath"
                                                     }
-                                                    pathEditingPanel = activePanel
+                                                    isPathEditing = true
                                                     true
                                                 } else {
                                                     false
@@ -690,18 +707,6 @@ fun FileListScreenContent(
                                 isMultiSelectMode = panelState.isMultiSelectMode,
                                 dispatcher = dispatcher,
                                 onActivate = { viewModel.setActivePanel(panelIndex) },
-                                onBreadcrumbClick = { path ->
-                                    viewModel.setActivePanel(panelIndex)
-                                    viewModel.navigateTo(panelIndex, path)
-                                },
-                                onBreadcrumbLongPress = { path ->
-                                    clipboard.setText(AnnotatedString(path))
-                                    viewModel.toastState.show(copiedPathMsg)
-                                },
-                                isPathEditing = pathEditingPanel == panelIndex,
-                                onPathEditingChange = { editing ->
-                                    pathEditingPanel = if (editing) panelIndex else null
-                                },
                                 modifier = Modifier.weight(1f),
                             )
                             if (panelIndex == 0) {

@@ -25,6 +25,11 @@ actual fun describePermissionProblem(path: String): String? = "ANDROID"
 
 actual fun rootLaunchCommand(): String? = null
 
+actual fun requestPrivilegedAccess() {
+    ShizukuApkInstaller.init()
+    ShizukuApkInstaller.requestPermissionIfNeeded()
+}
+
 internal object AndroidFallbackFs {
     private const val TAG = "FallbackFs"
 

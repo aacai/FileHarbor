@@ -29,8 +29,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,22 +51,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.FolderOpen
 import zhiqiu.app.fileharbor.ui.m3.Card
 import zhiqiu.app.fileharbor.ui.m3.CardDefaults
 import zhiqiu.app.fileharbor.ui.m3.ExperimentalMaterial3Api
-import zhiqiu.app.fileharbor.ui.m3.HorizontalDivider
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.IconButton
 import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
-import zhiqiu.app.fileharbor.ui.m3.TextField
-import zhiqiu.app.fileharbor.ui.m3.TextFieldDefaults
-import zhiqiu.app.fileharbor.ui.m3.TooltipBox
-import zhiqiu.app.fileharbor.ui.m3.TooltipDefaults
-import zhiqiu.app.fileharbor.ui.m3.rememberTooltipState
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,17 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import java.io.File
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -151,24 +131,6 @@ private data class SavedListScroll(
  */
 private val scrollByPanel = mutableMapOf<Int, MutableMap<String, SavedListScroll>>()
 
-@Composable
-private fun PathActionTooltip(
-    text: String,
-    content: @Composable () -> Unit,
-) {
-    TooltipBox(
-        state = rememberTooltipState(),
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-        tooltip = {
-            BasicText(
-                text = text,
-                style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
-            )
-        },
-        content = content,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilePanel(
@@ -178,10 +140,6 @@ internal fun FilePanel(
     isMultiSelectMode: Boolean,
     dispatcher: FileActionDispatcher,
     onActivate: () -> Unit,
-    onBreadcrumbClick: (String) -> Unit = {},
-    onBreadcrumbLongPress: (String) -> Unit = {},
-    isPathEditing: Boolean = false,
-    onPathEditingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isSelectionMode = isMultiSelectMode
@@ -294,102 +252,6 @@ internal fun FilePanel(
                     .background(railColor, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)),
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            if (panelState.path.isNotBlank()) {
-                // 面包屑 / 路径输入框（Ctrl+L 或编辑图标进入）
-                var pathDraft by remember(panelIndex) {
-                    mutableStateOf(TextFieldValue(panelState.path, TextRange(panelState.path.length, panelState.path.length)))
-                }
-                val pathFocusRequester = remember(panelIndex) { FocusRequester() }
-                var pathWasFocused by remember(panelIndex) { mutableStateOf(false) }
-                LaunchedEffect(isPathEditing) {
-                    if (isPathEditing) {
-                        // 进入输入态：光标定位到路径最右侧，方便在末尾继续编辑
-                        pathDraft = TextFieldValue(
-                            panelState.path,
-                            TextRange(panelState.path.length, panelState.path.length),
-                        )
-                        pathWasFocused = false
-                        pathFocusRequester.requestFocus()
-                    } else {
-                        pathWasFocused = false
-                    }
-                }
-
-                fun submitPath() {
-                    val typed = pathDraft.text.trim()
-                    if (typed.isNotBlank()) onBreadcrumbClick(typed)
-                    onPathEditingChange(false)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isPathEditing) {
-                        TextField(
-                            value = pathDraft,
-                            onValueChange = { pathDraft = it },
-                            modifier =
-                                    Modifier.weight(1f)
-                                            .focusRequester(pathFocusRequester)
-                                            .onFocusChanged { focusState ->
-                                                if (focusState.isFocused) {
-                                                    pathWasFocused = true
-                                                } else if (pathWasFocused && isPathEditing) {
-                                                    // 曾聚焦后再失焦（点击外部）→ 退出编辑态
-                                                    onPathEditingChange(false)
-                                                }
-                                            }
-                                            .onPreviewKeyEvent { keyEvent ->
-                                                if (keyEvent.type != KeyEventType.KeyDown) {
-                                                    return@onPreviewKeyEvent false
-                                                }
-                                                when (keyEvent.key) {
-                                                    Key.Escape -> {
-                                                        onPathEditingChange(false)
-                                                        true
-                                                    }
-                                                    Key.Enter, Key.NumPadEnter -> {
-                                                        submitPath()
-                                                        true
-                                                    }
-                                                    else -> false
-                                                }
-                                            },
-                            singleLine = true,
-                            textStyle = OinkTheme.textStyles.label,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(onGo = { submitPath() }),
-                            colors =
-                                    TextFieldDefaults.colors(
-                                            focusedContainerColor = OinkTheme.colors.card,
-                                            unfocusedContainerColor = OinkTheme.colors.card,
-                                    ),
-                        )
-                        PathActionTooltip(text = "取消编辑 (Esc)") {
-                            IconButton(onClick = { onPathEditingChange(false) }) {
-                                Icon(Icons.Default.Edit, contentDescription = "关闭路径输入")
-                            }
-                        }
-                    } else {
-                        PathBreadcrumb(
-                            path = panelState.path,
-                            onSegmentClick = onBreadcrumbClick,
-                            onSegmentLongPress = onBreadcrumbLongPress,
-                            modifier = Modifier.weight(1f),
-                            compact = windowSizeClass == WindowSizeClass.COMPACT,
-                        )
-                        PathActionTooltip(text = "编辑路径 (Ctrl+L)") {
-                            IconButton(onClick = { onPathEditingChange(true) }) {
-                                Icon(Icons.Default.Edit, contentDescription = "输入路径")
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(
-                    color = OinkTheme.colors.line.copy(alpha = 0.35f),
-                )
-            }
             // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
             val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
                 FileInfo(
