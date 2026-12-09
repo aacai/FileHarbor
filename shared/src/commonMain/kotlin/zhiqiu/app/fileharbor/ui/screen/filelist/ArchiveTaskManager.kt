@@ -651,7 +651,11 @@ internal class ArchiveTaskManager(
                         val cachedFiles = provider.cache()[panel.path]
                         it.copy(
                             fileListState = cachedFiles?.let { files ->
-                                val hiddenFiltered = if (provider.showHiddenFiles()) files else files.filterNot { f -> f.name.startsWith(".") }
+                                val hiddenFiltered = files.filter { f ->
+                                    (provider.showHiddenFiles() || !f.name.startsWith(".")) &&
+                                        (!provider.hideOsJunkFiles() ||
+                                            !zhiqiu.app.fileharbor.core.util.FileUtils.isOsJunkName(f.name))
+                                }
                                 val sorted = zhiqiu.app.fileharbor.core.util.FileUtils.sortFiles(hiddenFiltered, provider.sortConfig().field, provider.sortConfig().order)
                                 if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
                             } ?: FileListState.Error(failedMsg),

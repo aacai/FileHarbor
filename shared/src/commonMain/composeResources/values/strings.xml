@@ -154,6 +154,16 @@
     <string name="file_detail_copy">Copy</string>
     <string name="file_detail_click_to_copy">Tap to copy</string>
     <string name="file_detail_checksum_compute">Compute MD5 / SHA-256 / SHA-1</string>
+    <string name="file_detail_checksum_hint">Compute MD5 / SHA-256 / SHA-1 in one pass, then compare any expected value.</string>
+    <string name="file_detail_checksum_compare">Compare</string>
+    <string name="file_detail_checksum_compare_title">Compare %1$s</string>
+    <string name="file_detail_checksum_expected">Expected value</string>
+    <string name="file_detail_checksum_actual">File value</string>
+    <string name="file_detail_checksum_match">Match</string>
+    <string name="file_detail_checksum_mismatch">Mismatch</string>
+    <string name="file_detail_checksum_waiting">Waiting for input</string>
+    <string name="file_detail_checksum_compare_hint">Case and surrounding whitespace are ignored.</string>
+    <string name="file_detail_checksum_clear">Clear</string>
     <string name="permission_allowed">Allowed</string>
     <string name="permission_denied">Denied</string>
     <string name="type_folder">Folder</string>
@@ -298,6 +308,8 @@
     <string name="settings_file_browser">File browser</string>
     <string name="settings_show_hidden_files">Show hidden files</string>
     <string name="settings_show_hidden_files_summary">Display files and folders starting with a dot</string>
+    <string name="settings_hide_os_junk_files">Hide OS junk files</string>
+    <string name="settings_hide_os_junk_files_summary">Hide .DS_Store, Thumbs.db, desktop.ini and similar files</string>
     <string name="hidden_folders_title">Hidden folders</string>
     <string name="hidden_folders_expand">Expand hidden folders</string>
     <string name="hidden_folders_expand_more">Show %1$d more hidden folders</string>

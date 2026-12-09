@@ -12,6 +12,7 @@ internal interface PanelContextProvider {
     fun reloadFiles(index: Int, path: String)
     val toastState: CustomToastState
     fun showHiddenFiles(): Boolean
+    fun hideOsJunkFiles(): Boolean = true
     fun sortConfig(): SortConfig
     fun cache(): MutableMap<String, List<FileInfo>>
     fun showFileLoading(

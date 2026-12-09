@@ -13,6 +13,29 @@ import java.nio.file.StandardCopyOption
 
 object FileUtils {
 
+    private val osJunkNames = setOf(
+        ".DS_Store",
+        ".Spotlight-V100",
+        ".Trashes",
+        ".fseventsd",
+        ".VolumeIcon.icns",
+        ".apdisk",
+        ".AppleDB",
+        ".AppleDesktop",
+        ".AppleDouble",
+        ".TemporaryItems",
+        "Thumbs.db",
+        "ehthumbs.db",
+        "ehthumbs_vista.db",
+        "desktop.ini",
+        "\$RECYCLE.BIN",
+        "System Volume Information",
+    )
+
+    fun isOsJunkName(name: String): Boolean =
+        (name.startsWith("._") && name.length > 2) ||
+            osJunkNames.any { it.equals(name, ignoreCase = true) }
+
     fun scanDirectory(dir: File): List<FileInfo> {
         // 可列则直接用；不可列/不存在时再走平台回退（Android `/`、Windows「此电脑」等）
         if (dir.exists() && dir.isDirectory) {

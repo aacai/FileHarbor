@@ -178,6 +178,8 @@ internal fun FilePanel(
     isActive: Boolean,
     isMultiSelectMode: Boolean,
     dispatcher: FileActionDispatcher,
+    isCtrlOrMetaPressed: Boolean = false,
+    isShiftPressed: Boolean = false,
     onActivate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -596,18 +598,42 @@ internal fun FilePanel(
                                                     dispatcher.onDropFilesToPath(file.path, paths, isCopy, sourcePanel)
                                                 }
                                             }
-                                            val onFileClick = remember(file.path, isSelectionMode, isDesktop) {
+                                            val onFileClick = remember(
+                                                file.path,
+                                                isSelectionMode,
+                                                isDesktop,
+                                                isCtrlOrMetaPressed,
+                                                isShiftPressed,
+                                                panelState.swipeAnchorPath,
+                                                selectedFiles,
+                                            ) {
                                                 {
                                                     onActivate()
                                                     when {
+                                                        isDesktop && isCtrlOrMetaPressed ->
+                                                            dispatcher.onSelectionToggle(file.path)
+                                                        isDesktop && isShiftPressed -> {
+                                                            val anchor = panelState.swipeAnchorPath
+                                                                ?: selectedFiles.firstOrNull()
+                                                            if (anchor != null) {
+                                                                dispatcher.onRangeSelect(anchor, file.path)
+                                                            } else {
+                                                                dispatcher.onFocusFile(file.path)
+                                                            }
+                                                        }
                                                         isDesktop -> dispatcher.onFocusFile(file.path)
                                                         isSelectionMode -> dispatcher.onSelectionToggle(file.path)
                                                         else -> dispatcher.onFileClick(file)
                                                     }
                                                 }
                                             }
-                                            val onFileDoubleClick = remember(file.path, isDesktop) {
-                                                if (isDesktop) {
+                                            val onFileDoubleClick = remember(
+                                                file.path,
+                                                isDesktop,
+                                                isCtrlOrMetaPressed,
+                                                isShiftPressed,
+                                            ) {
+                                                if (isDesktop && !isCtrlOrMetaPressed && !isShiftPressed) {
                                                     {
                                                         onActivate()
                                                         dispatcher.onFileClick(file)

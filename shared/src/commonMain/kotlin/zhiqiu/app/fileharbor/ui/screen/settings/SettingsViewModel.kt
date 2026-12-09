@@ -17,6 +17,7 @@ class SettingsViewModel(
     val darkMode: Flow<String> = settingsRepository.darkMode
     val language: Flow<String> = settingsRepository.language
     val showHiddenFiles: Flow<String> = settingsRepository.showHiddenFiles
+    val hideOsJunkFiles: Flow<String> = settingsRepository.hideOsJunkFiles
     val listMotionStyle: Flow<String> = settingsRepository.listMotionStyle
     val editorFont: Flow<String> = settingsRepository.editorFont
     val decompileType: Flow<String> = settingsRepository.decompileType
@@ -58,6 +59,10 @@ class SettingsViewModel(
 
     fun setShowHiddenFiles(show: Boolean) {
         viewModelScope.launch { settingsRepository.setShowHiddenFiles(show) }
+    }
+
+    fun setHideOsJunkFiles(hide: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideOsJunkFiles(hide) }
     }
 
     fun setAutoLoadAllDex(auto: Boolean) {

@@ -226,6 +226,9 @@ class FileManagerViewModel(
     private val _showHiddenFiles = MutableStateFlow(true)
     val showHiddenFiles: StateFlow<Boolean> = _showHiddenFiles.asStateFlow()
 
+    private val _hideOsJunkFiles = MutableStateFlow(true)
+    val hideOsJunkFiles: StateFlow<Boolean> = _hideOsJunkFiles.asStateFlow()
+
     private val _apkUiState = MutableStateFlow<ApkUiState>(ApkUiState.Idle)
     val apkUiState: StateFlow<ApkUiState> = _apkUiState.asStateFlow()
 
@@ -346,8 +349,15 @@ class FileManagerViewModel(
     }
     override val toastState: CustomToastState = AppToast.state
     override fun showHiddenFiles(): Boolean = _showHiddenFiles.value
+    override fun hideOsJunkFiles(): Boolean = _hideOsJunkFiles.value
     override fun sortConfig(): SortConfig = _sortConfig.value
     override fun cache(): MutableMap<String, List<FileInfo>> = fileOpManager.cache
+
+    private fun List<FileInfo>.filterVisible(): List<FileInfo> = filter { file ->
+        val hiddenOk = _showHiddenFiles.value || !file.name.startsWith(".")
+        val macJunkOk = !_hideOsJunkFiles.value || !FileUtils.isOsJunkName(file.name)
+        hiddenOk && macJunkOk
+    }
 
     // --- Audio preview ---
     fun showAudioPreview(file: FileInfo) { _audioPreviewFile.value = file }
@@ -590,6 +600,15 @@ class FileManagerViewModel(
     // --- Hidden files ---
     fun setShowHiddenFiles(show: Boolean) {
         _showHiddenFiles.value = show
+        reloadPanelsForVisibility()
+    }
+
+    fun setHideOsJunkFiles(hide: Boolean) {
+        _hideOsJunkFiles.value = hide
+        reloadPanelsForVisibility()
+    }
+
+    private fun reloadPanelsForVisibility() {
         _panels.value.forEachIndexed { index, panel ->
             if (panel.path.isBlank()) return@forEachIndexed
             if (panel.archivePreview != null) {
@@ -685,7 +704,7 @@ class FileManagerViewModel(
         // 有缓存则先秒开列表，避免先闪 Loading；无缓存再进 Loading
         val cached = fileOpManager.cache[path]
         val instantSorted = cached?.let { files ->
-            val filtered = if (_showHiddenFiles.value) files else files.filterNot { f -> f.name.startsWith(".") }
+            val filtered = files.filterVisible()
             val config = _sortConfig.value
             FileUtils.sortFiles(filtered, config.field, config.order)
         }
@@ -1175,7 +1194,7 @@ class FileManagerViewModel(
                 _panels.value.forEachIndexed { index, panel ->
                     if (panel.fileListState is FileListState.Success) {
                         val files = panel.fileListState.files
-                        val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                        val filtered = files.filterVisible()
                         val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
                         updatePanel(index) { it.copy(fileListState = FileListState.Success(sorted), listEpoch = it.listEpoch + 1) }
                     }
@@ -1312,7 +1331,7 @@ class FileManagerViewModel(
             val files = result.getOrNull()
             if (files != null) {
                 AppLogger.logger.i(tag = "loadFiles") { "success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
-                val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                val filtered = files.filterVisible()
                 val config = _sortConfig.value
                 val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
@@ -1412,7 +1431,7 @@ class FileManagerViewModel(
             onSuccess = { files ->
                 AppLogger.logger.i(tag = "loadFiles") { "ftp success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
                 fileOpManager.cache[path] = files
-                val filtered = if (_showHiddenFiles.value) files else files.filterNot { it.name.startsWith(".") }
+                val filtered = files.filterVisible()
                 val config = _sortConfig.value
                 val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
@@ -1453,7 +1472,7 @@ class FileManagerViewModel(
             } else null
 
             val filtered = allFiles
-                .let { if (_showHiddenFiles.value) it else it.filterNot { f -> f.name.startsWith(".") } }
+                .filterVisible()
                 .filter { file ->
                     if (regex != null) {
                         regex.containsMatchIn(file.name)

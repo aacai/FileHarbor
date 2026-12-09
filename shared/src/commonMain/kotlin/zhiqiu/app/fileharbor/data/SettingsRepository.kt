@@ -14,6 +14,8 @@ class SettingsRepository {
         const val KEY_DARK_MODE = "dark_mode"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHOW_HIDDEN_FILES = "show_hidden_files"
+        const val KEY_HIDE_OS_JUNK_FILES = "hide_os_junk_files"
+        private const val KEY_HIDE_MACOS_JUNK_FILES_LEGACY = "hide_macos_junk_files"
         /** 隐藏文件夹展开状态（仅页面内状态，不再持久化可见数量） */
         const val KEY_HIDDEN_FOLDERS_EXPANDED = "hidden_folders_expanded"
         const val KEY_DECOMPILE_TYPE = "decompile_type"
@@ -89,6 +91,10 @@ class SettingsRepository {
     private val _showHiddenFiles = MutableStateFlow(VALUE_TRUE)
     val showHiddenFiles: Flow<String> = _showHiddenFiles.asStateFlow()
     val showHiddenFilesFirst: Boolean get() = _showHiddenFiles.value == VALUE_TRUE
+
+    private val _hideOsJunkFiles = MutableStateFlow(VALUE_TRUE)
+    val hideOsJunkFiles: Flow<String> = _hideOsJunkFiles.asStateFlow()
+    val hideOsJunkFilesFirst: Boolean get() = _hideOsJunkFiles.value == VALUE_TRUE
 
     private val _hiddenFoldersExpanded = MutableStateFlow(VALUE_FALSE)
     val hiddenFoldersExpanded: Flow<String> = _hiddenFoldersExpanded.asStateFlow()
@@ -215,6 +221,8 @@ class SettingsRepository {
         _darkMode.value = store[KEY_DARK_MODE] ?: VALUE_FOLLOW_SYSTEM
         _language.value = store[KEY_LANGUAGE] ?: VALUE_FOLLOW_SYSTEM
         _showHiddenFiles.value = store[KEY_SHOW_HIDDEN_FILES] ?: VALUE_TRUE
+        _hideOsJunkFiles.value =
+            store[KEY_HIDE_OS_JUNK_FILES] ?: store[KEY_HIDE_MACOS_JUNK_FILES_LEGACY] ?: VALUE_TRUE
         _hiddenFoldersExpanded.value = store[KEY_HIDDEN_FOLDERS_EXPANDED] ?: VALUE_FALSE
         _decompileType.value = store[KEY_DECOMPILE_TYPE] ?: VALUE_DECOMPILE_JADX
         _decompileJadxMode.value = store[KEY_DECOMPILE_JADX_MODE] ?: VALUE_JADX_MODE_AUTO
@@ -271,6 +279,12 @@ class SettingsRepository {
         val value = if (show) VALUE_TRUE else VALUE_FALSE
         _showHiddenFiles.value = value
         SettingsPersistence.save(KEY_SHOW_HIDDEN_FILES, value)
+    }
+
+    suspend fun setHideOsJunkFiles(hide: Boolean) {
+        val value = if (hide) VALUE_TRUE else VALUE_FALSE
+        _hideOsJunkFiles.value = value
+        SettingsPersistence.save(KEY_HIDE_OS_JUNK_FILES, value)
     }
 
     suspend fun setHiddenFoldersExpanded(expanded: Boolean) {

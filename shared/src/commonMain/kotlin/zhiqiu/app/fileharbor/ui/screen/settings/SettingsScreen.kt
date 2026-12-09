@@ -45,6 +45,8 @@ import fileharbor.shared.generated.resources.settings_language
 import fileharbor.shared.generated.resources.settings_language_chinese
 import fileharbor.shared.generated.resources.settings_language_english
 import fileharbor.shared.generated.resources.settings_language_follow_system
+import fileharbor.shared.generated.resources.settings_hide_os_junk_files
+import fileharbor.shared.generated.resources.settings_hide_os_junk_files_summary
 import fileharbor.shared.generated.resources.settings_show_hidden_files
 import fileharbor.shared.generated.resources.settings_show_hidden_files_summary
 import fileharbor.shared.generated.resources.settings_use_desktop_ui
@@ -135,6 +137,7 @@ fun SettingsScreenContent(
     val darkMode by viewModel.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val language by viewModel.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
+    val hideOsJunkFiles by viewModel.hideOsJunkFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
     val terminalType by viewModel.terminalType.collectAsState(initial = SettingsRepository.VALUE_TERMINAL_SYSTEM)
     val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
@@ -287,6 +290,14 @@ fun SettingsScreenContent(
                         summary = stringResource(Res.string.settings_show_hidden_files_summary),
                         checked = showHiddenFiles == SettingsRepository.VALUE_TRUE,
                         onCheckedChange = viewModel::setShowHiddenFiles
+                    )
+                    GroupDivider()
+                    SettingsSwitchRow(
+                        icon = Icons.Default.Visibility,
+                        title = stringResource(Res.string.settings_hide_os_junk_files),
+                        summary = stringResource(Res.string.settings_hide_os_junk_files_summary),
+                        checked = hideOsJunkFiles == SettingsRepository.VALUE_TRUE,
+                        onCheckedChange = viewModel::setHideOsJunkFiles
                     )
                     GroupDivider()
                     SettingsSwitchRow(

@@ -130,8 +130,19 @@ import fileharbor.shared.generated.resources.keystore_pk8_pem_invalid
 import fileharbor.shared.generated.resources.keystore_select
 import fileharbor.shared.generated.resources.keystore_store_password
 import fileharbor.shared.generated.resources.file_detail_checksum
+import fileharbor.shared.generated.resources.file_detail_checksum_actual
+import fileharbor.shared.generated.resources.file_detail_checksum_clear
+import fileharbor.shared.generated.resources.file_detail_checksum_compare
+import fileharbor.shared.generated.resources.file_detail_checksum_compare_hint
+import fileharbor.shared.generated.resources.file_detail_checksum_compare_title
 import fileharbor.shared.generated.resources.file_detail_checksum_compute
+import fileharbor.shared.generated.resources.file_detail_checksum_expected
+import fileharbor.shared.generated.resources.file_detail_checksum_hint
+import fileharbor.shared.generated.resources.file_detail_checksum_match
+import fileharbor.shared.generated.resources.file_detail_checksum_mismatch
+import fileharbor.shared.generated.resources.file_detail_checksum_waiting
 import fileharbor.shared.generated.resources.file_detail_computing
+import fileharbor.shared.generated.resources.file_detail_copy
 import fileharbor.shared.generated.resources.file_detail_click_to_copy
 import fileharbor.shared.generated.resources.file_detail_md5
 import fileharbor.shared.generated.resources.file_detail_sha256
@@ -171,7 +182,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import zhiqiu.app.fileharbor.ui.m3.AppIcon
 import zhiqiu.app.fileharbor.ui.m3.Checkbox
@@ -204,6 +214,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.rememberCoroutineScope
@@ -244,10 +256,6 @@ import zhiqiu.applewidgets.kmp.oink.basic.OinkIconButton
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
-import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
-import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
 
 @Composable
 fun ActionGridDialog(
@@ -820,15 +828,21 @@ internal fun FileDetailDialog(
     val strModifiedLabel = stringResource(Res.string.file_detail_modified)
     val strPermissionLabel = stringResource(Res.string.file_detail_permission)
     val strPermissionEditHint = stringResource(Res.string.file_detail_permission_edit)
-    val strPermissionApply = stringResource(Res.string.file_detail_permission_apply)
     val strPermissionSaved = stringResource(Res.string.file_detail_permission_saved)
     val strPermissionFailed = stringResource(Res.string.file_detail_permission_failed)
     val strMd5Label = stringResource(Res.string.file_detail_md5)
     val strSha256Label = stringResource(Res.string.file_detail_sha256)
     val strSha1Label = stringResource(Res.string.file_detail_sha1)
     val strComputing = stringResource(Res.string.file_detail_computing)
+    val strChecksumLabel = stringResource(Res.string.file_detail_checksum)
     val strChecksumCompute = stringResource(Res.string.file_detail_checksum_compute)
+    val strChecksumHint = stringResource(Res.string.file_detail_checksum_hint)
     val strClickToCopy = stringResource(Res.string.file_detail_click_to_copy)
+    val strCopy = stringResource(Res.string.file_detail_copy)
+    val strCompare = stringResource(Res.string.file_detail_checksum_compare)
+    val strMatch = stringResource(Res.string.file_detail_checksum_match)
+    val strMismatch = stringResource(Res.string.file_detail_checksum_mismatch)
+    val strWaiting = stringResource(Res.string.file_detail_checksum_waiting)
     val strCopied = stringResource(Res.string.copied_to_clipboard)
     val strClose = stringResource(Res.string.close)
 
@@ -845,9 +859,13 @@ internal fun FileDetailDialog(
         }
     }
 
-    // 三种摘要（普通文件）：点击才计算，一次读取同时算完，结果逐行可点击复制。
+    // 三种摘要（普通文件）：点击才计算，一次读取同时算完；每项可单独输入期望值对比。
     var hashes by remember(fileInfo.path) { mutableStateOf<FileHashes?>(null) }
     var isComputingHashes by remember(fileInfo.path) { mutableStateOf(false) }
+    var compareAlgorithm by remember(fileInfo.path) { mutableStateOf<HashAlgorithm?>(null) }
+    var expectedByAlgorithm by remember(fileInfo.path) {
+        mutableStateOf(emptyMap<HashAlgorithm, String>())
+    }
 
     var permissionBits by remember(fileInfo.path) { mutableStateOf(loadPermissionBits(file)) }
     var editingPermissions by remember(fileInfo.path) { mutableStateOf(false) }
@@ -933,64 +951,247 @@ internal fun FileDetailDialog(
                 value = fileInfo.lastModified.formatDateTimeWithSeconds()
             )
             if (!isFtp && file.exists()) {
-                DetailRow(
-                    label = strPermissionLabel,
-                    value = formatPermissionBits(permissionBits),
-                    onClick = { editingPermissions = !editingPermissions },
-                )
-                BasicText(
-                    text = strPermissionEditHint,
-                    modifier = Modifier.padding(start = 96.dp, bottom = 4.dp),
-                    style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                )
-                AnimatedVisibility(visible = editingPermissions) {
-                    PermissionBitsEditor(
-                        bits = permissionBits,
-                        applying = applyingPermissions,
-                        applyLabel = strPermissionApply,
-                        onBitsChange = { permissionBits = it },
-                        onApply = { applyPermissions() },
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        DetailRow(
+                            label = strPermissionLabel,
+                            value = formatPermissionBits(permissionBits),
+                        )
+                    }
+                    TextButton(onClick = { editingPermissions = true }) {
+                        BasicText(
+                            text = strPermissionEditHint,
+                            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText),
+                        )
+                    }
                 }
             }
             if (!fileInfo.isDirectory && !isFtp) {
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
+                OinkText(
+                    text = strChecksumLabel,
+                    style = OinkTheme.textStyles.caption.copy(fontWeight = FontWeight.SemiBold),
+                    color = OinkTheme.colors.text2,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                OinkText(
+                    text = strChecksumHint,
+                    style = OinkTheme.textStyles.micro,
+                    color = OinkTheme.colors.text2,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 val currentHashes = hashes
                 if (currentHashes == null) {
-                    DetailRow(
-                        label = stringResource(Res.string.file_detail_checksum),
-                        value = if (isComputingHashes) strComputing else strChecksumCompute,
+                    TextButton(
                         onClick = { computeHashes() },
-                    )
+                        enabled = !isComputingHashes,
+                    ) {
+                        BasicText(
+                            text = if (isComputingHashes) strComputing else strChecksumCompute,
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.accentText),
+                        )
+                    }
                 } else {
-                    DetailRow(
-                        label = strMd5Label,
-                        value = currentHashes.md5,
-                        selectable = true,
-                        onClick = { copyToClipboard(currentHashes.md5) },
-                    )
-                    DetailRow(
-                        label = strSha256Label,
-                        value = currentHashes.sha256,
-                        selectable = true,
-                        onClick = { copyToClipboard(currentHashes.sha256) },
-                    )
-                    DetailRow(
-                        label = strSha1Label,
-                        value = currentHashes.sha1,
-                        selectable = true,
-                        onClick = { copyToClipboard(currentHashes.sha1) },
-                    )
-                    BasicText(
-                        text = strClickToCopy,
-                        modifier = Modifier.padding(start = 96.dp, top = 4.dp),
-                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        currentHashes
+                            .hashItems(strMd5Label, strSha256Label, strSha1Label)
+                            .forEach { item ->
+                                ChecksumRow(
+                                    label = item.label,
+                                    value = item.value,
+                                    expected = expectedByAlgorithm[item.algorithm].orEmpty(),
+                                    copyLabel = strCopy,
+                                    compareLabel = strCompare,
+                                    matchLabel = strMatch,
+                                    mismatchLabel = strMismatch,
+                                    onCopy = { copyToClipboard(item.value) },
+                                    onCompare = { compareAlgorithm = item.algorithm },
+                                )
+                            }
+                    }
                 }
             }
         }
+    }
+
+    val currentHashesForCompare = hashes
+    val activeAlgorithm = compareAlgorithm
+    if (currentHashesForCompare != null && activeAlgorithm != null) {
+        val item = currentHashesForCompare
+            .hashItems(strMd5Label, strSha256Label, strSha1Label)
+            .first { it.algorithm == activeAlgorithm }
+        HashCompareDialog(
+            algorithmLabel = item.label,
+            actual = item.value,
+            initialValue = expectedByAlgorithm[item.algorithm].orEmpty(),
+            onValueChange = { value ->
+                expectedByAlgorithm = expectedByAlgorithm + (item.algorithm to value)
+            },
+            onDismiss = { compareAlgorithm = null },
+        )
+    }
+
+    if (editingPermissions && !isFtp && file.exists()) {
+        PermissionEditDialog(
+            bits = permissionBits,
+            applying = applyingPermissions,
+            onBitsChange = { permissionBits = it },
+            onApply = { applyPermissions() },
+            onDismiss = { if (!applyingPermissions) editingPermissions = false },
+        )
+    }
+}
+
+private enum class HashAlgorithm { MD5, SHA256, SHA1 }
+
+private data class HashItem(
+    val algorithm: HashAlgorithm,
+    val label: String,
+    val value: String,
+)
+
+private fun FileHashes.hashItems(
+    md5Label: String,
+    sha256Label: String,
+    sha1Label: String,
+) = listOf(
+    HashItem(HashAlgorithm.MD5, md5Label, md5),
+    HashItem(HashAlgorithm.SHA256, sha256Label, sha256),
+    HashItem(HashAlgorithm.SHA1, sha1Label, sha1),
+)
+
+@Composable
+private fun ChecksumRow(
+    label: String,
+    value: String,
+    expected: String,
+    copyLabel: String,
+    compareLabel: String,
+    matchLabel: String,
+    mismatchLabel: String,
+    onCopy: () -> Unit,
+    onCompare: () -> Unit,
+) {
+    val isMatch = expected.isNotBlank() && expected.trim().equals(value, ignoreCase = true)
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            BasicText(
+                text = label,
+                modifier = Modifier.width(96.dp),
+                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2),
+            )
+            SelectionContainer(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = value,
+                    style = OinkTheme.textStyles.body.copy(
+                        color = OinkTheme.colors.text,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.padding(start = 96.dp, top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCopy) {
+                BasicText(
+                    text = copyLabel,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText),
+                )
+            }
+            TextButton(onClick = onCompare) {
+                BasicText(
+                    text = compareLabel,
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText),
+                )
+            }
+            if (expected.isNotBlank()) {
+                Spacer(modifier = Modifier.width(4.dp))
+                BasicText(
+                    text = if (isMatch) matchLabel else mismatchLabel,
+                    style = OinkTheme.textStyles.caption.copy(
+                        color = if (isMatch) OinkTheme.colors.successText else OinkTheme.colors.dangerText,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HashCompareDialog(
+    algorithmLabel: String,
+    actual: String,
+    initialValue: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var input by remember { mutableStateOf(initialValue) }
+    val normalized = input.trim()
+    val isMatch = normalized.isNotEmpty() && normalized.equals(actual, ignoreCase = true)
+
+    AppDialog(
+        onDismiss = onDismiss,
+        title = {
+            DialogTitle(stringResource(Res.string.file_detail_checksum_compare_title, algorithmLabel))
+        },
+        buttons = {
+            DialogTextButton(
+                label = stringResource(Res.string.file_detail_checksum_clear),
+                onClick = {
+                    input = ""
+                    onValueChange("")
+                },
+            )
+            DialogPrimaryButton(label = stringResource(Res.string.close), onClick = onDismiss)
+        },
+        maxWidth = 480.dp,
+    ) {
+        DialogOutlinedInputField(
+            value = input,
+            onValueChange = {
+                input = it
+                onValueChange(it)
+            },
+            label = stringResource(Res.string.file_detail_checksum_expected),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        val statusText = when {
+            normalized.isEmpty() -> stringResource(Res.string.file_detail_checksum_waiting)
+            isMatch -> stringResource(Res.string.file_detail_checksum_match)
+            else -> stringResource(Res.string.file_detail_checksum_mismatch)
+        }
+        val statusColor = when {
+            normalized.isEmpty() -> OinkTheme.colors.text2
+            isMatch -> OinkTheme.colors.successText
+            else -> OinkTheme.colors.dangerText
+        }
+        OinkText(
+            text = statusText,
+            style = OinkTheme.textStyles.caption.copy(
+                color = statusColor,
+                fontWeight = FontWeight.SemiBold,
+            ),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        OinkText(
+            text = stringResource(Res.string.file_detail_checksum_compare_hint),
+            style = OinkTheme.textStyles.micro,
+            color = OinkTheme.colors.text2,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        DetailRow(
+            label = stringResource(Res.string.file_detail_checksum_actual),
+            value = actual,
+            selectable = true,
+        )
     }
 }
 
@@ -1112,12 +1313,43 @@ private fun setPermissionBits(file: File, bits: FilePermissionBits): Boolean =
     }.getOrDefault(false)
 
 @Composable
+private fun PermissionEditDialog(
+    bits: FilePermissionBits,
+    applying: Boolean,
+    onBitsChange: (FilePermissionBits) -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(stringResource(Res.string.file_detail_permission)) },
+        buttons = {
+            DialogTextButton(
+                label = stringResource(Res.string.cancel),
+                onClick = onDismiss,
+                enabled = !applying,
+            )
+            DialogPrimaryButton(
+                label = stringResource(Res.string.file_detail_permission_apply),
+                onClick = onApply,
+                enabled = !applying,
+            )
+        },
+        maxWidth = 480.dp,
+    ) {
+        PermissionBitsEditor(
+            bits = bits,
+            applying = applying,
+            onBitsChange = onBitsChange,
+        )
+    }
+}
+
+@Composable
 private fun PermissionBitsEditor(
     bits: FilePermissionBits,
     applying: Boolean,
-    applyLabel: String,
     onBitsChange: (FilePermissionBits) -> Unit,
-    onApply: () -> Unit,
 ) {
     val ownerLabel = stringResource(Res.string.file_detail_permission_owner)
     val groupLabel = stringResource(Res.string.file_detail_permission_group)
@@ -1172,14 +1404,6 @@ private fun PermissionBitsEditor(
                 onExecute = { onBitsChange(bits.copy(othersX = it)) },
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            DialogPrimaryButton(
-                label = applyLabel,
-                onClick = onApply,
-                enabled = !applying,
-            )
-        }
     }
 }
 
@@ -1222,9 +1446,7 @@ private fun PermissionCheck(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(end = 8.dp)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+        modifier = Modifier.padding(end = 8.dp),
     ) {
         Checkbox(
             checked = checked,
@@ -1233,7 +1455,8 @@ private fun PermissionCheck(
         )
         BasicText(
             text = label,
-            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text)
+            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text),
+            modifier = Modifier.clickable(enabled = enabled) { onCheckedChange(!checked) },
         )
     }
 }

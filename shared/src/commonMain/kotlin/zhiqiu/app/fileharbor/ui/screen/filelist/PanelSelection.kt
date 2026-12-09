@@ -12,7 +12,7 @@ internal fun toggleSelection(panel: PanelState, path: String): PanelState {
     return panel.copy(
         selectedFiles = selectedFiles,
         isMultiSelectMode = selectedFiles.isNotEmpty(),
-        swipeAnchorPath = panel.swipeAnchorPath.takeIf { selectedFiles.isNotEmpty() },
+        swipeAnchorPath = path.takeIf { selectedFiles.isNotEmpty() },
         lastOpenedPath = null
     )
 }

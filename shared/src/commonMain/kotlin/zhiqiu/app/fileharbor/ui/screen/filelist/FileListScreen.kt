@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -215,6 +216,8 @@ fun FileListScreenContent(
     // 顶栏仅在编辑活跃窗口的路径（Ctrl+L / 图标按钮进入）
     var isPathEditing by remember { mutableStateOf(false) }
     LaunchedEffect(activePanel) { isPathEditing = false }
+    var isCtrlOrMetaPressed by remember { mutableStateOf(false) }
+    var isShiftPressed by remember { mutableStateOf(false) }
     var lastBackPressedAt by remember { mutableStateOf(0L) }
     val finishApp = rememberFinishApp()
     val workDir by settingsRepository.workDir.collectAsState(initial = "")
@@ -223,6 +226,10 @@ fun FileListScreenContent(
     val ftpUnreachableMsg = stringResource(Res.string.ftp_unreachable)
     val showHiddenFiles by
             settingsRepository.showHiddenFiles.collectAsState(
+                    initial = SettingsRepository.VALUE_TRUE
+            )
+    val hideOsJunkFiles by
+            settingsRepository.hideOsJunkFiles.collectAsState(
                     initial = SettingsRepository.VALUE_TRUE
             )
     val decompileVm = remember { ApkDecompileViewModel() }
@@ -296,6 +303,10 @@ fun FileListScreenContent(
 
     LaunchedEffect(showHiddenFiles) {
         viewModel.setShowHiddenFiles(showHiddenFiles == SettingsRepository.VALUE_TRUE)
+    }
+
+    LaunchedEffect(hideOsJunkFiles) {
+        viewModel.setHideOsJunkFiles(hideOsJunkFiles == SettingsRepository.VALUE_TRUE)
     }
 
     LaunchedEffect(Unit) {
@@ -497,8 +508,10 @@ fun FileListScreenContent(
                                     .focusRequester(focusRequester)
                                     .focusable()
                                     .onPreviewKeyEvent { keyEvent ->
+                                        isCtrlOrMetaPressed = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                                        isShiftPressed = keyEvent.isShiftPressed
                                         AppLogger.logger.d(tag = "FileListScreen") {
-                                            "onPreviewKeyEvent: type=${keyEvent.type}, key=${keyEvent.key}, isCtrl=${keyEvent.isCtrlPressed}, isMeta=${keyEvent.isMetaPressed}"
+                                            "onPreviewKeyEvent: type=${keyEvent.type}, key=${keyEvent.key}, isCtrl=${keyEvent.isCtrlPressed}, isMeta=${keyEvent.isMetaPressed}, isShift=${keyEvent.isShiftPressed}"
                                         }
                                         if (keyEvent.type != KeyEventType.KeyDown)
                                                 return@onPreviewKeyEvent false
@@ -719,6 +732,8 @@ fun FileListScreenContent(
                                 isActive = activePanel == panelIndex,
                                 isMultiSelectMode = panelState.isMultiSelectMode,
                                 dispatcher = dispatcher,
+                                isCtrlOrMetaPressed = isCtrlOrMetaPressed,
+                                isShiftPressed = isShiftPressed,
                                 onActivate = { viewModel.setActivePanel(panelIndex) },
                                 modifier = Modifier.weight(1f),
                             )
