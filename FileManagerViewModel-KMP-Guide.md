@@ -31,7 +31,7 @@ commonMain                ← 跨平台共享代码（ViewModel 放这里）
 ### 2.1 文件位置
 
 ```
-shared/src/commonMain/kotlin/zhiqiu/app/fileobservers/ui/screen/filelist/
+shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/filelist/
   ├── FileManagerViewModel.kt   ← ViewModel
   ├── FileListScreen.kt         ← 屏幕（与 ViewModel 同级）
   └── PanelStateManager.kt
@@ -168,7 +168,7 @@ ViewModel 中直接调用 `expect` 函数即可，编译器会自动选择对应
 
 ```kotlin
 // FileManagerViewModel.kt
-import zhiqiu.app.fileobservers.installApk
+import zhiqiu.app.fileharbor.installApk
 
 fun someAction() {
     val success = installApk(filePath)  // 自动分发到对应平台实现
@@ -246,7 +246,7 @@ LaunchedEffect(Unit) {
 压缩包内文件编辑后的修改状态通过 sidecar 文件持久化到临时目录：
 
 ```
-<tempDir>/.fileobservers_entries
+<tempDir>/.fileharbor_entries
 ```
 
 格式：每行一条 `entryPath|tempPath|originalHash|originalSize`。
