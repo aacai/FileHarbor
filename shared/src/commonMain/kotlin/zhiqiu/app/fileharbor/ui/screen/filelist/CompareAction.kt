@@ -1,19 +1,12 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist
 
-/**
- * 文本对比入口的纯决策逻辑（不依赖本地化资源，便于跨平台单元测试）。
- *
- * 仅两种场景返回对比动作：
- *  - 本面板有且仅有 2 个文件被选中
- *  - 左右面板各恰好 1 个文件被选中
- *
- * 此文件只承载「对比按钮是否显示」的纯决策，严禁与 UI 渲染逻辑耦合；
- * 相关测试见 commonTest 的 CompareActionLogicTest 与 uitest 的 CompareActionUiTest。
- *
- * @param file 当前长按的文件路径（须在本地选中集合内）
- * @param localSelected 本面板已选中的文件集合
- * @param otherSelected 对面面板已选中的文件集合
- */
+import zhiqiu.app.fileharbor.core.saf.isSafPath
+import zhiqiu.app.fileharbor.core.util.FtpPathUtils
+import zhiqiu.app.fileharbor.core.util.isEditableTextFile
+import zhiqiu.app.fileharbor.domain.model.FileInfo
+import zhiqiu.app.fileharbor.domain.model.FileListState
+
+/** 同栏选中两个，或双栏各选一个时，用当前长按项确定对比对象。 */
 internal data class CompareAction(val left: String, val right: String) {
     val tag: String get() = "action_compare"
 }
@@ -22,6 +15,7 @@ internal fun decideCompareAction(
     file: String,
     localSelected: Set<String>,
     otherSelected: Set<String>,
+    fromRightPanel: Boolean = false,
 ): CompareAction? {
     if (file !in localSelected) return null
     return when {
@@ -29,8 +23,37 @@ internal fun decideCompareAction(
             CompareAction(file, localSelected.first { it != file })
         }
         localSelected.size == 1 && otherSelected.size == 1 -> {
-            CompareAction(file, otherSelected.first())
+            val other = otherSelected.single()
+            when {
+                file == other -> null
+                fromRightPanel -> CompareAction(other, file)
+                else -> CompareAction(file, other)
+            }
         }
         else -> null
     }
 }
+
+
+/** 文本对比页直接打开本地文件，远程和归档条目需要先由宿主解析到本地。 */
+internal fun decideTextCompareAction(
+    file: FileInfo,
+    panel: PanelState,
+    otherPanel: PanelState?,
+    fromRightPanel: Boolean,
+): CompareAction? {
+    if (panel.archivePreview != null || !file.isLocalTextFile()) return null
+    val otherSelected = otherPanel?.selectedFiles.orEmpty()
+    val action = decideCompareAction(file.path, panel.selectedFiles, otherSelected, fromRightPanel)
+        ?: return null
+    val sourcePanel = if (otherSelected.isEmpty()) panel else otherPanel ?: return null
+    if (sourcePanel.archivePreview != null) return null
+    val counterpartPath = if (action.left == file.path) action.right else action.left
+    val counterpart = (sourcePanel.fileListState as? FileListState.Success)
+        ?.files?.firstOrNull { it.path == counterpartPath }
+    return action.takeIf { counterpart?.isLocalTextFile() == true }
+}
+
+private fun FileInfo.isLocalTextFile(): Boolean =
+    !isDirectory && !FtpPathUtils.isFtpPath(path) && !isSafPath(path) &&
+        (mimeType.startsWith("text/", ignoreCase = true) || isEditableTextFile(mimeType, name))

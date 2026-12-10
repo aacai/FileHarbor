@@ -2,7 +2,6 @@ package zhiqiu.app.fileharbor.ui.screen.filelist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,20 +9,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.ui.graphics.RectangleShape
 import zhiqiu.app.fileharbor.ui.m3.DrawerValue
 import zhiqiu.app.fileharbor.ui.m3.ExperimentalMaterial3Api
-import zhiqiu.app.fileharbor.ui.m3.Icon
-import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
 import zhiqiu.app.fileharbor.ui.m3.ModalDrawerSheet
 import zhiqiu.app.fileharbor.ui.m3.ModalNavigationDrawer
 import zhiqiu.app.fileharbor.ui.m3.Scaffold
@@ -36,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -66,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.app.fileharbor.core.util.AppLogger
 import zhiqiu.app.fileharbor.core.util.FileUtils
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
@@ -84,6 +74,7 @@ import zhiqiu.app.fileharbor.ui.navigation.FtpServerRoute
 import zhiqiu.app.fileharbor.ui.navigation.ImagePreviewRoute
 import zhiqiu.app.fileharbor.ui.navigation.LanRoute
 import zhiqiu.app.fileharbor.ui.navigation.LocalFtpMountRepository
+import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileharbor.ui.navigation.RemoteMountNavigationBus
 import zhiqiu.app.fileharbor.ui.navigation.QrScannerRoute
@@ -107,11 +98,13 @@ import zhiqiu.app.fileharbor.ui.screen.filelist.components.FileSearchDialog
 fun FileListRoute(navController: NavHostController) {
     val settingsRepository = LocalSettingsRepository.current
     val ftpMountRepository = LocalFtpMountRepository.current
+    val keystoreRepository = LocalKeystoreRepository.current
     val viewModel: FileManagerViewModel =
         viewModel {
             FileManagerViewModel(
                 ftpMountRepository = ftpMountRepository,
                 settingsRepository = settingsRepository,
+                keystoreRepository = keystoreRepository,
             )
         }
 
@@ -364,12 +357,12 @@ fun FileListScreenContent(
     ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
-            drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+            drawerShape = RectangleShape,
             drawerContent = {
                 ModalDrawerSheet(
-                    modifier = Modifier.fillMaxWidth(0.7f).widthIn(max = 400.dp),
-                    drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
-                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.widthIn(max = 288.dp).fillMaxWidth(),
+                    drawerShape = RectangleShape,
+                    drawerContainerColor = OinkTheme.colors.card,
                     drawerTonalElevation = 0.dp,
                 ) {
                     AppDrawer(
@@ -411,10 +404,6 @@ fun FileListScreenContent(
                             onLanClick = {
                                 scope.launch { drawerState.close() }
                                 navCallbacks.onNavigateToLan()
-                            },
-                            onOpenFileInNativeEditor = { path ->
-                                scope.launch { drawerState.close() }
-                                navCallbacks.onNavigateToNativeEditor(path)
                             },
                             ftpMounts = ftpMounts,
                             onFtpMountClick = { mount ->
@@ -489,14 +478,6 @@ fun FileListScreenContent(
         ) { innerPadding ->
             LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 
-            val otherPanel = 1 - activePanel
-            val otherPath = panels.getOrNull(otherPanel)?.path.orEmpty()
-            val transferDir =
-                if (otherPath.isNotBlank()) {
-                    transferDirection(activePanelState.path, otherPath)
-                } else {
-                    TransferDirection.Local
-                }
             val selectedCount = activePanelState.selectedFiles.size
 
             // 该容器只需占满剩余空间，未使用 BoxWithConstraints 的约束信息，
@@ -715,11 +696,7 @@ fun FileListScreenContent(
                                         }
                                     }
             ) {
-                val canNavigateUp =
-                        activePanelState.archivePreview != null ||
-                                FileUtils.hasParentPath(activePanelState.path)
-
-                // 双面板 + 中缝；底栏用 Column 占位，避免叠在列表上抢手势、滚到底反复微调
+                // 中间只保留细分隔线，两个面板平分内容区。
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         panels.indices.forEach { panelIndex ->
@@ -738,12 +715,8 @@ fun FileListScreenContent(
                                 modifier = Modifier.weight(1f),
                             )
                             if (panelIndex == 0) {
-                                DualPaneTransferGutter(
-                                    visible = selectedCount > 0 &&
-                                        activePanelState.path.isNotBlank() &&
-                                        otherPath.isNotBlank(),
-                                    direction = transferDir,
-                                    activeIsLeft = activePanel == 0,
+                                Box(
+                                    Modifier.fillMaxHeight().width(1.dp).background(OinkTheme.colors.line)
                                 )
                             }
                         }
@@ -822,51 +795,6 @@ fun FileListScreenContent(
                         showFileSearchDialog = false
                     }
             )
-        }
-    }
-}
-
-/** 双窗中缝：有选中时可转移时显示方向暗示（本机复制 / 上传 / 下载）。 */
-@Composable
-private fun DualPaneTransferGutter(
-    visible: Boolean,
-    direction: TransferDirection,
-    activeIsLeft: Boolean,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .width(28.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (visible) {
-            val icon = when (direction) {
-                TransferDirection.Upload -> Icons.Default.CloudUpload
-                TransferDirection.Download -> Icons.Default.CloudDownload
-                TransferDirection.Local, TransferDirection.Remote ->
-                    if (activeIsLeft) Icons.AutoMirrored.Filled.ArrowForward
-                    else Icons.Default.SwapHoriz
-            }
-            val tint = when (direction) {
-                TransferDirection.Upload, TransferDirection.Download ->
-                    MaterialTheme.colorScheme.tertiary
-                else -> MaterialTheme.colorScheme.primary
-            }
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .background(tint.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
         }
     }
 }

@@ -11,6 +11,7 @@ expect object HashUtil {
     fun md5File(path: String): String
     fun sha256(bytes: ByteArray): String
     fun sha256File(path: String): String
+    fun sha1File(path: String): String
 
     /** 单次流式读取同时计算 MD5 / SHA-256 / SHA-1，避免大文件被读三遍。 */
     fun hashFile(path: String): FileHashes

@@ -378,6 +378,10 @@ actual fun getTempDir(): String =
 
 actual fun getHomeDir(): String = getDefaultStoragePath()
 
+actual fun getSigningKeyDir(): String = java.io.File(
+    checkNotNull(_applicationContext).filesDir, "signing-keys",
+).absolutePath
+
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 
 actual fun uninstallApp(packageName: String): Boolean {

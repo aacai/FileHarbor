@@ -68,6 +68,13 @@ object ArchiveInPlaceDirtyBridge {
     @Volatile
     var onMarked: ((apkPath: String, entryHint: String) -> Unit)? = null
 
+    @Volatile
+    var onCommitted: ((apkPath: String, entryPath: String) -> Unit)? = null
+
+    fun committed(apkPath: String, entryPath: String) {
+        onCommitted?.invoke(apkPath, entryPath)
+    }
+
     fun mark(apkPath: String, entryHint: String = "") {
         onMarked?.invoke(apkPath, entryHint)
     }
@@ -120,6 +127,7 @@ internal class ArchiveTaskManager(
     private val scope: CoroutineScope,
     private val provider: PanelContextProvider,
     private val settingsRepository: SettingsRepository? = null,
+    private val keystoreRepository: zhiqiu.app.fileharbor.data.KeystoreRepository? = null,
 ) {
     private val _archiveTaskState = MutableStateFlow<ArchiveTaskState?>(null)
     val archiveTaskState: StateFlow<ArchiveTaskState?> = _archiveTaskState.asStateFlow()
@@ -354,6 +362,20 @@ internal class ArchiveTaskManager(
         }
     }
 
+    fun invalidateCommittedEntry(apkPath: String, entryPath: String) {
+        val target = File(apkPath).absoluteFile
+        for (index in 0 until provider.panelCount()) {
+            val preview = provider.getPanel(index).archivePreview ?: continue
+            if (File(preview.archivePath).absoluteFile != target) continue
+            provider.updatePanel(index) { panel ->
+                val current = panel.archivePreview ?: return@updatePanel panel
+                val entries = current.extractedEntries - entryPath
+                saveExtractedEntriesMetadata(current.tempExtractDir, entries)
+                panel.copy(archivePreview = current.copy(extractedEntries = entries))
+            }
+        }
+    }
+
     private fun exitArchivePreview(panelIndex: Int) {
         val panel = provider.getPanel(panelIndex)
         val preview = panel.archivePreview ?: return
@@ -390,6 +412,10 @@ internal class ArchiveTaskManager(
             else -> Res.string.archive_saving
         }
         startArchiveTask(taskTitle) {
+            if (shouldResign) {
+                check(keystoreRepository?.activeKeystore?.value?.locked != true) { "所选签名密钥已锁定，请先解锁" }
+                check(settingsRepository?.apkSignSchemeFirst()?.hasAnyEnabled != false) { "至少选择一种签名方案" }
+            }
             val updatingTitle = getString(Res.string.archive_updating_modified)
             val removingTitle = getString(Res.string.archive_removing_deleted)
             val signingTitle = getString(Res.string.archive_signing_apk)
@@ -593,19 +619,20 @@ internal class ArchiveTaskManager(
 
     private fun signApkFile(apkFile: File) {
         val scheme = settingsRepository?.apkSignSchemeFirst()
-        val signedApk = File(apkFile.parentFile, "${apkFile.nameWithoutExtension}_sign.${apkFile.extension}")
-        zhiqiu.app.fileharbor.core.util.ApkSigner.signApk(
-            inputApk = apkFile.absolutePath,
-            outputApk = signedApk.absolutePath,
-            keystoreInfo = null,
-            v1SigningEnabled = scheme?.v1Enabled ?: true,
-            v2SigningEnabled = scheme?.v2Enabled ?: true,
-            v3SigningEnabled = scheme?.v3Enabled ?: true,
-        )
-        val backup = File(apkFile.parentFile, "${apkFile.name}.bak")
-        apkFile.renameTo(backup)
-        signedApk.renameTo(apkFile)
-        backup.delete()
+        val signed = java.nio.file.Files.createTempFile(apkFile.absoluteFile.parentFile.toPath(), ".signed-", ".apk")
+        try {
+            zhiqiu.app.fileharbor.core.util.ApkSigner.signApk(
+                inputApk = apkFile.absolutePath,
+                outputApk = signed.toString(),
+                keystoreInfo = keystoreRepository?.activeKeystore?.value,
+                v1SigningEnabled = scheme?.v1Enabled ?: true,
+                v2SigningEnabled = scheme?.v2Enabled ?: true,
+                v3SigningEnabled = scheme?.v3Enabled ?: true,
+            )
+            zhiqiu.app.fileharbor.core.util.AndroidRecompileGuard.replaceFile(signed, apkFile.toPath())
+        } finally {
+            java.nio.file.Files.deleteIfExists(signed)
+        }
     }
 
     private fun loadArchivePreview(

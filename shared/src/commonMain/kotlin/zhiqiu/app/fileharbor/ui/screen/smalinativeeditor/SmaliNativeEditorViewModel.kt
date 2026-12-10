@@ -144,11 +144,11 @@ class SmaliNativeEditorViewModel(
         return if (count > 0) "已开启资源 ID 注释，共 $count 处" else "已开启资源 ID 注释，未找到可标注的资源"
     }
 
-    fun saveSmaliToDex(onComplete: (Boolean) -> Unit) {
+    fun saveSmaliToDex(onComplete: (Result<Unit>) -> Unit) {
         val dexPath = _state.value.dexPath
         val className = _state.value.className
         if (dexPath.isBlank() || className.isBlank()) {
-            onComplete(false)
+            onComplete(Result.failure(IllegalStateException("缺少 DEX 路径或类名")))
             return
         }
 
@@ -157,21 +157,15 @@ class SmaliNativeEditorViewModel(
                 withContext(Dispatchers.IO) {
                     // 保存前剥离资源注释，注释永不写回 dex（FR-005）
                     val content = SmaliResourceAnnotator.stripAnnotations(nativeViewModel.getText())
-                    if (content.isBlank()) return@withContext false
+                    check(content.isNotBlank()) { "Smali 内容为空" }
                     DexParser.saveSmaliToDex(File(dexPath), className, content)
-                    true
                 }
             }
-            result.onSuccess { success ->
-                if (success) {
-                    nativeViewModel.markAsSaved()
-                    DexEditSession.notifyModified(dexPath)
-                }
-                onComplete(success)
-            }.onFailure {
-                it.printStackTrace()
-                onComplete(false)
+            if (result.isSuccess) {
+                nativeViewModel.markAsSaved()
+                DexEditSession.notifyModified(dexPath)
             }
+            onComplete(result)
         }
     }
 

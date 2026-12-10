@@ -235,6 +235,7 @@ fun JavaDecompileNativeScreenContent(
                 bottomBar = {
                     NativeEditorStatusBar(
                         state = state,
+                        onPositionClick = { showGotoLine = true },
                         onFontFamilyClick = {
                             cycleEditorFont(nativeEditorViewModel, settingsRepository, scope)
                         },

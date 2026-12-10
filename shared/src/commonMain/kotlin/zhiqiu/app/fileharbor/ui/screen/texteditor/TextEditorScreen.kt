@@ -41,6 +41,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.cancel
+import fileharbor.shared.generated.resources.confirm
+import fileharbor.shared.generated.resources.xml_archive_update_title
+import fileharbor.shared.generated.resources.xml_archive_update_message
+import fileharbor.shared.generated.resources.xml_archive_auto_sign
 import fileharbor.shared.generated.resources.copied_to_clipboard
 import fileharbor.shared.generated.resources.editor_cut_done
 import fileharbor.shared.generated.resources.editor_pasted
@@ -48,13 +53,17 @@ import fileharbor.shared.generated.resources.editor_discard_exit
 import fileharbor.shared.generated.resources.editor_save_exit
 import fileharbor.shared.generated.resources.editor_unsaved_changes
 import fileharbor.shared.generated.resources.editor_unsaved_message
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileharbor.core.util.ApkXmlRecompiler
 import zhiqiu.app.fileharbor.core.util.TranslateUtils
 import zhiqiu.app.fileharbor.data.EditorDocuments
 import zhiqiu.app.fileharbor.data.EditorSessionStore
 import zhiqiu.app.fileharbor.getDefaultWorkDirPath
 import zhiqiu.app.fileharbor.ui.component.AppDialog
+import zhiqiu.app.fileharbor.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileharbor.ui.component.DialogTextButton
 import zhiqiu.app.fileharbor.ui.component.DialogTitle
 import zhiqiu.app.fileharbor.ui.component.ProgressOverlay
@@ -72,6 +81,7 @@ import zhiqiu.codeeditor.components.autoTargetLang
 import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.codeeditor.render.isDarkTheme
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
+import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileharbor.ui.screen.texteditor.components.TextEditorTopBar
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.toEditorEvent
@@ -111,10 +121,19 @@ fun TextEditorScreenContent(
     val settingsRepository = LocalSettingsRepository.current
 
     var showExitDialog by remember { mutableStateOf(false) }
+    var showArchiveUpdate by remember { mutableStateOf(false) }
+    var updatingArchive by remember { mutableStateOf(false) }
+    var autoSignArchive by remember { mutableStateOf(settingsRepository.apkAutoResignFirst) }
     var showGotoLine by remember { mutableStateOf(false) }
 
     fun requestExit() {
-        if (viewModel.state.value.isModified) {
+        if (updatingArchive) return
+        val current = viewModel.state.value
+        if (!current.sourceApkPath.isNullOrBlank() && !current.sourceEntryName.isNullOrBlank() &&
+            (current.isModified || viewModel.pendingArchiveContent() != null)
+        ) {
+            showArchiveUpdate = true
+        } else if (current.isModified) {
             showExitDialog = true
         } else {
             onBack()
@@ -318,6 +337,75 @@ fun TextEditorScreenContent(
 
     PlatformBackHandler { requestExit() }
 
+    if (showArchiveUpdate) {
+        val signingKeys = LocalKeystoreRepository.current
+        AppDialog(
+            onDismiss = { if (!updatingArchive) showArchiveUpdate = false },
+            title = { DialogTitle(stringResource(Res.string.xml_archive_update_title)) },
+            buttons = {
+                DialogTextButton(
+                    label = stringResource(Res.string.cancel),
+                    onClick = {
+                        if (!updatingArchive) {
+                            showArchiveUpdate = false
+                            scope.launch {
+                                discardUnsavedSession()
+                                onBack()
+                            }
+                        }
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                DialogPrimaryButton(
+                    label = stringResource(Res.string.confirm),
+                    enabled = !updatingArchive,
+                    onClick = {
+                        updatingArchive = true
+                        scope.launch {
+                            try {
+                                if (viewModel.state.value.isModified && !viewModel.save()) return@launch
+                                val current = viewModel.state.value
+                                val apk = current.sourceApkPath ?: return@launch
+                                val entry = current.sourceEntryName ?: return@launch
+                                val content = viewModel.pendingArchiveContent() ?: return@launch
+                                val scheme = settingsRepository.apkSignSchemeFirst()
+                                val key = signingKeys.activeKeystore.value
+                                val sign = autoSignArchive
+                                val result = withContext(Dispatchers.IO) {
+                                    ApkXmlRecompiler.recompile(apk, entry, content, sign, key, scheme)
+                                }
+                                result.onSuccess {
+                                    zhiqiu.app.fileharbor.ui.screen.filelist.ArchiveInPlaceDirtyBridge.committed(apk, entry)
+                                    showArchiveUpdate = false
+                                    discardUnsavedSession()
+                                    onBack()
+                                }.onFailure { toastState.show(it.message.orEmpty()) }
+                            } finally {
+                                updatingArchive = false
+                            }
+                        }
+                    },
+                )
+            },
+        ) {
+            BasicText(
+                stringResource(Res.string.xml_archive_update_message, state.fileName),
+                style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text2),
+            )
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                zhiqiu.app.fileharbor.ui.m3.Checkbox(
+                    checked = autoSignArchive,
+                    onCheckedChange = { autoSignArchive = it },
+                    enabled = !updatingArchive,
+                )
+                BasicText(
+                    stringResource(Res.string.xml_archive_auto_sign),
+                    style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.text),
+                )
+            }
+        }
+    }
+
     if (showExitDialog) {
         AppDialog(
             onDismiss = { showExitDialog = false },
@@ -340,8 +428,8 @@ fun TextEditorScreenContent(
                     onClick = {
                         showExitDialog = false
                         scope.launch {
+                            if (!viewModel.save()) return@launch
                             suppressSessionPersist = true
-                            viewModel.save()
                             EditorSessionStore.store(
                                 documentId = documentId,
                                 session = viewModel.currentSession(),
@@ -595,6 +683,7 @@ fun TextEditorScreenContent(
 
                 NativeEditorStatusBar(
                     state = state,
+                    onPositionClick = { showGotoLine = true },
                     onLineSeparatorClick = {
                         viewModel.onEvent(
                             NativeEditorEvent.LineSeparatorChanged(state.lineSeparator.next),

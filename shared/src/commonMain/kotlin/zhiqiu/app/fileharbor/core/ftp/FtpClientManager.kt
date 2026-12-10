@@ -33,6 +33,10 @@ object FtpClientManager {
     }
 
     private fun testConnectionFtp(mount: FtpMountEntity) {
+        if (RustFtp.available) {
+            RustFtp.testConnection(mount)
+            return
+        }
         val client = FTPClient()
         try {
             client.connectTimeout = 5_000
@@ -81,6 +85,24 @@ object FtpClientManager {
     }
 
     private fun listFilesFtp(mount: FtpMountEntity, remotePath: String): List<FileInfo> {
+        val normalizedPath = remotePath.ifBlank { "/" }
+        if (RustFtp.available) {
+            RustFtp.listFields(mount, normalizedPath)?.let { fields ->
+                return fields.asList().chunked(4).mapNotNull { (name, directory, size, modified) ->
+                    if (name == "." || name == "..") return@mapNotNull null
+                    val isDirectory = directory.toBoolean()
+                    FileInfo(
+                        name = name,
+                        path = "${mount.protocol}://${mount.id}${normalizedPath.trimEnd('/')}/$name",
+                        size = size.toLong(),
+                        lastModified = modified.toLong(),
+                        isDirectory = isDirectory,
+                        mimeType = if (isDirectory) "inode/directory" else guessMimeType(name),
+                    )
+                }.sortedWith(compareBy<FileInfo> { !it.isDirectory }.thenBy { it.name.lowercase() })
+            }
+        }
+
         val client = FTPClient()
         try {
             client.connectTimeout = 10_000
@@ -93,7 +115,6 @@ object FtpClientManager {
             client.enterLocalPassiveMode()
             client.setFileType(FTP.BINARY_FILE_TYPE)
 
-            val normalizedPath = remotePath.ifBlank { "/" }
             val entries = client.listFiles(normalizedPath) ?: emptyArray()
 
             if (client.replyCode in 500..599) {
@@ -219,6 +240,11 @@ object FtpClientManager {
         totalBytes: Long,
         onProgress: FtpProgressCallback?
     ) {
+        if (RustFtp.available) {
+            val bytes = RustFtp.download(mount, remotePath, localFile, totalBytes, onProgress)
+            onProgress?.invoke(bytes, if (totalBytes > 0) totalBytes else bytes, 0)
+            return
+        }
         val client = FTPClient()
         try {
             client.connectTimeout = 10_000
@@ -323,6 +349,11 @@ object FtpClientManager {
         localFile: File,
         onProgress: FtpProgressCallback?
     ) {
+        if (RustFtp.available) {
+            val bytes = RustFtp.upload(mount, remotePath, localFile, onProgress)
+            onProgress?.invoke(bytes, bytes, 0)
+            return
+        }
         val client = FTPClient()
         try {
             client.connectTimeout = 10_000

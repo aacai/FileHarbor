@@ -160,6 +160,17 @@ fun FileActionDialog(
         val terminalTargetPath = if (file.isDirectory) file.path else (File(file.path).parent ?: file.path)
 
         val actions = buildList {
+            decideTextCompareAction(
+                file = file,
+                panel = panelState,
+                otherPanel = panelsForTransfer.getOrNull(otherIndex),
+                fromRightPanel = dispatcher.panelIndex == 1,
+            )?.let { action ->
+                add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = action.tag) {
+                    dispatcher.actionFile = null
+                    dispatcher.navigator.openDiff(action.left, action.right)
+                })
+            }
             add(ActionItem(Icons.Default.Archive, strCompress, enabled = !isArchivePreview) {
                 dispatcher.fileDialog = if (isSelectionMode) FileDialog.Compress(dispatcher.panelIndex, null, true)
                 else FileDialog.Compress(dispatcher.panelIndex, file, false)
@@ -242,15 +253,6 @@ fun FileActionDialog(
                         dispatcher.actionFile = null
                     })
                 }
-            }
-            // 文本对比：仅在本面板恰好选中 2 个，或左右面板各选中 1 个时显示。
-            // 决策逻辑见 CompareAction.kt 的 decideCompareAction，此处只消费结果。
-            val otherSel = panelsForTransfer.getOrNull(otherIndex)?.selectedFiles ?: emptySet()
-            decideCompareAction(file.path, panelState.selectedFiles, otherSel)?.let { compareAction ->
-                add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = compareAction.tag, enabled = !isArchivePreview) {
-                    dispatcher.navigator.openDiff(compareAction.left, compareAction.right)
-                    dispatcher.actionFile = null
-                })
             }
             add(ActionItem(Icons.Default.Refresh, strClose) {
                 dispatcher.actionFile = null

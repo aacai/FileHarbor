@@ -27,4 +27,5 @@ expect object ApkSigner {
         storePassword: String,
         keyPassword: String
     ): KeystoreInfo?
+    fun importKeyPair(sourceKey: String, sourceCertificate: String, id: String, name: String): KeystoreInfo?
 }

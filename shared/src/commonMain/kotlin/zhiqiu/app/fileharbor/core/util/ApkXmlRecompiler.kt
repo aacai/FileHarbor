@@ -1,56 +1,61 @@
 package zhiqiu.app.fileharbor.core.util
 
 import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
 import zhiqiu.app.fileharbor.core.archive.ArchiveManager
+import zhiqiu.app.fileharbor.data.ApkSignSchemeConfig
+import zhiqiu.app.fileharbor.data.KeystoreInfo
 
-/**
- * 把编辑后的文本 XML 回编译为二进制 XML，并写回原 APK 对应 entry。
- *
- * 流程：
- * 1. [BinaryXmlEncoder] 将文本 XML 编码为 Android 二进制 XML 字节；
- * 2. [ArchiveManager.updateZipEntries] 用二进制 XML 替换 APK 内对应 entry；
- * 3. 可选 [ApkSigner.signApk] 重新签名（应用内编辑默认推迟到退出 ZIP 视图时再签）。
- */
 object ApkXmlRecompiler {
+    fun validate(apkPath: String, entryName: String, textXml: String): Result<Unit> = runCatching {
+        encode(File(apkPath), entryName, textXml)
+    }.map { }
 
+    @Synchronized
     fun recompile(
         apkPath: String,
         entryName: String,
         textXml: String,
         resign: Boolean = true,
+        keystore: KeystoreInfo? = null,
+        scheme: ApkSignSchemeConfig = ApkSignSchemeConfig(v1Enabled = false),
     ): Result<Unit> = runCatching {
-        val bytes = BinaryXmlEncoder.encodeXml(textXml, apkPath)
-        val apk = File(apkPath)
-        if (!apk.exists()) error("APK 不存在: $apkPath")
+        val apk = File(apkPath).absoluteFile
+        val bytes = encode(apk, entryName, textXml)
+        check(!resign || scheme.hasAnyEnabled) { "至少选择一种 APK 签名方案" }
 
-        val tmpBin = File(
-            apk.parent,
-            "${apk.nameWithoutExtension}_recompiled_${entryName.hashCode().toUInt()}.xml",
-        )
-        tmpBin.writeBytes(bytes)
-
+        val staging = Files.createTempDirectory(apk.parentFile.toPath(), ".recompiled-").toFile()
         try {
-            ArchiveManager.updateZipEntries(apk, mapOf(entryName to tmpBin), {}, { false })
-            if (resign) {
-                val signedApk = File(
-                    apk.parentFile,
-                    "${apk.nameWithoutExtension}_sign.${apk.extension}",
-                )
-                ApkSigner.signApk(
-                    inputApk = apk.absolutePath,
-                    outputApk = signedApk.absolutePath,
-                    keystoreInfo = null,
-                    v1SigningEnabled = false,
-                    v2SigningEnabled = true,
-                    v3SigningEnabled = true,
-                )
-                val backup = File(apk.parentFile, "${apk.name}.bak")
-                apk.renameTo(backup)
-                signedApk.renameTo(apk)
-                backup.delete()
+            val binary = File(staging, "entry.xml").apply { writeBytes(bytes) }
+            val updatedApk = apk.copyTo(File(staging, "updated.apk"))
+            ArchiveManager.updateZipEntries(updatedApk, mapOf(entryName to binary), {}, { false })
+            ZipFile(updatedApk).use { zip ->
+                val entry = zip.getEntry(entryName) ?: error("更新后的 APK 找不到条目：$entryName")
+                check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(bytes)) {
+                    "APK XML 写回校验失败：$entryName"
+                }
             }
+            val output = if (resign) {
+                File(staging, "signed.apk").also { signed ->
+                    ApkSigner.signApk(
+                        updatedApk.path, signed.path, keystore,
+                        scheme.v1Enabled, scheme.v2Enabled, scheme.v3Enabled,
+                    )
+                }
+            } else updatedApk
+            AndroidRecompileGuard.replaceFile(output.toPath(), apk.toPath())
         } finally {
-            runCatching { tmpBin.delete() }
+            staging.deleteRecursively()
         }
+    }
+
+    private fun encode(apk: File, entryName: String, textXml: String): ByteArray {
+        check(apk.isFile) { "APK 不存在：${apk.path}" }
+        val original = ZipFile(apk).use { zip ->
+            val entry = zip.getEntry(entryName) ?: error("APK 中找不到 XML 条目：$entryName")
+            zip.getInputStream(entry).use { it.readBytes() }
+        }
+        return BinaryXmlEncoder.encodeXml(textXml, apk.path, original)
     }
 }

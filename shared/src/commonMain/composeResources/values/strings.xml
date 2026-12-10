@@ -399,10 +399,10 @@
     <string name="keystore_key_password">Key Password</string>
     <string name="keystore_import_failed">Import failed: wrong password or alias</string>
     <string name="keystore_pk8_file">Private Key (.pk8)</string>
-    <string name="keystore_pem_file">Certificate (.pem)</string>
-    <string name="keystore_pk8_pem_import">Import PK8+PEM</string>
-    <string name="keystore_pk8_pem_hint">Select platform signing key pair</string>
-    <string name="keystore_pk8_pem_invalid">Invalid pk8 or pem file</string>
+    <string name="keystore_pem_file">X.509 certificate (PEM or DER)</string>
+    <string name="keystore_pk8_pem_import">Import PK8 + X.509</string>
+    <string name="keystore_pk8_pem_hint">Select the PK8 private key and its matching X.509 certificate</string>
+    <string name="keystore_pk8_pem_invalid">Invalid PK8 key, X.509 certificate, or mismatched key pair</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">Unsaved Changes</string>
@@ -433,6 +433,10 @@
     <string name="editor_option_off">%1$s: OFF</string>
 
     <!-- Editor Actions -->
+    <string name="editor_format_document">Format Document</string>
+    <string name="editor_recompile">Recompile</string>
+    <string name="editor_syntax_language">Syntax Language · %1$s</string>
+    <string name="editor_word_wrap">Word Wrap</string>
     <string name="editor_annotate_resources">资源 ID 注释</string>
     <string name="editor_resource_lookup">资源查找</string>
     <string name="editor_java_decompile">Java 反编译</string>
@@ -851,7 +855,7 @@
 
     <!-- Text Diff -->
     <string name="diff_title">Compare</string>
-    <string name="diff_compare">Compare</string>
+    <string name="diff_compare">Compare Text</string>
     <string name="diff_pick_compare">Select for compare</string>
     <string name="diff_cancel_compare">Cancel compare selection</string>
     <string name="diff_compare_with">Compare with %1$s</string>
@@ -870,4 +874,21 @@
     <string name="about_opensource_licenses_summary">Third-party open-source projects used by this app</string>
     <string name="about_copyright">© 2026 FileHarbor</string>
     <string name="licenses_title">Open Source Licenses</string>
+    <string name="network_share_hide_qr">Hide QR code</string>
+    <string name="network_share_service_error">Service unavailable</string>
+    <string name="network_share_webdav_empty">Add a WebDAV mount to share it on the LAN.</string>
+    <string name="diff_left_file">Left · %1$s</string>
+    <string name="diff_right_file">Right · %1$s</string>
+    <string name="diff_load_large">“%1$s” is large and may take longer to compare. Open it?</string>
+    <string name="diff_open_large">Open File</string>
+    <string name="diff_layout_auto">Automatic layout</string>
+    <string name="diff_side_by_side">Side by side</string>
+    <string name="diff_save_failed">Could not save all changes. Check that both files are writable.</string>
+    <string name="diff_apply_to_left">Apply change to left</string>
+    <string name="diff_apply_to_right">Apply change to right</string>
+    <string name="xml_archive_update_title">Update archive</string>
+    <string name="xml_archive_update_message">“%1$s” was modified. Update it in the archive?</string>
+    <string name="xml_archive_auto_sign">Sign APK automatically after updating</string>
+    <string name="settings_signature_manager">APK signing keys</string>
+    <string name="keystore_unlock">Unlock</string>
 </resources>

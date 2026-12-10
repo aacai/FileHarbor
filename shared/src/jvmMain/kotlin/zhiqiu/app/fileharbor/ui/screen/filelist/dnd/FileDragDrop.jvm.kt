@@ -29,13 +29,13 @@ actual fun Modifier.fileItemDragSource(
 ): Modifier {
     if (!enabled || dragPaths.isEmpty()) return this
 
-    val files = remember(dragPaths) {
-        dragPaths.mapNotNull { path -> File(path).takeIf { it.exists() } }
-    }
-    if (files.isEmpty()) return this
-
     return dragAndDropSource { offset ->
-        FileDragSession.start(sourcePanelIndex, dragPaths)
+        // 同组选区可以由多行发起，文件检查集中到真正开始拖放时。
+        val files = dragPaths.mapNotNull { path -> File(path).takeIf { it.exists() } }
+        if (files.isEmpty()) return@dragAndDropSource null
+
+        val paths = files.map { it.path }
+        FileDragSession.start(sourcePanelIndex, paths)
         DragAndDropTransferData(
             transferable = DragAndDropTransferable(FileListTransferable(files)),
             supportedActions = listOf(
@@ -45,7 +45,7 @@ actual fun Modifier.fileItemDragSource(
             dragDecorationOffset = offset,
             onTransferCompleted = { action ->
                 if (action == DragAndDropTransferAction.Move) {
-                    onExternalMoveCompleted(dragPaths)
+                    onExternalMoveCompleted(paths)
                 }
                 FileDragSession.clear()
             },

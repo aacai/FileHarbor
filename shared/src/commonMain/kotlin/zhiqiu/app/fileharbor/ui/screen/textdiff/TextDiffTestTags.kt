@@ -2,6 +2,7 @@ package zhiqiu.app.fileharbor.ui.screen.textdiff
 
 /** Diff 界面 testTag 常量（NFR-020），供 UI 测试与无障碍使用。 */
 object TextDiffTestTags {
+    const val PANE_UNIFIED = "text_diff_pane_unified"
     const val PANE_LEFT = "text-diff-pane-left"
     const val PANE_RIGHT = "text-diff-pane-right"
     const val TOP_BAR = "text-diff-top-bar"

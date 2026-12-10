@@ -5,6 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import zhiqiu.app.fileharbor.domain.model.FileInfo
+import zhiqiu.app.fileharbor.domain.model.FileListState
 import zhiqiu.app.fileharbor.platform.resolveTerminalCommand
 
 /**
@@ -162,6 +164,30 @@ class FileListScreenTest {
 
     private val a = "/sdcard/a.txt"
     private val b = "/sdcard/b.txt"
+
+    @Test
+    fun textCompareFromRightKeepsPhysicalPaneOrder() {
+        val left = FileInfo("old.txt", "/left/old.txt", 1, 0, false, "text/plain")
+        val right = FileInfo("new.txt", "/right/new.txt", 1, 0, false, "text/plain")
+        assertEquals(
+            CompareAction(left.path, right.path),
+            decideTextCompareAction(right, selectedPane(right), selectedPane(left), fromRightPanel = true),
+        )
+    }
+
+    @Test
+    fun textCompareExcludesDirectoriesAndBinaryFiles() {
+        val text = FileInfo("old.txt", "/left/old.txt", 1, 0, false, "text/plain")
+        val directory = FileInfo("folder", "/right/folder", 0, 0, true, "")
+        val binary = FileInfo("photo.jpg", "/right/photo.jpg", 1, 0, false, "image/jpeg")
+        assertNull(decideTextCompareAction(text, selectedPane(text), selectedPane(directory), false))
+        assertNull(decideTextCompareAction(text, selectedPane(text), selectedPane(binary), false))
+    }
+
+    private fun selectedPane(file: FileInfo) = PanelState(
+        fileListState = FileListState.Success(listOf(file)),
+        selectedFiles = setOf(file.path),
+    )
 
     @Test
     fun localTwoSelected_returnsCompare() {

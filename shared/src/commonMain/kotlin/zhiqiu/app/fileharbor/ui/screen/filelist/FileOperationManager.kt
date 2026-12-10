@@ -755,10 +755,13 @@ internal class FileOperationManager(
     fun refreshPanelAfterExternalMove(panelIndex: Int, movedPaths: List<String>) {
         val panel = provider.getPanel(panelIndex)
         cache.remove(panel.path)
+        val moved = movedPaths.toSet()
         provider.updatePanel(panelIndex) {
+            val remaining = it.selectedFiles - moved
             it.copy(
-                selectedFiles = it.selectedFiles - movedPaths.toSet(),
-                swipeAnchorPath = if (it.swipeAnchorPath in movedPaths) null else it.swipeAnchorPath,
+                selectedFiles = remaining,
+                isMultiSelectMode = it.isMultiSelectMode && remaining.isNotEmpty(),
+                swipeAnchorPath = it.swipeAnchorPath?.takeIf { anchor -> remaining.isNotEmpty() && anchor !in moved },
             )
         }
         provider.reloadFiles(panelIndex, panel.path)

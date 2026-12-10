@@ -35,6 +35,8 @@ expect fun getTempDir(): String
 
 expect fun getHomeDir(): String
 
+expect fun getSigningKeyDir(): String
+
 expect fun currentTimeMillis(): Long
 
 /** 用系统默认应用打开任意文件（按扩展名自动推断 MIME）。失败时返回 false。 */

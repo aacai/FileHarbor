@@ -15,6 +15,9 @@ data object FileListRoute
 data object SettingsRoute
 
 @Serializable
+data object SignatureManagementRoute
+
+@Serializable
 data object AboutRoute
 
 @Serializable

@@ -47,13 +47,13 @@ object WebDavClientManager {
     private val move = HttpMethod("MOVE")
 
     suspend fun testConnection(mount: FtpMountEntity): Result<Unit> = runCatching {
-        execute(mount, dirUrl(mount, "/"), propfind, mapOf("Depth" to "0")).status
+        metadata(mount, dirUrl(mount, "/"), propfind, mapOf("Depth" to "0"))
     }.map { }
 
     suspend fun listFiles(mount: FtpMountEntity, remotePath: String): Result<List<FileInfo>> = runCatching {
         val directoryUrl = dirUrl(mount, remotePath)
-        val response = execute(mount, directoryUrl, propfind, mapOf("Depth" to "1"))
-        parseMultiStatus(mount, remotePath, directoryUrl, response.bodyAsText())
+        val xml = metadata(mount, directoryUrl, propfind, mapOf("Depth" to "1"))
+        parseMultiStatus(mount, remotePath, directoryUrl, xml)
     }
 
     suspend fun downloadFile(
@@ -64,12 +64,17 @@ object WebDavClientManager {
         onProgress: WebDavProgressCallback? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val response = execute(mount, fileUrl(mount, remotePath), HttpMethod.Get)
-            val bytes = response.readRawBytes()
-            localFile.parentFile?.mkdirs()
-            localFile.writeBytes(bytes)
-            val expected = if (totalBytes > 0) totalBytes else bytes.size.toLong()
-            onProgress?.invoke(bytes.size.toLong(), expected, bytes.size.toLong())
+            val url = fileUrl(mount, remotePath)
+            val transferred = if (RustWebDav.available) {
+                RustWebDav.download(url, authorization(mount), localFile)
+            } else {
+                val bytes = execute(mount, url, HttpMethod.Get).readRawBytes()
+                localFile.parentFile?.mkdirs()
+                localFile.writeBytes(bytes)
+                bytes.size.toLong()
+            }
+            val expected = if (totalBytes > 0) totalBytes else transferred
+            onProgress?.invoke(transferred, expected, transferred)
             Unit
         }
     }
@@ -81,35 +86,53 @@ object WebDavClientManager {
         onProgress: WebDavProgressCallback? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val bytes = localFile.readBytes()
-            execute(
-                mount = mount,
-                url = fileUrl(mount, remotePath),
-                method = HttpMethod.Put,
-                extraHeaders = mapOf("Content-Type" to "application/octet-stream"),
-                body = bytes,
-            )
-            onProgress?.invoke(bytes.size.toLong(), bytes.size.toLong(), bytes.size.toLong())
+            val url = fileUrl(mount, remotePath)
+            val transferred = if (RustWebDav.available) {
+                val size = localFile.length()
+                RustWebDav.upload(url, authorization(mount), localFile)
+                size
+            } else {
+                val bytes = localFile.readBytes()
+                execute(mount, url, HttpMethod.Put, mapOf("Content-Type" to "application/octet-stream"), bytes)
+                bytes.size.toLong()
+            }
+            onProgress?.invoke(transferred, transferred, transferred)
             Unit
         }
     }
 
     suspend fun mkdir(mount: FtpMountEntity, remotePath: String): Result<Unit> = runCatching {
-        execute(mount, dirUrl(mount, remotePath), mkcol).status
+        metadata(mount, dirUrl(mount, remotePath), mkcol)
     }.map { }
 
     suspend fun delete(mount: FtpMountEntity, remotePath: String): Result<Unit> = runCatching {
-        execute(mount, fileUrl(mount, remotePath), HttpMethod.Delete).status
+        metadata(mount, fileUrl(mount, remotePath), HttpMethod.Delete)
     }.map { }
 
     suspend fun rename(mount: FtpMountEntity, fromPath: String, toPath: String): Result<Unit> = runCatching {
-        execute(
+        metadata(
             mount = mount,
             url = fileUrl(mount, fromPath),
             method = move,
             extraHeaders = mapOf("Destination" to fileUrl(mount, toPath), "Overwrite" to "T"),
-        ).status
+        )
     }.map { }
+
+    private suspend fun metadata(
+        mount: FtpMountEntity,
+        url: String,
+        method: HttpMethod,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): String {
+        if (!RustWebDav.available) {
+            val response = execute(mount, url, method, extraHeaders)
+            return if (method == propfind) response.bodyAsText() else ""
+        }
+        return withContext(Dispatchers.IO) {
+            val headers = extraHeaders.flatMap { (name, value) -> listOf(name, value) }.toTypedArray()
+            RustWebDav.requestMetadata(method.value, url, authorization(mount), headers)
+        }
+    }
 
     private suspend fun execute(
         mount: FtpMountEntity,
@@ -121,9 +144,7 @@ object WebDavClientManager {
         val response = client.request {
             url(url)
             this.method = method
-            if (mount.username.isNotBlank()) {
-                header("Authorization", basicHeader(mount.username, mount.password))
-            }
+            authorization(mount)?.let { header("Authorization", it) }
             extraHeaders.forEach { (key, value) -> header(key, value) }
             if (body != null) setBody(body)
             timeout {
@@ -233,6 +254,9 @@ object WebDavClientManager {
             else -> "/${trimmed.trimEnd('/')}"
         }
     }
+
+    private fun authorization(mount: FtpMountEntity): String? =
+        mount.username.takeIf { it.isNotBlank() }?.let { basicHeader(it, mount.password) }
 
     private fun basicHeader(username: String, password: String): String =
         "Basic ${base64("$username:$password")}"

@@ -13,6 +13,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.editor_word_wrap
+import fileharbor.shared.generated.resources.editor_back
+import fileharbor.shared.generated.resources.cancel
+import fileharbor.shared.generated.resources.confirm
+import fileharbor.shared.generated.resources.xml_archive_auto_sign
+import zhiqiu.app.fileharbor.data.KeystoreRepository
+import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -62,13 +71,51 @@ class TextEditorScreenTest {
         }
         awaitIdle()
         assertTrue(!viewModel.state.value.isWordWrap, "默认应为非换行模式")
-        onAllNodesWithContentDescription("自动换行").assertCountEquals(1)
-        onNodeWithContentDescription("自动换行").performClick()
+        val wrapLabel = getString(Res.string.editor_word_wrap)
+        onAllNodesWithContentDescription(wrapLabel).assertCountEquals(1)
+        onNodeWithContentDescription(wrapLabel).performClick()
         awaitIdle()
         assertTrue(viewModel.state.value.isWordWrap, "点击按钮后应开启自动换行")
-        onNodeWithContentDescription("自动换行").performClick()
+        onNodeWithContentDescription(wrapLabel).performClick()
         awaitIdle()
         assertTrue(!viewModel.state.value.isWordWrap, "再次点击应关闭自动换行")
+    }
+
+    @Test
+    fun archiveExitShowsUpdateSignAndCancelWithoutWriting() = runComposeUiTest {
+        val file = java.io.File.createTempFile("archive-edit-ui-", ".xml").apply { writeText("<manifest/>") }
+        var exited = false
+        try {
+            val viewModel = NativeEditorViewModel()
+            setContent {
+                TestEditorTheme {
+                    CompositionLocalProvider(LocalKeystoreRepository provides KeystoreRepository()) {
+                        TextEditorScreenContent(
+                            initialFilePath = file.path, sourceApkPath = "original.apk", sourceEntryName = "AndroidManifest.xml",
+                            onBack = { exited = true }, viewModel = viewModel,
+                        )
+                    }
+                }
+            }
+            waitUntil(timeoutMillis = 5_000) { viewModel.state.value.content.getText() == "<manifest/>" }
+            runOnIdle {
+                viewModel.loadDraft(
+                    draftText = "<manifest package=\"test.app\"/>",
+                    filePath = file.path,
+                    session = zhiqiu.codeeditor.EditorSession(),
+                )
+                viewModel.setSourceContext("original.apk", "AndroidManifest.xml")
+            }
+            waitUntil(timeoutMillis = 5_000) { viewModel.state.value.isModified }
+            onNodeWithContentDescription(getString(Res.string.editor_back)).performClick()
+            onAllNodesWithText(getString(Res.string.xml_archive_auto_sign)).assertCountEquals(1)
+            onAllNodesWithText(getString(Res.string.confirm)).assertCountEquals(1)
+            onNodeWithText(getString(Res.string.cancel)).performClick()
+            waitUntil(timeoutMillis = 5_000) { exited }
+            assertTrue(file.readText() == "<manifest/>")
+        } finally {
+            file.delete()
+        }
     }
 
     // ---- 大文件加载 loading 态 ----

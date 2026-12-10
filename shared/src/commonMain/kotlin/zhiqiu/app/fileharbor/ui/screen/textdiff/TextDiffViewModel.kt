@@ -22,7 +22,6 @@ data class TextDiffUiState(
     val result: DiffResult? = null,
     val diffBlockCount: Int = 0,
     val currentBlock: Int = 0,
-    val unifiedView: Boolean = false,
     val ignoreWhitespace: Boolean = false,
     val computing: Boolean = false,
     val scrollTarget: Pair<Int, Int>? = null,
@@ -33,7 +32,6 @@ sealed interface TextDiffEvent {
     data object Recompute : TextDiffEvent
     data object NextDiff : TextDiffEvent
     data object PrevDiff : TextDiffEvent
-    data object ToggleView : TextDiffEvent
     data object ToggleIgnoreWhitespace : TextDiffEvent
 }
 
@@ -68,8 +66,6 @@ class TextDiffViewModel(
             TextDiffEvent.Recompute -> viewModelScope.launch { recompute() }
             TextDiffEvent.NextDiff -> step(+1)
             TextDiffEvent.PrevDiff -> step(-1)
-            TextDiffEvent.ToggleView ->
-                _uiState.value = _uiState.value.copy(unifiedView = !_uiState.value.unifiedView)
             TextDiffEvent.ToggleIgnoreWhitespace -> {
                 _uiState.value = _uiState.value.copy(ignoreWhitespace = !_uiState.value.ignoreWhitespace)
                 viewModelScope.launch { recompute() }
@@ -92,8 +88,8 @@ class TextDiffViewModel(
             }
         }
         val block = _uiState.value.result?.blocks?.getOrNull(next - 1) ?: return
-        val leftLine = block.leftRange.first.coerceAtLeast(0)
-        val rightLine = block.rightRange.first.coerceAtLeast(0)
+        val leftLine = block.leftRange.firstOrNull() ?: -1
+        val rightLine = block.rightRange.firstOrNull() ?: -1
         _uiState.value = _uiState.value.copy(currentBlock = next, scrollTarget = leftLine to rightLine)
     }
 

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.core.webdav
 
+import io.ktor.utils.io.readAvailable
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -9,10 +10,10 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.request.header
-import io.ktor.server.request.receive
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.options
@@ -139,15 +140,21 @@ object WebDavShareServer {
             return
         }
         val path = "/" + call.parameters["path"]?.trim('/').orEmpty()
-        val temp = File(getTempDir(), "webdav_share_${System.currentTimeMillis()}_${File(path).name}")
-        val result = withContext(Dispatchers.IO) {
-            RemoteFileManager.downloadFile(mount, path, temp)
+        val temp = withContext(Dispatchers.IO) { File.createTempFile("webdav_share_", ".part", File(getTempDir())) }
+        try {
+            val result = RemoteFileManager.downloadFile(mount, path, temp)
+            if (result.isFailure) {
+                call.respond(HttpStatusCode.BadGateway, result.exceptionOrNull()?.message.orEmpty())
+                return
+            }
+            call.respondOutputStream(ContentType.Application.OctetStream, contentLength = temp.length()) {
+                withContext(Dispatchers.IO) {
+                    temp.inputStream().use { it.copyTo(this@respondOutputStream) }
+                }
+            }
+        } finally {
+            temp.delete()
         }
-        if (result.isFailure) {
-            call.respond(HttpStatusCode.BadGateway, result.exceptionOrNull()?.message.orEmpty())
-            return
-        }
-        call.respondBytes(temp.readBytes(), ContentType.Application.OctetStream)
     }
 
     private suspend fun handleUpload(call: io.ktor.server.application.ApplicationCall) {
@@ -155,22 +162,37 @@ object WebDavShareServer {
             call.respond(HttpStatusCode.NotFound)
             return
         }
+        if (!isAuthorized(call, mount)) {
+            challenge(call)
+            return
+        }
         if (mount.shareReadOnly) {
             call.respond(HttpStatusCode.Forbidden, "Shared mount is read-only")
             return
         }
         val path = "/" + call.parameters["path"]?.trim('/').orEmpty()
-        val bytes = call.receive<ByteArray>()
-        val temp = File(getTempDir(), "webdav_upload_${System.currentTimeMillis()}")
-        val result = withContext(Dispatchers.IO) {
-            temp.writeBytes(bytes)
-            RemoteFileManager.uploadFile(mount, path, temp)
+        val temp = withContext(Dispatchers.IO) { File.createTempFile("webdav_upload_", ".part", File(getTempDir())) }
+        try {
+            withContext(Dispatchers.IO) {
+                val channel = call.receiveChannel()
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = channel.readAvailable(buffer, 0, buffer.size)
+                        if (count == -1) break
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            val result = RemoteFileManager.uploadFile(mount, path, temp)
+            if (result.isFailure) {
+                call.respond(HttpStatusCode.BadGateway, result.exceptionOrNull()?.message.orEmpty())
+                return
+            }
+            call.respond(HttpStatusCode.Created)
+        } finally {
+            temp.delete()
         }
-        if (result.isFailure) {
-            call.respond(HttpStatusCode.BadGateway, result.exceptionOrNull()?.message.orEmpty())
-            return
-        }
-        call.respond(HttpStatusCode.Created)
     }
 
     private fun isAuthorized(

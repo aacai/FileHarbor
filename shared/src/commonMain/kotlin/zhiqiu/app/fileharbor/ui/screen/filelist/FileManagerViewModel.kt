@@ -185,6 +185,7 @@ sealed class ApkUiState {
 class FileManagerViewModel(
     val ftpMountRepository: FtpMountRepository = FtpMountRepository(),
     private val settingsRepository: SettingsRepository? = null,
+    keystoreRepository: KeystoreRepository? = null,
 ) : ViewModel(), PanelContextProvider {
 
     companion object {
@@ -317,8 +318,9 @@ class FileManagerViewModel(
         _fileLoadingState.value = FileLoadingState()
     }
 
-    internal val archiveManager = ArchiveTaskManager(viewModelScope, this, settingsRepository).also { manager ->
-        ArchiveInPlaceDirtyBridge.onMarked = { path, hint -> manager.markInPlaceModified(path, hint) }
+    internal val archiveManager = ArchiveTaskManager(viewModelScope, this, settingsRepository, keystoreRepository).also { manager ->
+        ArchiveInPlaceDirtyBridge.onMarked = manager::markInPlaceModified
+        ArchiveInPlaceDirtyBridge.onCommitted = manager::invalidateCommittedEntry
     }
     internal val fileOpManager = FileOperationManager(viewModelScope, this)
 
@@ -998,12 +1000,14 @@ class FileManagerViewModel(
             val resolvedApk = apkPath?.takeIf { it.isNotBlank() }
                 ?: ResourceIdResolver.findApkForDex(file.path)
             val decodedFile = decodeAndroidResourceIfNeeded(srcFile, resolvedApk)
-            if (resolvedApk != null) {
+            if (!apkPath.isNullOrBlank() && apkPath.endsWith(".apk", ignoreCase = true) &&
+                !entryName.isNullOrBlank() && AndroidResourceDecoder.isBinaryXml(srcFile)
+            ) {
                 _openAndroidXmlEvent.tryEmit(
                     OpenAndroidXmlEvent(
                         filePath = decodedFile.absolutePath,
-                        apkPath = resolvedApk,
-                        entryName = entryName ?: file.path,
+                        apkPath = apkPath,
+                        entryName = entryName,
                     ),
                 )
             } else {

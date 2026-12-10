@@ -44,6 +44,8 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
 
+val releaseAbi = "arm64-v8a"
+
 android {
     namespace = "zhiqiu.app.fileharbor"
     compileSdk {
@@ -103,6 +105,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         getByName("release") {
+            ndk.abiFilters.add(releaseAbi)
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -116,5 +119,29 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
         isCoreLibraryDesugaringEnabled = true
+    }
+}
+// Build and package the Rust JNI libraries only for Android release variants.
+if (providers.gradleProperty("rustTransfer").map(String::toBoolean).getOrElse(true)) {
+    val rustProject = rootProject.layout.projectDirectory.dir("native/transfer")
+    val rustJniLibraries = layout.buildDirectory.dir("generated/rustTransfer/releaseJniLibs")
+    val sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+    val minSdkVersion = libs.versions.android.minSdk.get()
+    val buildRustTransferRelease = tasks.register<Exec>("buildRustTransferRelease") {
+        workingDir(rustProject)
+        inputs.files(rustProject.file("Cargo.toml"), rustProject.file("Cargo.lock"))
+        inputs.dir(rustProject.dir("src"))
+        outputs.dir(rustJniLibraries)
+        doFirst { environment("ANDROID_HOME", sdkDirectory.get().asFile.absolutePath) }
+        commandLine(
+            "cargo", "ndk",
+            "-t", releaseAbi,
+            "-p", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
+            "build", "--release", "--locked",
+        )
+    }
+    android.sourceSets.getByName("release").jniLibs.srcDir(rustJniLibraries.get().asFile)
+    tasks.matching { it.name == "mergeReleaseJniLibFolders" }.configureEach {
+        dependsOn(buildRustTransferRelease)
     }
 }

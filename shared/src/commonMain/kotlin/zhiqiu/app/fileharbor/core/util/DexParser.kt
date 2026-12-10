@@ -393,53 +393,47 @@ private fun loadDexClassMap(dexFile: File): DexEditCache {
  * 流程：将 smali 汇编成 dex → 仅替换缓存中对应的类 → 重写整包 dex。
  * 通过 [loadDexClassMap] 的会话缓存，省去每次保存的全量重读与重排。
  */
+@Synchronized
 fun saveSmaliToDex(dexFile: File, className: String, smaliContent: String) {
-    DexBackupManager.ensureBackup(dexFile)
-    val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
+    val targetType = toDexType(className)
+    val targetName = targetType.removePrefix("L").removeSuffix(";")
     val cache = loadDexClassMap(dexFile)
-
-    // 将 smali 写入临时目录（保持包目录结构）
-    val smaliFile = File(cache.tempDir, "$targetName.smali".replace('/', File.separatorChar))
-    smaliFile.parentFile?.mkdirs()
-    smaliFile.writeText(smaliContent)
-
-    // 用 smali 汇编器编译成 dex（复用同一临时目录，避免反复建目录）
-    val outputDex = File(cache.tempDir, "output.dex")
-    outputDex.delete()
-    val smaliOptions = SmaliOptions()
-    smaliOptions.outputDexFile = outputDex.absolutePath
-    val success = Smali.assemble(smaliOptions, cache.tempDir.absolutePath)
-    if (!success || !outputDex.exists()) {
-        throw RuntimeException("Smali assembly failed")
-    }
-
-    // 只读取本次汇编出的单类 dex，替换缓存里对应的类
-    val assembledDex = DexFileFactory.loadDexFile(outputDex, null)
-    val assembledClass = assembledDex.classes.firstOrNull()
-        ?: throw RuntimeException("Assembled DEX is empty")
-    cache.classMap[targetName] = assembledClass
-
-    // 写入临时文件，避免读写同一文件
-    val tempOutput = File(cache.tempDir, "result.dex")
-    tempOutput.delete()
-    val dexPool = DexPool(cache.opcodes)
-    cache.classMap.forEach { _, classDef ->
-        dexPool.internClass(classDef)
-    }
-
-    val dataStore = FileDataStore(tempOutput)
+    check(cache.classMap.containsKey(targetName)) { "DEX 中找不到类 $targetType" }
+    val saveDir = java.nio.file.Files.createTempDirectory(dexFile.absoluteFile.parentFile.toPath(), ".smali-save-").toFile()
     try {
-        dexPool.writeTo(dataStore)
-    } finally {
-        dataStore.close()
-    }
-    if (!tempOutput.exists() || tempOutput.length() == 0L) {
-        throw RuntimeException("DEX write failed")
-    }
+        val smaliFile = File(saveDir, "input.smali").apply { writeText(smaliContent) }
+        val assembledFile = File(saveDir, "assembled.dex")
+        val options = SmaliOptions().apply {
+            outputDexFile = assembledFile.absolutePath
+            if (cache.opcodes.api > 0) apiLevel = cache.opcodes.api
+        }
+        check(Smali.assemble(options, smaliFile.absolutePath) && assembledFile.isFile) {
+            "Smali 汇编失败，请检查指令、寄存器及字面量是否合法"
+        }
+        val assembled = DexFileFactory.loadDexFile(assembledFile, cache.opcodes).classes
+        AndroidRecompileGuard.requireSmaliClass(targetType, assembled.map { it.type }.toSet())
+        val replacement = assembled.single()
 
-    // 用临时文件原子替换原文件
-    dexFile.delete()
-    tempOutput.copyTo(dexFile, overwrite = true)
+        val tempOutput = File(saveDir, "result.dex")
+        val pool = DexPool(cache.opcodes)
+        cache.classMap.forEach { key, classDef ->
+            pool.internClass(if (key == targetName) replacement else classDef)
+        }
+        val store = FileDataStore(tempOutput)
+        try {
+            pool.writeTo(store)
+        } finally {
+            store.close()
+        }
+        check(DexFileFactory.loadDexFile(tempOutput, cache.opcodes).classes.any { it.type == targetType }) {
+            "回编译后的 DEX 缺少类 $targetType"
+        }
+        DexBackupManager.ensureBackup(dexFile)
+        AndroidRecompileGuard.replaceFile(tempOutput.toPath(), dexFile.toPath())
+        cache.classMap[targetName] = replacement
+    } finally {
+        saveDir.deleteRecursively()
+    }
 }
 
     /**

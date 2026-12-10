@@ -32,7 +32,18 @@ class HashUtilTest {
             val hashes = HashUtil.hashFile(file.absolutePath)
             assertEquals(HashUtil.md5File(file.absolutePath), hashes.md5)
             assertEquals(HashUtil.sha256File(file.absolutePath), hashes.sha256)
+            assertEquals(HashUtil.sha1File(file.absolutePath), hashes.sha1)
             assertTrue(hashes.sha1.length == 40 && hashes.sha1.all { it in '0'..'9' || it in 'a'..'f' })
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun sha1FileMatchesKnownVector() {
+        val file = tempFile("abc")
+        try {
+            assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", HashUtil.sha1File(file.absolutePath))
         } finally {
             file.delete()
         }

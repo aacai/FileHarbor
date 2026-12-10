@@ -1,7 +1,6 @@
 package zhiqiu.app.fileharbor.core.util
 
 import org.w3c.dom.Attr
-import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayOutputStream
@@ -10,18 +9,12 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.xml.parsers.DocumentBuilderFactory
 import org.xml.sax.InputSource
-import androidx.collection.MutableScatterMap
 
 /**
  * 纯 Kotlin 实现的 Android 二进制 XML 编码器。
  *
  * 将带 `@type/name` 符号引用的文本 XML 重新编码为 Android 二进制 XML（AXML）字节流，
- * 供写回 APK 使用。编码策略：
- * - `@type/name` / `?attr/name` 类引用：通过 arsc 资源表解析为资源 ID，写入 REFERENCE / ATTRIBUTE 类型；
- * - 其余属性值（字符串、尺寸、颜色、布尔等）：以字符串类型存储（Android 在 aapt 编译时按属性格式重新解析，
- *   因此这种写法可被 apk-parser / aapt2 正确识别）。
- *
- * 生成的字节流遵循 AOSP ResourceTypes.h 的二进制布局，可被 Android 资源解析器正常读取。
+ * 写回 APK 时使用原始二进制 XML 的属性类型及资源 ID 校验编辑值。
  */
 object BinaryXmlEncoder {
 
@@ -41,38 +34,37 @@ object BinaryXmlEncoder {
 
     private const val NO_ENTRY = -1 // 以 u32 写出即为 0xFFFFFFFF
 
-    fun encodeXml(textXml: String, apkPath: String? = null): ByteArray {
-        val dbFactory = DocumentBuilderFactory.newInstance().apply {
+    private fun parseXml(text: String): Element {
+        check(!text.contains("<!DOCTYPE", ignoreCase = true)) { "Android XML 不支持 DOCTYPE" }
+        val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isIgnoringComments = true
-            isCoalescing = false
+            isCoalescing = true
         }
-        val doc: Document = dbFactory.newDocumentBuilder()
-            .parse(InputSource(StringReader(textXml)))
-        val root = doc.documentElement ?: throw IllegalArgumentException("XML 没有根元素")
+        return factory.newDocumentBuilder().parse(InputSource(StringReader(text))).documentElement
+            ?: error("XML 没有根元素")
+    }
+
+    fun encodeXml(textXml: String, apkPath: String? = null, originalBytes: ByteArray? = null): ByteArray {
+        val root = parseXml(textXml)
+        val schema = originalBytes?.let { bytes ->
+            val table = apkPath?.let { ResourceIdResolver.getResourceTable(it) }
+            val rendered = AndroidResourceDecoder.decodeBinaryXml(bytes, table)
+            val renderedRoot = runCatching {
+                parseXml(rendered.replace("xmlns:null=", "xmlns="))
+            }.getOrNull()
+            BinaryXmlSchema(bytes, renderedRoot)
+        }
 
         val pool = StringPool()
-        val resourceIds = LinkedHashSet<Int>()
+        val resourceIds = mutableMapOf<Int, Int>()
 
-        val namespaces = LinkedHashSet<Pair<String, String>>()
-        val prefixToUri = MutableScatterMap<String, String>()
-        collectNamespaces(root, namespaces, prefixToUri)
-
-        val nsStartChunks = namespaces.map { (prefix, uri) ->
-            makeNamespaceChunk(CHUNK_NS_START, pool.add(prefix), pool.add(uri))
-        }
-        val nsEndChunks = namespaces.map { (prefix, uri) ->
-            makeNamespaceChunk(CHUNK_NS_END, pool.add(prefix), pool.add(uri))
-        }
-
-        val tree = buildElement(root, pool, resourceIds, prefixToUri, apkPath)
+        val tree = buildElement(root, pool, resourceIds, apkPath, schema)
 
         val body = ByteArrayOutputStream()
-        body.write(makeStringPool(pool))
-        if (resourceIds.isNotEmpty()) body.write(makeResourceMap(resourceIds.toList()))
-        nsStartChunks.forEach { body.write(it) }
+        body.write(encodeStringPool(pool.list))
+        if (resourceIds.isNotEmpty()) body.write(makeResourceMap(List(resourceIds.keys.max() + 1) { resourceIds[it] ?: 0 }))
         tree.forEach { body.write(it) }
-        nsEndChunks.forEach { body.write(it) }
 
         val bodyBytes = body.toByteArray()
         val header = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -83,175 +75,150 @@ object BinaryXmlEncoder {
         return header + bodyBytes
     }
 
-    private fun collectNamespaces(
-        el: Element,
-        out: LinkedHashSet<Pair<String, String>>,
-        prefixToUri: MutableScatterMap<String, String>,
-    ) {
-        val attrs = el.attributes
-        for (i in 0 until attrs.length) {
-            val a = attrs.item(i)
-            val q = a.nodeName
-            val v = a.nodeValue
-            if (q == "xmlns") {
-                if (!prefixToUri.containsKey("")) {
-                    prefixToUri[""] = v
-                    out.add("" to v)
-                }
-            } else if (q.startsWith("xmlns:")) {
-                val p = q.substringAfter("xmlns:")
-                if (!prefixToUri.containsKey(p)) {
-                    prefixToUri[p] = v
-                    out.add(p to v)
-                }
-            }
-        }
-        val children = el.childNodes
-        for (i in 0 until children.length) {
-            val n = children.item(i)
-            if (n.nodeType == Node.ELEMENT_NODE) {
-                collectNamespaces(n as Element, out, prefixToUri)
-            }
-        }
-    }
-
     private fun buildElement(
         el: Element,
         pool: StringPool,
-        resourceIds: LinkedHashSet<Int>,
-        prefixToUri: MutableScatterMap<String, String>,
+        resourceIds: MutableMap<Int, Int>,
         apkPath: String?,
+        schema: BinaryXmlSchema?,
     ): List<ByteArray> {
-        val nameIdx = pool.add(el.tagName)
+        val nameIdx = pool.add(el.localName ?: el.tagName)
+        val namespaceIdx = el.namespaceURI?.let { pool.add(it) } ?: NO_ENTRY
         val attrs = mutableListOf<ByteArray>()
-        val attrNodes = el.attributes
-        for (i in 0 until attrNodes.length) {
-            val a = attrNodes.item(i) as Attr
-            val q = a.name
-            if (q == "xmlns" || q.startsWith("xmlns:")) continue
-            attrs.add(buildAttr(a, pool, resourceIds, prefixToUri, apkPath))
-        }
-
-        val start = makeElementStart(nameIdx, attrs)
-        val result = mutableListOf(start)
-
-        val children = el.childNodes
-        var hasElementChild = false
-        for (i in 0 until children.length) {
-            if (children.item(i).nodeType == Node.ELEMENT_NODE) {
-                hasElementChild = true
-                break
+        val namespaces = mutableListOf<Pair<Int, Int>>()
+        var idIndex = 0
+        var classIndex = 0
+        var styleIndex = 0
+        for (i in 0 until el.attributes.length) {
+            val attr = el.attributes.item(i) as Attr
+            if (attr.namespaceURI == "http://www.w3.org/2000/xmlns/") {
+                val prefix = if (attr.name == "xmlns") NO_ENTRY else pool.add(attr.localName)
+                namespaces += prefix to pool.add(attr.value)
+                continue
+            }
+            attrs += buildAttr(attr, pool, resourceIds, apkPath, schema)
+            when {
+                attr.namespaceURI == "http://schemas.android.com/apk/res/android" && attr.localName == "id" ->
+                    idIndex = attrs.size
+                attr.namespaceURI == null && attr.name == "class" -> classIndex = attrs.size
+                attr.namespaceURI == null && attr.name == "style" -> styleIndex = attrs.size
             }
         }
-
-        if (!hasElementChild) {
-            val sb = StringBuilder()
-            for (i in 0 until children.length) {
-                val n = children.item(i)
-                if (n.nodeType == Node.TEXT_NODE) sb.append(n.nodeValue)
-            }
-            val text = sb.toString().trim()
-            if (text.isNotEmpty()) result.add(makeCdata(pool.add(text)))
-        } else {
-            for (i in 0 until children.length) {
-                val n = children.item(i)
-                if (n.nodeType == Node.ELEMENT_NODE) {
-                    result.addAll(
-                        buildElement(
-                            n as Element,
-                            pool,
-                            resourceIds,
-                            prefixToUri,
-                            apkPath,
-                        ),
-                    )
+        val result = mutableListOf<ByteArray>()
+        namespaces.forEach { (prefix, uri) ->
+            result += makeNamespaceChunk(CHUNK_NS_START, prefix, uri)
+        }
+        result += makeElementStart(namespaceIdx, nameIdx, attrs, idIndex, classIndex, styleIndex)
+        val text = StringBuilder()
+        var child = el.firstChild
+        while (child != null) {
+            when (child.nodeType) {
+                Node.TEXT_NODE, Node.CDATA_SECTION_NODE -> text.append(child.nodeValue)
+                Node.ELEMENT_NODE -> {
+                    if (text.isNotBlank()) result += makeCdata(pool.add(text.toString()))
+                    text.setLength(0)
+                    result.addAll(buildElement(child as Element, pool, resourceIds, apkPath, schema))
                 }
             }
+            child = child.nextSibling
         }
-
-        result.add(makeElementEnd(nameIdx))
+        if (text.isNotBlank()) result += makeCdata(pool.add(text.toString()))
+        result += makeElementEnd(namespaceIdx, nameIdx)
+        namespaces.asReversed().forEach { (prefix, uri) ->
+            result += makeNamespaceChunk(CHUNK_NS_END, prefix, uri)
+        }
         return result
     }
 
     private fun buildAttr(
         a: Attr,
         pool: StringPool,
-        resourceIds: LinkedHashSet<Int>,
-        prefixToUri: MutableScatterMap<String, String>,
+        resourceIds: MutableMap<Int, Int>,
         apkPath: String?,
+        schema: BinaryXmlSchema?,
     ): ByteArray {
-        val q = a.name
-        val (prefix, local) = if (q.contains(":")) {
-            q.substringBefore(":") to q.substringAfter(":")
-        } else {
-            "" to q
+        val local = a.localName ?: a.name
+        val nsIdx = a.namespaceURI?.let { pool.add(it) } ?: NO_ENTRY
+        val original = schema?.find(a)
+        val framework = AndroidFrameworkXmlSchema.attribute(a.namespaceURI, local)
+        val resourceId = framework?.id ?: original?.id ?: if (a.namespaceURI?.startsWith("http://schemas.android.com/apk/res/") == true &&
+            a.namespaceURI != "http://schemas.android.com/apk/res/android"
+        ) resolveId(apkPath, "attr", local) ?: 0 else 0
+        if (schema != null && original == null && framework == null && a.namespaceURI != null) {
+            error("<${a.ownerElement.tagName}> ${a.name}: 无法确认新增属性的 Android 类型")
         }
-        val nsIdx = if (prefix.isNotEmpty()) {
-            prefixToUri[prefix]?.let { pool.add(it) } ?: NO_ENTRY
-        } else {
-            NO_ENTRY
-        }
-        val nameIdx = pool.add(local)
-        val (dataType, data, rawIdx) = encodeValue(a.value, pool, resourceIds, apkPath)
+        val nameIdx = pool.add(local, resourceId)
+        if (resourceId != 0) resourceIds[nameIdx] = resourceId
+        val (dataType, data, rawIdx) = encodeValue(a, pool, original, framework, apkPath, schema != null)
         return makeAttribute(nsIdx, nameIdx, rawIdx, dataType, data)
     }
 
     private fun encodeValue(
-        raw: String,
+        attribute: Attr,
         pool: StringPool,
-        resourceIds: LinkedHashSet<Int>,
+        original: BinaryXmlSchema.Value?,
+        framework: AndroidFrameworkXmlSchema.Attribute?,
         apkPath: String?,
+        strict: Boolean,
     ): Triple<Int, Int, Int> {
-        val trimmed = raw.trim()
+        val raw = attribute.value
+        val text = raw.trim()
+        val field = "<${attribute.ownerElement.tagName}> ${attribute.name}"
+        val type = original?.type
+        fun string(value: String): Triple<Int, Int, Int> = pool.add(value).let { Triple(TYPE_STRING, it, it) }
 
-        // @type/name 引用（排除 @android: 框架引用与 @+id 新增）
-        if (trimmed.startsWith("@") &&
-            !trimmed.startsWith("@android:") &&
-            !trimmed.startsWith("@+")
-        ) {
-            val ref = trimmed.substring(1)
-            val slash = ref.indexOf('/')
-            if (slash > 0) {
-                val type = ref.substring(0, slash)
-                val name = ref.substring(slash + 1)
-                val id = resolveId(apkPath, type, name)
-                if (id != null) {
-                    resourceIds.add(id)
-                    val rawIdx = pool.add(trimmed)
-                    return Triple(TYPE_REFERENCE, id, rawIdx)
-                }
-                // 有 APK 时必须解析成合法资源 ID，禁止降级为普通字符串
-                if (!apkPath.isNullOrBlank()) {
-                    error("无法解析资源引用: $trimmed（请对照 ArscViewer 确认 type/name）")
-                }
+        val isReference = text.startsWith("@") || text.startsWith("?")
+        if (framework != null && !isReference) {
+            val unchangedPrimitive = original?.raw == raw && type != null && type != TYPE_STRING
+            if (unchangedPrimitive && "enum" !in framework.formats && "flag" !in framework.formats) {
+                return Triple(type, original.data, NO_ENTRY)
             }
-            val idx = pool.add(trimmed)
-            return Triple(TYPE_STRING, idx, idx)
+            val literal = framework.literal(attribute.localName ?: attribute.name, raw, field)
+            if (literal != null) return Triple(literal.first, literal.second, NO_ENTRY)
+            if ("string" in framework.formats) return string(raw.removePrefix("\\@").let {
+                if (it != raw) "@" + it else raw
+            })
         }
-
-        // ?attr/name 主题引用
-        if (trimmed.startsWith("?")) {
-            val ref = trimmed.substring(1)
-            val (type, name) = if (ref.contains("/")) {
-                ref.substringBefore("/") to ref.substringAfter("/")
+        if (type == TYPE_STRING && framework == null) return string(raw)
+        if (original?.raw == raw && type != null && type != TYPE_STRING) {
+            return Triple(type, original.data, NO_ENTRY)
+        }
+        if (text == "@null" || text == "@empty") {
+            return if (text == "@empty") Triple(0, 1, NO_ENTRY) else Triple(TYPE_REFERENCE, 0, NO_ENTRY)
+        }
+        if (text.startsWith("@") || text.startsWith("?")) {
+            val marker = text.first()
+            val reference = text.drop(1)
+            val qualifier = reference.substringBefore('/', if (marker == '?') "attr" else "")
+            val name = reference.substringAfter('/')
+            val id = if (reference.startsWith("0x", ignoreCase = true)) {
+                AndroidRecompileGuard.integer(reference)
+            } else if (reference.matches(Regex("[0-9a-fA-F]{8}"))) {
+                reference.toUIntOrNull(16)?.toInt()
+            } else if (qualifier.startsWith("android:")) {
+                AndroidFrameworkXmlSchema.resourceId(qualifier.substringAfter(':'), name)
+            } else if (qualifier.isEmpty()) {
+                null
             } else {
-                "attr" to ref
+                resolveId(apkPath, qualifier.removePrefix("+"), name)
             }
-            val id = resolveId(apkPath, type, name)
-            if (id != null) {
-                resourceIds.add(id)
-                val rawIdx = pool.add(trimmed)
-                return Triple(TYPE_ATTRIBUTE, id, rawIdx)
+            if (id != null && id ushr 16 != 0) {
+                val packageId = id ushr 24
+                val known = apkPath?.let { ResourceIdResolver.lookup(it, id) }
+                if (strict && packageId != 1 && known == null) error("$field: 资源 ID $text 不在 APK 资源表中")
+                if (marker == '?' && known != null && known.typeName != "attr") {
+                    error("$field: 主题引用必须指向 attr 资源")
+                }
+                return Triple(if (marker == '?') TYPE_ATTRIBUTE else TYPE_REFERENCE, id, NO_ENTRY)
             }
-            if (!apkPath.isNullOrBlank()) {
-                error("无法解析主题引用: $trimmed（请对照 ArscViewer 确认 attr/name）")
-            }
-            val idx = pool.add(trimmed)
-            return Triple(TYPE_STRING, idx, idx)
+            if (strict || apkPath != null) error("$field: 无法解析资源引用 $text")
+            return string(raw)
         }
-
-        val idx = pool.add(trimmed)
-        return Triple(TYPE_STRING, idx, idx)
+        if (type != null) {
+            val value = AndroidRecompileGuard.primitive(type, text, field)
+            return Triple(type, value, NO_ENTRY)
+        }
+        return string(raw)
     }
 
     private fun resolveId(apkPath: String?, type: String, name: String): Int? {
@@ -265,21 +232,25 @@ object BinaryXmlEncoder {
 
     private class StringPool {
         val list = mutableListOf<String>()
-        private val index = MutableScatterMap<String, Int>()
+        private val index = mutableMapOf<Pair<String, Int>, Int>()
 
-        fun add(s: String): Int {
-            val existing = index[s]
+        fun add(s: String, resourceId: Int = 0): Int {
+            val key = s to resourceId
+            val existing = index[key]
             if (existing != null) return existing
             list.add(s)
             val idx = list.lastIndex
-            index[s] = idx
+            index[key] = idx
             return idx
         }
     }
 
-    private fun makeStringPool(pool: StringPool): ByteArray {
-        val strings = pool.list
-        val encoded = strings.map { encodeString(it) }
+    internal fun encodeStringPool(strings: List<String>): ByteArray {
+        val utf8 = strings.map { it.toByteArray(Charsets.UTF_8) }
+        val useUtf8 = utf8.all { it.size <= 0x7fff }
+        val encoded = strings.mapIndexed { index, string ->
+            if (useUtf8) encodeString(string, utf8[index]) else encodeUtf16String(string)
+        }
         val offsetArraySize = strings.size * 4
         val stringsStart = 28 + offsetArraySize
         val offsets = IntArray(strings.size)
@@ -288,7 +259,7 @@ object BinaryXmlEncoder {
             offsets[i] = dataPos
             dataPos += encoded[i].size
         }
-        val total = 28 + offsetArraySize + dataPos
+        val total = (28 + offsetArraySize + dataPos + 3) and -4
 
         val buf = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN)
         buf.putShort(CHUNK_STRING_POOL.toShort())
@@ -296,7 +267,7 @@ object BinaryXmlEncoder {
         buf.putInt(total)
         buf.putInt(strings.size)
         buf.putInt(0) // style count
-        buf.putInt(FLAG_UTF8)
+        buf.putInt(if (useUtf8) FLAG_UTF8 else 0)
         buf.putInt(stringsStart)
         buf.putInt(0) // stylesStart
         offsets.forEach { buf.putInt(it) }
@@ -304,9 +275,8 @@ object BinaryXmlEncoder {
         return buf.array()
     }
 
-    private fun encodeString(s: String): ByteArray {
+    private fun encodeString(s: String, utf8: ByteArray): ByteArray {
         val utf16 = s.length
-        val utf8 = s.toByteArray(Charsets.UTF_8)
         val out = ByteArrayOutputStream()
         writeLength(out, utf16)
         writeLength(out, utf8.size)
@@ -315,12 +285,23 @@ object BinaryXmlEncoder {
         return out.toByteArray()
     }
 
+    private fun encodeUtf16String(text: String): ByteArray {
+        val utf16 = text.toByteArray(Charsets.UTF_16LE)
+        val extended = text.length > 0x7fff
+        return ByteBuffer.allocate(utf16.size + if (extended) 6 else 4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            if (extended) putShort(((text.length ushr 16) or 0x8000).toShort())
+            putShort(text.length.toShort())
+            put(utf16)
+            putShort(0)
+        }.array()
+    }
+
     private fun writeLength(out: ByteArrayOutputStream, value: Int) {
         if (value < 0x80) {
             out.write(value)
         } else {
-            out.write((value and 0x7F) or 0x80)
-            out.write((value shr 7) and 0xFF)
+            out.write((value shr 8) or 0x80)
+            out.write(value and 0xff)
         }
     }
 
@@ -346,7 +327,9 @@ object BinaryXmlEncoder {
         return buf.array()
     }
 
-    private fun makeElementStart(nameIdx: Int, attrs: List<ByteArray>): ByteArray {
+    private fun makeElementStart(
+        namespaceIdx: Int, nameIdx: Int, attrs: List<ByteArray>, idIndex: Int, classIndex: Int, styleIndex: Int,
+    ): ByteArray {
         val attrBytes = attrs.sumOf { it.size }
         // 16(node header) + 20(attrExt 至 styleIndex) + attrs
         val total = 36 + attrBytes
@@ -356,27 +339,27 @@ object BinaryXmlEncoder {
         buf.putInt(total)
         buf.putInt(NO_ENTRY) // lineNumber
         buf.putInt(NO_ENTRY) // comment
-        buf.putInt(NO_ENTRY) // ns
+        buf.putInt(namespaceIdx) // ns
         buf.putInt(nameIdx) // name
         // attributeStart：相对 attrExt（ns 字段）起点，固定为 20
         buf.putShort(20.toShort()) // attributeStart
         buf.putShort(20.toShort()) // attributeSize（每条属性 20 字节，无独立 chunk 头）
         buf.putShort(attrs.size.toShort()) // attributeCount
-        buf.putShort(0.toShort()) // idIndex
-        buf.putShort(0.toShort()) // classIndex
-        buf.putShort(0.toShort()) // styleIndex
+        buf.putShort(idIndex.toShort()) // idIndex
+        buf.putShort(classIndex.toShort()) // classIndex
+        buf.putShort(styleIndex.toShort()) // styleIndex
         attrs.forEach { buf.put(it) }
         return buf.array()
     }
 
-    private fun makeElementEnd(nameIdx: Int): ByteArray {
+    private fun makeElementEnd(namespaceIdx: Int, nameIdx: Int): ByteArray {
         val buf = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
         buf.putShort(CHUNK_ELEMENT_END.toShort())
         buf.putShort(16)
         buf.putInt(24)
         buf.putInt(NO_ENTRY)
         buf.putInt(NO_ENTRY)
-        buf.putInt(NO_ENTRY) // ns
+        buf.putInt(namespaceIdx) // ns
         buf.putInt(nameIdx) // name
         return buf.array()
     }

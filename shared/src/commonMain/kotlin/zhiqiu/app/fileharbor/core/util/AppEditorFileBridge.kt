@@ -13,6 +13,9 @@ object AppEditorFileBridge : EditorFileBridge {
     override fun prepareForRecompile(content: String): String =
         XmlResourceAnnotator.stripAnnotations(content)
 
+    override fun validateRecompile(apkPath: String, entryName: String, content: String): Result<Unit> =
+        ApkXmlRecompiler.validate(apkPath, entryName, content)
+
     override fun recompile(
         apkPath: String,
         entryName: String,

@@ -34,6 +34,7 @@ import zhiqiu.app.fileharbor.ui.screen.lan.LanScreenContent
 import zhiqiu.app.fileharbor.ui.screen.lan.LanSettingsScreenContent
 import zhiqiu.app.fileharbor.ui.screen.qrscanner.QrScannerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.settings.SettingsScreenContent
+import zhiqiu.app.fileharbor.ui.screen.settings.SignatureManagementScreen
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.JavaDecompileNativeScreenContent
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.SmaliNativeEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.soviewer.SoViewerScreenContent
@@ -60,7 +61,11 @@ fun AppNavHost(
             SettingsScreenContent(
                 settingsRepository = settingsRepository,
                 onBack = { navController.popBackStackIfPossible() },
+                onSignatureManagement = { navController.navigate(SignatureManagementRoute) },
             )
+        }
+        composable<SignatureManagementRoute> {
+            SignatureManagementScreen(settingsRepository, onBack = { navController.popBackStackIfPossible() })
         }
         composable<AboutRoute> {
             AboutScreenContent(

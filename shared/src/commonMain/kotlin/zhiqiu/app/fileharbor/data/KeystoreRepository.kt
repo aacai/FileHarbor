@@ -7,11 +7,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import java.io.File
+import zhiqiu.app.fileharbor.getSigningKeyDir
 
 @Serializable
 enum class KeystoreType {
     JKS,
-    PK8_PEM
+    PK8_PEM,
+    BKS
 }
 
 @Serializable
@@ -23,7 +26,9 @@ data class KeystoreInfo(
     val storePassword: String,
     val keyPassword: String,
     val isDebug: Boolean = false,
-    val type: KeystoreType = KeystoreType.JKS
+    val type: KeystoreType = KeystoreType.JKS,
+    val certificatePath: String? = null,
+    val locked: Boolean = false,
 )
 
 class KeystoreRepository {
@@ -34,7 +39,6 @@ class KeystoreRepository {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val store = mutableMapOf<String, String>()
 
     private val _keystores = MutableStateFlow<List<KeystoreInfo>>(emptyList())
     val keystores: StateFlow<List<KeystoreInfo>> = _keystores.asStateFlow()
@@ -43,6 +47,7 @@ class KeystoreRepository {
     val activeKeystore: StateFlow<KeystoreInfo?> = _activeKeystore.asStateFlow()
 
     suspend fun loadKeystores() {
+        val store = SettingsPersistence.load()
         val jsonString = store[KEY_KEYSTORES]
         val list: List<KeystoreInfo> = if (jsonString != null) {
             runCatching { json.decodeFromString<List<KeystoreInfo>>(jsonString) }.getOrDefault(emptyList())
@@ -52,7 +57,7 @@ class KeystoreRepository {
         _keystores.value = list
 
         val activeId = store[KEY_ACTIVE_KEYSTORE]
-        _activeKeystore.value = if (activeId != null) list.find { it.id == activeId } else list.firstOrNull()
+        _activeKeystore.value = list.find { it.id == activeId }
     }
 
     suspend fun addKeystore(info: KeystoreInfo) {
@@ -65,18 +70,21 @@ class KeystoreRepository {
         }
         _keystores.value = current
         saveKeystores()
-        if (_activeKeystore.value == null) {
-            setActiveKeystore(info.id)
-        }
+        setActiveKeystore(info.id)
     }
 
     suspend fun removeKeystore(id: String) {
-        val current = _keystores.value.toMutableList()
-        current.removeAll { it.id == id }
+        val removed = _keystores.value.firstOrNull { it.id == id } ?: return
+        val current = _keystores.value.filterNot { it.id == id }
         _keystores.value = current
         saveKeystores()
         if (_activeKeystore.value?.id == id) {
-            setActiveKeystore(current.firstOrNull()?.id)
+            setActiveKeystore(null)
+        }
+        val directory = File(getSigningKeyDir()).canonicalFile
+        for (path in listOfNotNull(removed.filePath, removed.certificatePath)) {
+            val file = File(path).canonicalFile
+            if (file.parentFile == directory && file.nameWithoutExtension == id) file.delete()
         }
     }
 
@@ -84,14 +92,16 @@ class KeystoreRepository {
         val keystore = _keystores.value.find { it.id == id }
         _activeKeystore.value = keystore
         if (id != null) {
-            store[KEY_ACTIVE_KEYSTORE] = id
+            SettingsPersistence.save(KEY_ACTIVE_KEYSTORE, id)
         } else {
-            store.remove(KEY_ACTIVE_KEYSTORE)
+            SettingsPersistence.delete(KEY_ACTIVE_KEYSTORE)
         }
     }
 
-    private fun saveKeystores() {
-        val jsonString = json.encodeToString(_keystores.value)
-        store[KEY_KEYSTORES] = jsonString
+    private suspend fun saveKeystores() {
+        val publicMetadata = _keystores.value.map { key ->
+            key.copy(storePassword = "", keyPassword = "", locked = key.type != KeystoreType.PK8_PEM)
+        }
+        SettingsPersistence.save(KEY_KEYSTORES, json.encodeToString(publicMetadata))
     }
 }

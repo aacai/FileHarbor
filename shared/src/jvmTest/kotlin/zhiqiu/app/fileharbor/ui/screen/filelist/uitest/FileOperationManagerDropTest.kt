@@ -94,6 +94,29 @@ class FileOperationManagerDropTest {
         return f
     }
 
+    @Test
+    fun externalMoveRemovesOnlyMovedFilesAndEndsEmptyMultiSelection() = runWithManager { mgr, provider, _ ->
+        val directory = "/documents"
+        val first = "$directory/a.txt"
+        val second = "$directory/b.txt"
+        provider.panels[0] = PanelState(
+            path = directory,
+            selectedFiles = setOf(first, second),
+            isMultiSelectMode = true,
+            swipeAnchorPath = first,
+        )
+
+        mgr.refreshPanelAfterExternalMove(0, listOf(first))
+        assertEquals(setOf(second), provider.getPanel(0).selectedFiles)
+        assertTrue(provider.getPanel(0).isMultiSelectMode)
+        assertEquals(null, provider.getPanel(0).swipeAnchorPath)
+
+        mgr.refreshPanelAfterExternalMove(0, listOf(second))
+        assertTrue(provider.getPanel(0).selectedFiles.isEmpty())
+        assertFalse(provider.getPanel(0).isMultiSelectMode)
+        assertEquals(listOf(0 to directory, 0 to directory), provider.reloadCalls)
+    }
+
     // AC-001：拖到自身目录，守卫过滤，无传输、无 toast
     @Test
     fun dropIntoSelf_dir_isIgnored_noToast() = runWithManager { mgr, provider, _ ->

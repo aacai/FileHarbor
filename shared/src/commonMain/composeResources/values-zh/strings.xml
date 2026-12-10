@@ -397,10 +397,10 @@
     <string name="keystore_key_password">密钥密码</string>
     <string name="keystore_import_failed">导入失败：密码或别名错误</string>
     <string name="keystore_pk8_file">私钥 (.pk8)</string>
-    <string name="keystore_pem_file">证书 (.pem)</string>
-    <string name="keystore_pk8_pem_import">导入 PK8+PEM</string>
-    <string name="keystore_pk8_pem_hint">选择平台签名密钥对</string>
-    <string name="keystore_pk8_pem_invalid">无效的 pk8 或 pem 文件</string>
+    <string name="keystore_pem_file">X.509 证书（PEM 或 DER）</string>
+    <string name="keystore_pk8_pem_import">导入 PK8 + X.509</string>
+    <string name="keystore_pk8_pem_hint">选择 PK8 私钥和与之匹配的 X.509 证书</string>
+    <string name="keystore_pk8_pem_invalid">PK8 私钥或 X.509 证书无效，或两者不匹配</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">未保存的更改</string>
@@ -839,7 +839,7 @@
 
     <!-- 文本对比 -->
     <string name="diff_title">对比</string>
-    <string name="diff_compare">对比</string>
+    <string name="diff_compare">文本对比</string>
     <string name="diff_pick_compare">选择用于对比</string>
     <string name="diff_cancel_compare">取消对比选择</string>
     <string name="diff_compare_with">与 %1$s 对比</string>
@@ -858,4 +858,25 @@
     <string name="about_opensource_licenses_summary">本应用所引用的第三方开源项目</string>
     <string name="about_copyright">© 2026 FileHarbor</string>
     <string name="licenses_title">开源许可证</string>
+    <string name="editor_format_document">格式化文档</string>
+    <string name="editor_recompile">回编译</string>
+    <string name="editor_syntax_language">语法语言 · %1$s</string>
+    <string name="editor_word_wrap">自动换行</string>
+    <string name="network_share_hide_qr">收起二维码</string>
+    <string name="network_share_service_error">服务异常</string>
+    <string name="network_share_webdav_empty">添加一个 WebDAV 挂载后，即可向局域网设备分享。</string>
+    <string name="diff_left_file">左侧 · %1$s</string>
+    <string name="diff_right_file">右侧 · %1$s</string>
+    <string name="diff_load_large">「%1$s」较大，文本对比可能需要更长时间。继续打开？</string>
+    <string name="diff_open_large">继续打开</string>
+    <string name="diff_layout_auto">自动布局</string>
+    <string name="diff_side_by_side">并排视图</string>
+    <string name="diff_save_failed">部分修改保存失败，请检查两个文件是否可写。</string>
+    <string name="diff_apply_to_left">将差异应用到左侧</string>
+    <string name="diff_apply_to_right">将差异应用到右侧</string>
+    <string name="xml_archive_update_title">更新压缩文件</string>
+    <string name="xml_archive_update_message">文件“%1$s”已被修改，希望在压缩文件中更新它吗？</string>
+    <string name="xml_archive_auto_sign">更新后自动签名 APK</string>
+    <string name="settings_signature_manager">APK 签名管理</string>
+    <string name="keystore_unlock">解锁</string>
 </resources>

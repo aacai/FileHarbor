@@ -96,6 +96,16 @@ class FtpServerManager private constructor() {
         try {
             _serverIp.value = getLocalIpAddress()
 
+            if (RustFtp.available) {
+                RustFtp.startServer(
+                    _sharedDir.value, _port.value, _serverIp.value, _anonymousEnabled.value,
+                    _username.value, _password.value,
+                )
+                _state.value = ServerState.RUNNING
+                _errorMessage.value = null
+                return true
+            }
+
             val factory = FtpServerFactory()
 
             val dataConnectionConfig = DataConnectionConfigurationFactory()
@@ -160,6 +170,7 @@ class FtpServerManager private constructor() {
 
     fun stop() {
         try {
+            if (RustFtp.available) RustFtp.stopServer()
             server?.stop()
             server = null
             _state.value = ServerState.STOPPED

@@ -11,6 +11,11 @@ import java.util.zip.ZipFile
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.Signature
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter
+import zhiqiu.app.fileharbor.getSigningKeyDir
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
@@ -123,6 +128,8 @@ actual object ApkSigner {
         v2SigningEnabled: Boolean,
         v3SigningEnabled: Boolean
     ) {
+        check(keystoreInfo?.locked != true) { "所选签名密钥已锁定，请在签名管理中输入密码" }
+        check(v1SigningEnabled || v2SigningEnabled || v3SigningEnabled) { "至少选择一种签名方案" }
         val input = File(inputApk)
         val output = File(outputApk)
         val signerConfig = if (keystoreInfo != null && keystoreInfo.type == KeystoreType.PK8_PEM) {
@@ -139,7 +146,6 @@ actual object ApkSigner {
             .setV1SigningEnabled(v1SigningEnabled)
             .setV2SigningEnabled(v2SigningEnabled)
             .setV3SigningEnabled(v3SigningEnabled)
-            .setMinSdkVersion(21)
 
         builder.build().sign()
     }
@@ -154,18 +160,20 @@ actual object ApkSigner {
     ): KeystoreInfo? {
         return runCatching {
             val sourceFile = File(sourcePath)
-            val keyStore = KeyStore.getInstance("JKS")
-            keyStore.load(FileInputStream(sourceFile), storePassword.toCharArray())
-            val entry = keyStore.getEntry(alias, KeyStore.PasswordProtection(keyPassword.toCharArray()))
-            if (entry is KeyStore.PrivateKeyEntry) {
+            val type = if (sourceFile.extension.equals("bks", true)) KeystoreType.BKS else KeystoreType.JKS
+            val entry = readStoreEntry(sourceFile, type, alias, storePassword, keyPassword)
+            if (entry != null) {
+                val suffix = if (type == KeystoreType.BKS) "bks" else "jks"
+                val destination = managedKeyFile(id, suffix)
+                if (sourceFile.canonicalFile != destination.canonicalFile) sourceFile.copyTo(destination, overwrite = true)
                 KeystoreInfo(
                     id = id,
                     name = name,
-                    filePath = sourceFile.absolutePath,
+                    filePath = destination.absolutePath,
                     alias = alias,
                     storePassword = storePassword,
                     keyPassword = keyPassword,
-                    type = KeystoreType.JKS
+                    type = type
                 )
             } else null
         }.getOrNull()
@@ -192,24 +200,82 @@ actual object ApkSigner {
         return SignerConfig.Builder("testkey", privateKey, listOf(cert)).build()
     }
 
+    private fun readStoreEntry(
+        file: File, type: KeystoreType, alias: String, storePassword: String, keyPassword: String,
+    ): KeyStore.PrivateKeyEntry? {
+        val keyStore = if (type == KeystoreType.BKS) {
+            KeyStore.getInstance("BKS", BouncyCastleProvider())
+        } else {
+            try {
+                KeyStore.getInstance("JKS")
+            } catch (_: java.security.KeyStoreException) {
+                return JksKeyReader.read(file, alias, storePassword, keyPassword)
+            }
+        }
+        file.inputStream().use { keyStore.load(it, storePassword.toCharArray()) }
+        return keyStore.getEntry(alias, KeyStore.PasswordProtection(keyPassword.toCharArray())) as? KeyStore.PrivateKeyEntry
+    }
+
     private fun createJksSignerConfig(info: KeystoreInfo): SignerConfig {
-        val keyStore = KeyStore.getInstance("JKS")
-        val ksFile = File(info.filePath)
-        keyStore.load(FileInputStream(ksFile), info.storePassword.toCharArray())
-        val entry = keyStore.getEntry(info.alias, KeyStore.PasswordProtection(info.keyPassword.toCharArray()))
-        val privateKey = (entry as KeyStore.PrivateKeyEntry).privateKey
-        val cert = entry.certificate as X509Certificate
-        return SignerConfig.Builder(info.alias, privateKey, listOf(cert)).build()
+        val entry = readStoreEntry(File(info.filePath), info.type, info.alias, info.storePassword, info.keyPassword)
+            ?: error("签名别名找不到私钥")
+        return SignerConfig.Builder(info.alias, entry.privateKey, entry.certificateChain.map { it as X509Certificate }).build()
+    }
+
+    actual fun importKeyPair(sourceKey: String, sourceCertificate: String, id: String, name: String): KeystoreInfo? =
+        runCatching {
+            val key = File(sourceKey)
+            val certificate = File(sourceCertificate)
+            val material = loadPk8Pair(key, certificate)
+            val challenge = "FileHarbor signing key validation".toByteArray()
+            val algorithm = when (material.first.algorithm.uppercase()) {
+                "RSA" -> "SHA256withRSA"
+                "EC", "ECDSA" -> "SHA256withECDSA"
+                "DSA" -> "SHA256withDSA"
+                else -> error("不支持此 PK8 私钥算法")
+            }
+            val signature = Signature.getInstance(algorithm).apply {
+                initSign(material.first)
+                update(challenge)
+            }.sign()
+            check(Signature.getInstance(algorithm).apply {
+                initVerify(material.second.publicKey)
+                update(challenge)
+            }.verify(signature)) { "PK8 私钥与 X.509 证书不匹配" }
+            val keyFile = managedKeyFile(id, "pk8")
+            val certFile = managedKeyFile(id, "x509")
+            key.copyTo(keyFile, overwrite = true)
+            certificate.copyTo(certFile, overwrite = true)
+            KeystoreInfo(
+                id, name, keyFile.absolutePath, "signer", "", "",
+                type = KeystoreType.PK8_PEM,
+                certificatePath = certFile.absolutePath,
+            )
+        }.getOrNull()
+
+    private fun managedKeyFile(id: String, suffix: String): File {
+        require(id.matches(Regex("[a-zA-Z0-9-]+")))
+        val directory = File(getSigningKeyDir()).apply { mkdirs() }
+        if (java.nio.file.Files.getFileStore(directory.toPath()).supportsFileAttributeView("posix")) {
+            java.nio.file.Files.setPosixFilePermissions(
+                directory.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"),
+            )
+        }
+        return File(directory, "$id.$suffix")
+    }
+
+    private fun loadPk8Pair(key: File, certificate: File): Pair<java.security.PrivateKey, X509Certificate> {
+        val privateKey = JcaPEMKeyConverter().setProvider(BouncyCastleProvider())
+            .getPrivateKey(PrivateKeyInfo.getInstance(key.readBytes()))
+        val cert = certificate.inputStream().use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
+        return privateKey to cert
     }
 
     private fun createPk8PemSignerConfig(info: KeystoreInfo): SignerConfig {
-        val pk8File = File(info.filePath)
-        val pemFile = File(info.filePath.removeSuffix(".pk8") + ".pem")
-        val keyBytes = pk8File.readBytes()
-        val privateKey = KeyFactory.getInstance("RSA")
-            .generatePrivate(PKCS8EncodedKeySpec(keyBytes))
-        val cert = CertificateFactory.getInstance("X.509")
-            .generateCertificate(pemFile.inputStream()) as X509Certificate
+        val certificate = info.certificatePath ?: info.filePath.removeSuffix(".pk8") + ".pem"
+        val (privateKey, cert) = loadPk8Pair(File(info.filePath), File(certificate))
         return SignerConfig.Builder(info.alias, privateKey, listOf(cert)).build()
     }
 

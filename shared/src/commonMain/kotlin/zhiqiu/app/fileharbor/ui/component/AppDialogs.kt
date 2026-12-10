@@ -232,13 +232,13 @@ import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.core.util.formatDateTimeWithSeconds
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.core.util.HashUtil
-import zhiqiu.app.fileharbor.core.util.FileHashes
 import zhiqiu.app.fileharbor.core.archive.ArchiveCreateOptions
 import zhiqiu.app.fileharbor.core.util.ApkSignatureDetails
 import zhiqiu.app.fileharbor.core.util.ApkSigner
 import zhiqiu.app.fileharbor.core.util.formatFileSize
 import zhiqiu.app.fileharbor.data.KeystoreInfo
 import zhiqiu.app.fileharbor.data.KeystoreType
+import zhiqiu.app.fileharbor.ui.screen.lan.components.rememberFilePickerLauncher
 import zhiqiu.app.fileharbor.core.archive.ArchiveFormat
 import zhiqiu.app.fileharbor.core.archive.CompressionLevel
 import zhiqiu.app.fileharbor.core.archive.SevenZCompressionMethod
@@ -859,9 +859,12 @@ internal fun FileDetailDialog(
         }
     }
 
-    // 三种摘要（普通文件）：点击才计算，一次读取同时算完；每项可单独输入期望值对比。
-    var hashes by remember(fileInfo.path) { mutableStateOf<FileHashes?>(null) }
-    var isComputingHashes by remember(fileInfo.path) { mutableStateOf(false) }
+    // 三种摘要（普通文件）：点击后各自独立计算，哪项先算完就先显示哪项；每项可单独输入期望值对比。
+    var md5Hash by remember(fileInfo.path) { mutableStateOf<String?>(null) }
+    var sha256Hash by remember(fileInfo.path) { mutableStateOf<String?>(null) }
+    var sha1Hash by remember(fileInfo.path) { mutableStateOf<String?>(null) }
+    var computingAlgorithms by remember(fileInfo.path) { mutableStateOf(emptySet<HashAlgorithm>()) }
+    var hashesStarted by remember(fileInfo.path) { mutableStateOf(false) }
     var compareAlgorithm by remember(fileInfo.path) { mutableStateOf<HashAlgorithm?>(null) }
     var expectedByAlgorithm by remember(fileInfo.path) {
         mutableStateOf(emptyMap<HashAlgorithm, String>())
@@ -876,14 +879,41 @@ internal fun FileDetailDialog(
         toastState.show(strCopied)
     }
 
-    fun computeHashes() {
-        if (isComputingHashes || hashes != null) return
-        isComputingHashes = true
+    fun hashValue(algorithm: HashAlgorithm): String? =
+            when (algorithm) {
+                HashAlgorithm.MD5 -> md5Hash
+                HashAlgorithm.SHA256 -> sha256Hash
+                HashAlgorithm.SHA1 -> sha1Hash
+            }
+
+    fun computeHash(algorithm: HashAlgorithm) {
+        if (algorithm in computingAlgorithms || hashValue(algorithm) != null) return
+        computingAlgorithms = computingAlgorithms + algorithm
         scope.launch(Dispatchers.IO) {
-            val result = runCatching { HashUtil.hashFile(fileInfo.path) }.getOrNull()
-            hashes = result
-            isComputingHashes = false
+            val result =
+                    runCatching {
+                                when (algorithm) {
+                                    HashAlgorithm.MD5 -> HashUtil.md5File(fileInfo.path)
+                                    HashAlgorithm.SHA256 -> HashUtil.sha256File(fileInfo.path)
+                                    HashAlgorithm.SHA1 -> HashUtil.sha1File(fileInfo.path)
+                                }
+                            }
+                            .getOrNull()
+            withContext(Dispatchers.Main) {
+                when (algorithm) {
+                    HashAlgorithm.MD5 -> md5Hash = result
+                    HashAlgorithm.SHA256 -> sha256Hash = result
+                    HashAlgorithm.SHA1 -> sha1Hash = result
+                }
+                computingAlgorithms = computingAlgorithms - algorithm
+            }
         }
+    }
+
+    fun computeHashes() {
+        hashesStarted = true
+        listOf(HashAlgorithm.MD5, HashAlgorithm.SHA256, HashAlgorithm.SHA1)
+                .forEach { computeHash(it) }
     }
 
     fun applyPermissions() {
@@ -986,52 +1016,55 @@ internal fun FileDetailDialog(
                     color = OinkTheme.colors.text2,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                val currentHashes = hashes
-                if (currentHashes == null) {
-                    TextButton(
-                        onClick = { computeHashes() },
-                        enabled = !isComputingHashes,
-                    ) {
+                if (!hashesStarted) {
+                    TextButton(onClick = { computeHashes() }) {
                         BasicText(
-                            text = if (isComputingHashes) strComputing else strChecksumCompute,
+                            text = strChecksumCompute,
                             style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.accentText),
                         )
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        currentHashes
-                            .hashItems(strMd5Label, strSha256Label, strSha1Label)
-                            .forEach { item ->
-                                ChecksumRow(
-                                    label = item.label,
-                                    value = item.value,
-                                    expected = expectedByAlgorithm[item.algorithm].orEmpty(),
-                                    copyLabel = strCopy,
-                                    compareLabel = strCompare,
-                                    matchLabel = strMatch,
-                                    mismatchLabel = strMismatch,
-                                    onCopy = { copyToClipboard(item.value) },
-                                    onCompare = { compareAlgorithm = item.algorithm },
-                                )
-                            }
+                        listOf(
+                            HashAlgorithm.MD5 to strMd5Label,
+                            HashAlgorithm.SHA256 to strSha256Label,
+                            HashAlgorithm.SHA1 to strSha1Label,
+                        ).forEach { (algorithm, label) ->
+                            val value = hashValue(algorithm)
+                            ChecksumRow(
+                                label = label,
+                                value = value ?: if (algorithm in computingAlgorithms) strComputing else "",
+                                expected = expectedByAlgorithm[algorithm].orEmpty(),
+                                enabled = value != null,
+                                copyLabel = strCopy,
+                                compareLabel = strCompare,
+                                matchLabel = strMatch,
+                                mismatchLabel = strMismatch,
+                                onCopy = { value?.let(::copyToClipboard) },
+                                onCompare = { compareAlgorithm = algorithm },
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    val currentHashesForCompare = hashes
     val activeAlgorithm = compareAlgorithm
-    if (currentHashesForCompare != null && activeAlgorithm != null) {
-        val item = currentHashesForCompare
-            .hashItems(strMd5Label, strSha256Label, strSha1Label)
-            .first { it.algorithm == activeAlgorithm }
+    val activeValue = activeAlgorithm?.let { hashValue(it) }
+    if (activeAlgorithm != null && activeValue != null) {
+        val activeLabel =
+                when (activeAlgorithm) {
+                    HashAlgorithm.MD5 -> strMd5Label
+                    HashAlgorithm.SHA256 -> strSha256Label
+                    HashAlgorithm.SHA1 -> strSha1Label
+                }
         HashCompareDialog(
-            algorithmLabel = item.label,
-            actual = item.value,
-            initialValue = expectedByAlgorithm[item.algorithm].orEmpty(),
+            algorithmLabel = activeLabel,
+            actual = activeValue,
+            initialValue = expectedByAlgorithm[activeAlgorithm].orEmpty(),
             onValueChange = { value ->
-                expectedByAlgorithm = expectedByAlgorithm + (item.algorithm to value)
+                expectedByAlgorithm = expectedByAlgorithm + (activeAlgorithm to value)
             },
             onDismiss = { compareAlgorithm = null },
         )
@@ -1050,26 +1083,11 @@ internal fun FileDetailDialog(
 
 private enum class HashAlgorithm { MD5, SHA256, SHA1 }
 
-private data class HashItem(
-    val algorithm: HashAlgorithm,
-    val label: String,
-    val value: String,
-)
-
-private fun FileHashes.hashItems(
-    md5Label: String,
-    sha256Label: String,
-    sha1Label: String,
-) = listOf(
-    HashItem(HashAlgorithm.MD5, md5Label, md5),
-    HashItem(HashAlgorithm.SHA256, sha256Label, sha256),
-    HashItem(HashAlgorithm.SHA1, sha1Label, sha1),
-)
-
 @Composable
 private fun ChecksumRow(
     label: String,
     value: String,
+    enabled: Boolean,
     expected: String,
     copyLabel: String,
     compareLabel: String,
@@ -1100,19 +1118,19 @@ private fun ChecksumRow(
             modifier = Modifier.padding(start = 96.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCopy) {
+            TextButton(onClick = onCopy, enabled = enabled) {
                 BasicText(
                     text = copyLabel,
                     style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText),
                 )
             }
-            TextButton(onClick = onCompare) {
+            TextButton(onClick = onCompare, enabled = enabled) {
                 BasicText(
                     text = compareLabel,
                     style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.accentText),
                 )
             }
-            if (expected.isNotBlank()) {
+            if (enabled && expected.isNotBlank()) {
                 Spacer(modifier = Modifier.width(4.dp))
                 BasicText(
                     text = if (isMatch) matchLabel else mismatchLabel,
@@ -1898,7 +1916,8 @@ internal fun ApkSignDialog(
                     else {
                         val typeTag = when (ks.type) {
                             KeystoreType.PK8_PEM -> "[PK8] "
-                            KeystoreType.JKS -> ""
+                            KeystoreType.JKS -> "[JKS] "
+                            KeystoreType.BKS -> "[BKS] "
                         }
                         "$typeTag${ks.name}"
                     }
@@ -1945,7 +1964,7 @@ internal fun ApkSignDialog(
                 modifier = Modifier.weight(1f)
             ) {
                 BasicText(
-                    text = "PK8+PEM",
+                    text = "PK8 + X.509",
                     style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
                 )
             }
@@ -1991,15 +2010,19 @@ internal fun ApkSignDialog(
 internal fun JksImportDialog(
     sourcePath: String?,
     onConfirm: (KeystoreInfo) -> Unit,
-    onDismiss: () -> Unit
-) {    var alias by remember { mutableStateOf("") }
+    onDismiss: () -> Unit,
+    existing: KeystoreInfo? = null,
+) {
+    var selectedPath by remember(sourcePath) { mutableStateOf(sourcePath) }
+    val picker = rememberFilePickerLauncher { file -> if (file != null) selectedPath = file.path }
+    var alias by remember { mutableStateOf(existing?.alias.orEmpty()) }
     var storePassword by remember { mutableStateOf("") }
     var keyPassword by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isValidating by remember { mutableStateOf(false) }
 
-    val fileName = sourcePath?.substringAfterLast("/") ?: ""
+    val fileName = selectedPath?.substringAfterLast("/") ?: ""
     val defaultName = if (fileName.endsWith(".jks", ignoreCase = true)) {
         fileName.removeSuffix(".jks").removeSuffix(".JKS")
     } else if (fileName.endsWith(".keystore", ignoreCase = true)) {
@@ -2008,7 +2031,7 @@ internal fun JksImportDialog(
         fileName
     }
 
-    LaunchedEffect(sourcePath) {
+    LaunchedEffect(selectedPath) {
         if (name.isBlank() && defaultName.isNotBlank()) {
             name = defaultName
         }
@@ -2025,16 +2048,16 @@ internal fun JksImportDialog(
             DialogPrimaryButton(
                 label = stringResource(Res.string.keystore_import),
                 onClick = {
-                    if (sourcePath == null) return@DialogPrimaryButton
+                    val path = selectedPath ?: return@DialogPrimaryButton
                     isValidating = true
-                    val id = UUID.randomUUID().toString()
+                    val id = existing?.id ?: UUID.randomUUID().toString()
                     val valid = ApkSigner.importKeystore(
-                        sourcePath = sourcePath,
+                        sourcePath = path,
                         id = id,
                         name = name.ifBlank { defaultName },
                         alias = alias,
                         storePassword = storePassword,
-                        keyPassword = keyPassword
+                        keyPassword = keyPassword.ifEmpty { storePassword }
                     )
                     isValidating = false
                     if (valid != null) {
@@ -2043,14 +2066,17 @@ internal fun JksImportDialog(
                         errorMessage = importFailedText
                     }
                 },
-                enabled = sourcePath != null && alias.isNotBlank() && storePassword.isNotBlank() && keyPassword.isNotBlank() && !isValidating
+                enabled = selectedPath != null && alias.isNotBlank() && !isValidating
             )
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sourcePath != null) {
+            if (existing == null) {
+                OutlinedButton(onClick = picker::launch) { BasicText("JKS / BKS") }
+            }
+            selectedPath?.let { path ->
                 BasicText(
-                    text = sourcePath.substringAfterLast("/"),
+                    text = path.substringAfterLast("/"),
                     style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
                 )
             }
@@ -2068,12 +2094,14 @@ internal fun JksImportDialog(
             DialogInputField(
                 value = storePassword,
                 onValueChange = { storePassword = it },
-                label = stringResource(Res.string.keystore_store_password)
+                label = stringResource(Res.string.keystore_store_password),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
             )
             DialogInputField(
                 value = keyPassword,
                 onValueChange = { keyPassword = it },
-                label = stringResource(Res.string.keystore_key_password)
+                label = stringResource(Res.string.keystore_key_password),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
             )
 
             errorMessage?.let {
@@ -2179,6 +2207,9 @@ internal fun Pk8PemImportDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isValidating by remember { mutableStateOf(false) }
 
+    val keyPicker = rememberFilePickerLauncher { file -> if (file != null) currentPk8Path = file.path }
+    val certPicker = rememberFilePickerLauncher { file -> if (file != null) currentPemPath = file.path }
+
     val pk8FileName = currentPk8Path?.substringAfterLast("/") ?: ""
     val pemFileName = currentPemPath?.substringAfterLast("/") ?: ""
 
@@ -2207,32 +2238,9 @@ internal fun Pk8PemImportDialog(
                     val pk8 = currentPk8Path ?: return@DialogPrimaryButton
                     val pem = currentPemPath ?: return@DialogPrimaryButton
                     isValidating = true
-                    val pk8File = File(pk8)
-                    val pemFile = File(pem)
-                    val valid = validatePk8Pem(pk8File, pemFile)
+                    val imported = ApkSigner.importKeyPair(pk8, pem, UUID.randomUUID().toString(), name.ifBlank { "PK8 + X.509" })
                     isValidating = false
-                    if (valid) {
-                        val id = UUID.randomUUID().toString()
-                        val keystoreDir = File(getHomeDir(), ".fileharbor/keystores")
-                        keystoreDir.mkdirs()
-                        val pk8Dest = File(keystoreDir, "$id.pk8")
-                        val pemDest = File(keystoreDir, "$id.pem")
-                        pk8File.copyTo(pk8Dest, overwrite = true)
-                        pemFile.copyTo(pemDest, overwrite = true)
-                        onConfirm(
-                            KeystoreInfo(
-                                id = id,
-                                name = name.ifBlank { "PK8+PEM" },
-                                filePath = pk8Dest.absolutePath,
-                                alias = "signer",
-                                storePassword = "",
-                                keyPassword = pemDest.absolutePath,
-                                type = KeystoreType.PK8_PEM
-                            )
-                        )
-                    } else {
-                        errorMessage = pk8PemInvalidText
-                    }
+                    if (imported == null) errorMessage = pk8PemInvalidText else onConfirm(imported)
                 },
                 enabled = currentPk8Path != null && currentPemPath != null && !isValidating
             )
@@ -2249,6 +2257,11 @@ internal fun Pk8PemImportDialog(
                 onValueChange = { name = it },
                 label = stringResource(Res.string.keystore_name)
             )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = keyPicker::launch) { BasicText("PK8") }
+                OutlinedButton(onClick = certPicker::launch) { BasicText("X.509") }
+            }
 
             DialogInputField(
                 value = currentPk8Path ?: "",
@@ -2610,16 +2623,4 @@ private fun createKeystoreFile(
         val error = process.errorStream.bufferedReader().readText()
         throw RuntimeException("keytool failed: $error")
     }
-}
-
-private fun validatePk8Pem(pk8File: File, pemFile: File): Boolean {
-    return runCatching {
-        if (!pk8File.exists() || !pemFile.exists()) return false
-        val keyBytes = pk8File.readBytes()
-        java.security.KeyFactory.getInstance("RSA")
-            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(keyBytes))
-        java.security.cert.CertificateFactory.getInstance("X.509")
-            .generateCertificate(pemFile.inputStream())
-        true
-    }.getOrDefault(false)
 }

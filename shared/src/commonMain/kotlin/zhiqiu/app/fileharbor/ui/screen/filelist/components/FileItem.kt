@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.style.TextOverflow
@@ -282,7 +283,9 @@ private fun FileItemContent(
                     val eventPass = PointerEventPass.Initial
 
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = eventPass)
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = eventPass)
+                        // 鼠标和桌面触控板的拖动交给系统拖放；只有触屏手势可以滑选。
+                        if (down.type != PointerType.Touch) return@awaitEachGesture
                         var totalDragX = 0f
                         var totalDragY = 0f
                         var isHorizontal = false
@@ -292,7 +295,7 @@ private fun FileItemContent(
 
                         do {
                             val event = awaitPointerEvent(eventPass)
-                            val change = event.changes.firstOrNull() ?: break
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) break
 
                             val dx = change.positionChange().x

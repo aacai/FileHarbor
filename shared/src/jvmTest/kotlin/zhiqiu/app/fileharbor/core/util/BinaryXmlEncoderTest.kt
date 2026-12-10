@@ -68,6 +68,33 @@ class BinaryXmlEncoderTest {
     }
 
     @Test
+    fun decodeRestoresIntegerFlagsAsPlainNames() {
+        val xml = """<?xml version="1.0" encoding="utf-8"?>
+<activity xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configChanges="0x40000db0"
+    android:windowSoftInputMode="0x12" />"""
+        val bytes = BinaryXmlEncoder.encodeXml(xml, apkPath = null)
+        val tmp = File.createTempFile("flags_", ".xml")
+        try {
+            tmp.writeBytes(bytes)
+            val decoded = AndroidResourceDecoder.decodeBinaryXml(tmp, null)
+            assertFalse(decoded.startsWith("Failed to decode"), "解码失败: $decoded")
+            assertTrue(
+                decoded.contains(
+                    "configChanges=\"keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|fontScale\""
+                ),
+                "configChanges 应还原为明文: $decoded",
+            )
+            assertTrue(
+                decoded.contains("windowSoftInputMode=\"adjustResize|stateHidden\""),
+                "windowSoftInputMode 应还原为明文: $decoded",
+            )
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    @Test
     fun encodeUnknownRefWithApkThrows() {
         val apk = resolveTestApk() ?: run {
             println("SKIP: 未找到测试 APK，设置 APK_DECOMPILE_TEST_FILE 后重跑")

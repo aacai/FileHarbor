@@ -19,6 +19,7 @@ import fileharbor.shared.generated.resources.apk_extractor_select_dir
 import fileharbor.shared.generated.resources.settings_apk_auto_resign
 import fileharbor.shared.generated.resources.settings_apk_auto_resign_summary
 import fileharbor.shared.generated.resources.settings_apk_sign_scheme
+import fileharbor.shared.generated.resources.settings_signature_manager
 import fileharbor.shared.generated.resources.settings_apk_sign_scheme_summary
 import fileharbor.shared.generated.resources.apk_sign_v1
 import fileharbor.shared.generated.resources.apk_sign_v2
@@ -131,7 +132,8 @@ import zhiqiu.codeeditor.components.editorFontDisplayName
 fun SettingsScreenContent(
     settingsRepository: SettingsRepository,
     onBack: () -> Unit,
-    onRecreate: () -> Unit = {}
+    onRecreate: () -> Unit = {},
+    onSignatureManagement: () -> Unit = {},
 ) {
     val viewModel = remember(settingsRepository) { SettingsViewModel(settingsRepository) }
     val darkMode by viewModel.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
@@ -358,6 +360,13 @@ fun SettingsScreenContent(
                         onCheckedChange = viewModel::setApkAutoResign,
                         verticalPadding = 8.dp
                     )
+                    GroupDivider()
+                    zhiqiu.app.fileharbor.ui.m3.TextButton(onClick = onSignatureManagement) {
+                        BasicText(
+                            stringResource(Res.string.settings_signature_manager),
+                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.accent),
+                        )
+                    }
                     GroupDivider()
                     BasicText(
                         text = stringResource(Res.string.settings_apk_sign_scheme_summary),

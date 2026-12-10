@@ -38,6 +38,8 @@ actual fun getTempDir(): String = System.getProperty("java.io.tmpdir") ?: "/tmp"
 
 actual fun getHomeDir(): String = System.getProperty("user.home") ?: "/"
 
+actual fun getSigningKeyDir(): String = java.io.File(getHomeDir(), ".fileharbor/signing-keys").absolutePath
+
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 
 actual fun uninstallApp(packageName: String): Boolean = false

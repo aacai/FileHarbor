@@ -46,21 +46,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.FolderOpen
-import zhiqiu.app.fileharbor.ui.m3.Card
-import zhiqiu.app.fileharbor.ui.m3.CardDefaults
 import zhiqiu.app.fileharbor.ui.m3.ExperimentalMaterial3Api
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.IconButton
-import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.PullToRefreshBox
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,9 +70,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import java.io.File
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -277,6 +272,7 @@ internal fun FilePanel(
                     onDrop = dispatcher::onDropFiles,
                 )
             ),
+        shape = RectangleShape,
         color = paneColor,
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
@@ -286,7 +282,7 @@ internal fun FilePanel(
                 modifier = Modifier
                     .fillMaxHeight()
                     .width(2.dp)
-                    .background(railColor, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)),
+                    .background(railColor),
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
@@ -419,63 +415,51 @@ internal fun FilePanel(
                                     .clickable(onClick = onActivate),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = OinkTheme.colors.well.copy(alpha = 0.55f),
-                                    ),
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
+                                    BasicText(
+                                        text = stringResource(Res.string.error_permission_title),
+                                        style = OinkTheme.textStyles.label.copy(
+                                            color = OinkTheme.colors.danger,
+                                        ),
+                                    )
+                                    SelectionContainer {
                                         BasicText(
-                                            text = stringResource(Res.string.error_permission_title),
-                                            style = OinkTheme.textStyles.label.copy(
-                                                color = OinkTheme.colors.danger,
+                                            text = state.message,
+                                            style = OinkTheme.textStyles.body.copy(
+                                                color = LocalContentColor.current,
                                             ),
                                         )
-                                        SelectionContainer {
-                                            BasicText(
-                                                text = state.message,
-                                                style = OinkTheme.textStyles.body.copy(
-                                                    color = LocalContentColor.current,
-                                                ),
-                                            )
-                                        }
-                                        state.command?.let { command ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(OinkTheme.colors.surface.copy(alpha = 0.8f))
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
+                                    }
+                                    state.command?.let { command ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            SelectionContainer {
+                                                BasicText(
+                                                    text = command,
+                                                    modifier = Modifier.weight(1f),
+                                                    style = OinkTheme.textStyles.micro.copy(
+                                                        color = OinkTheme.colors.accent,
+                                                    ),
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    runCatching {
+                                                        clipboardManager.setText(AnnotatedString(command))
+                                                    }
+                                                },
                                             ) {
-                                                SelectionContainer {
-                                                    BasicText(
-                                                        text = command,
-                                                        modifier = Modifier.weight(1f),
-                                                        style = OinkTheme.textStyles.micro.copy(
-                                                            color = OinkTheme.colors.accent,
-                                                        ),
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        runCatching {
-                                                            clipboardManager.setText(AnnotatedString(command))
-                                                        }
-                                                    },
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.ContentCopy,
-                                                        contentDescription = "复制命令",
-                                                    )
-                                                }
+                                                Icon(
+                                                    Icons.Default.ContentCopy,
+                                                    contentDescription = "复制命令",
+                                                )
                                             }
                                         }
                                     }
@@ -670,7 +654,8 @@ internal fun FilePanel(
                                                 onLongClick = onFileLongClick,
                                                 onDoubleClick = onFileDoubleClick,
                                                 onSwipeSelect = onSwipeSelect,
-                                                dragEnabled = dragDropEnabled && !isSelectionMode && file.name != "..",
+                                                dragEnabled = dragDropEnabled &&
+                                                    (!isSelectionMode || isSelected) && file.name != "..",
                                                 dragPaths = dragPaths,
                                                 sourcePanelIndex = panelIndex,
                                                 onExternalMoveCompleted = onExternalMoveCompleted,
@@ -747,7 +732,6 @@ private fun folderNavTransition(
     }
 }
 
-/** 空目录占位：柔和圆形图标底 + 标题/短说明，替代原先干巴巴的单行文字。 */
 @Composable
 private fun EmptyFolderPlaceholder(
     title: String,
@@ -755,40 +739,21 @@ private fun EmptyFolderPlaceholder(
     onActivate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier.clickable(onClick = onActivate),
-        contentAlignment = Alignment.Center,
-    ) {
+    val colors = OinkTheme.colors
+    Box(modifier.clickable(onClick = onActivate), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.72f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.FolderOpen,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.72f),
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-            BasicText(
-                text = title,
-                style = OinkTheme.textStyles.h4.copy(color = scheme.onSurface.copy(alpha = 0.88f), textAlign = TextAlign.Center)
+            Icon(
+                imageVector = Icons.Outlined.FolderOpen,
+                contentDescription = null,
+                tint = colors.text3,
+                modifier = Modifier.size(24.dp),
             )
-            BasicText(
-                text = hint,
-                style = OinkTheme.textStyles.body.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.78f), textAlign = TextAlign.Center)
-            )
+            BasicText(title, style = OinkTheme.textStyles.label.copy(color = colors.text, textAlign = TextAlign.Center))
+            BasicText(hint, style = OinkTheme.textStyles.caption.copy(color = colors.text2, textAlign = TextAlign.Center))
         }
     }
 }

@@ -179,7 +179,8 @@ fun DialogInputField(
     onValueChange: (String) -> Unit,
     label: String,
     singleLine: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
 ) {
     TextField(
         value = value,
@@ -189,6 +190,7 @@ fun DialogInputField(
             style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
         ) },
         singleLine = singleLine,
+        visualTransformation = visualTransformation,
         modifier = modifier.fillMaxWidth()
     )
 }

@@ -128,7 +128,7 @@ fun SmaliNativeEditorScreenContent(
     var translateError by remember { mutableStateOf<String?>(null) }
 
     val savedMsg = stringResource(Res.string.editor_saved)
-    val saveFailedMsg = stringResource(Res.string.editor_save_failed)
+    val saveFailedTemplate = stringResource(Res.string.editor_save_failed, "%s")
     val copiedMsg = stringResource(Res.string.copied_to_clipboard)
     val cutDoneMsg = stringResource(Res.string.editor_cut_done)
     val pastedMsg = stringResource(Res.string.editor_pasted)
@@ -244,9 +244,9 @@ fun SmaliNativeEditorScreenContent(
         },
         onSaveAndExit = {
             isSavingAndExit = true
-            viewModel.saveSmaliToDex { success ->
+            viewModel.saveSmaliToDex { result ->
                 isSavingAndExit = false
-                if (success) onBack()
+                if (result.isSuccess) onBack() else toastState.show(saveFailedTemplate.format(result.exceptionOrNull()?.message.orEmpty()))
             }
         },
         onDiscardAndExit = { onBack() }
@@ -348,8 +348,8 @@ fun SmaliNativeEditorScreenContent(
                             editorViewModel = nativeEditorViewModel,
                             onBackClick = handleBack,
                             onSaveClick = {
-                                viewModel.saveSmaliToDex { success ->
-                                    toastState.show(if (success) savedMsg else saveFailedMsg)
+                                viewModel.saveSmaliToDex { result ->
+                                    toastState.show(if (result.isSuccess) savedMsg else saveFailedTemplate.format(result.exceptionOrNull()?.message.orEmpty()))
                                 }
                             },
                             onDecompileClick = navigateWithCurrentDecompileSettings,
@@ -405,8 +405,8 @@ fun SmaliNativeEditorScreenContent(
                                             when (action) {
                                                 SmaliEditorKeyAction.Save -> {
                                                     if (state.isModified) {
-                                                        viewModel.saveSmaliToDex { success ->
-                                                            toastState.show(if (success) savedMsg else saveFailedMsg)
+                                                        viewModel.saveSmaliToDex { result ->
+                                                            toastState.show(if (result.isSuccess) savedMsg else saveFailedTemplate.format(result.exceptionOrNull()?.message.orEmpty()))
                                                         }
                                                     }
                                                     true
