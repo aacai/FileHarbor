@@ -890,21 +890,26 @@ internal fun FileDetailDialog(
         if (algorithm in computingAlgorithms || hashValue(algorithm) != null) return
         computingAlgorithms = computingAlgorithms + algorithm
         scope.launch(Dispatchers.IO) {
-            val result =
-                    runCatching {
-                                when (algorithm) {
-                                    HashAlgorithm.MD5 -> HashUtil.md5File(fileInfo.path)
-                                    HashAlgorithm.SHA256 -> HashUtil.sha256File(fileInfo.path)
-                                    HashAlgorithm.SHA1 -> HashUtil.sha1File(fileInfo.path)
+            // 结果必须在 IO 协程内直接写回：快照状态本身线程安全，
+            // 而 withContext(Dispatchers.Main) 一旦因作用域取消或 Main 派发失败中断，
+            // computingAlgorithms 就永远清不掉，界面会一直停在「计算中…」。
+            try {
+                val result =
+                        runCatching {
+                                    when (algorithm) {
+                                        HashAlgorithm.MD5 -> HashUtil.md5File(fileInfo.path)
+                                        HashAlgorithm.SHA256 -> HashUtil.sha256File(fileInfo.path)
+                                        HashAlgorithm.SHA1 -> HashUtil.sha1File(fileInfo.path)
+                                    }
                                 }
-                            }
-                            .getOrNull()
-            withContext(Dispatchers.Main) {
+                                .getOrNull()
                 when (algorithm) {
                     HashAlgorithm.MD5 -> md5Hash = result
                     HashAlgorithm.SHA256 -> sha256Hash = result
                     HashAlgorithm.SHA1 -> sha1Hash = result
                 }
+            } finally {
+                // 取消或异常也必须清掉「计算中」，否则该行永久卡住。
                 computingAlgorithms = computingAlgorithms - algorithm
             }
         }
