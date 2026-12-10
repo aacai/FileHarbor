@@ -71,6 +71,7 @@ import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.extractImageThumbnail
 import zhiqiu.app.fileharbor.extractVideoThumbnail
 import zhiqiu.app.fileharbor.getPlatform
+import zhiqiu.app.fileharbor.isSecondaryClick
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileArchiveDropTarget
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileItemDragSource
@@ -340,6 +341,25 @@ private fun FileItemContent(
                         sourcePanelIndex = sourcePanelIndex,
                         onExternalMoveCompleted = onExternalMoveCompleted,
                     )
+                )
+                .then(
+                    // macOS 双指点击即次级点击（右键），桌面端统一映射到长按，复用同一文件操作菜单。
+                    // 触屏长按仍由 combinedClickable 处理，互不干扰。
+                    if (isAndroid) Modifier
+                    else Modifier.pointerInput(onLongClick) {
+                        awaitEachGesture {
+                            var triggered = false
+                            var pressed = true
+                            while (pressed) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (!triggered && event.isSecondaryClick()) {
+                                    triggered = true
+                                    onLongClick()
+                                }
+                                pressed = event.changes.any { it.pressed }
+                            }
+                        }
+                    }
                 )
                 .combinedClickable(
                     onClick = onClick,

@@ -8,9 +8,9 @@ import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.empty_dir
 import fileharbor.shared.generated.resources.empty_dir_hint
 import fileharbor.shared.generated.resources.error_permission_title
-import fileharbor.shared.generated.resources.hidden_folders_collapse
-import fileharbor.shared.generated.resources.hidden_folders_expand
-import fileharbor.shared.generated.resources.hidden_folders_expand_more
+import fileharbor.shared.generated.resources.hidden_entries_collapse
+import fileharbor.shared.generated.resources.hidden_entries_expand
+import fileharbor.shared.generated.resources.hidden_entries_expand_more
 import fileharbor.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
 
@@ -103,50 +103,50 @@ private data class FolderRenderTarget(
     val listState: FileListState,
 )
 
-/** 隐藏项与普通项混排，仅通过浅色文字/图标区分；「..」是返回上级行，不算隐藏项。 */
-internal fun isHiddenEntry(file: FileInfo): Boolean =
-    file.name.startsWith(".") && file.name != ".."
+/** 隐藏项与普通项混排，仅通过浅色文字/图标与内联展开区分；「..」是返回上级行，不算隐藏项。 */
+internal fun isHiddenEntry(file: FileInfo): Boolean = file.isHidden
 
-internal const val HIDDEN_FOLDER_PAGE_SIZE = 3
+internal const val HIDDEN_ENTRY_PAGE_SIZE = 3
 
-/** 文件行或隐藏文件夹的内联展开/收回 item；fileIndex 对应原始排序列表。 */
+/** 文件行或隐藏项的内联展开/收回 item；fileIndex 对应原始排序列表。 */
 internal sealed interface FileListDisplayItem {
     data class Entry(val file: FileInfo, val fileIndex: Int) : FileListDisplayItem
-    object ExpandHiddenFolders : FileListDisplayItem
-    object CollapseHiddenFolders : FileListDisplayItem
+    object ExpandHiddenEntries : FileListDisplayItem
+    object CollapseHiddenEntries : FileListDisplayItem
 }
 
 /** 展开：3 → 6 → 12 → 24 …，每次翻倍。 */
-internal fun nextHiddenFoldersVisibleCount(current: Int): Int {
-    val base = current.coerceAtLeast(HIDDEN_FOLDER_PAGE_SIZE).toLong()
+internal fun nextHiddenEntriesVisibleCount(current: Int): Int {
+    val base = current.coerceAtLeast(HIDDEN_ENTRY_PAGE_SIZE).toLong()
     return (base * 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
 
 /** 收回：24 → 12 → 6 → 3，与展开对称，最低保留一页。 */
-internal fun previousHiddenFoldersVisibleCount(current: Int): Int =
-    maxOf(HIDDEN_FOLDER_PAGE_SIZE, current / 2)
+internal fun previousHiddenEntriesVisibleCount(current: Int): Int =
+    maxOf(HIDDEN_ENTRY_PAGE_SIZE, current / 2)
 
-/** 展开/收回 item 固定插在「已显示的最后一个隐藏文件夹」与「第一个非隐藏项」之间。 */
+/** 展开/收回 item 固定插在「已显示的最后一个隐藏项」与「第一个非隐藏项」之间。 */
 internal fun buildFileListDisplayItems(
     files: List<FileInfo>,
     visibleHiddenCount: Int,
 ): List<FileListDisplayItem> {
-    val hiddenIndexes = files.indices.filter { files[it].isDirectory && isHiddenEntry(files[it]) }
-    val count = visibleHiddenCount.coerceAtLeast(HIDDEN_FOLDER_PAGE_SIZE)
+    // 隐藏文件和隐藏文件夹都参与内联分批展开，两类条目行为一致。
+    val hiddenIndexes = files.indices.filter { isHiddenEntry(files[it]) }
+    val count = visibleHiddenCount.coerceAtLeast(HIDDEN_ENTRY_PAGE_SIZE)
     val shownList = hiddenIndexes.take(count)
     val shown = shownList.toSet()
     val lastShownIndex = shownList.lastOrNull()
     val hasMore = hiddenIndexes.size > shown.size
-    val canCollapse = count > HIDDEN_FOLDER_PAGE_SIZE
+    val canCollapse = count > HIDDEN_ENTRY_PAGE_SIZE
     return buildList {
         files.forEachIndexed { index, file ->
-            if (file.isDirectory && isHiddenEntry(file) && index !in shown) {
+            if (isHiddenEntry(file) && index !in shown) {
                 return@forEachIndexed
             }
             add(FileListDisplayItem.Entry(file, index))
             if (index == lastShownIndex) {
-                if (canCollapse) add(FileListDisplayItem.CollapseHiddenFolders)
-                if (hasMore) add(FileListDisplayItem.ExpandHiddenFolders)
+                if (canCollapse) add(FileListDisplayItem.CollapseHiddenEntries)
+                if (hasMore) add(FileListDisplayItem.ExpandHiddenEntries)
             }
         }
     }
@@ -205,8 +205,8 @@ internal fun FilePanel(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
     // 展开数量只在当前页面内保留，默认 3，不写入偏好设置
-    var hiddenFolderVisibleCount by remember(panelIndex) {
-        mutableStateOf(HIDDEN_FOLDER_PAGE_SIZE)
+    var hiddenEntryVisibleCount by remember(panelIndex) {
+        mutableStateOf(HIDDEN_ENTRY_PAGE_SIZE)
     }
     // 不透明页底，切换时旧列表文字不会透到新页上
     val pageBackground = OinkTheme.colors.surface
@@ -353,15 +353,15 @@ internal fun FilePanel(
                     }
                 }
                 // 隐藏项与普通项同一列表混排，顺序即 ViewModel 的目录优先 + 文件名排序。
-                // 隐藏文件夹默认只放前 3 个，后面插入内联展开图标，点击后按批追加。
+                // 隐藏文件与隐藏文件夹默认共只放前 3 个，后面插入内联展开图标，点击后按批追加。
                 val allFiles =
                     (target.listState as? FileListState.Success)?.files.orEmpty()
-                val displayItems = remember(allFiles, hiddenFolderVisibleCount) {
-                    buildFileListDisplayItems(allFiles, hiddenFolderVisibleCount)
+                val displayItems = remember(allFiles, hiddenEntryVisibleCount) {
+                    buildFileListDisplayItems(allFiles, hiddenEntryVisibleCount)
                 }
-                val remainingHiddenFolders = remember(allFiles, hiddenFolderVisibleCount) {
-                    val total = allFiles.count { it.isDirectory && isHiddenEntry(it) }
-                    (total - hiddenFolderVisibleCount).coerceAtLeast(0)
+                val remainingHiddenEntries = remember(allFiles, hiddenEntryVisibleCount) {
+                    val total = allFiles.count(::isHiddenEntry)
+                    (total - hiddenEntryVisibleCount).coerceAtLeast(0)
                 }
                 // 从子页面（文本编辑器/图片预览等）返回时，恢复选中 + 滚动到刚才打开的文件
                 LaunchedEffect(target.path, displayItems) {
@@ -491,21 +491,21 @@ internal fun FilePanel(
                                             key = { item ->
                                                 when (item) {
                                                     is FileListDisplayItem.Entry -> item.file.path
-                                                    FileListDisplayItem.ExpandHiddenFolders -> "expand_hidden_folders"
-                                                    FileListDisplayItem.CollapseHiddenFolders -> "collapse_hidden_folders"
+                                                    FileListDisplayItem.ExpandHiddenEntries -> "expand_hidden_entries"
+                                                    FileListDisplayItem.CollapseHiddenEntries -> "collapse_hidden_entries"
                                                 }
                                             }
                                         ) { displayItem ->
                                             when (displayItem) {
-                                                FileListDisplayItem.CollapseHiddenFolders -> {
+                                                FileListDisplayItem.CollapseHiddenEntries -> {
                                                     Row(
                                                         modifier = Modifier
                                                             .animateItem()
                                                             .fillMaxWidth()
                                                             .clickable {
-                                                                hiddenFolderVisibleCount =
-                                                                    previousHiddenFoldersVisibleCount(
-                                                                        hiddenFolderVisibleCount
+                                                                hiddenEntryVisibleCount =
+                                                                    previousHiddenEntriesVisibleCount(
+                                                                        hiddenEntryVisibleCount
                                                                     )
                                                             }
                                                             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -514,7 +514,7 @@ internal fun FilePanel(
                                                         Icon(
                                                             imageVector = Icons.Default.KeyboardArrowUp,
                                                             contentDescription = stringResource(
-                                                                Res.string.hidden_folders_collapse
+                                                                Res.string.hidden_entries_collapse
                                                             ),
                                                             tint = OinkTheme.colors.text2,
                                                             modifier = Modifier.size(18.dp),
@@ -522,7 +522,7 @@ internal fun FilePanel(
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         BasicText(
                                                             text = stringResource(
-                                                                Res.string.hidden_folders_collapse
+                                                                Res.string.hidden_entries_collapse
                                                             ),
                                                             style = OinkTheme.textStyles.label.copy(
                                                                 color = OinkTheme.colors.text2,
@@ -530,15 +530,15 @@ internal fun FilePanel(
                                                         )
                                                     }
                                                 }
-                                                FileListDisplayItem.ExpandHiddenFolders -> {
+                                                FileListDisplayItem.ExpandHiddenEntries -> {
                                                     Row(
                                                         modifier = Modifier
                                                             .animateItem()
                                                             .fillMaxWidth()
                                                             .clickable {
-                                                                hiddenFolderVisibleCount =
-                                                                    nextHiddenFoldersVisibleCount(
-                                                                        hiddenFolderVisibleCount
+                                                                hiddenEntryVisibleCount =
+                                                                    nextHiddenEntriesVisibleCount(
+                                                                        hiddenEntryVisibleCount
                                                                     )
                                                             }
                                                             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -547,7 +547,7 @@ internal fun FilePanel(
                                                         Icon(
                                                             imageVector = Icons.Default.KeyboardArrowDown,
                                                             contentDescription = stringResource(
-                                                                Res.string.hidden_folders_expand
+                                                                Res.string.hidden_entries_expand
                                                             ),
                                                             tint = OinkTheme.colors.text2,
                                                             modifier = Modifier.size(18.dp),
@@ -555,8 +555,8 @@ internal fun FilePanel(
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         BasicText(
                                                             text = stringResource(
-                                                                Res.string.hidden_folders_expand_more,
-                                                                remainingHiddenFolders,
+                                                                Res.string.hidden_entries_expand_more,
+                                                                remainingHiddenEntries,
                                                             ),
                                                             style = OinkTheme.textStyles.label.copy(
                                                                 color = OinkTheme.colors.text2,

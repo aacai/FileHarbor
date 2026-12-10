@@ -20,6 +20,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -499,3 +500,5 @@ actual fun openTerminal(path: String, terminalType: String): Boolean {
 }
 
 actual fun isWindows(): Boolean = false
+
+internal actual fun PointerEvent.isSecondaryClick(): Boolean = false

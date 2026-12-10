@@ -182,6 +182,7 @@ internal object DesktopFallbackFs {
             lastModified = runCatching { file.lastModified() }.getOrDefault(0L),
             isDirectory = isDir,
             mimeType = if (isDir) "inode/directory" else FileUtils.resolveMimeType(file),
+            hiddenKind = FileUtils.hiddenKindOf(file),
         )
     }
 }

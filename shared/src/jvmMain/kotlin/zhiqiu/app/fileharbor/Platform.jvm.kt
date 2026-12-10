@@ -1,6 +1,9 @@
 package zhiqiu.app.fileharbor
 
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEvent
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.platform.resolveTerminalCommand
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -154,3 +157,7 @@ actual fun openTerminal(path: String, terminalType: String): Boolean {
 
 actual fun isWindows(): Boolean =
     System.getProperty("os.name").lowercase().contains("win")
+
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun PointerEvent.isSecondaryClick(): Boolean =
+    button == PointerButton.Secondary

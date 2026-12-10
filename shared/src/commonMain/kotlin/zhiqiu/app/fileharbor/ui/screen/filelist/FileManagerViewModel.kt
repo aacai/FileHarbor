@@ -356,7 +356,7 @@ class FileManagerViewModel(
     override fun cache(): MutableMap<String, List<FileInfo>> = fileOpManager.cache
 
     private fun List<FileInfo>.filterVisible(): List<FileInfo> = filter { file ->
-        val hiddenOk = _showHiddenFiles.value || !file.name.startsWith(".")
+        val hiddenOk = _showHiddenFiles.value || !file.isHidden
         val macJunkOk = !_hideOsJunkFiles.value || !FileUtils.isOsJunkName(file.name)
         hiddenOk && macJunkOk
     }

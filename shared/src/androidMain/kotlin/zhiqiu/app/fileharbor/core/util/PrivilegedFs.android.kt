@@ -242,6 +242,7 @@ internal object AndroidFallbackFs {
             lastModified = runCatching { child.lastModified() }.getOrDefault(0L),
             isDirectory = isDir,
             mimeType = if (isDir) "inode/directory" else FileUtils.resolveMimeType(child),
+            hiddenKind = FileUtils.hiddenKindOf(child),
         )
     }
 

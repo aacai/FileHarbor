@@ -1,6 +1,7 @@
 package zhiqiu.app.fileharbor
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerEvent
 
 interface Platform {
     val name: String
@@ -47,6 +48,9 @@ expect fun openTerminal(path: String, terminalType: String): Boolean
 
 /** 当前是否为 Windows 平台（仅桌面端有意义，Android 恒为 false）。 */
 expect fun isWindows(): Boolean
+
+/** 桌面端次级点击（macOS 双指点击 / 鼠标右键）；Android 恒为 false。 */
+internal expect fun PointerEvent.isSecondaryClick(): Boolean
 
 /** 接收文件的默认保存目录（默认位于「下载」目录下的 FileHarborReceived）。 */
 expect fun getDefaultReceiveDir(): String

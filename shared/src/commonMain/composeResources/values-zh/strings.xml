@@ -307,13 +307,13 @@
     <string name="settings_dark_mode_dark">深色</string>
     <string name="settings_file_browser">文件浏览器</string>
     <string name="settings_show_hidden_files">显示隐藏文件</string>
-    <string name="settings_show_hidden_files_summary">显示以点开头的文件和文件夹</string>
+    <string name="settings_show_hidden_files_summary">显示以点开头或被系统标记为隐藏的文件和文件夹</string>
     <string name="settings_hide_os_junk_files">隐藏系统垃圾文件</string>
     <string name="settings_hide_os_junk_files_summary">不显示 .DS_Store、Thumbs.db、desktop.ini 等文件</string>
     <string name="hidden_folders_title">隐藏文件夹</string>
-    <string name="hidden_folders_expand">展开隐藏文件夹</string>
-    <string name="hidden_folders_expand_more">再显示 %1$d 个隐藏文件夹</string>
-    <string name="hidden_folders_collapse">收起隐藏文件夹</string>
+    <string name="hidden_entries_expand">展开隐藏项</string>
+    <string name="hidden_entries_expand_more">再显示 %1$d 个隐藏项</string>
+    <string name="hidden_entries_collapse">收起隐藏项</string>
     <string name="settings_use_desktop_ui">桌面模式</string>
     <string name="settings_use_desktop_ui_summary">使用带工具栏和状态栏的桌面风格文件管理器布局</string>
     <string name="settings_list_motion">文件夹动效</string>

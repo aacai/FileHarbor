@@ -307,13 +307,13 @@
     <string name="settings_dark_mode_dark">Dark</string>
     <string name="settings_file_browser">File browser</string>
     <string name="settings_show_hidden_files">Show hidden files</string>
-    <string name="settings_show_hidden_files_summary">Display files and folders starting with a dot</string>
+    <string name="settings_show_hidden_files_summary">Display files and folders starting with a dot, or marked hidden by the system</string>
     <string name="settings_hide_os_junk_files">Hide OS junk files</string>
     <string name="settings_hide_os_junk_files_summary">Hide .DS_Store, Thumbs.db, desktop.ini and similar files</string>
     <string name="hidden_folders_title">Hidden folders</string>
-    <string name="hidden_folders_expand">Expand hidden folders</string>
-    <string name="hidden_folders_expand_more">Show %1$d more hidden folders</string>
-    <string name="hidden_folders_collapse">Collapse hidden folders</string>
+    <string name="hidden_entries_expand">Expand hidden items</string>
+    <string name="hidden_entries_expand_more">Show %1$d more hidden items</string>
+    <string name="hidden_entries_collapse">Collapse hidden items</string>
     <string name="settings_use_desktop_ui">Desktop mode</string>
     <string name="settings_use_desktop_ui_summary">Use desktop-style file manager layout with toolbar and status bar</string>
     <string name="settings_list_motion">Folder animation</string>

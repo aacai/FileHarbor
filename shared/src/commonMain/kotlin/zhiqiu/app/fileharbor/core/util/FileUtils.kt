@@ -5,6 +5,7 @@ import zhiqiu.app.fileharbor.core.saf.isSafPath
 import zhiqiu.app.fileharbor.core.saf.scanSafDirectory
 import zhiqiu.app.fileharbor.getDefaultStoragePath
 import zhiqiu.app.fileharbor.domain.model.FileInfo
+import zhiqiu.app.fileharbor.domain.model.HiddenKind
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -36,6 +37,21 @@ object FileUtils {
         (name.startsWith("._") && name.length > 2) ||
             osJunkNames.any { it.equals(name, ignoreCase = true) }
 
+    /**
+     * 区分两种隐藏形式：点前缀名称与文件系统隐藏属性。
+     * `File.isHidden()` 在 Unix/Android 上即点前缀，在 Windows 上读取 DOS 隐藏属性；
+     * 因此排除点前缀后的结果就是纯粹的「系统属性隐藏」。
+     */
+    fun hiddenKindOf(file: File): HiddenKind {
+        val byName = file.name.startsWith(".") && file.name != ".."
+        val byAttribute = !byName && runCatching { file.isHidden }.getOrDefault(false)
+        return when {
+            byName -> HiddenKind.DOT_PREFIX
+            byAttribute -> HiddenKind.OS_ATTRIBUTE
+            else -> HiddenKind.NONE
+        }
+    }
+
     fun scanDirectory(dir: File): List<FileInfo> {
         // 可列则直接用；不可列/不存在时再走平台回退（Android `/`、Windows「此电脑」等）
         if (dir.exists() && dir.isDirectory) {
@@ -49,6 +65,7 @@ object FileUtils {
                         lastModified = file.lastModified(),
                         isDirectory = file.isDirectory,
                         mimeType = resolveMimeType(file),
+                        hiddenKind = hiddenKindOf(file),
                     )
                 }
             }

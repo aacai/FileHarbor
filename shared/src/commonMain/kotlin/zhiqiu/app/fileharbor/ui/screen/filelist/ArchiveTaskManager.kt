@@ -679,7 +679,7 @@ internal class ArchiveTaskManager(
                         it.copy(
                             fileListState = cachedFiles?.let { files ->
                                 val hiddenFiltered = files.filter { f ->
-                                    (provider.showHiddenFiles() || !f.name.startsWith(".")) &&
+                                    (provider.showHiddenFiles() || !f.isHidden) &&
                                         (!provider.hideOsJunkFiles() ||
                                             !zhiqiu.app.fileharbor.core.util.FileUtils.isOsJunkName(f.name))
                                 }
