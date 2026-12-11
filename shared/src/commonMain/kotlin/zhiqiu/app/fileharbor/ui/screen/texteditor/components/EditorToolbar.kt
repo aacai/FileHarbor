@@ -47,6 +47,7 @@ import fileharbor.shared.generated.resources.editor_unsaved_changes
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.ui.m3.AppIcon
+import zhiqiu.applewidgets.kmp.oink.basic.OinkSpinner
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkTooltip
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 
@@ -139,6 +140,7 @@ internal fun EditorToolbarAction(
     primary: Boolean = false,
     showLabel: Boolean = false,
     modifier: Modifier = Modifier,
+    loadingLabel: String? = null,
 ) {
     val colors = OinkTheme.colors
     val desktop = remember { !getPlatform().name.startsWith("Android") }
@@ -146,6 +148,8 @@ internal fun EditorToolbarAction(
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val highlighted = hovered || focused
+    val interactive = enabled && loadingLabel == null
+    val accessibleLabel = loadingLabel ?: label
     val background = when {
         enabled && primary -> if (highlighted) colors.accentDeep else colors.accent
         enabled && active -> colors.accentSoft
@@ -163,17 +167,17 @@ internal fun EditorToolbarAction(
         Box(
             modifier = modifier.widthIn(min = if (desktop) 32.dp else 44.dp)
                 .height(if (desktop) 34.dp else 44.dp)
-                .hoverable(interaction, enabled = enabled)
+                .hoverable(interaction, enabled = interactive)
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
-                    enabled = enabled,
+                    enabled = interactive,
                     role = Role.Button,
-                    onClickLabel = label,
+                    onClickLabel = accessibleLabel,
                     onClick = onClick,
                 )
-                .semantics { contentDescription = label },
+                .semantics { contentDescription = accessibleLabel },
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -185,7 +189,14 @@ internal fun EditorToolbarAction(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppIcon(icon, null, tint = tint, size = if (desktop) 18.dp else 20.dp)
+                val iconSize = if (desktop) 18.dp else 20.dp
+                Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+                    if (loadingLabel != null) {
+                        OinkSpinner(size = 14.dp, color = tint, strokeWidth = 2.dp)
+                    } else {
+                        AppIcon(icon, null, tint = tint, size = iconSize)
+                    }
+                }
                 if (showLabel) {
                     BasicText(
                         label,
@@ -196,5 +207,5 @@ internal fun EditorToolbarAction(
             }
         }
     }
-    if (desktop && !showLabel) OinkTooltip(tooltip = label, content = button) else button()
+    if (desktop && !showLabel) OinkTooltip(tooltip = accessibleLabel, content = button) else button()
 }

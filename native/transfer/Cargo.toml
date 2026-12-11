@@ -18,5 +18,13 @@ suppaftp = "13.0.0"
 ureq = { version = "2.12.1", default-features = false, features = ["tls"] }
 
 [profile.release]
-strip = true
-lto = "thin"
+opt-level = "z"          # 以体积为第一优先级
+lto = true               # fat LTO，比 thin 更利于去冗余
+codegen-units = 1        # 单代码生成单元，最大化跨模块优化
+panic = "abort"          # 去掉 unwind 表，减小体积；不跨 FFI 传播 panic
+strip = "symbols"        # 剥离符号表，保留必要动态符号
+debug = 0
+debug-assertions = false
+overflow-checks = false
+incremental = false
+rpath = false

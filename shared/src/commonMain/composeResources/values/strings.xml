@@ -891,4 +891,5 @@
     <string name="xml_archive_auto_sign">Sign APK automatically after updating</string>
     <string name="settings_signature_manager">APK signing keys</string>
     <string name="keystore_unlock">Unlock</string>
+    <string name="editor_saving">Saving</string>
 </resources>

@@ -879,4 +879,5 @@
     <string name="xml_archive_auto_sign">更新后自动签名 APK</string>
     <string name="settings_signature_manager">APK 签名管理</string>
     <string name="keystore_unlock">解锁</string>
+    <string name="editor_saving">正在保存</string>
 </resources>

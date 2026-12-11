@@ -58,6 +58,7 @@ import fileharbor.shared.generated.resources.editor_go_to_line
 import fileharbor.shared.generated.resources.editor_read_only
 import fileharbor.shared.generated.resources.editor_recompile
 import fileharbor.shared.generated.resources.editor_save
+import fileharbor.shared.generated.resources.editor_saving
 import fileharbor.shared.generated.resources.editor_search
 import fileharbor.shared.generated.resources.editor_syntax_language
 import fileharbor.shared.generated.resources.editor_untitled
@@ -82,6 +83,7 @@ fun TextEditorTopBar(
     editorViewModel: NativeEditorViewModel,
     onBackClick: () -> Unit,
     onSaveClick: () -> Unit,
+    isSaving: Boolean = false,
     onOpenSearch: () -> Unit,
     onGoToLine: () -> Unit = {},
 ) {
@@ -216,7 +218,8 @@ fun TextEditorTopBar(
             icon = Icons.Outlined.Save,
             label = stringResource(Res.string.editor_save),
             onClick = onSaveClick,
-            enabled = editorState.isModified,
+            enabled = editorState.isModified && !isSaving,
+            loadingLabel = if (isSaving) stringResource(Res.string.editor_saving) else null,
             primary = true,
             showLabel = width >= 450.dp,
         )

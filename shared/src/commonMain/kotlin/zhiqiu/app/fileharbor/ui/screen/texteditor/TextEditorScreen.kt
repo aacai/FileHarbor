@@ -99,6 +99,7 @@ fun TextEditorScreenContent(
     viewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by viewModel.state.collectAsState()
+    val isSaving by viewModel.isSaving.collectAsState()
     ApplyEditorFontSetting(viewModel)
 
     // APK 内解出的 XML 按「APK + 条目」记会话：每次解压的临时路径都不一样，按路径存等于每次都是新档
@@ -127,7 +128,7 @@ fun TextEditorScreenContent(
     var showGotoLine by remember { mutableStateOf(false) }
 
     fun requestExit() {
-        if (updatingArchive) return
+        if (updatingArchive || isSaving) return
         val current = viewModel.state.value
         if (!current.sourceApkPath.isNullOrBlank() && !current.sourceEntryName.isNullOrBlank() &&
             (current.isModified || viewModel.pendingArchiveContent() != null)
@@ -542,6 +543,7 @@ fun TextEditorScreenContent(
                     editorState = state,
                     editorViewModel = viewModel,
                     onBackClick = { requestExit() },
+                    isSaving = isSaving,
                     onSaveClick = {
                         val s = viewModel.state.value
                         if (s.filePath.isBlank()) {
