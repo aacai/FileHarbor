@@ -1,5 +1,22 @@
 package zhiqiu.app.fileharbor.ui.screen.texteditor
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import fileharbor.shared.generated.resources.editor_save
+import fileharbor.shared.generated.resources.action_more
+import zhiqiu.app.fileharbor.ui.screen.texteditor.components.TextEditorTopBar
+import androidx.compose.foundation.text.BasicText
+import kotlin.test.assertEquals
+import zhiqiu.app.fileharbor.ui.component.AppDialog
+import zhiqiu.app.fileharbor.ui.component.DialogPrimaryButton
+import zhiqiu.app.fileharbor.ui.component.DialogTextButton
+import zhiqiu.app.fileharbor.ui.component.DialogTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
@@ -116,6 +133,64 @@ class TextEditorScreenTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun longFilenameAndPrimaryActionsFitWithLargeTextAtPhoneWidths() = runComposeUiTest {
+        val width = mutableStateOf(320.dp)
+        val viewModel = NativeEditorViewModel()
+        val filename = "very-long-android-resource-file-name-with-changes.xml"
+        setContent {
+            TestEditorTheme {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.4f)) {
+                    Box(Modifier.width(width.value)) {
+                        TextEditorTopBar(
+                            editorState = viewModel.state.value.copy(fileName = filename, isModified = true),
+                            editorViewModel = viewModel,
+                            onBackClick = {},
+                            onSaveClick = {},
+                            onOpenSearch = {},
+                        )
+                    }
+                }
+            }
+        }
+        val save = getString(Res.string.editor_save)
+        val more = getString(Res.string.action_more)
+        val wrap = getString(Res.string.editor_word_wrap)
+        for (size in listOf(320.dp, 360.dp)) {
+            runOnIdle { width.value = size }
+            onNodeWithText(filename).assertIsDisplayed()
+            onNodeWithContentDescription(save).assertIsDisplayed()
+            onNodeWithContentDescription(more).assertIsDisplayed()
+            onAllNodesWithContentDescription(wrap).assertCountEquals(0)
+        }
+        runOnIdle { width.value = 850.dp }
+        onNodeWithContentDescription(wrap).assertIsDisplayed()
+        onNodeWithText(filename).assertIsDisplayed()
+    }
+
+    @Test
+    fun narrowDialogKeepsBothLongActionsReachable() = runComposeUiTest {
+        var confirmed = false
+        setContent {
+            TestEditorTheme {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.4f)) {
+                    AppDialog(
+                        onDismiss = {},
+                        maxWidth = 320.dp,
+                        title = { DialogTitle("Update archive") },
+                        buttons = {
+                            DialogTextButton("Cancel the archive update", onClick = {})
+                            DialogPrimaryButton("Update and sign the archive", onClick = { confirmed = true })
+                        },
+                    ) { BasicText("The archive contains modified documents.") }
+                }
+            }
+        }
+        onNodeWithText("Cancel the archive update").assertIsDisplayed()
+        onNodeWithText("Update and sign the archive").assertIsDisplayed().performClick()
+        runOnIdle { assertEquals(true, confirmed) }
     }
 
     // ---- 大文件加载 loading 态 ----

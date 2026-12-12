@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileharbor.ui.component.AppDialog
 import zhiqiu.app.fileharbor.ui.component.DialogTextButton
@@ -155,7 +154,7 @@ fun DexDeleteConfirmDialog(
                             BasicText(
                                 text = "• ${ref.fromClassName}  (${ref.reason})",
                                 modifier = Modifier.padding(vertical = 2.dp),
-                                style = OinkTheme.textStyles.caption.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
+                                style = OinkTheme.textStyles.caption.copy(color = LocalContentColor.current)
                             )
                         }
                         if (references.size > MAX_VISIBLE_REFS) {

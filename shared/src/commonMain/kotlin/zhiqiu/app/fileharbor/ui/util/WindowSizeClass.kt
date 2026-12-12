@@ -3,6 +3,7 @@ package zhiqiu.app.fileharbor.ui.util
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -21,9 +22,11 @@ enum class WindowSizeClass {
 fun rememberWindowSizeClass(): WindowSizeClass {
     val containerSize = LocalWindowInfo.current.containerSize
     val widthDp = with(LocalDensity.current) { containerSize.width.toDp() }
-    return when {
-        widthDp >= 840.dp -> WindowSizeClass.EXPANDED
-        widthDp >= 600.dp -> WindowSizeClass.MEDIUM
-        else -> WindowSizeClass.COMPACT
-    }
+    return windowSizeClassForWidth(widthDp)
+}
+
+internal fun windowSizeClassForWidth(width: Dp): WindowSizeClass = when {
+    width >= 840.dp -> WindowSizeClass.EXPANDED
+    width >= 600.dp -> WindowSizeClass.MEDIUM
+    else -> WindowSizeClass.COMPACT
 }

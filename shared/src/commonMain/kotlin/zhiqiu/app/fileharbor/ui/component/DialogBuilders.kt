@@ -1,5 +1,8 @@
 package zhiqiu.app.fileharbor.ui.component
 
+import zhiqiu.app.fileharbor.getPlatform
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
+import zhiqiu.app.fileharbor.ui.util.WindowSizeClass
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -64,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import zhiqiu.app.fileharbor.ui.util.WindowSizeClass
 import zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -86,6 +88,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import zhiqiu.applewidgets.kmp.liquid.LiquidGlassScrim
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
+import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonSize
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonState
 import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
 import zhiqiu.applewidgets.kmp.oink.basic.OinkChip
@@ -103,6 +106,7 @@ import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 @Composable
 fun OinkDialogPaper(
     modifier: Modifier = Modifier,
+    contentPadding: Dp = OinkMetrics.Space6,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = OinkTheme.colors
@@ -112,7 +116,7 @@ fun OinkDialogPaper(
             .clip(shape)
             .background(c.surface)
             .border(OinkMetrics.Hairline, c.line, shape)
-            .padding(24.dp),
+            .padding(contentPadding),
         content = content,
     )
 }
@@ -129,16 +133,20 @@ fun AppDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sizeClass = rememberWindowSizeClass()
-    val resolvedWidth = widthFraction
-        ?: if (sizeClass == WindowSizeClass.COMPACT) 0.92f else 0.62f
+    val resolvedWidth = widthFraction ?: ResponsiveLayout.dialogWidthFraction(sizeClass)
     val c = OinkTheme.colors
     AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
         CompositionLocalProvider(LocalContentColor provides c.text) {
             BoxWithConstraints {
-                OinkDialogPaper(modifier = Modifier.heightIn(max = maxHeight)) {
+                val short = maxHeight < ResponsiveLayout.NarrowPaneWidth
+                val bodyGap = if (short || ResponsiveLayout.isNarrowPane(maxWidth)) OinkMetrics.Space2 else OinkMetrics.Space4
+                OinkDialogPaper(
+                    modifier = Modifier.heightIn(max = maxHeight),
+                    contentPadding = if (short) OinkMetrics.Space3 else ResponsiveLayout.dialogPadding(maxWidth),
+                ) {
                     title()
                     if (!contextLine.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(OinkMetrics.Space2))
                         BasicText(
                             text = contextLine,
                             style = OinkTheme.textStyles.caption.copy(color = c.text2),
@@ -146,17 +154,16 @@ fun AppDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(bodyGap))
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         content()
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
+                    Spacer(modifier = Modifier.height(bodyGap))
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = buttons,
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space2, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
+                    ) { buttons() }
                 }
             }
         }
@@ -459,23 +466,25 @@ internal fun AnimatedDialog(
                 ),
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedVisibility(
-                    visible = animateVisible,
-                    enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
-                        initialScale = 0.92f,
-                        animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
-                    ),
-                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
-                    modifier = Modifier
-                        .fillMaxWidth(widthFraction)
-                        .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
-                ) {
-                    content(interactionEnabled)
+                BoxWithConstraints {
+                    val dialogWidth = minOf(this.maxWidth * widthFraction, maxWidth ?: this.maxWidth)
+                    AnimatedVisibility(
+                        visible = animateVisible,
+                        enter = fadeIn(tween(250, delayMillis = 30)) + scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = spring(stiffness = 350f, dampingRatio = 0.85f)
+                        ),
+                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+                        modifier = Modifier
+                            .width(dialogWidth)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
+                    ) {
+                        content(interactionEnabled)
+                    }
                 }
             }
         }
@@ -495,6 +504,13 @@ internal fun AnimatedDialog(
 }
 
 @Composable
+private fun dialogButtonSize(): OinkButtonSize {
+    val windowSizeClass = rememberWindowSizeClass()
+    val android = remember { getPlatform().name.startsWith("Android") }
+    return if (android && windowSizeClass == WindowSizeClass.COMPACT) OinkButtonSize.Sm else OinkButtonSize.Md
+}
+
+@Composable
 fun RowScope.DialogTextButton(
     label: String,
     onClick: () -> Unit,
@@ -503,6 +519,8 @@ fun RowScope.DialogTextButton(
 ) {
     OinkButton(
         text = label,
+        size = dialogButtonSize(),
+        minHeight = OinkMetrics.HeightMd,
         onClick = onClick,
         enabled = enabled,
         variant = if (isDestructive) OinkButtonVariant.Danger else OinkButtonVariant.Soft,
@@ -517,6 +535,8 @@ fun RowScope.DialogOutlinedButton(
 ) {
     OinkButton(
         text = label,
+        size = dialogButtonSize(),
+        minHeight = OinkMetrics.HeightMd,
         onClick = onClick,
         modifier = modifier,
         variant = OinkButtonVariant.Outline,
@@ -545,6 +565,8 @@ fun RowScope.DialogPrimaryButton(
     } else {
         OinkButton(
             text = label,
+            size = dialogButtonSize(),
+            minHeight = OinkMetrics.HeightMd,
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,

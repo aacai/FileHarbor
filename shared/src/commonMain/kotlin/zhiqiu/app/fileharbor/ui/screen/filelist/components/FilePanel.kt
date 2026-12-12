@@ -1,4 +1,7 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.app.fileharbor.core.saf.getSafParentPath
@@ -197,7 +200,11 @@ internal fun FilePanel(
     val isDragOver = dragDropEnabled &&
         FileDragSession.isPanelDropHighlighted("panel:$panelIndex")
     val windowSizeClass = rememberWindowSizeClass()
-    val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED
+    val density = LocalDensity.current
+    var paneWidth by remember { mutableStateOf<Int?>(null) }
+    val compactPane = windowSizeClass == WindowSizeClass.COMPACT ||
+        paneWidth?.let { ResponsiveLayout.isNarrowPane(with(density) { it.toDp() }) } == true
+    val isWideLayout = windowSizeClass == WindowSizeClass.EXPANDED && !compactPane
     // 每行都要用选区色，配置读取放在面板层，避免滚动时每行都查一次系统主题
     val selectionBackground = if (isSystemInDarkTheme()) SelectionBackgroundDark else SelectionBackgroundLight
     val settingsRepository = LocalSettingsRepository.current
@@ -284,7 +291,7 @@ internal fun FilePanel(
                     .width(2.dp)
                     .background(railColor),
             )
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Column(modifier = Modifier.weight(1f).fillMaxHeight().onSizeChanged { paneWidth = it.width }) {
             // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
             val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
                 FileInfo(
@@ -307,7 +314,7 @@ internal fun FilePanel(
                 onLongClick = {},
                 onSwipeSelect = null,
                 showSelectionGutter = isWideLayout,
-                compact = windowSizeClass == WindowSizeClass.COMPACT,
+                compact = compactPane,
                 selectionBackground = selectionBackground,
             )
 
@@ -666,7 +673,7 @@ internal fun FilePanel(
                                                 thumbnail = ApkIconRepository.get(file.path),
                                                 appBadgeIcon = AppIconRepository.get(file.path),
                                                 showSelectionGutter = isWideLayout,
-                                                compact = windowSizeClass == WindowSizeClass.COMPACT,
+                                                compact = compactPane,
                                                 selectionBackground = selectionBackground,
                                             )
                                                 }

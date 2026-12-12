@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileharbor.core.util.DexClassInfo
@@ -95,28 +94,10 @@ fun PackageTreeView(
     // 折叠的 path 释放 limit，避免状态泄漏
     val activeLimits = remember(expandedPaths, classRevealLimits) {
         if (classRevealLimits.isEmpty()) classRevealLimits
-        else classRevealLimits.filterKeys { it in expandedPaths }
+        else classRevealLimits.filterKeys { it.isEmpty() || it in expandedPaths }
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        // 默认包下的类
-        if (node.classes.isNotEmpty()) {
-            emitClassPage(
-                path = "",
-                classes = node.classes,
-                depth = 0,
-                revealLimit = activeLimits[""] ?: CLASS_PAGE_SIZE,
-                isSelectionMode = isSelectionMode,
-                selectedClassNames = selectedClassNames,
-                onClassSelected = onClassSelected,
-                onClassLongClicked = onClassLongClicked,
-                onClassSelectionToggled = onClassSelectionToggled,
-                onRequestDeleteClass = onRequestDeleteClass,
-                onLoadMore = {
-                    classRevealLimits = activeLimits + ("" to ((activeLimits[""] ?: CLASS_PAGE_SIZE) + CLASS_PAGE_SIZE))
-                }
-            )
-        }
         for (child in node.children) {
             emitPackageBranch(
                 rawNode = child,
@@ -136,6 +117,24 @@ fun PackageTreeView(
                 onLoadMore = { path ->
                     val current = activeLimits[path] ?: CLASS_PAGE_SIZE
                     classRevealLimits = activeLimits + (path to current + CLASS_PAGE_SIZE)
+                }
+            )
+        }
+        // 默认包下的类
+        if (node.classes.isNotEmpty()) {
+            emitClassPage(
+                path = "",
+                classes = node.classes,
+                depth = 0,
+                revealLimit = activeLimits[""] ?: CLASS_PAGE_SIZE,
+                isSelectionMode = isSelectionMode,
+                selectedClassNames = selectedClassNames,
+                onClassSelected = onClassSelected,
+                onClassLongClicked = onClassLongClicked,
+                onClassSelectionToggled = onClassSelectionToggled,
+                onRequestDeleteClass = onRequestDeleteClass,
+                onLoadMore = {
+                    classRevealLimits = activeLimits + ("" to ((activeLimits[""] ?: CLASS_PAGE_SIZE) + CLASS_PAGE_SIZE))
                 }
             )
         }
@@ -467,7 +466,7 @@ private fun ClassRow(
             Spacer(modifier = Modifier.width(8.dp))
             BasicText(
                 text = "${simpleClassName(cls.name)}.class",
-                style = OinkTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace).copy(color = LocalContentColor.current)
+                style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
             )
         }
 

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import fileharbor.shared.generated.resources.file_path_input
 import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.action_ai
 import fileharbor.shared.generated.resources.cancel
@@ -56,6 +57,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -159,7 +161,7 @@ fun FileListTopBar(
     var isSortExpanded by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     val isDesktop = !getPlatform().name.startsWith("Android")
-    val windowSizeClass = rememberWindowSizeClass()
+    val compact = rememberWindowSizeClass() == WindowSizeClass.COMPACT
     val pathFocusRequester = remember { FocusRequester() }
     var pathDraft by remember {
         mutableStateOf(TextFieldValue(panelState.path, TextRange(panelState.path.length)))
@@ -190,6 +192,7 @@ fun FileListTopBar(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         TopAppBar(
+            modifier = if (!isDesktop && compact) Modifier.height(ResponsiveLayout.PhoneToolbarHeight) else Modifier,
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -201,7 +204,7 @@ fun FileListTopBar(
                             onValueChange = { pathDraft = it },
                             modifier =
                                 Modifier.weight(1f)
-                                    .height(44.dp)
+                                    .height(if (!isDesktop && compact) ResponsiveLayout.PhoneToolbarActionVisualHeight else 44.dp)
                                     .background(OinkTheme.colors.card, RoundedCornerShape(8.dp))
                                     .border(1.dp, OinkTheme.colors.line, RoundedCornerShape(8.dp))
                                     .focusRequester(pathFocusRequester)
@@ -251,10 +254,12 @@ fun FileListTopBar(
                             onSegmentClick = onNavigatePath,
                             onSegmentLongPress = onCopyPath,
                             modifier = Modifier.weight(1f),
-                            compact = windowSizeClass == WindowSizeClass.COMPACT,
+                            compact = compact,
                         )
-                        IconButton(onClick = { onPathEditingChange(true) }) {
-                            Icon(Icons.Default.Edit, contentDescription = "输入路径")
+                        if (!compact) {
+                            IconButton(onClick = { onPathEditingChange(true) }) {
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.file_path_input))
+                            }
                         }
                     }
                 }
@@ -268,7 +273,7 @@ fun FileListTopBar(
                 IconButton(onClick = onSearchClick) {
                     Icon(Icons.Default.Search, contentDescription = strSearch)
                 }
-                Box {
+                if (!compact) Box {
                     IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
                     }
@@ -298,7 +303,7 @@ fun FileListTopBar(
                         )
                     }
                 }
-                if (isDesktop) {
+                if (isDesktop || compact) {
                     Box {
                         IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
                             Icon(Icons.Default.MoreVert, contentDescription = strMore)
@@ -307,34 +312,54 @@ fun FileListTopBar(
                             expanded = showMoreMenu,
                             onDismissRequest = { showMoreMenu = false },
                         ) {
-                            LiquidGlassDropdownMenuItem(
-                                text = { BasicText(
-                                    text = strCopyAbsolutePath,
-                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                                ) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null)
-                                },
-                                onClick = {
-                                    onCopyAbsolutePath()
-                                    showMoreMenu = false
-                                }
-                            )
-                            HorizontalDivider()
-                            LiquidGlassDropdownMenuItem(
-                                text = { BasicText(
-                                    text = strOpenTerminal,
-                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                                ) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Terminal, contentDescription = null)
-                                },
-                                enabled = !FtpPathUtils.isFtpPath(panelState.path),
-                                onClick = {
-                                    onOpenTerminal()
-                                    showMoreMenu = false
-                                }
-                            )
+                            if (compact) {
+                                LiquidGlassDropdownMenuItem(
+                                    text = { BasicText(stringResource(Res.string.file_path_input), style = OinkTheme.textStyles.body) },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onPathEditingChange(true)
+                                    },
+                                )
+                                HorizontalDivider()
+                                SortMenuItems(
+                                    currentConfig = sortConfig,
+                                    onSortChange = {
+                                        onSort(it)
+                                        showMoreMenu = false
+                                    },
+                                )
+                            }
+                            if (isDesktop) {
+                                LiquidGlassDropdownMenuItem(
+                                    text = { BasicText(
+                                        text = strCopyAbsolutePath,
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                    ) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        onCopyAbsolutePath()
+                                        showMoreMenu = false
+                                    }
+                                )
+                                HorizontalDivider()
+                                LiquidGlassDropdownMenuItem(
+                                    text = { BasicText(
+                                        text = strOpenTerminal,
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                    ) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Terminal, contentDescription = null)
+                                    },
+                                    enabled = !FtpPathUtils.isFtpPath(panelState.path),
+                                    onClick = {
+                                        onOpenTerminal()
+                                        showMoreMenu = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

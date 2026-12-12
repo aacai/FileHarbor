@@ -1,5 +1,10 @@
 package zhiqiu.app.fileharbor.ui.screen.texteditor.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.layout.heightIn
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -51,6 +56,8 @@ import zhiqiu.applewidgets.kmp.oink.basic.OinkSpinner
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkTooltip
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 
+private val LocalNarrowToolbar = staticCompositionLocalOf { false }
+
 @Composable
 internal fun EditorToolbar(
     onBack: () -> Unit,
@@ -63,23 +70,26 @@ internal fun EditorToolbar(
     Column(Modifier.fillMaxWidth().background(colors.card)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxWidth
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .height(if (desktop) 48.dp else 54.dp)
-                    .padding(horizontal = if (desktop) 8.dp else 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                EditorToolbarAction(
-                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    label = stringResource(Res.string.editor_back),
-                    onClick = onBack,
-                )
-                Box(Modifier.weight(1f)) { title() }
+            val narrow = ResponsiveLayout.isNarrowPane(width)
+            CompositionLocalProvider(LocalNarrowToolbar provides narrow) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(if (desktop) 4.dp else 0.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(min = if (desktop) OinkMetrics.HeightLg else ResponsiveLayout.PhoneToolbarHeight)
+                        .padding(horizontal = if (desktop) OinkMetrics.Space2 else OinkMetrics.Space1),
                     verticalAlignment = Alignment.CenterVertically,
-                ) { actions(width) }
+                    horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
+                ) {
+                    EditorToolbarAction(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        label = stringResource(Res.string.editor_back),
+                        onClick = onBack,
+                    )
+                    Box(Modifier.weight(1f)) { title() }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(if (desktop && !narrow) OinkMetrics.Space1 else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { actions(width) }
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(separator).background(colors.line))
@@ -100,6 +110,7 @@ internal fun EditorToolbarTitle(
     icon: ImageVector = Icons.Outlined.Description,
 ) {
     val colors = OinkTheme.colors
+    val desktop = remember { !getPlatform().name.startsWith("Android") }
     val fileIcon = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(colors.fill)
     Row(
         modifier = Modifier.clip(RoundedCornerShape(7.dp))
@@ -107,16 +118,18 @@ internal fun EditorToolbarTitle(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(fileIcon, contentAlignment = Alignment.Center) {
-            AppIcon(icon, null, tint = colors.text2, size = 16.dp)
+        if (!LocalNarrowToolbar.current) {
+            Box(fileIcon, contentAlignment = Alignment.Center) {
+                AppIcon(icon, null, tint = colors.text2, size = 16.dp)
+            }
         }
         BasicText(
             text = text,
             modifier = Modifier.weight(1f, fill = false),
             style = OinkTheme.textStyles.label.copy(
                 color = colors.text,
-                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
+                fontSize = if (desktop) 14.sp else ResponsiveLayout.PhoneEditorTitleSize,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -165,8 +178,8 @@ internal fun EditorToolbarAction(
     }
     val button: @Composable () -> Unit = {
         Box(
-            modifier = modifier.widthIn(min = if (desktop) 32.dp else 44.dp)
-                .height(if (desktop) 34.dp else 44.dp)
+            modifier = modifier.widthIn(min = if (desktop) OinkMetrics.HeightSm else ResponsiveLayout.PhoneToolbarHeight)
+                .heightIn(min = if (desktop) 34.dp else ResponsiveLayout.PhoneToolbarHeight)
                 .hoverable(interaction, enabled = interactive)
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(
@@ -181,15 +194,15 @@ internal fun EditorToolbarAction(
             contentAlignment = Alignment.Center,
         ) {
             Row(
-                modifier = Modifier.height(if (desktop) 30.dp else 34.dp)
+                modifier = Modifier.heightIn(min = if (desktop) 30.dp else ResponsiveLayout.PhoneToolbarActionVisualHeight)
                     .widthIn(min = 30.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(background)
-                    .padding(horizontal = if (showLabel) 10.dp else 0.dp),
+                    .padding(horizontal = if (showLabel) OinkMetrics.Space2 else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val iconSize = if (desktop) 18.dp else 20.dp
+                val iconSize = if (desktop) 18.dp else 16.dp
                 Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
                     if (loadingLabel != null) {
                         OinkSpinner(size = 14.dp, color = tint, strokeWidth = 2.dp)

@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ui.screen.texteditor.components
 
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +118,7 @@ fun TextEditorTopBar(
             }
         },
     ) { width ->
-        val showHistory = width >= 560.dp
+        val showHistory = width >= ResponsiveLayout.EditorHistoryWidth
         if (showHistory) {
             EditorToolbarAction(Icons.AutoMirrored.Outlined.Undo, undo, {
                 editorViewModel.onEvent(NativeEditorEvent.Undo)
@@ -221,7 +222,7 @@ fun TextEditorTopBar(
             enabled = editorState.isModified && !isSaving,
             loadingLabel = if (isSaving) stringResource(Res.string.editor_saving) else null,
             primary = true,
-            showLabel = width >= 450.dp,
+            showLabel = width >= ResponsiveLayout.EditorSaveLabelWidth,
         )
     }
 }

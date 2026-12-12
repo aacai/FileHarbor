@@ -1,4 +1,6 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.collection.MutableScatterMap
 import androidx.compose.animation.core.Spring
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -237,8 +240,18 @@ private fun FileItemContent(
     showSelectionGutter: Boolean = false,
     compact: Boolean = false,
 ) {
-    val nameFontSize = if (compact) 13.sp else 15.sp
-    val metaFontSize = if (compact) 10.sp else 11.sp
+    val dense = isAndroid && compact
+    val caption = OinkTheme.textStyles.caption
+    val nameStyle = when {
+        dense -> caption.copy(fontSize = ResponsiveLayout.PhoneFileNameSize, lineHeight = 15.sp)
+        compact -> caption.copy(fontSize = 13.sp)
+        else -> caption.copy(fontSize = 15.sp)
+    }
+    val metadataStyle = when {
+        dense -> caption.copy(fontSize = ResponsiveLayout.PhoneFileMetadataSize, lineHeight = 12.sp)
+        compact -> caption.copy(fontSize = 10.sp)
+        else -> caption.copy(fontSize = 11.sp)
+    }
     // Android：左滑时用 graphicsLayer 平移行会触发 HWUI prepareTree 栈溢出闪退，
     // 故移动端不做行位移视觉，仅保留滑动选中；桌面端仍保留拖移反馈。
     Box(
@@ -366,17 +379,18 @@ private fun FileItemContent(
                     onLongClick = onLongClick,
                     onDoubleClick = onDoubleClick,
                 )
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .then(if (dense) Modifier.heightIn(min = ResponsiveLayout.PhoneFileRowHeight) else Modifier)
+                .padding(horizontal = OinkMetrics.Space2, vertical = if (dense) OinkMetrics.Space1 else OinkMetrics.Space2),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FileThumbnail(
                 fileInfo = fileInfo,
                 thumbnail = thumbnail,
                 appBadgeIcon = appBadgeIcon,
-                modifier = Modifier.size(24.dp).alpha(if (isHidden) 0.65f else 1f),
+                modifier = Modifier.size(if (dense) 20.dp else 24.dp).alpha(if (isHidden) 0.65f else 1f),
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(if (dense) OinkMetrics.Space2 else OinkMetrics.Space3))
 
             if (isPendingCompare) {
                 Icon(
@@ -391,7 +405,7 @@ private fun FileItemContent(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = fileInfo.name,
-                    style = OinkTheme.textStyles.caption.copy(fontSize = nameFontSize).copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
+                    style = nameStyle.copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -405,7 +419,7 @@ private fun FileItemContent(
                                 append(fileInfo.size.formatFileSize())
                             }
                         },
-                        style = OinkTheme.textStyles.caption.copy(fontSize = metaFontSize).copy(color = metaColor),
+                        style = metadataStyle.copy(color = metaColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
