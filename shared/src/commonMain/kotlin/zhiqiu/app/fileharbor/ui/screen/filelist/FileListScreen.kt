@@ -93,6 +93,7 @@ import zhiqiu.app.fileharbor.ui.screen.filelist.components.FileListBottomBar
 import zhiqiu.app.fileharbor.ui.screen.filelist.components.FileListTopBar
 import zhiqiu.app.fileharbor.ui.screen.filelist.components.FilePanel
 import zhiqiu.app.fileharbor.ui.screen.filelist.components.FileSearchDialog
+import zhiqiu.app.fileharbor.ui.component.rememberStorageAccess
 /** 文件列表根路由：ViewModel 挂在本 NavBackStackEntry 上，push 子页返回后仍保留。 */
 @Composable
 fun FileListRoute(navController: NavHostController) {
@@ -283,8 +284,8 @@ fun FileListScreenContent(
 
     LaunchedEffect(Unit) {
         // 回调内读取最新活动面板，避免首次组合时捕获的旧 activePanel 导致定位到错误面板
-        ApkExtractorBus.viewApkAsArchive.collect { path ->
-            viewModel.previewApkAsArchiveByPath(viewModel.activePanel.value, path)
+        ApkExtractorBus.viewInstallDir.collect { apkPath ->
+            viewModel.locateFile(viewModel.activePanel.value, apkPath)
         }
     }
 
@@ -477,6 +478,9 @@ fun FileListScreenContent(
                 },
         ) { innerPadding ->
             LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+
+            // 无存储权限时弹出不可取消的授权对话框进行拦截
+            rememberStorageAccess()
 
             val selectedCount = activePanelState.selectedFiles.size
 

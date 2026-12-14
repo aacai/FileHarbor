@@ -16,6 +16,7 @@ import fileharbor.shared.generated.resources.hidden_entries_expand
 import fileharbor.shared.generated.resources.hidden_entries_expand_more
 import fileharbor.shared.generated.resources.loading
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.oink.basic.OinkDots
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -400,10 +402,14 @@ internal fun FilePanel(
                                     .clickable(onClick = onActivate),
                                 contentAlignment = Alignment.Center
                             ) {
-                                BasicText(
-                                    text = strLoading,
-                                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                                )
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    OinkDots(dotSize = 10.dp)
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    BasicText(
+                                        text = strLoading,
+                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                    )
+                                }
                             }
                         }
                         is FileListState.Empty -> {

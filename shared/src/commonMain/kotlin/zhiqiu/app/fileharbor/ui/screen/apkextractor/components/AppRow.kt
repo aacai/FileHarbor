@@ -1,75 +1,98 @@
 package zhiqiu.app.fileharbor.ui.screen.apkextractor.components
-import zhiqiu.applewidgets.kmp.theme.LocalContentColor
-import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Android
-import zhiqiu.app.fileharbor.ui.m3.Icon
-import zhiqiu.app.fileharbor.ui.basic.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
+import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.app.fileharbor.InstalledAppInfo
 import zhiqiu.app.fileharbor.core.util.formatFileSize
+import zhiqiu.app.fileharbor.ui.basic.Surface
+import zhiqiu.app.fileharbor.ui.m3.Icon
 
 @Composable
 fun AppRow(
     app: InstalledAppInfo,
+    iconFlow: StateFlow<Map<String, ImageBitmap>>,
+    onRequestIcon: (String) -> Unit,
     onClick: () -> Unit
 ) {
+    val iconForPackage = remember(app.packageName) {
+        iconFlow.map { icons -> icons[app.packageName] }.distinctUntilChanged()
+    }
+    val icon by iconForPackage.collectAsState(initial = null)
+
+    LaunchedEffect(app.packageName) { onRequestIcon(app.packageName) }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = OinkTheme.colors.surface,
         tonalElevation = 1.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .heightIn(min = OinkMetrics.RowMinHeight)
+                .padding(horizontal = OinkMetrics.Space3, vertical = OinkMetrics.Space2),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            app.icon?.let { bitmap ->
-                Image(
+            when (val bitmap = app.icon ?: icon) {
+                null -> Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(OinkTheme.colors.well),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Android,
+                        contentDescription = null,
+                        tint = OinkTheme.colors.text2
+                    )
+                }
+                else -> Image(
                     bitmap = bitmap,
                     contentDescription = null,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                )
-            } ?: Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(OinkTheme.colors.well),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Android,
-                    contentDescription = null,
-                    tint = OinkTheme.colors.text2
+                        .clip(RoundedCornerShape(11.dp))
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+
+            Spacer(modifier = Modifier.width(OinkMetrics.Space3))
+
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = app.appName,
@@ -83,30 +106,25 @@ fun AppRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                val meta = buildList {
+                    if (app.versionName.isNotBlank()) add("v${app.versionName}")
+                    if (app.fileSize > 0) add(app.fileSize.formatFileSize())
+                }.joinToString(" · ")
+                if (meta.isNotBlank()) {
                     BasicText(
-                        text = "v${app.versionName}",
-                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
+                        text = meta,
+                        style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text3),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (app.fileSize > 0) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        BasicText(
-                            text = "·",
-                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        BasicText(
-                            text = app.fileSize.formatFileSize(),
-                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                        )
-                    }
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+
+            Spacer(modifier = Modifier.width(OinkMetrics.Space2))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = OinkTheme.colors.text2
+                tint = OinkTheme.colors.text3
             )
         }
     }

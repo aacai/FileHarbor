@@ -55,13 +55,13 @@ fun AppBackdropRoot(
 
 /**
  * ClipSync [GlassCard] 同款：drawBackdrop + blur + 近不透明雾面。
- * 无 backdrop 时退回实色圆角块，避免预览/测试崩溃。
+ * 无 backdrop 时退回不透明实色圆角块，避免菜单在不支持磨砂的设备上发虚。
  */
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
-    /** 叠在 blur 上的雾面；菜单/对话框用近不透明色做磨砂。 */
+    /** 叠在 blur 上的雾面；无 backdrop 时会强制不透明。 */
     surface: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
     blurRadius: Dp = 28.dp,
     content: @Composable BoxScope.() -> Unit,
@@ -78,8 +78,8 @@ fun GlassSurface(
         } else {
             modifier
                 .clip(shape)
-                .background(surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), shape)
+                .background(surface.copy(alpha = 1f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
         },
     ) {
         content()

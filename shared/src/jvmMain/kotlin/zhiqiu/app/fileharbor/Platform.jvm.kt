@@ -141,6 +141,8 @@ actual fun openFileWithSystem(filePath: String): Boolean {
 
 actual fun getInstalledApks(): List<InstalledAppInfo> = emptyList()
 
+actual fun loadAppIcon(packageName: String): ImageBitmap? = null
+
 actual fun hasQueryAllPackagesPermission(): Boolean = true
 
 actual fun openTerminal(path: String, terminalType: String): Boolean {

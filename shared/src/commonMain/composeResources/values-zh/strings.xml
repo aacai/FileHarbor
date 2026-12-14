@@ -308,6 +308,9 @@
     <string name="settings_file_browser">文件浏览器</string>
     <string name="settings_show_hidden_files">显示隐藏文件</string>
     <string name="settings_show_hidden_files_summary">显示以点开头或被系统标记为隐藏的文件和文件夹</string>
+    <string name="settings_storage_access">存储访问</string>
+    <string name="settings_storage_access_granted">已授权 — 点击管理</string>
+    <string name="settings_storage_access_not_granted">未授权 — 点击设置</string>
     <string name="settings_hide_os_junk_files">隐藏系统垃圾文件</string>
     <string name="settings_hide_os_junk_files_summary">不显示 .DS_Store、Thumbs.db、desktop.ini 等文件</string>
     <string name="hidden_folders_title">隐藏文件夹</string>
@@ -654,6 +657,14 @@
     <string name="apk_extractor_extract_dir">APK 提取目录</string>
     <string name="apk_extractor_extract_dir_summary">提取 APK 时将复制到此目录</string>
     <string name="apk_extractor_select_dir">选择目录</string>
+    <string name="apk_extractor_search_hint">搜索应用名称或包名</string>
+    <string name="apk_extractor_no_results">没有匹配的应用</string>
+    <string name="apk_extractor_section_recent">最近更新</string>
+    <string name="apk_extractor_section_older">更早</string>
+    <string name="apk_extractor_details_title">应用详情</string>
+    <string name="apk_extractor_type">类型</string>
+    <string name="apk_extractor_updated">更新时间</string>
+    <string name="apk_extractor_done_title">提取完成</string>
 
     <!-- APK 反编译导出 -->
     <string name="apk_decompile">反编译</string>

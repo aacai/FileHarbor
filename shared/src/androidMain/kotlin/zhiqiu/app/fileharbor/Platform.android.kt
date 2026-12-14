@@ -467,22 +467,26 @@ actual fun getInstalledApks(): List<InstalledAppInfo> {
             ?: return@mapNotNull null
         val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrNull()
             ?: appInfo.packageName
-        val versionName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-        val icon = runCatching {
-            appInfo.loadIcon(pm)?.let { drawableToBitmap(it)?.asImageBitmap() }
-        }.getOrNull()
+        val versionCodeValue = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
         InstalledAppInfo(
             appName = label,
             packageName = appInfo.packageName,
             versionName = pkgInfo.versionName ?: "",
-            versionCode = versionName,
+            versionCode = versionCodeValue,
             sourceDir = appInfo.sourceDir,
             lastUpdateTime = pkgInfo.lastUpdateTime,
-            icon = icon,
             isSystemApp = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
             fileSize = java.io.File(appInfo.sourceDir).length()
         )
     }
+}
+
+actual fun loadAppIcon(packageName: String): ImageBitmap? {
+    val context = _applicationContext ?: return null
+    return runCatching {
+        context.packageManager.getApplicationIcon(packageName)
+            ?.let { drawableToBitmap(it)?.asImageBitmap() }
+    }.getOrNull()
 }
 
 actual fun hasQueryAllPackagesPermission(): Boolean {

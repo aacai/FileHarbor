@@ -10,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.tooling.preview.Preview
-import zhiqiu.app.fileharbor.ui.component.StorageAccessGate
 
 class MainActivity : ComponentActivity() {
 
@@ -27,10 +26,7 @@ class MainActivity : ComponentActivity() {
         requestRuntimePermissions()
 
         setContent {
-            // 先展示授权原因，再经 SAF / 全部文件访问；不再无说明直接跳系统设置
-            StorageAccessGate {
-                App()
-            }
+            App()
         }
     }
 

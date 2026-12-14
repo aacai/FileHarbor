@@ -108,8 +108,8 @@ fun AppNavHost(
             ApkExtractorScreenContent(
                 settingsRepository = settingsRepository,
                 onBack = { navController.popBackStackIfPossible() },
-                onViewApkAsArchive = { path ->
-                    ApkExtractorBus.viewApkAsArchive.tryEmit(path)
+                onViewInstallDir = { apkPath ->
+                    ApkExtractorBus.viewInstallDir.tryEmit(apkPath)
                     navController.popBackStackIfPossible()
                 },
                 onLocateFile = { path ->

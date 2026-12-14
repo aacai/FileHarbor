@@ -69,5 +69,8 @@ data class InstalledAppInfo(
 
 expect fun getInstalledApks(): List<InstalledAppInfo>
 
+/** 按需加载单个应用图标，供列表可见行调用并缓存，避免一次性加载全部应用图标。 */
+expect fun loadAppIcon(packageName: String): ImageBitmap?
+
 /** Android 11+ 需 QUERY_ALL_PACKAGES 才能枚举全部已安装应用 */
 expect fun hasQueryAllPackagesPermission(): Boolean

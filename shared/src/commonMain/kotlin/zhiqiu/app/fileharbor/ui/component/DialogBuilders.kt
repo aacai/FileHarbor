@@ -39,6 +39,7 @@ import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.cancel
 import fileharbor.shared.generated.resources.input_name_invalid
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.oink.basic.OinkSpinner
 import zhiqiu.app.fileharbor.ui.m3.Checkbox
 import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenu
 import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenuItem
@@ -46,7 +47,6 @@ import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.MaterialTheme
 import zhiqiu.app.fileharbor.ui.m3.OutlinedTextField
 import zhiqiu.app.fileharbor.ui.m3.OutlinedTextFieldDefaults
-import zhiqiu.app.fileharbor.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileharbor.ui.m3.LocalContentColor
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.TextField
@@ -130,12 +130,20 @@ fun AppDialog(
     maxWidth: Dp = 560.dp,
     /** 可选一行上下文（源路径 / 选中数等），压在标题下 */
     contextLine: String? = null,
+    /** false 时点遮罩、按返回键都不会关闭，只能由按钮处理 */
+    dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sizeClass = rememberWindowSizeClass()
     val resolvedWidth = widthFraction ?: ResponsiveLayout.dialogWidthFraction(sizeClass)
     val c = OinkTheme.colors
-    AnimatedDialog(visible = true, onDismiss = onDismiss, widthFraction = resolvedWidth, maxWidth = maxWidth) { _ ->
+    AnimatedDialog(
+        visible = true,
+        onDismiss = onDismiss,
+        dismissible = dismissible,
+        widthFraction = resolvedWidth,
+        maxWidth = maxWidth,
+    ) { _ ->
         CompositionLocalProvider(LocalContentColor provides c.text) {
             BoxWithConstraints {
                 val short = maxHeight < ResponsiveLayout.NarrowPaneWidth
@@ -409,6 +417,8 @@ fun InputDialog(
 internal fun AnimatedDialog(
     visible: Boolean,
     onDismiss: () -> Unit,
+    /** false 时点遮罩、按返回键都不关闭，只能由对话框按钮主动处理 */
+    dismissible: Boolean = true,
     /** 长按唤出时忽略本次按下的抬起，避免松手即关闭或误触菜单项 */
     guardInitialPointerUp: Boolean = false,
     widthFraction: Float = 0.60f,
@@ -441,17 +451,17 @@ internal fun AnimatedDialog(
         Popup(
             alignment = Alignment.Center,
             onDismissRequest = {
-                if (interactionEnabled) onDismiss()
+                if (dismissible && interactionEnabled) onDismiss()
             },
             properties = PopupProperties(
                 focusable = true,
                 dismissOnClickOutside = false,
-                dismissOnBackPress = true
+                dismissOnBackPress = dismissible
             )
         ) {
             LiquidGlassScrim(
                 color = OinkTheme.colors.scrim,
-                onClick = { if (interactionEnabled) onDismiss() },
+                onClick = { if (dismissible && interactionEnabled) onDismiss() },
                 modifier = Modifier.then(
                     if (guardInitialPointerUp && !interactionEnabled) {
                         Modifier.pointerInput(Unit) {
@@ -589,7 +599,7 @@ fun LoadingDialog(
         buttons = {}
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator()
+            OinkSpinner(size = 24.dp)
             Spacer(modifier = Modifier.width(16.dp))
             BasicText(message, style = OinkTheme.textStyles.body)
         }
@@ -722,7 +732,8 @@ fun DirectoryPickerDialog(
             HorizontalDivider()
             Spacer(modifier = Modifier.height(8.dp))
             if (isLoading) {
-                CircularProgressIndicator(
+                OinkSpinner(
+                    size = 28.dp,
                     modifier = Modifier
                         .padding(vertical = 24.dp)
                         .align(Alignment.CenterHorizontally)

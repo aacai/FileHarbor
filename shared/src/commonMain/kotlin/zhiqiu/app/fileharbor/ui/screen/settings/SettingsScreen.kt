@@ -50,6 +50,9 @@ import fileharbor.shared.generated.resources.settings_hide_os_junk_files
 import fileharbor.shared.generated.resources.settings_hide_os_junk_files_summary
 import fileharbor.shared.generated.resources.settings_show_hidden_files
 import fileharbor.shared.generated.resources.settings_show_hidden_files_summary
+import fileharbor.shared.generated.resources.settings_storage_access
+import fileharbor.shared.generated.resources.settings_storage_access_granted
+import fileharbor.shared.generated.resources.settings_storage_access_not_granted
 import fileharbor.shared.generated.resources.settings_use_desktop_ui
 import fileharbor.shared.generated.resources.settings_use_desktop_ui_summary
 import fileharbor.shared.generated.resources.settings_list_motion
@@ -121,6 +124,7 @@ import zhiqiu.app.fileharbor.data.ApkSignSchemeConfig
 import zhiqiu.app.fileharbor.ui.component.ConfirmDialog
 import zhiqiu.app.fileharbor.ui.component.InputDialog
 import zhiqiu.app.fileharbor.ui.component.rememberCustomToastState
+import zhiqiu.app.fileharbor.ui.component.rememberStorageAccess
 import zhiqiu.app.fileharbor.data.SettingsRepository
 import zhiqiu.app.fileharbor.isWindows
 import zhiqiu.app.fileharbor.ui.navigation.LocalOnRecreate
@@ -136,6 +140,7 @@ fun SettingsScreenContent(
     onSignatureManagement: () -> Unit = {},
 ) {
     val viewModel = remember(settingsRepository) { SettingsViewModel(settingsRepository) }
+    val storageAccess = rememberStorageAccess()
     val darkMode by viewModel.darkMode.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val language by viewModel.language.collectAsState(initial = SettingsRepository.VALUE_FOLLOW_SYSTEM)
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsState(initial = SettingsRepository.VALUE_TRUE)
@@ -286,6 +291,22 @@ fun SettingsScreenContent(
             }
             item {
                 SettingsCard {
+                    SettingItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                tint = OinkTheme.colors.text2
+                            )
+                        },
+                        title = stringResource(Res.string.settings_storage_access),
+                        summary = stringResource(
+                            if (storageAccess.hasAccess) Res.string.settings_storage_access_granted
+                            else Res.string.settings_storage_access_not_granted
+                        ),
+                        onClick = storageAccess.requestAccess
+                    )
+                    GroupDivider()
                     SettingsSwitchRow(
                         icon = Icons.Default.Visibility,
                         title = stringResource(Res.string.settings_show_hidden_files),
