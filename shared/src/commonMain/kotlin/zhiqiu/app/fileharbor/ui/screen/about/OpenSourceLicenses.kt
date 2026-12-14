@@ -121,12 +121,6 @@ val openSourceProjects: List<OpenSourceProject> = listOf(
         url = "https://github.com/touchlab/Kermit"
     ),
     OpenSourceProject(
-        name = "Compose WebView Multiplatform",
-        author = "KevinnZou",
-        license = "Apache-2.0",
-        url = "https://github.com/KevinnZou/compose-webview-multiplatform"
-    ),
-    OpenSourceProject(
         name = "multiplatform-markdown-renderer",
         author = "Mike Penz",
         license = "Apache-2.0",

@@ -118,7 +118,6 @@ kotlin {
             implementation(libs.apk.parser)
             implementation(libs.vico.compose)
             implementation(libs.kermit)
-            api(libs.compose.webview.multiplatform)
             implementation(libs.minaFtpd)
             implementation(libs.commonsNet)
             implementation(libs.sshdCore)

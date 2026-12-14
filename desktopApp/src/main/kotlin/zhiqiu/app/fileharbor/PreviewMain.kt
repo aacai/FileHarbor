@@ -15,7 +15,7 @@ import zhiqiu.codeeditor.render.EditorTheme
 import zhiqiu.codeeditor.components.NativeEditorPreviewContent
 
 /**
- * 独立预览入口：使用内嵌示例代码渲染原生编辑器预览内容（不打开文件、不初始化 KCEF/WebView）。
+ * 独立预览入口：使用内嵌示例代码渲染原生编辑器预览内容（不打开文件）。
  *
  * 运行：./gradlew :desktopApp:run -Ppreview=true
  */

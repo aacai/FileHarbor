@@ -39,7 +39,6 @@ apkParser = "2.6.10"
 vico = "3.2.3"
 jcodec = "0.2.5"
 kermit = "2.2.0"
-compose-webview = "2.0.3"
 minaFtpd = "1.2.1"
 commonsNet = "3.13.0"
 sshdCore = "2.20.1"
@@ -112,8 +111,6 @@ apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
 vico-compose = { module = "com.patrykandpatrick.vico:compose", version.ref = "vico" }
 jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
-compose-webview-multiplatform = { module = "io.github.kevinnzou:compose-webview-multiplatform", version.ref = "compose-webview" }
-compose-webview-multiplatform-desktop = { module = "io.github.kevinnzou:compose-webview-multiplatform-desktop", version.ref = "compose-webview" }
 minaFtpd = { module = "org.apache.ftpserver:ftpserver-core", version.ref = "minaFtpd" }
 commonsNet = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 sshdCore = { module = "org.apache.sshd:sshd-core", version.ref = "sshdCore" }

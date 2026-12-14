@@ -19,7 +19,6 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
 
     implementation(libs.compose.uiToolingPreview)
-    implementation(libs.compose.webview.multiplatform.desktop)
     implementation(libs.compose.components.resources)
 }
 
@@ -44,7 +43,7 @@ compose.desktop {
         jvmArgs += listOf(
             "-Xmx4096m",
             "-Xms512m",
-            // KCEF (compose-webview-multiplatform Desktop) 必需的 --add-opens 标志
+            // macOS 标题栏反射等需要；保留以避免行为变化
             "--add-opens", "java.desktop/sun.awt=ALL-UNNAMED",
             "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED",
             "--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED",
@@ -59,8 +58,6 @@ compose.desktop {
 
         // release 任务链自带 ProGuard 裁剪；只 shrink 不改名——插件不输出 mapping，
         // 改名会让线上崩溃栈无法还原。反射/JNI/ServiceLoader 的保留规则见 compose-desktop.pro。
-        // optimize 也必须关：JCEF 远程模式的 thrift 桩在 classpath 上没有父类，
-        // 优化期的字节码求值会抛 IncompleteClassHierarchyException 直接中止 ProGuard。
         buildTypes.release.proguard {
             optimize.set(false)
             configurationFiles.from(project.file("compose-desktop.pro"))

@@ -552,12 +552,6 @@
     <string name="directory_picker_go_up">上级目录</string>
     <string name="directory_picker_empty">没有子目录</string>
 
-    <!-- KCEF 初始化 -->
-    <string name="kcef_init_error_title">WebView 初始化失败</string>
-    <string name="kcef_init_error_unknown">未知错误</string>
-    <string name="kcef_init_prepare">准备下载组件 (约 200 MB)…</string>
-    <string name="kcef_init_downloading">下载组件: %1$.1f MB / 200 MB (%2$d%%)</string>
-
     <!-- FTP 服务 -->
     <string name="ftp_server_title">FTP 服务</string>
     <string name="ftp_server_status">服务器状态</string>

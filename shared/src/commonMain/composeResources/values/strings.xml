@@ -568,12 +568,6 @@
     <string name="directory_picker_go_up">Parent directory</string>
     <string name="directory_picker_empty">No subdirectories</string>
 
-    <!-- KCEF Init -->
-    <string name="kcef_init_error_title">WebView initialization failed</string>
-    <string name="kcef_init_error_unknown">Unknown error</string>
-    <string name="kcef_init_prepare">Preparing to download components (~200 MB)…</string>
-    <string name="kcef_init_downloading">Downloading components: %1$.1f MB / 200 MB (%2$d%%)</string>
-
     <!-- FTP Server -->
     <string name="ftp_server_title">FTP Server</string>
     <string name="ftp_server_status">Server Status</string>
