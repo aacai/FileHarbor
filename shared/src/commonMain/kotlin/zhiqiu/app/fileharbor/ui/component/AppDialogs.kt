@@ -210,7 +210,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -247,12 +246,6 @@ import zhiqiu.app.fileharbor.core.archive.SplitMode
 import zhiqiu.app.fileharbor.core.archive.ZipCompressionMethod
 import zhiqiu.app.fileharbor.core.media.createAudioPlayer
 import zhiqiu.app.fileharbor.domain.model.FileInfo
-import androidx.compose.material.icons.filled.Close
-import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
-import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonSize
-import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
-import zhiqiu.applewidgets.kmp.oink.basic.OinkIcon
-import zhiqiu.applewidgets.kmp.oink.basic.OinkIconButton
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
@@ -264,57 +257,12 @@ fun ActionGridDialog(
     columns: Int = 2,
     onDismiss: () -> Unit
 ) {
-    val isAndroid = remember { getPlatform().name.startsWith("Android") }
-    AnimatedDialog(
-        visible = true,
+    ActionMenuDialog(
+        title = title,
+        actions = actions,
+        maxColumns = columns,
         onDismiss = onDismiss,
-        guardInitialPointerUp = true,
-        widthFraction = if (isAndroid) 0.92f else 0.60f,
-    ) { interactionEnabled ->
-        OinkDialogPaper {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OinkText(
-                    text = title,
-                    style = OinkTheme.textStyles.h3,
-                    color = OinkTheme.colors.text,
-                    modifier = Modifier.weight(1f),
-                )
-                OinkIconButton(
-                    icon = Icons.Default.Close,
-                    onClick = onDismiss,
-                    contentDescription = stringResource(Res.string.close),
-                    size = zhiqiu.applewidgets.kmp.oink.basic.OinkButtonSize.Sm,
-                    variant = zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant.Ghost,
-                )
-            }
-            Spacer(modifier = Modifier.height(OinkMetrics.Space3))
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                actions.chunked(columns).forEach { rowActions ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = OinkMetrics.Space2),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        rowActions.forEach { action ->
-                            OinkButton(
-                                text = action.label,
-                                onClick = { if (interactionEnabled) action.onClick() },
-                                modifier = Modifier.weight(1f).then(
-                                    if (action.testTag != null) Modifier.semantics { testTag = action.testTag } else Modifier
-                                ),
-                                enabled = interactionEnabled && action.enabled,
-                                variant = if (action.destructive) OinkButtonVariant.Danger else OinkButtonVariant.Soft,
-                                size = OinkButtonSize.Lg,
-                                leadingIcon = action.icon,
-                            )
-                        }
-                        if (rowActions.size < columns) {
-                            repeat(columns - rowActions.size) { Spacer(modifier = Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 data class ActionItem(
@@ -371,6 +319,7 @@ fun ConfirmDialog(
 ) {
     AppDialog(
         onDismiss = onDismiss,
+        scrollContent = true,
         title = { DialogTitle(title) },
         buttons = {
             DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
@@ -2432,168 +2381,149 @@ internal fun AudioPlayerDialog(
         }
     }
 
-    AnimatedDialog(visible = true, onDismiss = {
-        audioPlayer.stop()
-        audioPlayer.release()
-        onDismiss()
-    }) { _ ->
-        OinkDialogPaper(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+    AppDialog(
+        onDismiss = onDismiss,
+        title = { DialogTitle(fileName) },
+        maxWidth = 400.dp,
+        buttons = {
+            DialogTextButton(label = stringResource(Res.string.close), onClick = onDismiss)
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space4),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .background(
+                        OinkTheme.colors.accentSoft,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                BasicText(
-                    text = fileName,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = OinkTheme.textStyles.h4.copy(color = OinkTheme.colors.text),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(56.dp),
+                    tint = OinkTheme.colors.accentText
                 )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .background(
-                            OinkTheme.colors.accentSoft,
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
+            if (!isPrepared) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+                BasicText(
+                    text = "Loading...",
+                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                        tint = OinkTheme.colors.accentText
-                    )
-                }
-
-                if (!isPrepared) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    BasicText(
-                        text = "Loading...",
-                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-                    )
-                } else {
-                    Column(
+                    Slider(
+                        value = if (duration > 0) {
+                            if (isSeeking) seekPosition.toFloat() else currentPosition.toFloat()
+                        } else 0f,
+                        onValueChange = { value ->
+                            isSeeking = true
+                            seekPosition = value.toInt()
+                        },
+                        onValueChangeFinished = {
+                            audioPlayer.seekTo(seekPosition)
+                            currentPosition = seekPosition
+                            isSeeking = false
+                        },
+                        valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Slider(
-                            value = if (duration > 0) {
-                                if (isSeeking) seekPosition.toFloat() else currentPosition.toFloat()
-                            } else 0f,
-                            onValueChange = { value ->
-                                isSeeking = true
-                                seekPosition = value.toInt()
-                            },
-                            onValueChangeFinished = {
-                                audioPlayer.seekTo(seekPosition)
-                                currentPosition = seekPosition
-                                isSeeking = false
-                            },
-                            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = SliderDefaults.colors(
-                                thumbColor = OinkTheme.colors.accent,
-                                activeTrackColor = OinkTheme.colors.accent,
-                                inactiveTrackColor = OinkTheme.colors.well
-                            )
+                        colors = SliderDefaults.colors(
+                            thumbColor = OinkTheme.colors.accent,
+                            activeTrackColor = OinkTheme.colors.accent,
+                            inactiveTrackColor = OinkTheme.colors.well
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            BasicText(
-                                text = formatDuration(if (isSeeking) seekPosition else currentPosition),
-                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                            )
-                            BasicText(
-                                text = formatDuration(duration),
-                                style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
-                            )
-                        }
-                    }
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(
-                            onClick = {
-                                val newPos = (currentPosition - 10000).coerceAtLeast(0)
-                                audioPlayer.seekTo(newPos)
-                                currentPosition = newPos
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Replay,
-                                contentDescription = "Rewind 10s",
-                                modifier = Modifier.size(28.dp),
-                                tint = OinkTheme.colors.text
-                            )
-                        }
-
-                        FilledIconButton(
-                            onClick = {
-                                if (isPlaying) {
-                                    audioPlayer.pause()
-                                    isPlaying = false
-                                } else {
-                                    audioPlayer.resume()
-                                    isPlaying = true
-                                }
-                            },
-                            modifier = Modifier.size(64.dp),
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = OinkTheme.colors.accent,
-                                contentColor = OinkTheme.colors.onAccent
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                val newPos = (currentPosition + 10000).coerceAtMost(duration)
-                                audioPlayer.seekTo(newPos)
-                                currentPosition = newPos
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Forward10,
-                                contentDescription = "Forward 10s",
-                                modifier = Modifier.size(28.dp),
-                                tint = OinkTheme.colors.text
-                            )
-                        }
+                        BasicText(
+                            text = formatDuration(if (isSeeking) seekPosition else currentPosition),
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
+                        )
+                        BasicText(
+                            text = formatDuration(duration),
+                            style = OinkTheme.textStyles.micro.copy(color = OinkTheme.colors.text2)
+                        )
                     }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DialogTextButton(
-                        label = stringResource(Res.string.close),
+                    IconButton(
                         onClick = {
-                            audioPlayer.stop()
-                            audioPlayer.release()
-                            onDismiss()
+                            val newPos = (currentPosition - 10000).coerceAtLeast(0)
+                            audioPlayer.seekTo(newPos)
+                            currentPosition = newPos
                         },
-                    )
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Replay,
+                            contentDescription = "Rewind 10s",
+                            modifier = Modifier.size(28.dp),
+                            tint = OinkTheme.colors.text
+                        )
+                    }
+
+                    FilledIconButton(
+                        onClick = {
+                            if (isPlaying) {
+                                audioPlayer.pause()
+                                isPlaying = false
+                            } else {
+                                audioPlayer.resume()
+                                isPlaying = true
+                            }
+                        },
+                        modifier = Modifier.size(64.dp),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = OinkTheme.colors.accent,
+                            contentColor = OinkTheme.colors.onAccent
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            val newPos = (currentPosition + 10000).coerceAtMost(duration)
+                            audioPlayer.seekTo(newPos)
+                            currentPosition = newPos
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Forward10,
+                            contentDescription = "Forward 10s",
+                            modifier = Modifier.size(28.dp),
+                            tint = OinkTheme.colors.text
+                        )
+                    }
                 }
             }
+
         }
     }
 }

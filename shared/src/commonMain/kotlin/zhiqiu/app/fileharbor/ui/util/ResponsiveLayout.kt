@@ -12,6 +12,7 @@ internal object ResponsiveLayout {
     val EditorSaveLabelWidth = 450.dp
     val EditorHistoryWidth = 560.dp
     val PhoneFileRowHeight = OinkMetrics.ItemHeight
+    val PhoneToolbarIconSize = OinkMetrics.Space4
     val PhoneToolbarHeight = OinkMetrics.HeightMd
     val PhoneToolbarActionVisualHeight = OinkMetrics.HeightSm
     val PhoneFileNameSize = 11.sp
@@ -26,8 +27,8 @@ internal object ResponsiveLayout {
         WindowSizeClass.EXPANDED -> 0.62f
     }
 
-    fun dialogPadding(width: Dp): Dp = when {
-        isNarrowPane(width) -> OinkMetrics.Space3
+    fun dialogPadding(width: Dp, height: Dp): Dp = when {
+        height < NarrowPaneWidth || isNarrowPane(width) -> OinkMetrics.Space3
         width < WideDialogWidth -> OinkMetrics.Space5
         else -> OinkMetrics.Space6
     }

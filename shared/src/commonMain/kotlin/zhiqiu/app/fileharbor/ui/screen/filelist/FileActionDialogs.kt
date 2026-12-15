@@ -6,11 +6,11 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
@@ -36,7 +36,6 @@ import fileharbor.shared.generated.resources.archive_compress
 import fileharbor.shared.generated.resources.archive_extract
 import fileharbor.shared.generated.resources.archive_preview
 import fileharbor.shared.generated.resources.batch_rename
-import fileharbor.shared.generated.resources.close
 import fileharbor.shared.generated.resources.confirm
 import fileharbor.shared.generated.resources.copy
 import fileharbor.shared.generated.resources.copy_current_path
@@ -64,6 +63,7 @@ import fileharbor.shared.generated.resources.open_as_text
 import fileharbor.shared.generated.resources.rename
 import fileharbor.shared.generated.resources.rename_title
 import fileharbor.shared.generated.resources.selected_count
+import fileharbor.shared.generated.resources.type_folder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +90,8 @@ import zhiqiu.app.fileharbor.ui.component.ProgressLoadingDialog
 import zhiqiu.app.fileharbor.ui.component.filenameValidator
 import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexFileSelectionDialog
 import zhiqiu.app.fileharbor.ui.screen.filelist.FileActionDispatcher.FileDialog
+import zhiqiu.app.fileharbor.ui.component.ActionMenuDialog
+import zhiqiu.app.fileharbor.ui.screen.filelist.components.getFileIcon
 import java.io.File
 
 private fun File.totalSize(): Long =
@@ -122,7 +124,6 @@ fun FileActionDialog(
         val strRename = stringResource(Res.string.rename)
         val strBatchRename = stringResource(Res.string.batch_rename)
         val strDetails = stringResource(Res.string.details)
-        val strClose = stringResource(Res.string.close)
         val strCompress = stringResource(Res.string.archive_compress)
         val strPreview = stringResource(Res.string.archive_preview)
         val strExtract = stringResource(Res.string.archive_extract)
@@ -159,13 +160,14 @@ fun FileActionDialog(
         val clipboard = LocalClipboardManager.current
         val terminalTargetPath = if (file.isDirectory) file.path else (File(file.path).parent ?: file.path)
 
+        val compareAction = decideTextCompareAction(
+            file = file,
+            panel = panelState,
+            otherPanel = panelsForTransfer.getOrNull(otherIndex),
+            fromRightPanel = dispatcher.panelIndex == 1,
+        )
         val actions = buildList {
-            decideTextCompareAction(
-                file = file,
-                panel = panelState,
-                otherPanel = panelsForTransfer.getOrNull(otherIndex),
-                fromRightPanel = dispatcher.panelIndex == 1,
-            )?.let { action ->
+            compareAction?.let { action ->
                 add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = action.tag) {
                     dispatcher.actionFile = null
                     dispatcher.navigator.openDiff(action.left, action.right)
@@ -254,14 +256,18 @@ fun FileActionDialog(
                     })
                 }
             }
-            add(ActionItem(Icons.Default.Refresh, strClose) {
-                dispatcher.actionFile = null
-            })
         }
 
-        ActionGridDialog(
+        ActionMenuDialog(
             title = if (isSelectionMode) strSelectedCount else file.name,
+            summary = when {
+                isSelectionMode -> null
+                file.isDirectory -> stringResource(Res.string.type_folder)
+                else -> file.size.formatFileSize()
+            },
+            icon = if (isSelectionMode) Icons.Default.Checklist else getFileIcon(file),
             actions = actions,
+            featuredTag = compareAction?.tag,
             onDismiss = { dispatcher.actionFile = null }
         )
     }
@@ -275,6 +281,7 @@ fun FileActionDialog(
                 title = stringResource(Res.string.delete),
                 message = stringResource(Res.string.delete_confirm, dialog.file.name),
                 confirmLabel = stringResource(Res.string.delete),
+                isDestructive = true,
                 onConfirm = {
                     if (isArchivePreview) dispatcher.onDeleteArchiveEntry(dialog.file.path)
                     else dispatcher.onDeleteFile(dialog.file.path)
@@ -373,6 +380,17 @@ fun FileActionDialog(
                     onDismiss = { dispatcher.fileDialog = FileDialog.None }
                 )
             }
+        }
+
+        is FileDialog.ArchiveBatchDelete -> {
+            ConfirmDialog(
+                title = stringResource(Res.string.delete),
+                message = stringResource(Res.string.delete_selected_confirm, dialog.entries.size),
+                confirmLabel = stringResource(Res.string.delete),
+                isDestructive = true,
+                onConfirm = { dispatcher.confirmDeleteSelectedArchiveEntries(dialog) },
+                onDismiss = { dispatcher.fileDialog = FileDialog.None },
+            )
         }
 
         is FileDialog.BatchDelete -> {

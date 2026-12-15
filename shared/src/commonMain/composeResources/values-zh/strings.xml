@@ -886,4 +886,6 @@
     <string name="keystore_unlock">解锁</string>
     <string name="editor_saving">正在保存</string>
     <string name="file_path_input">输入路径</string>
+    <string name="image_preview_previous">上一张</string>
+    <string name="image_preview_next">下一张</string>
 </resources>

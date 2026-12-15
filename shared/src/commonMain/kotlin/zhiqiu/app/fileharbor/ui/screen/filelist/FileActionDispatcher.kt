@@ -115,6 +115,7 @@ class FileActionDispatcher(
         ) : FileDialog()
         data class Detail(val file: FileInfo) : FileDialog()
         data class BatchDelete(val panelIndex: Int, val count: Int, val totalSize: Long) : FileDialog()
+        data class ArchiveBatchDelete(val archivePath: String, val entries: Set<String>) : FileDialog()
         data class BatchProcess(val panelIndex: Int) : FileDialog()
     }
 
@@ -429,7 +430,21 @@ class FileActionDispatcher(
     fun onExtractArchive(path: String, password: String?) = viewModel.extractArchive(panelIndex, path, password)
     fun onExtractSelectedArchive(password: String?) = viewModel.extractSelectedArchive(panelIndex, password)
     fun onDeleteArchiveEntry(path: String) = viewModel.deleteArchiveEntry(panelIndex, path)
-    fun onDeleteSelectedArchiveEntries() = viewModel.deleteSelectedArchiveEntries(panelIndex)
+    fun onDeleteSelectedArchiveEntries() {
+        val panel = viewModel.panels.value[panelIndex]
+        val archive = panel.archivePreview ?: return
+        if (panel.selectedFiles.isNotEmpty()) {
+            fileDialog = FileDialog.ArchiveBatchDelete(archive.archivePath, panel.selectedFiles.toSet())
+        }
+    }
+
+    fun confirmDeleteSelectedArchiveEntries(dialog: FileDialog.ArchiveBatchDelete) {
+        val panel = viewModel.panels.value[panelIndex]
+        if (panel.archivePreview?.archivePath == dialog.archivePath && panel.selectedFiles == dialog.entries) {
+            viewModel.deleteSelectedArchiveEntries(panelIndex)
+        }
+        fileDialog = FileDialog.None
+    }
     fun onPanelClick() = viewModel.setActivePanel(panelIndex)
 
     fun onCreateNewFolder() = viewModel.createNewFolder(panelIndex)

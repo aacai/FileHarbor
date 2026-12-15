@@ -1,16 +1,12 @@
 package zhiqiu.app.fileharbor.ui.m3
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import zhiqiu.app.fileharbor.ui.component.AppDialogSurface
 
 @Composable
 fun AlertDialog(
@@ -24,28 +20,18 @@ fun AlertDialog(
     properties: DialogProperties = DialogProperties(),
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
-        Surface(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+        AppDialogSurface(
+            modifier = modifier.widthIn(max = 560.dp),
+            title = {
+                icon?.invoke()
+                title?.invoke()
+            },
+            actions = {
+                dismissButton?.invoke()
+                confirmButton()
+            },
         ) {
-            Column(Modifier.padding(24.dp)) {
-                icon?.let { BoxIcon -> BoxIcon() }
-                title?.let { BoxTitle ->
-                    Column(Modifier.padding(bottom = 8.dp)) { BoxTitle() }
-                }
-                text?.let { BoxText ->
-                    Column(Modifier.padding(bottom = 16.dp)) { BoxText() }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    dismissButton?.invoke()
-                    confirmButton()
-                }
-            }
+            text?.invoke()
         }
     }
 }

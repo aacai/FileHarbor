@@ -10,10 +10,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,7 +22,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.IconButton
 import androidx.compose.runtime.Composable
@@ -54,6 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.SubcomposeAsyncImage
+import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.image_preview_next
+import fileharbor.shared.generated.resources.image_preview_previous
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.basic.PaginationDefaults
+import zhiqiu.applewidgets.kmp.oink.basic.OinkPagination
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -190,45 +195,35 @@ fun ImagePreviewContent(
 
         // Bottom page controls
         if (imagePaths.size > 1) {
-            Row(
+            val transparent = Color.White.copy(alpha = 0f)
+            val paginationColors = PaginationDefaults.colors()
+            OinkPagination(
+                page = targetPage + 1,
+                pageCount = imagePaths.size,
+                onPageChange = { switchTo(it - 1) },
+                previousLabel = stringResource(Res.string.image_preview_previous),
+                nextLabel = stringResource(Res.string.image_preview_next),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 24.dp)
                     .graphicsLayer { alpha = barsAlpha }
                     .zIndex(2f)
-                    .background(
-                        color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (targetPage > 0) {
-                    IconButton(onClick = { switchTo(targetPage - 1) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "上一张",
-                            tint = Color.White,
-                        )
-                    }
-                }
-                BasicText(
-                    text = "${currentPage + 1} / ${imagePaths.size}",
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    style = OinkTheme.textStyles.caption.copy(color = Color.White),
-                )
-                if (targetPage < lastIndex) {
-                    IconButton(onClick = { switchTo(targetPage + 1) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "下一张",
-                            tint = Color.White,
-                        )
-                    }
-                }
-            }
+                    .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = OinkMetrics.Space2, vertical = OinkMetrics.Space1),
+                compact = true,
+                summaryLabel = { _, total -> "${currentPage + 1} / $total" },
+                colors = paginationColors.copy(
+                    gap = Color.White,
+                    page = paginationColors.page.copy(
+                        containerColor = transparent,
+                        contentColor = Color.White,
+                        disabledContainerColor = transparent,
+                        disabledContentColor = Color.White.copy(alpha = 0.4f),
+                        hoveredContainerColor = Color.White.copy(alpha = 0.12f),
+                    ),
+                ),
+            )
         }
     }
 }

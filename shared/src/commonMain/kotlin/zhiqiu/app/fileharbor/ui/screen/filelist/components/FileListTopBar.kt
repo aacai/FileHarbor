@@ -1,4 +1,7 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
+import zhiqiu.applewidgets.kmp.basic.ToolbarActionGroup
+import zhiqiu.applewidgets.kmp.oink.basic.OinkToolbarAction
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import fileharbor.shared.generated.resources.file_path_input
 import fileharbor.shared.generated.resources.Res
@@ -245,9 +248,11 @@ fun FileListTopBar(
                                 }
                             },
                         )
-                        IconButton(onClick = { onPathEditingChange(false) }) {
-                            Icon(Icons.Default.Edit, contentDescription = "关闭路径输入")
-                        }
+                        OinkToolbarAction(
+                            onClick = { onPathEditingChange(false) },
+                            label = stringResource(Res.string.close), icon = Icons.Default.Edit,
+                            minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                        )
                     } else {
                         PathBreadcrumb(
                             path = panelState.path,
@@ -257,108 +262,118 @@ fun FileListTopBar(
                             compact = compact,
                         )
                         if (!compact) {
-                            IconButton(onClick = { onPathEditingChange(true) }) {
-                                Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.file_path_input))
-                            }
+                            OinkToolbarAction(
+                                onClick = { onPathEditingChange(true) },
+                                label = stringResource(Res.string.file_path_input), icon = Icons.Default.Edit,
+                                minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                            )
                         }
                     }
                 }
             },
             navigationIcon = {
-                IconButton(onClick = onMenuClick) {
-                    Icon(Icons.Default.Menu, contentDescription = strMenu)
-                }
+                OinkToolbarAction(
+                    onClick = onMenuClick, label = strMenu, icon = Icons.Default.Menu,
+                    minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                )
             },
             actions = {
-                IconButton(onClick = onSearchClick) {
-                    Icon(Icons.Default.Search, contentDescription = strSearch)
-                }
-                if (!compact) Box {
-                    IconButton(onClick = { isSortExpanded = !isSortExpanded }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = strSort)
-                    }
-                    // 当前排序指示器
-                    if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(6.dp)
-                                .background(
-                                    OinkTheme.colors.accent,
-                                    RoundedCornerShape(50)
-                                )
+                ToolbarActionGroup(spacing = 0.dp) {
+                    OinkToolbarAction(
+                        onClick = onSearchClick, label = strSearch, icon = Icons.Default.Search,
+                        minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                    )
+                    if (!compact) Box {
+                        OinkToolbarAction(
+                            onClick = { isSortExpanded = !isSortExpanded },
+                            label = strSort, icon = Icons.AutoMirrored.Filled.Sort, selected = isSortExpanded,
+                            minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
                         )
-                    }
-                    LiquidGlassDropdownMenu(
-                        expanded = isSortExpanded,
-                        onDismissRequest = { isSortExpanded = false },
-                    ) {
-                        SortMenuItems(
-                            currentConfig = sortConfig,
-                            onSortChange = { config ->
-                                onSort(config)
-                                isSortExpanded = false
-                            }
-                        )
-                    }
-                }
-                if (isDesktop || compact) {
-                    Box {
-                        IconButton(onClick = { showMoreMenu = !showMoreMenu }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = strMore)
+                        // 当前排序指示器
+                        if (sortConfig.field != SortField.NAME || sortConfig.order != SortOrder.ASCENDING) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(6.dp)
+                                    .size(6.dp)
+                                    .background(
+                                        OinkTheme.colors.accent,
+                                        RoundedCornerShape(50)
+                                    )
+                            )
                         }
                         LiquidGlassDropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false },
+                            expanded = isSortExpanded,
+                            onDismissRequest = { isSortExpanded = false },
                         ) {
-                            if (compact) {
-                                LiquidGlassDropdownMenuItem(
-                                    text = { BasicText(stringResource(Res.string.file_path_input), style = OinkTheme.textStyles.body) },
-                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        onPathEditingChange(true)
-                                    },
-                                )
-                                HorizontalDivider()
-                                SortMenuItems(
-                                    currentConfig = sortConfig,
-                                    onSortChange = {
-                                        onSort(it)
-                                        showMoreMenu = false
-                                    },
-                                )
-                            }
-                            if (isDesktop) {
-                                LiquidGlassDropdownMenuItem(
-                                    text = { BasicText(
-                                        text = strCopyAbsolutePath,
-                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                                    ) },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        onCopyAbsolutePath()
-                                        showMoreMenu = false
-                                    }
-                                )
-                                HorizontalDivider()
-                                LiquidGlassDropdownMenuItem(
-                                    text = { BasicText(
-                                        text = strOpenTerminal,
-                                        style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                                    ) },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Terminal, contentDescription = null)
-                                    },
-                                    enabled = !FtpPathUtils.isFtpPath(panelState.path),
-                                    onClick = {
-                                        onOpenTerminal()
-                                        showMoreMenu = false
-                                    }
-                                )
+                            SortMenuItems(
+                                currentConfig = sortConfig,
+                                onSortChange = { config ->
+                                    onSort(config)
+                                    isSortExpanded = false
+                                }
+                            )
+                        }
+                    }
+                    if (isDesktop || compact) {
+                        Box {
+                            OinkToolbarAction(
+                                onClick = { showMoreMenu = !showMoreMenu },
+                                label = strMore, icon = Icons.Default.MoreVert, selected = showMoreMenu,
+                                minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                            )
+                            LiquidGlassDropdownMenu(
+                                expanded = showMoreMenu,
+                                onDismissRequest = { showMoreMenu = false },
+                            ) {
+                                if (compact) {
+                                    LiquidGlassDropdownMenuItem(
+                                        text = { BasicText(stringResource(Res.string.file_path_input), style = OinkTheme.textStyles.body) },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            onPathEditingChange(true)
+                                        },
+                                    )
+                                    HorizontalDivider()
+                                    SortMenuItems(
+                                        currentConfig = sortConfig,
+                                        onSortChange = {
+                                            onSort(it)
+                                            showMoreMenu = false
+                                        },
+                                    )
+                                }
+                                if (isDesktop) {
+                                    LiquidGlassDropdownMenuItem(
+                                        text = { BasicText(
+                                            text = strCopyAbsolutePath,
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                        ) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            onCopyAbsolutePath()
+                                            showMoreMenu = false
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                    LiquidGlassDropdownMenuItem(
+                                        text = { BasicText(
+                                            text = strOpenTerminal,
+                                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
+                                        ) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Terminal, contentDescription = null)
+                                        },
+                                        enabled = !FtpPathUtils.isFtpPath(panelState.path),
+                                        onClick = {
+                                            onOpenTerminal()
+                                            showMoreMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

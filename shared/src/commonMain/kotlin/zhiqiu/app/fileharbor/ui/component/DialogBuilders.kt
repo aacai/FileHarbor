@@ -1,8 +1,6 @@
 package zhiqiu.app.fileharbor.ui.component
 
-import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
-import zhiqiu.app.fileharbor.ui.util.WindowSizeClass
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -12,6 +10,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,6 +52,7 @@ import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +96,8 @@ import zhiqiu.applewidgets.kmp.oink.basic.OinkChip
 import zhiqiu.applewidgets.kmp.oink.basic.OinkProgress
 import zhiqiu.applewidgets.kmp.oink.basic.OinkSwitch
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
+import zhiqiu.applewidgets.kmp.overlay.DialogActions
+import zhiqiu.applewidgets.kmp.overlay.DialogContent
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
 import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
@@ -125,18 +128,18 @@ fun OinkDialogPaper(
 fun AppDialog(
     onDismiss: () -> Unit,
     title: @Composable ColumnScope.() -> Unit,
-    buttons: @Composable RowScope.() -> Unit = {},
+    buttons: (@Composable RowScope.() -> Unit)? = null,
     widthFraction: Float? = null,
     maxWidth: Dp = 560.dp,
     /** 可选一行上下文（源路径 / 选中数等），压在标题下 */
     contextLine: String? = null,
     /** false 时点遮罩、按返回键都不会关闭，只能由按钮处理 */
     dismissible: Boolean = true,
+    scrollContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sizeClass = rememberWindowSizeClass()
     val resolvedWidth = widthFraction ?: ResponsiveLayout.dialogWidthFraction(sizeClass)
-    val c = OinkTheme.colors
     AnimatedDialog(
         visible = true,
         onDismiss = onDismiss,
@@ -144,34 +147,55 @@ fun AppDialog(
         widthFraction = resolvedWidth,
         maxWidth = maxWidth,
     ) { _ ->
-        CompositionLocalProvider(LocalContentColor provides c.text) {
-            BoxWithConstraints {
-                val short = maxHeight < ResponsiveLayout.NarrowPaneWidth
-                val bodyGap = if (short || ResponsiveLayout.isNarrowPane(maxWidth)) OinkMetrics.Space2 else OinkMetrics.Space4
-                OinkDialogPaper(
-                    modifier = Modifier.heightIn(max = maxHeight),
-                    contentPadding = if (short) OinkMetrics.Space3 else ResponsiveLayout.dialogPadding(maxWidth),
+        AppDialogSurface(
+            title = title,
+            contextLine = contextLine,
+            actions = buttons,
+            scrollContent = scrollContent,
+            content = content,
+        )
+    }
+}
+
+private val LocalCompactDialog = staticCompositionLocalOf { false }
+
+@Composable
+internal fun AppDialogSurface(
+    title: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    contextLine: String? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    scrollContent: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = OinkTheme.colors
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        CompositionLocalProvider(
+            LocalContentColor provides colors.text,
+            LocalCompactDialog provides ResponsiveLayout.isNarrowPane(maxWidth),
+        ) {
+            OinkDialogPaper(contentPadding = ResponsiveLayout.dialogPadding(maxWidth, maxHeight)) {
+                DialogContent(
+                    title = {
+                        title()
+                        if (!contextLine.isNullOrBlank()) {
+                            BasicText(
+                                text = contextLine,
+                                modifier = Modifier.padding(top = OinkMetrics.Space1),
+                                style = OinkTheme.textStyles.caption.copy(color = colors.text2),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    actions = actions,
+                    sectionSpacing = OinkMetrics.Space2,
                 ) {
-                    title()
-                    if (!contextLine.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(OinkMetrics.Space2))
-                        BasicText(
-                            text = contextLine,
-                            style = OinkTheme.textStyles.caption.copy(color = c.text2),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(bodyGap))
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                    if (scrollContent) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+                    } else {
                         content()
                     }
-                    Spacer(modifier = Modifier.height(bodyGap))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space2, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
-                    ) { buttons() }
                 }
             }
         }
@@ -182,7 +206,7 @@ fun AppDialog(
 fun ColumnScope.DialogTitle(text: String) {
     BasicText(
         text = text,
-        style = OinkTheme.textStyles.h3.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold),
+        style = OinkTheme.textStyles.label.copy(color = OinkTheme.colors.text, fontWeight = FontWeight.SemiBold),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis
     )
@@ -338,11 +362,7 @@ fun DialogButtonRow(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        content = content
-    )
+    DialogActions(modifier = modifier, content = content)
 }
 
 /**
@@ -381,6 +401,7 @@ fun InputDialog(
 
     AppDialog(
         onDismiss = onDismiss,
+        scrollContent = true,
         title = { DialogTitle(title) },
         buttons = {
             if (negativeLabel != null) {
@@ -514,11 +535,8 @@ internal fun AnimatedDialog(
 }
 
 @Composable
-private fun dialogButtonSize(): OinkButtonSize {
-    val windowSizeClass = rememberWindowSizeClass()
-    val android = remember { getPlatform().name.startsWith("Android") }
-    return if (android && windowSizeClass == WindowSizeClass.COMPACT) OinkButtonSize.Sm else OinkButtonSize.Md
-}
+private fun dialogButtonSize(): OinkButtonSize =
+    if (LocalCompactDialog.current) OinkButtonSize.Sm else OinkButtonSize.Md
 
 @Composable
 fun RowScope.DialogTextButton(
@@ -567,6 +585,8 @@ fun RowScope.DialogPrimaryButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
+            size = dialogButtonSize(),
+            minHeight = OinkMetrics.HeightMd,
             variant = OinkButtonVariant.Accent,
             state = state,
         ) {
@@ -656,6 +676,7 @@ fun MessageDialog(
 ) {
     AppDialog(
         onDismiss = onDismiss,
+        scrollContent = true,
         title = {
             if (title != null) DialogTitle(title)
         },
