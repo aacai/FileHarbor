@@ -2,4 +2,5 @@
 <paths>
     <external-path name="external_files" path="." />
     <files-path name="internal_files" path="." />
+    <cache-path name="wallpaper_images" path="wallpaper/" />
 </paths>

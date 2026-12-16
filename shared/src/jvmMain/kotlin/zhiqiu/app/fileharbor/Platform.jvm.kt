@@ -1,13 +1,20 @@
 package zhiqiu.app.fileharbor
 
+import zhiqiu.app.fileharbor.core.util.detectImageHeaderFormat
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEvent
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.platform.resolveTerminalCommand
+import zhiqiu.app.fileharbor.platform.applyDesktopWallpaper
+import zhiqiu.app.fileharbor.platform.wallpaperDesktop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image as SkiaImage
+import org.jetbrains.skia.Codec
+import org.jetbrains.skia.Data
 import org.jcodec.api.FrameGrab
 import org.jcodec.common.io.NIOUtils
 import org.jcodec.common.model.ColorSpace
@@ -163,3 +170,43 @@ actual fun isWindows(): Boolean =
 @OptIn(ExperimentalComposeUiApi::class)
 internal actual fun PointerEvent.isSecondaryClick(): Boolean =
     button == PointerButton.Secondary
+
+internal actual fun readImageFormat(imagePath: String): String? = runCatching {
+    File(imagePath).inputStream().use(::detectImageHeaderFormat)
+}.getOrNull()
+
+internal actual fun readImageDimensions(imagePath: String): Pair<Int, Int>? = runCatching {
+    val file = File(imagePath)
+    ImageIO.createImageInputStream(file)?.use { input ->
+        val readers = ImageIO.getImageReaders(input)
+        if (readers.hasNext()) {
+            val reader = readers.next()
+            try {
+                reader.setInput(input, true, true)
+                return reader.getWidth(0) to reader.getHeight(0)
+            } finally {
+                reader.dispose()
+            }
+        }
+    }
+    Data.makeFromBytes(file.readBytes()).use { data ->
+        Codec.makeFromData(data).use { codec -> codec.width to codec.height }
+    }
+}.getOrNull()
+
+internal actual fun supportsImageWallpaper(): Boolean = wallpaperDesktop() != null
+
+internal actual suspend fun setImageWallpaper(imagePath: String): Boolean {
+    val desktop = wallpaperDesktop() ?: return false
+    return runInterruptible(Dispatchers.IO) {
+        try {
+            applyDesktopWallpaper(File(imagePath), desktop)
+        } catch (_: java.io.IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+}

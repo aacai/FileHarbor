@@ -75,6 +75,7 @@ import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.SmaliMembersDialog
 import zhiqiu.app.fileharbor.ui.screen.texteditor.EditorSessionAutosave
 import zhiqiu.codeeditor.components.NativeGoToLineDialog
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.components.SmaliNativeEditorTopBar
+import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.components.SmaliEditActionsDialog
 import zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass
 import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.text.EditorShortcut
@@ -112,6 +113,7 @@ fun SmaliNativeEditorScreenContent(
 
     var showDecompileDialog by remember { mutableStateOf(false) }
     var showMembersDialog by remember { mutableStateOf(false) }
+    var showEditActions by remember { mutableStateOf(false) }
     var showAiSidePanel by remember { mutableStateOf(false) }
     var showGotoLineDialog by remember { mutableStateOf(false) }
     var showResourceLookup by remember { mutableStateOf(false) }
@@ -336,6 +338,14 @@ fun SmaliNativeEditorScreenContent(
         }
     }
 
+    if (showEditActions) {
+        SmaliEditActionsDialog(
+            state = state,
+            editor = nativeEditorViewModel,
+            onDismiss = { showEditActions = false },
+        )
+    }
+
     if (isSavingAndExit) {
         SavingDialog()
     }
@@ -369,6 +379,7 @@ fun SmaliNativeEditorScreenContent(
                                 viewModel.setAnnotateResources(!smaliState.annotateResources)
                             },
                             onResourceLookup = { showResourceLookup = true },
+                            onEditActions = { showEditActions = true },
                             windowSizeClass = windowSizeClass
                     )
                 }

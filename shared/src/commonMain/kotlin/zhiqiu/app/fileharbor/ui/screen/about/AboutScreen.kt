@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Folder
 import zhiqiu.app.fileharbor.ui.m3.ExperimentalMaterial3Api
@@ -36,7 +37,10 @@ import zhiqiu.app.fileharbor.ui.m3.IconButton
 import zhiqiu.app.fileharbor.ui.m3.Scaffold
 import zhiqiu.app.fileharbor.ui.basic.Surface
 import zhiqiu.app.fileharbor.ui.m3.TopAppBar
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import fileharbor.shared.generated.resources.update_check
+import fileharbor.shared.generated.resources.update_version
+import zhiqiu.app.fileharbor.APP_VERSION
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,7 @@ fun AboutScreenContent(
     onBack: () -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
+var showUpdate by remember { mutableStateOf(false) }
 Scaffold(
             topBar = {
                 TopAppBar(
@@ -105,17 +110,26 @@ Scaffold(
                     color = OinkTheme.colors.raised,
                     tonalElevation = 1.dp
                 ) {
+                    Column {
+                    AboutItemRow(
+                        icon = Icons.Default.SystemUpdate,
+                        title = stringResource(Res.string.update_check),
+                        summary = stringResource(Res.string.update_version, APP_VERSION),
+                        onClick = { showUpdate = true }
+                    )
                     AboutItemRow(
                         icon = Icons.Default.Code,
                         title = stringResource(Res.string.about_opensource_licenses),
                         summary = stringResource(Res.string.about_opensource_licenses_summary),
                         onClick = onOpenLicenses
                     )
+                    }
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
             }
         }
+    if (showUpdate) UpdateDialog(onDismiss = { showUpdate = false })
 }
 
 @Composable

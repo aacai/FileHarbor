@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.IconButton
@@ -53,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.SubcomposeAsyncImage
 import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.image_details
+import fileharbor.shared.generated.resources.editor_back
 import fileharbor.shared.generated.resources.image_preview_next
 import fileharbor.shared.generated.resources.image_preview_previous
 import org.jetbrains.compose.resources.stringResource
@@ -94,6 +98,7 @@ fun ImagePreviewContent(
         pageCount = { imagePaths.size }
     )
     val scope = rememberCoroutineScope()
+    var detailsPath by remember(imagePaths) { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
     var systemBarsVisible by remember { mutableStateOf(true) }
     var isZoomed by remember { mutableStateOf(false) }
@@ -163,32 +168,38 @@ fun ImagePreviewContent(
             }
         }
 
-        // Top bar content
-        Box(
+        Row(
             modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .statusBarsPadding()
-                .align(Alignment.TopStart)
                 .graphicsLayer { alpha = barsAlpha }
-                .zIndex(2f)
+                .zIndex(2f),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(end = 16.dp)
+            IconButton(onClick = onBack, enabled = systemBarsVisible) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(Res.string.editor_back),
+                    tint = Color.White,
+                )
+            }
+            val path = imagePaths.getOrNull(currentPage)
+            BasicText(
+                text = path?.let { File(it).name }.orEmpty(),
+                modifier = Modifier.weight(1f),
+                style = OinkTheme.textStyles.label.copy(color = Color.White),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(
+                onClick = { detailsPath = path },
+                enabled = path != null && systemBarsVisible,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                val name = File(imagePaths[currentPage]).name
-                BasicText(
-                    text = name,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = OinkTheme.textStyles.label.copy(color = Color.White),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(Res.string.image_details),
+                    tint = Color.White,
                 )
             }
         }
@@ -226,6 +237,10 @@ fun ImagePreviewContent(
             )
         }
     }
+    detailsPath?.let { path ->
+        ImageDetailsDialog(path = path, onDismiss = { detailsPath = null })
+    }
+
 }
 
 @Composable

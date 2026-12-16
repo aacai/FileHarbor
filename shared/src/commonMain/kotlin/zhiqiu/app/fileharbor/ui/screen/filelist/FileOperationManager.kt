@@ -1,11 +1,18 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileharbor.core.archive.ArchiveManager
@@ -18,6 +25,8 @@ import zhiqiu.app.fileharbor.core.remote.RemoteFileManager
 import zhiqiu.app.fileharbor.core.ftp.FtpProgressCallback
 import zhiqiu.app.fileharbor.core.util.FileTypeUtils
 import zhiqiu.app.fileharbor.core.util.FileUtils
+import zhiqiu.app.fileharbor.core.util.LocalConflictChoice
+import zhiqiu.app.fileharbor.core.util.LocalConflictResolver
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.domain.model.FileListState
@@ -39,6 +48,7 @@ import fileharbor.shared.generated.resources.rename_failed_multi
 import fileharbor.shared.generated.resources.rename_target_exists
 import fileharbor.shared.generated.resources.toast_copied_to
 import fileharbor.shared.generated.resources.toast_moved_to
+import fileharbor.shared.generated.resources.transfer_conflict_skipped_count
 import fileharbor.shared.generated.resources.transfer_copy_done
 import fileharbor.shared.generated.resources.transfer_copy_failed
 import fileharbor.shared.generated.resources.transfer_copying
@@ -53,12 +63,51 @@ import fileharbor.shared.generated.resources.transfer_moving
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
 internal class FileOperationManager(
     private val scope: CoroutineScope,
     private val provider: PanelContextProvider,
 ) {
+    data class TransferConflict(
+        val target: File,
+        val canReplace: Boolean,
+        val answer: CompletableDeferred<Pair<LocalConflictChoice, Boolean>?> = CompletableDeferred(),
+    )
+
+    private val conflictLock = Mutex()
+    val transferConflict = MutableStateFlow<TransferConflict?>(null)
+
+    private fun conflictResolver(operation: Job, skipped: AtomicInteger): LocalConflictResolver {
+        var remainingChoice: LocalConflictChoice? = null
+        return { _, target, canReplace ->
+            conflictLock.withLock {
+                val preset = remainingChoice
+                val chosen = if (preset != null && (preset != LocalConflictChoice.REPLACE || canReplace)) {
+                    preset
+                } else {
+                    val request = TransferConflict(target, canReplace)
+                    transferConflict.value = request
+                    val answer = try {
+                        request.answer.await()
+                    } finally {
+                        transferConflict.value = null
+                    }
+                    if (answer == null) {
+                        operation.cancel()
+                        throw CancellationException("Transfer cancelled")
+                    }
+                    if (answer.second) remainingChoice = answer.first
+                    answer.first
+                }
+                if (chosen == LocalConflictChoice.SKIP) skipped.incrementAndGet()
+                chosen
+            }
+        }
+    }
+
     val cache: MutableMap<String, List<FileInfo>> = mutableMapOf()
 
     fun refreshPanel(panelIndex: Int) {
@@ -234,14 +283,16 @@ internal class FileOperationManager(
         val mountId = FtpPathUtils.getMountId(ftpPath) ?: return null
         val remotePath = FtpPathUtils.getRemotePath(ftpPath)
         val mount = repo.getById(mountId) ?: return null
-        val name = ftpPath.substringAfterLast('/').takeIf { it.isNotBlank() } ?: "ftp_file"
-        val hash = ftpPath.hashCode().toString(16).padStart(8, '0')
         val tempDir = File(getTempDir(), "ftp_transfer").apply { mkdirs() }
-        val tempFile = File(tempDir, "${hash}_$name")
         return withContext(Dispatchers.IO) {
-            RemoteFileManager.downloadFile(mount, remotePath, tempFile, onProgress = onProgress)
-                .map { tempFile }
-                .getOrNull()
+            val tempFile = File.createTempFile("transfer-", ".part", tempDir)
+            try {
+                RemoteFileManager.downloadFile(mount, remotePath, tempFile, onProgress = onProgress).getOrThrow()
+                tempFile
+            } catch (failure: Exception) {
+                tempFile.delete()
+                throw failure
+            }
         }
     }
 
@@ -269,12 +320,50 @@ internal class FileOperationManager(
         }
     }
 
-    private fun ftpProgressHandler(name: String): FtpProgressCallback {
-        return { bytesRead, totalBytes, speed ->
-            val progress = if (totalBytes > 0) (bytesRead * 100 / totalBytes).toInt() else -1
-            provider.updateFileLoading(progress, formatSpeed(speed))
+    private class TransferMeter(private val singleItem: Boolean) {
+        val bytes = AtomicLong()
+        val percent = AtomicInteger(-1)
+
+        fun remoteProgress(): FtpProgressCallback {
+            var previous = 0L
+            return { transferred, total, _ ->
+                if (transferred >= previous) bytes.addAndGet(transferred - previous)
+                previous = transferred
+                if (singleItem && total > 0) {
+                    percent.set((transferred * 100.0 / total).toInt().coerceIn(0, 100))
+                }
+            }
         }
     }
+
+    private suspend fun withTransferProgress(singleItem: Boolean, transfer: suspend (TransferMeter) -> Unit) =
+        coroutineScope {
+            val meter = TransferMeter(singleItem)
+            val reporter = launch {
+                var previous = 0L
+                var lastTime = System.nanoTime()
+                while (true) {
+                    delay(350)
+                    val now = System.nanoTime()
+                    val bytes = meter.bytes.get()
+                    if (bytes != previous || bytes > 0) {
+                        val speed = (bytes - previous) * 1_000_000_000.0 / (now - lastTime).coerceAtLeast(1)
+                        provider.updateFileLoading(meter.percent.get(), formatSpeed(speed.toLong()))
+                    }
+                    previous = bytes
+                    lastTime = now
+                }
+            }
+            try {
+                transfer(meter)
+            } finally {
+                try {
+                    reporter.cancelAndJoin()
+                } finally {
+                    provider.hideFileLoading()
+                }
+            }
+        }
 
     /**
      * 统一的单文件传输：复制与移动共用 FTP/本地四种组合的传输逻辑，
@@ -284,33 +373,42 @@ internal class FileOperationManager(
         sourcePath: String,
         targetDirectoryPath: String,
         deleteSource: Boolean,
+        meter: TransferMeter,
+        resolveConflict: LocalConflictResolver,
     ) {
         val name = sourcePath.substringAfterLast('/')
         when {
             isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
-                val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
+                val temp = downloadFtpToTemp(sourcePath, meter.remoteProgress())
                     ?: throw IOException(getString(Res.string.transfer_remote_download_failed))
-                uploadTempToFtp(temp, targetDirectoryPath, remoteName = name).also { temp.delete() }
-                    .takeIf { it } ?: throw IOException(getString(Res.string.transfer_remote_upload_failed))
+                try {
+                    if (!uploadTempToFtp(temp, targetDirectoryPath, remoteName = name, onProgress = meter.remoteProgress())) {
+                        throw IOException(getString(Res.string.transfer_remote_upload_failed))
+                    }
+                } finally {
+                    temp.delete()
+                }
             }
             isFtpPath(sourcePath) && !isFtpPath(targetDirectoryPath) -> {
-                val temp = downloadFtpToTemp(sourcePath, ftpProgressHandler(name))
+                val temp = downloadFtpToTemp(sourcePath, meter.remoteProgress())
                     ?: throw IOException(getString(Res.string.transfer_remote_download_failed))
                 val targetFile = File(targetDirectoryPath, name)
-                targetFile.parentFile?.mkdirs()
-                FileUtils.copyFileContent(temp, targetFile)
-                temp.delete()
+                try {
+                    FileUtils.copyFileContent(temp, targetFile)
+                } finally {
+                    temp.delete()
+                }
             }
             !isFtpPath(sourcePath) && isFtpPath(targetDirectoryPath) -> {
-                uploadTempToFtp(File(sourcePath), targetDirectoryPath, onProgress = ftpProgressHandler(name))
+                uploadTempToFtp(File(sourcePath), targetDirectoryPath, onProgress = meter.remoteProgress())
                     .takeIf { it } ?: throw IOException(getString(Res.string.transfer_remote_upload_failed))
                 if (deleteSource) File(sourcePath).delete()
             }
             else -> {
                 if (deleteSource) {
-                    FileUtils.moveFile(File(sourcePath), File(targetDirectoryPath))
+                    FileUtils.moveFile(File(sourcePath), File(targetDirectoryPath), localCopySlots, resolveConflict) { meter.bytes.addAndGet(it) }
                 } else {
-                    FileUtils.copyFile(File(sourcePath), File(targetDirectoryPath))
+                    FileUtils.copyFile(File(sourcePath), File(targetDirectoryPath), localCopySlots, resolveConflict) { meter.bytes.addAndGet(it) }
                 }
             }
         }
@@ -562,6 +660,7 @@ internal class FileOperationManager(
      * 同时避免打满磁盘 IO 或 FTP 连接。本地单盘若并发无收益会自然退化为接近串行。
      */
     private val copyConcurrency = 4
+    private val localCopySlots = Semaphore(copyConcurrency)
 
     private fun transferBatch(
         panelIndex: Int,
@@ -580,28 +679,43 @@ internal class FileOperationManager(
             val loadingMessage = if (paths.size == 1) paths.first().substringAfterLast('/')
             else getString(Res.string.transfer_files_count, paths.size)
             provider.showFileLoading(title = loadingTitle, message = loadingMessage)
+            val skipped = AtomicInteger()
+            val resolveConflict = conflictResolver(coroutineContext[Job]!!, skipped)
             val failures = mutableListOf<String>()
             var singleError: Throwable? = null
             val lock = Any()
             val concurrency = if (paths.size <= 1) 1 else copyConcurrency
             val sem = Semaphore(concurrency)
-            coroutineScope {
-                paths.forEach { p ->
-                    launch {
-                        val name = p.substringAfterLast('/')
-                        sem.withPermit {
-                            runCatching { transferSingleFile(p, targetDirectoryPath, deleteSource = !isCopy) }
-                                .onFailure { e ->
-                                    synchronized(lock) {
-                                        if (paths.size == 1) singleError = e
-                                        failures.add("$name (${e.message})")
+            try {
+                withTransferProgress(singleItem = paths.size == 1) { meter ->
+                    coroutineScope {
+                        paths.groupBy { it.substringAfterLast('/') }.values.forEach { matchingNames ->
+                            launch {
+                                sem.withPermit {
+                                    for (path in matchingNames) {
+                                        try {
+                                            transferSingleFile(path, targetDirectoryPath, deleteSource = !isCopy, meter = meter, resolveConflict = resolveConflict)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            synchronized(lock) {
+                                                if (paths.size == 1) singleError = failure
+                                                failures.add("${path.substringAfterLast('/')} (${failure.message})")
+                                            }
+                                        }
                                     }
                                 }
+                            }
                         }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                cache.remove(panel.path)
+                cache.remove(targetDirectoryPath)
+                provider.reloadFiles(panelIndex, panel.path)
+                extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
+                throw cancelled
             }
-            provider.hideFileLoading()
             cache.remove(panel.path)
             cache.remove(targetDirectoryPath)
             selectionTransform?.let { provider.updatePanel(panelIndex, it) }
@@ -609,7 +723,9 @@ internal class FileOperationManager(
             extraRefreshPanelIndex?.let { provider.reloadFiles(it, targetDirectoryPath) }
             val failedPrefix = getString(labels.failed)
             provider.toastState.show(
-                if (failures.isEmpty()) {
+                if (failures.isEmpty() && skipped.get() > 0) {
+                    getString(Res.string.transfer_conflict_skipped_count, skipped.get())
+                } else if (failures.isEmpty()) {
                     getString(labels.done)
                 } else if (paths.size == 1 && singleError != null) {
                     getString(Res.string.transfer_failed_single, failedPrefix, singleError!!.message ?: "")
@@ -706,18 +822,31 @@ internal class FileOperationManager(
                 title = getString(labels.running),
                 message = getString(Res.string.transfer_files_count, effectivePaths.size)
             )
+            val skipped = AtomicInteger()
+            val resolveConflict = conflictResolver(coroutineContext[Job]!!, skipped)
             val failures = mutableListOf<String>()
-            effectivePaths.forEach { path ->
-                val name = path.substringAfterLast('/')
-                val result = runCatching {
-                    transferSingleFile(path, targetDirectoryPath, deleteSource = !isCopy)
+            try {
+                withTransferProgress(singleItem = effectivePaths.size == 1) { meter ->
+                    for (path in effectivePaths) {
+                        try {
+                            transferSingleFile(path, targetDirectoryPath, deleteSource = !isCopy, meter = meter, resolveConflict = resolveConflict)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            failures.add("${path.substringAfterLast('/')} (${failure.message})")
+                        }
+                    }
                 }
-                if (result.isFailure) {
-                    failures.add("$name (${result.exceptionOrNull()?.message})")
+            } catch (cancelled: CancellationException) {
+                cache.remove(targetDirectoryPath)
+                provider.reloadFiles(targetPanelIndex, targetPanel.path)
+                sourcePanelIndex?.let { index ->
+                    val sourcePanel = provider.getPanel(index)
+                    cache.remove(sourcePanel.path)
+                    provider.reloadFiles(index, sourcePanel.path)
                 }
+                throw cancelled
             }
-            provider.hideFileLoading()
-
             provider.cache().remove(targetDirectoryPath)
             // 仅刷新目标面板当前所在目录（落点的父目录），不进入/打开被拖入的目标目录
             provider.reloadFiles(targetPanelIndex, targetPanel.path)
@@ -737,7 +866,9 @@ internal class FileOperationManager(
             val dirName = normTarget.substringAfterLast('/').ifEmpty { normTarget }
             val failedPrefix = getString(labels.failed)
             provider.toastState.show(
-                if (failures.isEmpty()) {
+                if (failures.isEmpty() && skipped.get() > 0) {
+                    getString(Res.string.transfer_conflict_skipped_count, skipped.get())
+                } else if (failures.isEmpty()) {
                     when (direction) {
                         TransferDirection.Upload -> getString(labels.done)
                         TransferDirection.Download -> getString(labels.done)

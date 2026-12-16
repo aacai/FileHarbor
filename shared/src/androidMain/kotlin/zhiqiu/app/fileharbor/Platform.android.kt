@@ -1,6 +1,9 @@
 package zhiqiu.app.fileharbor
 
+import zhiqiu.app.fileharbor.core.util.detectImageHeaderFormat
 import android.app.PendingIntent
+import android.app.WallpaperManager
+import android.content.ClipData
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -395,6 +398,74 @@ actual fun uninstallApp(packageName: String): Boolean {
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+}
+
+internal actual fun readImageFormat(imagePath: String): String? = runCatching {
+    if (imagePath.startsWith("content://", ignoreCase = true)) {
+        _applicationContext?.contentResolver?.openInputStream(Uri.parse(imagePath))?.use(::detectImageHeaderFormat)
+    } else {
+        File(imagePath).inputStream().use(::detectImageHeaderFormat)
+    }
+}.getOrNull()
+
+internal actual fun readImageDimensions(imagePath: String): Pair<Int, Int>? = runCatching {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    if (imagePath.startsWith("content://", ignoreCase = true)) {
+        _applicationContext?.contentResolver?.openInputStream(Uri.parse(imagePath))?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        }
+    } else {
+        BitmapFactory.decodeFile(imagePath, options)
+    }
+    if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
+}.getOrNull()
+
+internal actual fun supportsImageWallpaper(): Boolean {
+    val context = _applicationContext ?: return false
+    val manager = WallpaperManager.getInstance(context)
+    return manager.isWallpaperSupported && manager.isSetWallpaperAllowed
+}
+
+internal actual suspend fun setImageWallpaper(imagePath: String): Boolean {
+    val context = _applicationContext ?: return false
+    if (!supportsImageWallpaper()) return false
+    val authority = "${context.packageName}.fileprovider"
+    var staged: File? = null
+    var launched = false
+    try {
+        val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (imagePath.startsWith("content://", ignoreCase = true)) return@withContext Uri.parse(imagePath)
+            val source = File(imagePath)
+            if (!source.isFile) return@withContext null
+            try {
+                FileProvider.getUriForFile(context, authority, source)
+            } catch (_: IllegalArgumentException) {
+                // Extracted and downloaded images may be outside the provider's existing roots.
+                val cache = File(context.cacheDir, "wallpaper")
+                if (!cache.isDirectory && !cache.mkdirs()) return@withContext null
+                val expiry = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                cache.listFiles()?.filter { it.lastModified() < expiry }?.forEach { it.delete() }
+                val suffix = source.extension.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,12}")) }
+                val temporary = File.createTempFile("image-", suffix?.let { ".$it" }, cache)
+                staged = temporary
+                source.copyTo(temporary, overwrite = true)
+                FileProvider.getUriForFile(context, authority, temporary)
+            }
+        } ?: return false
+        val intent = WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri).apply {
+            clipData = ClipData.newRawUri("Wallpaper", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        launched = true
+        return true
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return false
+    } finally {
+        if (!launched) staged?.delete()
+    }
 }
 
 actual fun openFileWithSystem(filePath: String): Boolean {

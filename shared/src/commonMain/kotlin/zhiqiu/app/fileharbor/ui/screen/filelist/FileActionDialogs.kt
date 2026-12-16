@@ -1,6 +1,7 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
@@ -22,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import zhiqiu.app.fileharbor.getPlatform
+import zhiqiu.app.fileharbor.setImageWallpaper
+import zhiqiu.app.fileharbor.supportsImageWallpaper
+import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.openTerminal
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.image_set_wallpaper
+import fileharbor.shared.generated.resources.image_wallpaper_unavailable
 import fileharbor.shared.generated.resources.apk_install
 import fileharbor.shared.generated.resources.archive_compress
 import fileharbor.shared.generated.resources.archive_extract
@@ -119,6 +125,7 @@ fun FileActionDialog(
     dispatcher: FileActionDispatcher,
     panelState: PanelState,
 ) {
+    val wallpaperScope = rememberCoroutineScope()
     dispatcher.actionFile?.let { file ->
         val strDelete = stringResource(Res.string.delete)
         val strRename = stringResource(Res.string.rename)
@@ -166,11 +173,25 @@ fun FileActionDialog(
             otherPanel = panelsForTransfer.getOrNull(otherIndex),
             fromRightPanel = dispatcher.panelIndex == 1,
         )
+        val wallpaperLabel = stringResource(Res.string.image_set_wallpaper)
+        val wallpaperUnavailable = stringResource(Res.string.image_wallpaper_unavailable)
+        val singleImage = !isSelectionMode || panelState.selectedFiles.singleOrNull() == file.path
+        val offersWallpaper = singleImage && !file.isDirectory && !isArchivePreview &&
+            !FtpPathUtils.isFtpPath(file.path) && FileTypeUtils.isImageFile(file.mimeType, file.name) &&
+            supportsImageWallpaper()
         val actions = buildList {
             compareAction?.let { action ->
                 add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = action.tag) {
                     dispatcher.actionFile = null
                     dispatcher.navigator.openDiff(action.left, action.right)
+                })
+            }
+            if (offersWallpaper) {
+                add(ActionItem(Icons.Default.Wallpaper, wallpaperLabel) {
+                    dispatcher.actionFile = null
+                    wallpaperScope.launch {
+                        if (!setImageWallpaper(file.path)) dispatcher.toastState.show(wallpaperUnavailable)
+                    }
                 })
             }
             add(ActionItem(Icons.Default.Archive, strCompress, enabled = !isArchivePreview) {

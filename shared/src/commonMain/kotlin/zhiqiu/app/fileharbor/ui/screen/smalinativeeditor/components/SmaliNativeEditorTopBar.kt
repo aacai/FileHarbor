@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Comment
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
@@ -51,6 +52,7 @@ import fileharbor.shared.generated.resources.editor_java_decompile
 import fileharbor.shared.generated.resources.editor_resource_lookup
 import fileharbor.shared.generated.resources.editor_save
 import fileharbor.shared.generated.resources.editor_search
+import fileharbor.shared.generated.resources.smali_edit_actions
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileharbor.getPlatform
 
@@ -81,6 +83,7 @@ fun SmaliNativeEditorTopBar(
     hasApkResources: Boolean = false,
     onToggleAnnotate: () -> Unit = {},
     onResourceLookup: () -> Unit = {},
+    onEditActions: () -> Unit = {},
     windowSizeClass: WindowSizeClass = WindowSizeClass.COMPACT
 ) {
     var showOverflow by remember { mutableStateOf(false) }
@@ -197,6 +200,18 @@ fun SmaliNativeEditorTopBar(
                     expanded = showOverflow,
                     onDismissRequest = { showOverflow = false }
                 ) {
+                    LiquidGlassDropdownMenuItem(
+                        text = { BasicText(
+                            text = stringResource(Res.string.smali_edit_actions),
+                            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current),
+                        ) },
+                        onClick = {
+                            showOverflow = false
+                            onEditActions()
+                        },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        enabled = !editorState.isReadOnly && !editorState.isLoading,
+                    )
                     // 窄屏：资源 ID 注释收到此处
                     if (windowSizeClass == WindowSizeClass.COMPACT && hasApkResources) {
                         LiquidGlassDropdownMenuItem(

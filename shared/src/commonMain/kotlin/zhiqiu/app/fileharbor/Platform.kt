@@ -43,6 +43,14 @@ expect fun currentTimeMillis(): Long
 /** 用系统默认应用打开任意文件（按扩展名自动推断 MIME）。失败时返回 false。 */
 expect fun openFileWithSystem(filePath: String): Boolean
 
+internal expect fun readImageFormat(imagePath: String): String?
+
+internal expect fun readImageDimensions(imagePath: String): Pair<Int, Int>?
+
+internal expect fun supportsImageWallpaper(): Boolean
+
+internal expect suspend fun setImageWallpaper(imagePath: String): Boolean
+
 /** 在指定本地路径打开系统终端。FTP/SFTP 等非本地路径或当前平台不支持时返回 false。 */
 expect fun openTerminal(path: String, terminalType: String): Boolean
 

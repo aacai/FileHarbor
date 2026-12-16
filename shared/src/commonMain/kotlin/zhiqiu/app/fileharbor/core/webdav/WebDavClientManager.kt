@@ -4,13 +4,17 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.readRawBytes
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readAvailable
 import io.ktor.http.HttpMethod
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +26,8 @@ import zhiqiu.app.fileharbor.data.room.FtpMountEntity
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.URI
 import java.net.URLDecoder
 import java.text.SimpleDateFormat
@@ -65,16 +71,51 @@ object WebDavClientManager {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val url = fileUrl(mount, remotePath)
-            val transferred = if (RustWebDav.available) {
-                RustWebDav.download(url, authorization(mount), localFile)
-            } else {
-                val bytes = execute(mount, url, HttpMethod.Get).readRawBytes()
-                localFile.parentFile?.mkdirs()
-                localFile.writeBytes(bytes)
-                bytes.size.toLong()
+            var expected = totalBytes
+            var bytes = 0L
+            var lastBytes = 0L
+            var lastTime = System.nanoTime()
+            fun report(count: Long, force: Boolean = false) {
+                bytes += count
+                val now = System.nanoTime()
+                val elapsed = now - lastTime
+                if (elapsed < 250_000_000L && !force) return
+                val speed = (bytes - lastBytes) * 1_000_000_000.0 / elapsed.coerceAtLeast(1)
+                onProgress?.invoke(bytes, expected, speed.toLong())
+                lastBytes = bytes
+                lastTime = now
             }
-            val expected = if (totalBytes > 0) totalBytes else transferred
-            onProgress?.invoke(transferred, expected, transferred)
+            if (RustWebDav.available) {
+                RustWebDav.download(url, authorization(mount), localFile) { report(it) }
+            } else {
+                val target = localFile.absoluteFile.toPath()
+                Files.createDirectories(target.parent)
+                val pending = Files.createTempFile(target.parent, ".webdav-", ".part")
+                try {
+                    client.prepareRequest {
+                        url(url)
+                        method = HttpMethod.Get
+                        configureRequest(mount)
+                    }.execute { response ->
+                        if (!response.status.isSuccess()) throw IOException("WebDAV GET: HTTP ${response.status.value}")
+                        expected = response.contentLength() ?: totalBytes
+                        val channel = response.bodyAsChannel()
+                        Files.newOutputStream(pending).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = channel.readAvailable(buffer, 0, buffer.size)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                report(count.toLong())
+                            }
+                        }
+                    }
+                    Files.move(pending, target, StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(pending)
+                }
+            }
+            if (bytes > lastBytes || lastBytes == 0L) report(0, force = true)
             Unit
         }
     }
@@ -144,19 +185,23 @@ object WebDavClientManager {
         val response = client.request {
             url(url)
             this.method = method
-            authorization(mount)?.let { header("Authorization", it) }
+            configureRequest(mount)
             extraHeaders.forEach { (key, value) -> header(key, value) }
             if (body != null) setBody(body)
-            timeout {
-                connectTimeoutMillis = 10_000
-                requestTimeoutMillis = 30_000
-                socketTimeoutMillis = 30_000
-            }
         }
         if (!response.status.isSuccess()) {
             throw IOException("WebDAV ${method.value} 失败：HTTP ${response.status.value}")
         }
         return response
+    }
+
+    private fun HttpRequestBuilder.configureRequest(mount: FtpMountEntity) {
+        authorization(mount)?.let { header("Authorization", it) }
+        timeout {
+            connectTimeoutMillis = 10_000
+            requestTimeoutMillis = 30_000
+            socketTimeoutMillis = 30_000
+        }
     }
 
     private fun parseMultiStatus(

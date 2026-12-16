@@ -75,12 +75,15 @@ fun FileListDialogs(
     val decompileState by decompileVm.state.collectAsState()
     val audioPreviewFile by viewModel.audioPreviewFile.collectAsState()
     val fileLoadingState by viewModel.fileLoadingState.collectAsState()
+    val conflict by viewModel.fileOpManager.transferConflict.collectAsState()
     val dexMergeState by viewModel.dexMergeState.collectAsState()
     val isDecodingResource by viewModel.isDecodingResource.collectAsState()
 
     ArchiveDialogs(viewModel = viewModel, panels = panels)
 
-    if (fileLoadingState.visible) {
+    conflict?.let { TransferConflictDialog(it) }
+
+    if (fileLoadingState.visible && conflict == null) {
         ProgressLoadingDialog(
             title = fileLoadingState.title,
             message = fileLoadingState.message,

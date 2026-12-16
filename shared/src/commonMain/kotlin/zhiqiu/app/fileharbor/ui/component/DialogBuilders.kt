@@ -649,16 +649,17 @@ fun ProgressLoadingDialog(
         Column(modifier = Modifier.fillMaxWidth()) {
             OinkText(message, style = OinkTheme.textStyles.body, color = OinkTheme.colors.text)
             Spacer(Modifier.height(12.dp))
-            if (progress in 0..100) {
-                OinkProgress(progress = progress / 100f)
+            val percentage = progress.takeIf { it in 0..100 }
+            OinkProgress(progress = percentage?.let { it / 100f })
+            val details = listOfNotNull(percentage?.let { "$it%" }, speed.takeIf { it.isNotBlank() })
+                .joinToString(" · ")
+            if (details.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 OinkText(
-                    text = if (speed.isNotBlank()) "$progress% · $speed" else "$progress%",
+                    text = details,
                     style = OinkTheme.textStyles.caption,
                     color = OinkTheme.colors.accentText,
                 )
-            } else {
-                OinkProgress(progress = null)
             }
         }
     }

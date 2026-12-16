@@ -1,4 +1,4 @@
-name: Build & Sign Release APK
+name: Build release packages
 
 on:
   workflow_dispatch:
@@ -14,50 +14,136 @@ defaults:
     shell: bash
 
 jobs:
-  build:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check release tag matches app version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          python3 - <<'PY'
+          import os, tomllib
+          with open("gradle/libs.versions.toml", "rb") as f:
+              version = tomllib.load(f)["versions"]["appVersion"]
+          if os.environ["GITHUB_REF_NAME"] != "v" + version:
+              raise SystemExit("Tag must match v" + version)
+          PY
+
+  android:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          # 编辑器组件是 libs/ComposeCodeEditor 私有 submodule；GITHUB_TOKEN 读不到它时用 PAT
           submodules: recursive
           token: ${{ secrets.SUBMODULE_PAT || github.token }}
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Decode Android signing keystore (from Secrets)
-        # 仅当配置了 KEYSTORE_BASE64 时才还原 keystore；否则 release 自动降级为 debug 签名
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Set up Rust and Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+      - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/androidApp/release-key.jks"
-            echo "Keystore restored."
-          else
-            echo "No KEYSTORE_BASE64 secret; building with debug signing."
+            echo "$KEYSTORE_BASE64" | base64 -d > androidApp/release-key.jks
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "Release signing key is required" >&2
+            exit 1
           fi
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Build Android release APK (R8 + signing)
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build Android release
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/androidApp/release-key.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :androidApp:assembleRelease --stacktrace
-
-      - name: Upload Android artifacts
-        uses: actions/upload-artifact@v7
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleRelease --stacktrace
+          mkdir -p release-packages
+          cp androidApp/build/outputs/apk/release/*.apk release-packages/FileHarbor-android-arm64.apk
+      - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: androidApp/build/outputs/apk/release/*.apk
+          path: release-packages/*
           if-no-files-found: error
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            kind: mac
+            task: packageReleaseDmg
+            extension: dmg
+          - os: windows-latest
+            kind: windows
+            task: packageReleaseMsi
+            extension: msi
+          - os: ubuntu-22.04
+            kind: linux
+            task: packageReleaseDeb
+            extension: deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_PAT || github.token }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build desktop release
+        env:
+          PACKAGE_TASK: ${{ matrix.task }}
+        run: |
+          chmod +x gradlew
+          ./gradlew ":desktopApp:$PACKAGE_TASK" --stacktrace
+      - name: Collect installer
+        env:
+          PACKAGE_KIND: ${{ matrix.kind }}
+          PACKAGE_EXT: ${{ matrix.extension }}
+        run: |
+          case "$RUNNER_ARCH" in
+            ARM64) arch=arm64 ;;
+            X64) arch=x64 ;;
+            *) echo "Unsupported architecture" >&2; exit 1 ;;
+          esac
+          mkdir -p release-packages
+          installer=$(find desktopApp/build/compose/binaries -type f -name "*.$PACKAGE_EXT" -print -quit)
+          test -n "$installer"
+          cp "$installer" "release-packages/FileHarbor-$PACKAGE_KIND-$arch.$PACKAGE_EXT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.kind }}
+          path: release-packages/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: release-packages
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-packages/* --verify-tag --generate-notes

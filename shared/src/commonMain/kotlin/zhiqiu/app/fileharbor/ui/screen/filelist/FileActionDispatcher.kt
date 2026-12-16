@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import fileharbor.shared.generated.resources.Res
 import org.jetbrains.compose.resources.getString
 import fileharbor.shared.generated.resources.copy
-import fileharbor.shared.generated.resources.editor_back
+import fileharbor.shared.generated.resources.transfer_downloading
 import fileharbor.shared.generated.resources.remote_download_failed
 import fileharbor.shared.generated.resources.speed_b
 import fileharbor.shared.generated.resources.speed_kb
@@ -153,7 +153,7 @@ class FileActionDispatcher(
 
     private fun resolveAndOpenFtpFile(file: FileInfo, archiveEntry: FileInfo?) {
         viewModel.scope.launch {
-            val downloading = getString(Res.string.editor_back)
+            val downloading = getString(Res.string.transfer_downloading)
             val ftpFailed = getString(Res.string.remote_download_failed)
             val speedMb = getString(Res.string.speed_mb)
             val speedKb = getString(Res.string.speed_kb)

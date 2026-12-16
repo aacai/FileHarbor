@@ -6,11 +6,30 @@ import zhiqiu.app.fileharbor.core.saf.scanSafDirectory
 import zhiqiu.app.fileharbor.getDefaultStoragePath
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.domain.model.HiddenKind
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.io.IOException
+import java.nio.file.DirectoryNotEmptyException
+import java.nio.file.FileVisitResult
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.file.Files
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+
+internal enum class LocalConflictChoice { REPLACE, SKIP, KEEP_BOTH }
+
+internal typealias LocalConflictResolver = suspend (source: File, target: File, canReplace: Boolean) -> LocalConflictChoice
 
 object FileUtils {
 
@@ -117,46 +136,240 @@ object FileUtils {
         return File(path).parent != null
     }
 
-    fun copyFile(source: File, destDir: File): File {
-        val dest = File(destDir, source.name)
-        if (source.isDirectory) {
-            dest.mkdirs()
-            source.listFiles()?.forEach { child ->
-                copyFile(child, dest)
-            }
-        } else {
-            copyFileContent(source, dest)
-        }
-        return dest
-    }
+    internal suspend fun copyFile(
+        source: File,
+        destDir: File,
+        copySlots: Semaphore,
+        resolveConflict: LocalConflictResolver? = null,
+        onBytesCopied: (Long) -> Unit,
+    ): File = copyTree(source, destDir, copySlots, resolveConflict, onBytesCopied) {}
 
-    /**
-     * 优先使用 NIO [Files.copy]（Linux copy_file_range / macOS APFS clonefile 等零拷贝/CoW），
-     * 不可用时回退到 [FileChannel.transferTo]。
-     */
-    fun copyFileContent(source: File, dest: File) {
-        dest.parentFile?.mkdirs()
-        runCatching {
-            Files.copy(
-                source.toPath(),
-                dest.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.COPY_ATTRIBUTES,
-            )
-        }.getOrElse {
-            FileInputStream(source).use { fis ->
-                FileOutputStream(dest).use { fos ->
-                    fis.channel.transferTo(0, source.length(), fos.channel)
+    private suspend fun copyTree(
+        source: File,
+        destDir: File,
+        copySlots: Semaphore,
+        resolveConflict: LocalConflictResolver?,
+        onBytesCopied: (Long) -> Unit,
+        onSkipped: (Path) -> Unit,
+    ): File = coroutineScope {
+        val sourcePath = source.absoluteFile.toPath().normalize()
+        val dest = File(destDir, source.name)
+        val destPath = dest.absoluteFile.toPath().normalize()
+        val canonicalDestination = dest.canonicalFile.toPath()
+        if (canonicalDestination.startsWith(source.canonicalFile.toPath())) {
+            throw IOException("Cannot copy a file or directory into itself")
+        }
+
+        val files = Channel<CopyEntry>(16)
+        repeat(4) {
+            launch {
+                for (entry in files) {
+                    copySlots.withPermit {
+                        copyWithProgress(entry.source.toFile(), entry.target.toFile(), entry.replace, onBytesCopied)
+                    }
                 }
             }
         }
+        val ancestors = mutableSetOf<Path>()
+        var copiedRoot = dest
+
+        suspend fun visit(entry: Path, destination: Path) {
+            ensureActive()
+            val directory = Files.isDirectory(entry)
+            val exists = Files.exists(destination, LinkOption.NOFOLLOW_LINKS)
+            val merge = directory && Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)
+            val canReplace = !directory && !Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)
+            val choice = if (exists && !merge && resolveConflict != null) {
+                resolveConflict(entry.toFile(), destination.toFile(), canReplace)
+            } else null
+            val target = when (choice) {
+                LocalConflictChoice.SKIP -> {
+                    onSkipped(entry)
+                    return
+                }
+                LocalConflictChoice.KEEP_BOTH -> availableSibling(destination, directory)
+                LocalConflictChoice.REPLACE -> {
+                    if (!canReplace) throw FileAlreadyExistsException(destination.toString())
+                    destination
+                }
+                null -> destination
+            }
+
+            if (entry == sourcePath) copiedRoot = target.toFile()
+            if (directory) {
+                val realPath = entry.toRealPath()
+                if (realPath.startsWith(canonicalDestination) || !ancestors.add(realPath)) {
+                    throw IOException("Cannot recursively copy directory: $entry")
+                }
+                try {
+                    if (Files.isSymbolicLink(target)) throw FileAlreadyExistsException(target.toString())
+                    if (!merge) Files.createDirectory(target)
+                    Files.newDirectoryStream(entry).use { children ->
+                        for (child in children) visit(child, target.resolve(child.fileName))
+                    }
+                } finally {
+                    ancestors.remove(realPath)
+                }
+            } else {
+                files.send(CopyEntry(entry, target, resolveConflict == null || choice == LocalConflictChoice.REPLACE))
+            }
+        }
+
+        try {
+            Files.createDirectories(destPath.parent)
+            visit(sourcePath, destPath)
+        } finally {
+            files.close()
+        }
+        copiedRoot
     }
 
-    fun moveFile(source: File, destDir: File): File {
+    private data class CopyEntry(val source: Path, val target: Path, val replace: Boolean)
+
+    private fun availableSibling(path: Path, directory: Boolean): Path {
+        val name = path.fileName.toString()
+        val extensionStart = if (directory) -1 else name.lastIndexOf('.')
+        val base = if (extensionStart > 0) name.substring(0, extensionStart) else name
+        val extension = if (extensionStart > 0) name.substring(extensionStart) else ""
+        var number = 2
+        while (true) {
+            val candidate = path.resolveSibling("$base ($number)$extension")
+            if (!Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) return candidate
+            number++
+        }
+    }
+
+    private suspend fun copyWithProgress(source: File, dest: File, replace: Boolean, onBytesCopied: (Long) -> Unit) {
+        val size = source.length()
+        if (size < 8L * 1024 * 1024) {
+            copyFileData(source, dest, replace)
+            currentCoroutineContext().ensureActive()
+            onBytesCopied(size)
+            return
+        }
+        val pending = Files.createTempFile(dest.toPath().parent, ".copy-", ".part")
+        try {
+            trackFileGrowth(pending.toFile(), onBytesCopied) { copyToStagingFile(source, pending) }
+            currentCoroutineContext().ensureActive()
+            installCopy(pending, dest.toPath(), replace)
+        } finally {
+            Files.deleteIfExists(pending)
+        }
+    }
+
+    fun copyFileContent(source: File, dest: File) {
+        dest.parentFile?.let { Files.createDirectories(it.toPath()) }
+        copyFileData(source, dest)
+    }
+
+    private fun copyFileData(source: File, dest: File, replace: Boolean = true) {
+        val sourcePath = source.toPath()
+        val target = dest.absoluteFile.toPath()
+        val copyFailure = try {
+            // The common case for small files needs neither a staging file nor a separate stat.
+            Files.copy(sourcePath, target, StandardCopyOption.COPY_ATTRIBUTES)
+            return
+        } catch (existing: FileAlreadyExistsException) {
+            if (!replace || Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) throw existing
+            if (!Files.isSymbolicLink(target) && Files.isSameFile(sourcePath, target)) return
+            existing
+        } catch (failure: IOException) {
+            if (!source.isFile || Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) throw failure
+            failure
+        }
+        val pending = Files.createTempFile(target.parent, ".copy-", ".part")
+        try {
+            copyToStagingFile(source, pending)
+            installCopy(pending, target, replace)
+        } catch (failure: IOException) {
+            failure.addSuppressed(copyFailure)
+            throw failure
+        } finally {
+            Files.deleteIfExists(pending)
+        }
+    }
+
+    private fun copyToStagingFile(source: File, pending: Path) {
+        try {
+            Files.copy(source.toPath(), pending, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        } catch (copyFailure: IOException) {
+            if (!source.isFile) throw copyFailure
+            try {
+                FileInputStream(source).use { input ->
+                    FileOutputStream(pending.toFile()).use { output ->
+                        val size = input.channel.size()
+                        var copied = 0L
+                        while (copied < size) {
+                            val count = input.channel.transferTo(copied, size - copied, output.channel)
+                            if (count == 0L) {
+                                input.channel.position(copied)
+                                copied += input.copyTo(output)
+                                break
+                            }
+                            copied += count
+                        }
+                        if (copied != size) throw IOException("Incomplete copy: ${source.name}")
+                    }
+                }
+                Files.setLastModifiedTime(pending, Files.getLastModifiedTime(source.toPath()))
+            } catch (fallbackFailure: IOException) {
+                fallbackFailure.addSuppressed(copyFailure)
+                throw fallbackFailure
+            }
+        }
+    }
+
+    private fun installCopy(pending: Path, target: Path, replace: Boolean) {
+        if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) throw FileAlreadyExistsException(target.toString())
+        if (replace) Files.move(pending, target, StandardCopyOption.REPLACE_EXISTING)
+        else Files.move(pending, target)
+    }
+
+    internal suspend fun moveFile(
+        source: File,
+        destDir: File,
+        copySlots: Semaphore,
+        resolveConflict: LocalConflictResolver? = null,
+        onBytesCopied: (Long) -> Unit,
+    ): File {
         val dest = File(destDir, source.name)
-        if (source.renameTo(dest)) return dest
-        val copied = copyFile(source, destDir)
-        source.deleteRecursively()
+        val sourcePath = source.absoluteFile.toPath().normalize()
+        val target = dest.absoluteFile.toPath()
+        if (source.canonicalFile == dest.canonicalFile) return dest
+        if (resolveConflict == null && source.renameTo(dest)) return dest
+        if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS) &&
+            Files.isDirectory(target.parent) &&
+            Files.getFileStore(sourcePath) == Files.getFileStore(target.parent)
+        ) {
+            try {
+                Files.move(sourcePath, target)
+                return dest
+            } catch (_: IOException) {
+                // Resolve a destination that appeared during the rename in the copy path.
+            }
+        }
+        val skipped = mutableSetOf<Path>()
+        val copied = copyTree(source, destDir, copySlots, resolveConflict, onBytesCopied) { skipped.add(it) }
+        currentCoroutineContext().ensureActive()
+        Files.walkFileTree(sourcePath, object : SimpleFileVisitor<Path>() {
+            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult =
+                if (dir in skipped) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                if (file !in skipped && skipped.none { it.startsWith(file) }) Files.delete(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(dir: Path, error: IOException?): FileVisitResult {
+                if (error != null) throw error
+                try {
+                    Files.delete(dir)
+                } catch (notEmpty: DirectoryNotEmptyException) {
+                    if (skipped.none { it.startsWith(dir) }) throw notEmpty
+                }
+                return FileVisitResult.CONTINUE
+            }
+        })
         return copied
     }
 
