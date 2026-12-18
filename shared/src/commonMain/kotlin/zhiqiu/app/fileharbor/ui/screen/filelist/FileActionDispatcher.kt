@@ -13,6 +13,7 @@ import fileharbor.shared.generated.resources.speed_b
 import fileharbor.shared.generated.resources.speed_kb
 import fileharbor.shared.generated.resources.speed_mb
 import fileharbor.shared.generated.resources.unsupported_preview_type
+import fileharbor.shared.generated.resources.system_open_failed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,6 +28,7 @@ import zhiqiu.app.fileharbor.core.util.isEditableTextFile
 import zhiqiu.app.fileharbor.core.util.isImageFile
 import zhiqiu.app.fileharbor.core.util.isSoFile
 import zhiqiu.app.fileharbor.core.util.isVideoFile
+import zhiqiu.app.fileharbor.openFileWithSystem
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.domain.model.FileListState
 import zhiqiu.app.fileharbor.ui.component.CustomToastState
@@ -86,6 +88,9 @@ class FileActionDispatcher(
 
     // --- Regular file state ---
     var regularFile by mutableStateOf<FileInfo?>(null)
+
+    // --- 平台安装包：Android APK 应用内安装，其余交给系统打开 ---
+    var installerFile by mutableStateOf<FileInfo?>(null)
 
     private fun localPickerInitialPath(): String {
         val current = viewModel.panels.value[panelIndex].path
@@ -190,6 +195,7 @@ class FileActionDispatcher(
         when {
             file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name) ->
                 viewModel.loadApkInfoWithQuickPreview(panelIndex, file)
+            FileTypeUtils.isInstallerFile(file.name) -> installerFile = file
             FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
                 viewModel.previewArchive(panelIndex, file.path)
             isJksFile(file) -> onOpenJksFile(file)
@@ -208,6 +214,20 @@ class FileActionDispatcher(
                 toastState.show(getString(Res.string.unsupported_preview_type))
             }
             else -> regularFile = file
+        }
+    }
+
+    /** 非 Android 安装包统一交给系统安装器；安装由系统接管，应用不自行提权。 */
+    internal fun openInstallerWithSystem(file: FileInfo) {
+        installerFile = null
+        viewModel.scope.launch {
+            // 只负责提交给系统。UAC / Gatekeeper 弹窗被用户取消是正常结果，不报失败；
+            // 仅在文件本身已不存在时提示。
+            if (!File(file.path).exists()) {
+                toastState.show(getString(Res.string.system_open_failed))
+                return@launch
+            }
+            withContext(Dispatchers.IO) { openFileWithSystem(file.path) }
         }
     }
 

@@ -545,6 +545,8 @@
     <string name="open_as_text">以文本打开</string>
     <string name="open_as_hex">以 16 进制打开</string>
     <string name="open_as_audio">以音频方式打开</string>
+    <string name="system_open">用系统打开</string>
+    <string name="system_open_failed">无法用系统打开该文件</string>
 
     <!-- Directory picker -->
     <string name="directory_picker_title">选择目标目录</string>

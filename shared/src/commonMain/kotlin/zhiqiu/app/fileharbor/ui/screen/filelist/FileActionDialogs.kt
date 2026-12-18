@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Transform
@@ -38,6 +39,7 @@ import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.image_set_wallpaper
 import fileharbor.shared.generated.resources.image_wallpaper_unavailable
 import fileharbor.shared.generated.resources.apk_install
+import fileharbor.shared.generated.resources.system_open
 import fileharbor.shared.generated.resources.archive_compress
 import fileharbor.shared.generated.resources.archive_extract
 import fileharbor.shared.generated.resources.archive_preview
@@ -116,6 +118,7 @@ fun FileActionDialogs(
 ) {
     FileActionDialog(dispatcher = dispatcher, panelState = panelState)
     DexActionDialog(dispatcher = dispatcher)
+    InstallerActionDialog(dispatcher = dispatcher)
     RegularFileActionDialog(dispatcher = dispatcher)
     JksPk8Dialogs(dispatcher = dispatcher, onImportKeystore = onImportKeystore)
 }
@@ -150,6 +153,7 @@ fun FileActionDialog(
         val strOpenInTerminal = stringResource(Res.string.open_in_terminal)
         val strCopiedPath = stringResource(Res.string.copied_path_to_clipboard)
         val strOpenTerminalFailed = stringResource(Res.string.open_terminal_failed)
+        val strSystemOpen = stringResource(Res.string.system_open)
         val strSelectedCount = stringResource(Res.string.selected_count, panelState.selectedFiles.size)
         val isSelectionMode = panelState.isMultiSelectMode || panelState.selectedFiles.isNotEmpty()
         val isArchivePreview = panelState.archivePreview != null
@@ -162,6 +166,7 @@ fun FileActionDialog(
 
         val archiveFile = dispatcher.isArchiveFile(file.path)
         val previewableArchive = dispatcher.isPreviewableArchive(file.path)
+        val installerKind = FileTypeUtils.getInstallerKind(file.name)
 
         val isAndroid = getPlatform().name.startsWith("Android")
         val clipboard = LocalClipboardManager.current
@@ -227,6 +232,12 @@ fun FileActionDialog(
             if (!isSelectionMode && isAndroid && FileTypeUtils.isInstallableApk(file.name)) {
                 add(ActionItem(Icons.Default.SystemUpdate, stringResource(Res.string.apk_install)) {
                     dispatcher.viewModel.installApkWithSignatureCheck(file.path)
+                    dispatcher.actionFile = null
+                })
+            } else if (!isSelectionMode && installerKind != null) {
+                // 非 Android APK 家族的安装包：安装交给系统，不在应用内自行提权。
+                add(ActionItem(Icons.Default.OpenInNew, strSystemOpen) {
+                    dispatcher.openInstallerWithSystem(file)
                     dispatcher.actionFile = null
                 })
             }
@@ -585,6 +596,27 @@ fun DexActionDialog(dispatcher: FileActionDispatcher) {
             message = result,
             confirmLabel = stringResource(Res.string.confirm),
             onConfirm = { dispatcher.dexConvertResult = null }
+        )
+    }
+}
+
+/** 非 APK 安装包：单击后的动作入口。安装交给系统，应用不自行提权。 */
+@Composable
+fun InstallerActionDialog(dispatcher: FileActionDispatcher) {
+    dispatcher.installerFile?.let { file ->
+        ActionGridDialog(
+            title = file.name,
+            columns = 2,
+            actions = listOf(
+                ActionItem(Icons.Default.OpenInNew, stringResource(Res.string.system_open)) {
+                    dispatcher.openInstallerWithSystem(file)
+                },
+                ActionItem(Icons.Default.Info, stringResource(Res.string.details)) {
+                    dispatcher.installerFile = null
+                    dispatcher.fileDialog = FileDialog.Detail(file)
+                },
+            ),
+            onDismiss = { dispatcher.installerFile = null }
         )
     }
 }

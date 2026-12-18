@@ -2,6 +2,11 @@ package zhiqiu.app.fileharbor.core.util
 
 import java.io.File
 
+/** 平台安装包类型：Android 走应用内安装，其余一律交给系统打开。 */
+enum class InstallerKind {
+    ANDROID, IPA, WINDOWS, MACOS, LINUX,
+}
+
 /**
  * 文件类型检测工具
  * 集中管理所有文件类型相关的检测逻辑
@@ -36,6 +41,36 @@ object FileTypeUtils {
     private val ZIP_WRITABLE_EXTENSIONS = setOf(
         "zip", "apk", "apks", "xapk", "jar", "aar", "war", "ear",
     )
+
+    /**
+     * 平台安装包扩展名 → 类型。`.aab` 是构建产物（需 bundletool），不算可直接处理的安装包，故不在此列。
+     * `.dmg/.deb/.rpm/.pkg` 同时属于 ARCHIVE_EXTENSIONS：长按仍可「预览压缩包」，单击走安装包入口。
+     */
+    private val INSTALLER_EXTENSIONS = mapOf(
+        "apk" to InstallerKind.ANDROID,
+        "apks" to InstallerKind.ANDROID,
+        "xapk" to InstallerKind.ANDROID,
+        "ipa" to InstallerKind.IPA,
+        "exe" to InstallerKind.WINDOWS,
+        "msi" to InstallerKind.WINDOWS,
+        "msix" to InstallerKind.WINDOWS,
+        "appx" to InstallerKind.WINDOWS,
+        "dmg" to InstallerKind.MACOS,
+        "pkg" to InstallerKind.MACOS,
+        "app" to InstallerKind.MACOS,
+        "deb" to InstallerKind.LINUX,
+        "rpm" to InstallerKind.LINUX,
+        "appimage" to InstallerKind.LINUX,
+    )
+
+    /** 识别平台安装包；非安装包返回 null。 */
+    fun getInstallerKind(name: String): InstallerKind? =
+        INSTALLER_EXTENSIONS[name.substringAfterLast('.', "").lowercase()]
+
+    fun getInstallerKind(file: File): InstallerKind? =
+        if (file.isFile) getInstallerKind(file.name) else null
+
+    fun isInstallerFile(name: String): Boolean = getInstallerKind(name) != null
 
     /** 数字分卷：`.001` … `.999` */
     private val NUMERIC_SPLIT_EXT = Regex("""^\d{3}$""")

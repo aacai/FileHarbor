@@ -561,6 +561,8 @@
     <string name="open_as_text">Open as text</string>
     <string name="open_as_hex">Open as hex</string>
     <string name="open_as_audio">Open as audio</string>
+    <string name="system_open">Open with system</string>
+    <string name="system_open_failed">Could not open this file with the system</string>
 
     <!-- Directory picker -->
     <string name="directory_picker_title">Select target directory</string>

@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEvent
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
+import zhiqiu.app.fileharbor.core.util.FileTypeUtils
+import zhiqiu.app.fileharbor.core.util.InstallerKind
 import zhiqiu.app.fileharbor.platform.resolveTerminalCommand
 import zhiqiu.app.fileharbor.platform.applyDesktopWallpaper
 import zhiqiu.app.fileharbor.platform.wallpaperDesktop
@@ -128,6 +130,14 @@ private fun scaleImage(image: BufferedImage, maxWidth: Int): ImageBitmap {
 actual fun openFileWithSystem(filePath: String): Boolean {
     val file = File(filePath)
     if (!file.exists()) return false
+
+    // Windows 安装包交给 ShellExecute 异步提交即可：UAC 弹窗被用户取消时 Desktop.open()
+    // 会抛异常，但那不是“打不开”，不能据此报失败。
+    if (isWindows() && FileTypeUtils.getInstallerKind(file.name) == InstallerKind.WINDOWS) {
+        return runCatching {
+            Runtime.getRuntime().exec(arrayOf("cmd", "/c", "start", "", filePath)).isAlive
+        }.getOrDefault(false)
+    }
 
     return runCatching {
         val desktop = java.awt.Desktop.getDesktop()
