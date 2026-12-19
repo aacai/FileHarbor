@@ -1,7 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.texteditor.components
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.heightIn
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
 import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
@@ -22,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,7 +40,6 @@ import fileharbor.shared.generated.resources.editor_back
 import fileharbor.shared.generated.resources.editor_unsaved_changes
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileharbor.getPlatform
-import zhiqiu.app.fileharbor.ui.m3.AppIcon
 import zhiqiu.applewidgets.kmp.basic.ButtonDefaults
 import zhiqiu.applewidgets.kmp.basic.ButtonStyle
 import zhiqiu.applewidgets.kmp.basic.ToolbarActionDefaults
@@ -52,8 +48,6 @@ import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonState
 import zhiqiu.applewidgets.kmp.oink.basic.OinkToolbarAction
 import zhiqiu.applewidgets.kmp.oink.basic.OinkToolbarActionDefaults
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
-
-private val LocalNarrowToolbar = staticCompositionLocalOf { false }
 
 @Composable
 internal fun EditorToolbar(
@@ -68,23 +62,21 @@ internal fun EditorToolbar(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxWidth
             val narrow = ResponsiveLayout.isNarrowPane(width)
-            CompositionLocalProvider(LocalNarrowToolbar provides narrow) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .heightIn(min = if (desktop) OinkMetrics.HeightLg else ResponsiveLayout.PhoneToolbarHeight)
-                        .padding(horizontal = if (desktop) OinkMetrics.Space2 else OinkMetrics.Space1),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
-                ) {
-                    EditorToolbarAction(
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        label = stringResource(Res.string.editor_back),
-                        onClick = onBack,
-                    )
-                    Box(Modifier.weight(1f)) { title() }
-                    ToolbarActionGroup(spacing = if (desktop && !narrow) OinkMetrics.Space1 else 0.dp) {
-                        actions(width)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = if (desktop) OinkMetrics.HeightLg else ResponsiveLayout.PhoneToolbarHeight)
+                    .padding(horizontal = if (desktop) OinkMetrics.Space2 else OinkMetrics.Space1),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
+            ) {
+                EditorToolbarAction(
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    label = stringResource(Res.string.editor_back),
+                    onClick = onBack,
+                )
+                Box(Modifier.weight(1f)) { title() }
+                ToolbarActionGroup(spacing = if (desktop && !narrow) OinkMetrics.Space1 else 0.dp) {
+                    actions(width)
                 }
             }
         }
@@ -103,22 +95,15 @@ internal fun EditorToolbarTitle(
     text: String,
     modified: Boolean = false,
     onClick: (() -> Unit)? = null,
-    icon: ImageVector = Icons.Outlined.Description,
 ) {
     val colors = OinkTheme.colors
     val desktop = remember { !getPlatform().name.startsWith("Android") }
-    val fileIcon = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(colors.fill)
     Row(
         modifier = Modifier.clip(RoundedCornerShape(7.dp))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!LocalNarrowToolbar.current) {
-            Box(fileIcon, contentAlignment = Alignment.Center) {
-                AppIcon(icon, null, tint = colors.text2, size = 16.dp)
-            }
-        }
         BasicText(
             text = text,
             modifier = Modifier.weight(1f, fill = false),

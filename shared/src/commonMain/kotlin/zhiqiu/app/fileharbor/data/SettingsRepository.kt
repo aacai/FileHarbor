@@ -30,6 +30,8 @@ class SettingsRepository {
         const val KEY_LIST_MOTION_STYLE = "list_motion_style"
         const val VALUE_LIST_MOTION_IOS = "ios"
         const val VALUE_LIST_MOTION_M3 = "m3"
+        /** 桌面端单击选中（聚焦）而非直接打开，默认关闭 */
+        const val KEY_DESKTOP_CLICK_TO_SELECT = "desktop_click_to_select"
         /** 代码编辑器字体 id（见 ComposeCodeEditor availableEditorFonts） */
         const val KEY_EDITOR_FONT = "editor_font"
         const val VALUE_EDITOR_FONT_DEFAULT = "default"
@@ -131,6 +133,10 @@ class SettingsRepository {
     private val _listMotionStyle = MutableStateFlow(VALUE_LIST_MOTION_M3)
     val listMotionStyle: Flow<String> = _listMotionStyle.asStateFlow()
     val listMotionStyleFirst: String get() = _listMotionStyle.value
+
+    private val _desktopClickToSelect = MutableStateFlow(VALUE_FALSE)
+    val desktopClickToSelect: Flow<String> = _desktopClickToSelect.asStateFlow()
+    val desktopClickToSelectFirst: Boolean get() = _desktopClickToSelect.value == VALUE_TRUE
 
     private val _editorFont = MutableStateFlow(VALUE_EDITOR_FONT_DEFAULT)
     val editorFont: Flow<String> = _editorFont.asStateFlow()
@@ -240,6 +246,7 @@ class SettingsRepository {
             SettingsPersistence.save(KEY_USE_DESKTOP_UI, VALUE_TRUE)
         }
         _listMotionStyle.value = store[KEY_LIST_MOTION_STYLE] ?: VALUE_LIST_MOTION_M3
+        _desktopClickToSelect.value = store[KEY_DESKTOP_CLICK_TO_SELECT] ?: VALUE_FALSE
         _editorFont.value = store[KEY_EDITOR_FONT] ?: VALUE_EDITOR_FONT_DEFAULT
         _workDir.value = store[KEY_WORK_DIR] ?: getDefaultWorkDirPath()
         _autoLoadAllDex.value = store[KEY_AUTO_LOAD_ALL_DEX] ?: VALUE_TRUE
@@ -310,6 +317,12 @@ class SettingsRepository {
     suspend fun setListMotionStyle(style: String) {
         _listMotionStyle.value = style
         SettingsPersistence.save(KEY_LIST_MOTION_STYLE, style)
+    }
+
+    suspend fun setDesktopClickToSelect(enabled: Boolean) {
+        val value = if (enabled) VALUE_TRUE else VALUE_FALSE
+        _desktopClickToSelect.value = value
+        SettingsPersistence.save(KEY_DESKTOP_CLICK_TO_SELECT, value)
     }
 
     suspend fun setEditorFont(fontId: String) {

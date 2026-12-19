@@ -322,6 +322,8 @@
     <string name="settings_list_motion">文件夹动效</string>
     <string name="settings_list_motion_m3">Material 3（层级缩放）</string>
     <string name="settings_list_motion_ios">iOS（左右推入）</string>
+    <string name="settings_desktop_click_to_select">桌面端单击选中</string>
+    <string name="settings_desktop_click_to_select_summary">开启后单击仅选中文件、双击打开；关闭后单击直接打开</string>
     <string name="settings_decompiler">反编译器</string>
     <string name="settings_xml_annotate">XML 资源注释</string>
     <string name="settings_xml_annotate_enabled">查看 XML 时标注引用</string>

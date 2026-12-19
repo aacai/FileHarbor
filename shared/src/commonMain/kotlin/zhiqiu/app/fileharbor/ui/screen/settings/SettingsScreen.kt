@@ -58,6 +58,8 @@ import fileharbor.shared.generated.resources.settings_use_desktop_ui_summary
 import fileharbor.shared.generated.resources.settings_list_motion
 import fileharbor.shared.generated.resources.settings_list_motion_ios
 import fileharbor.shared.generated.resources.settings_list_motion_m3
+import fileharbor.shared.generated.resources.settings_desktop_click_to_select
+import fileharbor.shared.generated.resources.settings_desktop_click_to_select_summary
 import fileharbor.shared.generated.resources.settings_title
 import fileharbor.shared.generated.resources.confirm
 import fileharbor.shared.generated.resources.cancel
@@ -126,6 +128,7 @@ import zhiqiu.app.fileharbor.ui.component.InputDialog
 import zhiqiu.app.fileharbor.ui.component.rememberCustomToastState
 import zhiqiu.app.fileharbor.ui.component.rememberStorageAccess
 import zhiqiu.app.fileharbor.data.SettingsRepository
+import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.isWindows
 import zhiqiu.app.fileharbor.ui.navigation.LocalOnRecreate
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
@@ -148,6 +151,9 @@ fun SettingsScreenContent(
     val terminalType by viewModel.terminalType.collectAsState(initial = SettingsRepository.VALUE_TERMINAL_SYSTEM)
     val listMotionStyle by viewModel.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
+    )
+    val desktopClickToSelect by viewModel.desktopClickToSelect.collectAsState(
+        initial = SettingsRepository.VALUE_FALSE
     )
     val editorFontId by viewModel.editorFont.collectAsState(
         initial = SettingsRepository.VALUE_EDITOR_FONT_DEFAULT
@@ -330,6 +336,16 @@ fun SettingsScreenContent(
                         checked = autoLoadAllDex == SettingsRepository.VALUE_TRUE,
                         onCheckedChange = viewModel::setAutoLoadAllDex
                     )
+                    if (getPlatform().name.startsWith("Java")) {
+                        GroupDivider()
+                        SettingsSwitchRow(
+                            icon = Icons.Default.FolderOpen,
+                            title = stringResource(Res.string.settings_desktop_click_to_select),
+                            summary = stringResource(Res.string.settings_desktop_click_to_select_summary),
+                            checked = desktopClickToSelect == SettingsRepository.VALUE_TRUE,
+                            onCheckedChange = viewModel::setDesktopClickToSelect
+                        )
+                    }
                     GroupDivider()
                     if (isWindows()) {
                         SettingItem(

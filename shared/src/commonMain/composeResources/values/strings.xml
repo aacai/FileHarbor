@@ -322,6 +322,8 @@
     <string name="settings_list_motion">Folder animation</string>
     <string name="settings_list_motion_m3">Material 3 (Shared Axis)</string>
     <string name="settings_list_motion_ios">iOS (Push)</string>
+    <string name="settings_desktop_click_to_select">Click to select on desktop</string>
+    <string name="settings_desktop_click_to_select_summary">When on, a single click selects a file and double click opens it; when off, a single click opens directly</string>
     <string name="settings_decompiler">Decompiler</string>
     <string name="settings_xml_annotate">XML resource comments</string>
     <string name="settings_xml_annotate_enabled">Annotate XML references when viewing</string>

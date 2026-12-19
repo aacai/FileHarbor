@@ -213,6 +213,10 @@ internal fun FilePanel(
     val listMotionStyle by settingsRepository.listMotionStyle.collectAsState(
         initial = SettingsRepository.VALUE_LIST_MOTION_M3
     )
+    // 桌面端单击选中（聚焦）模式，默认关闭时单击直接打开
+    val desktopClickToSelect by settingsRepository.desktopClickToSelect.collectAsState(
+        initial = SettingsRepository.VALUE_FALSE
+    )
     // 展开数量只在当前页面内保留，默认 3，不写入偏好设置
     var hiddenEntryVisibleCount by remember(panelIndex) {
         mutableStateOf(HIDDEN_ENTRY_PAGE_SIZE)
@@ -599,6 +603,7 @@ internal fun FilePanel(
                                                 file.path,
                                                 isSelectionMode,
                                                 isDesktop,
+                                                desktopClickToSelect,
                                                 isCtrlOrMetaPressed,
                                                 isShiftPressed,
                                                 panelState.swipeAnchorPath,
@@ -618,7 +623,10 @@ internal fun FilePanel(
                                                                 dispatcher.onFocusFile(file.path)
                                                             }
                                                         }
-                                                        isDesktop -> dispatcher.onFocusFile(file.path)
+                                                        isDesktop && desktopClickToSelect ==
+                                                            SettingsRepository.VALUE_TRUE ->
+                                                            dispatcher.onFocusFile(file.path)
+                                                        isDesktop -> dispatcher.onFileClick(file)
                                                         isSelectionMode -> dispatcher.onSelectionToggle(file.path)
                                                         else -> dispatcher.onFileClick(file)
                                                     }
@@ -627,10 +635,14 @@ internal fun FilePanel(
                                             val onFileDoubleClick = remember(
                                                 file.path,
                                                 isDesktop,
+                                                desktopClickToSelect,
                                                 isCtrlOrMetaPressed,
                                                 isShiftPressed,
                                             ) {
-                                                if (isDesktop && !isCtrlOrMetaPressed && !isShiftPressed) {
+                                                if (isDesktop &&
+                                                    desktopClickToSelect == SettingsRepository.VALUE_TRUE &&
+                                                    !isCtrlOrMetaPressed && !isShiftPressed
+                                                ) {
                                                     {
                                                         onActivate()
                                                         dispatcher.onFileClick(file)

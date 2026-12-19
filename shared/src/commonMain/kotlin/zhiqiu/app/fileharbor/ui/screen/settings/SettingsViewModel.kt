@@ -19,6 +19,7 @@ class SettingsViewModel(
     val showHiddenFiles: Flow<String> = settingsRepository.showHiddenFiles
     val hideOsJunkFiles: Flow<String> = settingsRepository.hideOsJunkFiles
     val listMotionStyle: Flow<String> = settingsRepository.listMotionStyle
+    val desktopClickToSelect: Flow<String> = settingsRepository.desktopClickToSelect
     val editorFont: Flow<String> = settingsRepository.editorFont
     val decompileType: Flow<String> = settingsRepository.decompileType
     val decompileJadxMode: Flow<String> = settingsRepository.decompileJadxMode
@@ -75,6 +76,10 @@ class SettingsViewModel(
 
     fun setListMotionStyle(style: String) {
         viewModelScope.launch { settingsRepository.setListMotionStyle(style) }
+    }
+
+    fun setDesktopClickToSelect(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDesktopClickToSelect(enabled) }
     }
 
     fun setEditorFont(fontId: String) {

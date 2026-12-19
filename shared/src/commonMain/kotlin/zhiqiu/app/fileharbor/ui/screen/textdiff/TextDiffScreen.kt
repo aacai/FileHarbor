@@ -469,7 +469,6 @@ private fun TextDiffTopBar(
             EditorToolbarTitle(
                 text = stringResource(Res.string.diff_title),
                 modified = modified,
-                icon = Icons.Outlined.CompareArrows,
             )
         },
     ) { width ->
