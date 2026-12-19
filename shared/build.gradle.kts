@@ -86,6 +86,8 @@ kotlin {
             implementation("javazoom:jlayer:1.0.1")
             implementation(libs.bouncycastle.prov)
             implementation(libs.bouncycastle.pkix)
+            // Windows 原生标题栏着色（DWM），与 macOS 的 installMacCustomTitleBar 对称
+            implementation(libs.jna)
         }
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {

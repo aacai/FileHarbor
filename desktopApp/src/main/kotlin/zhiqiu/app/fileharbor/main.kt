@@ -27,6 +27,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import zhiqiu.app.fileharbor.core.util.AppLogger
 import zhiqiu.app.fileharbor.ui.theme.installMacCustomTitleBar
+import zhiqiu.app.fileharbor.ui.theme.installWindowsTitleBar
 
 private val globalError = mutableStateOf<String?>(null)
 
@@ -84,8 +85,10 @@ private fun applicationMain() = application {
         state = WindowState(width = 1280.dp, height = 800.dp),
     ) {
         // macOS：内容延伸进标题栏 + 标题栏透明，颜色等于 App 背景色，并保留原生红绿灯。
+        // Windows：保留原生标题栏，但用 DWM 把底色/文字色改成与 App 主题一致。
         LaunchedEffect(window) {
             installMacCustomTitleBar(window)
+            installWindowsTitleBar(window)
         }
         Surface(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),

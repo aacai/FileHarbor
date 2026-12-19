@@ -30,6 +30,12 @@
 # JCEF：原生侧用 FindClass 按名回调 Java，改名即崩
 -keep class org.cef.** { *; }
 
+# Windows 标题栏着色：Dwmapi 由 JNA 在运行时动态生成代理，接口方法无静态调用点，
+# release 裁剪会删掉导致 Native.load 失败；连同 JNA 反射入口一起保留。
+-keep interface zhiqiu.app.fileharbor.ui.theme.Dwmapi { *; }
+-keep class com.sun.jna.** { *; }
+-dontwarn com.sun.jna.**
+
 # apk-parser：AndroidResourceDecoder 反射读写 BinaryXmlParser.locale 字段
 -keepclassmembers class net.dongliu.apk.parser.parser.BinaryXmlParser {
     <fields>;

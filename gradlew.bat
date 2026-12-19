@@ -23,6 +23,19 @@
 @rem
 @rem ##########################################################################
 
+@rem CMD 不支持 UNC 作为当前目录（会回退到 C:\Windows）。若当前目录没有构建脚本，
+@rem 就用 pushd 切到脚本所在目录：pushd 遇到 UNC 会自动映射成临时盘符，使 Gradle
+@rem 在正确的项目目录启动。放在 setlocal 之前，这样 endlocal 不会把目录恢复回去。
+set _GRADLEW_DIR=%~dp0
+if "%_GRADLEW_DIR%"=="" set _GRADLEW_DIR=.\
+for %%i in ("%_GRADLEW_DIR%") do set _GRADLEW_DIR=%%~fi
+if exist "%CD%\settings.gradle" goto afterUncFix
+if exist "%CD%\settings.gradle.kts" goto afterUncFix
+if not exist "%_GRADLEW_DIR%\settings.gradle" if not exist "%_GRADLEW_DIR%\settings.gradle.kts" goto afterUncFix
+pushd "%_GRADLEW_DIR%"
+:afterUncFix
+set _GRADLEW_DIR=
+
 @rem Set local scope for the variables, and ensure extensions are enabled
 setlocal EnableExtensions
 
