@@ -14,6 +14,12 @@ import zhiqiu.app.fileharbor.domain.model.FileInfo
 expect fun tryFallbackListDirectory(path: String): List<FileInfo>?
 
 /**
+ * 列举文件系统的并列根（Windows 磁盘盘符）。非 Windows 平台返回空列表。
+ * 供「此电脑」虚拟根使用，条目 path 可直接交给普通本地文件流程导航。
+ */
+expect fun listFileSystemRoots(): List<FileInfo>
+
+/**
  * 当目录不可列时，给出平台相关的诊断标记，供 UI 展示准确提示。
  *
  * @return `ROOT_ONLY`：目录属于 root 且当前用户无 POSIX 读权限；

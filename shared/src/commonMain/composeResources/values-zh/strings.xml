@@ -75,6 +75,8 @@
 
     <!-- Sidebar -->
     <string name="work_dir">工作目录</string>
+    <string name="drawer_computer">此电脑</string>
+    <string name="drive_usage">已用 %1$s / 共 %2$s · %3$s 可用</string>
     <string name="settings">设置</string>
 
     <!-- File actions -->

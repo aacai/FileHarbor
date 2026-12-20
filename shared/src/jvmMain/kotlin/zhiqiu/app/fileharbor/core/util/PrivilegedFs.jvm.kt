@@ -15,6 +15,8 @@ import java.nio.file.attribute.PosixFilePermission
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     DesktopFallbackFs.listDirectory(path)
 
+actual fun listFileSystemRoots(): List<FileInfo> = DesktopFallbackFs.listDrives()
+
 actual fun requestPrivilegedAccess() = Unit
 
 actual fun describePermissionProblem(path: String): String? {
@@ -81,12 +83,21 @@ internal object DesktopFallbackFs {
             "3D Objects", "Contacts", "Saved Games", "Searches",
         )
 
+    /** 列举 Windows 磁盘盘符（含网络映射盘）。非 Windows 返回空。 */
+    fun listDrives(): List<FileInfo> {
+        if (!isWindows) return emptyList()
+        return File.listRoots().map { root ->
+            toFileInfo(root).copy(
+                totalSpace = runCatching { root.totalSpace }.getOrDefault(0L),
+                freeSpace = runCatching { root.freeSpace }.getOrDefault(0L),
+            )
+        }
+    }
+
     fun listDirectory(path: String): List<FileInfo>? {
         val raw = path.trim()
         if (isComputerRoot(raw)) {
-            return File.listRoots()
-                .map { toFileInfo(it) }
-                .takeIf { it.isNotEmpty() }
+            return listDrives().takeIf { it.isNotEmpty() }
         }
 
         listViaNio(raw)?.let { return it }

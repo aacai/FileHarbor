@@ -17,6 +17,11 @@ data class BreadcrumbSegment(val label: String, val path: String)
 fun splitPathForBreadcrumb(path: String): List<BreadcrumbSegment> {
     if (path.isBlank()) return emptyList()
 
+    // 「此电脑」虚拟根：单一面包屑段
+    if (path == "fileharbor://computer") {
+        return listOf(BreadcrumbSegment("此电脑", path))
+    }
+
     // Android SAF content://…：面包屑只保留树根 + 当前名（中间层 URI 构建依赖平台 API）
     if (path.startsWith("content://", ignoreCase = true)) {
         if (!path.contains("/document/")) {

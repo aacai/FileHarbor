@@ -16,6 +16,10 @@ data class FileInfo(
     val mimeType: String,
     /** 本地文件系统读取到的隐藏属性；远端/压缩包条目留空，由名称前缀兜底。 */
     val hiddenKind: HiddenKind = HiddenKind.NONE,
+    /** 磁盘分区总容量（字节）；仅「此电脑」盘符条目有值。 */
+    val totalSpace: Long? = null,
+    /** 磁盘分区空闲容量（字节）；仅「此电脑」盘符条目有值。 */
+    val freeSpace: Long? = null,
 ) {
     /** 点前缀隐藏（如 `.gitignore`），「..」返回上级行不算。 */
     val isHiddenByName: Boolean

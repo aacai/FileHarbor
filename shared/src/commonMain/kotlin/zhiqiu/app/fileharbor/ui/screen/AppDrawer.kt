@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -46,6 +47,7 @@ import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.about_title
 import fileharbor.shared.generated.resources.apk_extractor_title
 import fileharbor.shared.generated.resources.drawer_ai_chat
+import fileharbor.shared.generated.resources.drawer_computer
 import fileharbor.shared.generated.resources.drawer_ftp_mounts
 import fileharbor.shared.generated.resources.drawer_lan
 import fileharbor.shared.generated.resources.drawer_main_func
@@ -72,6 +74,7 @@ import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 fun AppDrawer(
     settingsRepository: SettingsRepository,
     onWorkDirClick: () -> Unit,
+    onComputerClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit = {},
     onTranslateClick: () -> Unit,
@@ -115,6 +118,9 @@ fun AppDrawer(
         ) {
             item { DrawerHeading(stringResource(Res.string.drawer_main_func)) }
             item { DrawerRow(Icons.Outlined.Folder, stringResource(Res.string.work_dir), onWorkDirClick) }
+            if (!isAndroid) {
+                item { DrawerRow(Icons.Outlined.Computer, stringResource(Res.string.drawer_computer), onComputerClick) }
+            }
             item { DrawerRow(Icons.Outlined.Edit, stringResource(Res.string.quick_text_editor_title), onTextEditorClick) }
             item { DrawerRow(Icons.Outlined.Translate, stringResource(Res.string.translate_title), onTranslateClick) }
             item { DrawerRow(Icons.Outlined.Sms, stringResource(Res.string.drawer_ai_chat), onAiChatClick) }

@@ -61,6 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
+import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.drive_usage
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -413,10 +416,24 @@ private fun FileItemContent(
                 if (fileInfo.name != "..") {
                     BasicText(
                         text = buildString {
-                            append(fileInfo.lastModified.formatDateTime())
-                            if (!fileInfo.isDirectory) {
-                                append("  ")
-                                append(fileInfo.size.formatFileSize())
+                            val total = fileInfo.totalSpace
+                            val free = fileInfo.freeSpace
+                            if (total != null && free != null && total > 0) {
+                                // 盘符：显示 已用/总容量 + 空闲，替代无意义的时间戳
+                                append(
+                                    stringResource(
+                                        Res.string.drive_usage,
+                                        (total - free).formatFileSize(),
+                                        total.formatFileSize(),
+                                        free.formatFileSize(),
+                                    )
+                                )
+                            } else {
+                                append(fileInfo.lastModified.formatDateTime())
+                                if (!fileInfo.isDirectory) {
+                                    append("  ")
+                                    append(fileInfo.size.formatFileSize())
+                                }
                             }
                         },
                         style = metadataStyle.copy(color = metaColor),

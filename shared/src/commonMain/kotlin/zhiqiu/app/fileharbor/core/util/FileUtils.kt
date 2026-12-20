@@ -127,6 +127,9 @@ object FileUtils {
      * FTP/SFTP 路径使用 [FtpPathUtils] 解析，本地路径使用 [File.parent]
      */
     fun hasParentPath(path: String): Boolean {
+        // 「此电脑」无上级；盘符根可返回「此电脑」
+        if (VirtualRootPaths.isComputer(path)) return false
+        if (VirtualRootPaths.isWindowsDriveRoot(path)) return true
         if (FtpPathUtils.isFtpPath(path)) {
             return FtpPathUtils.getParentPath(path) != null
         }

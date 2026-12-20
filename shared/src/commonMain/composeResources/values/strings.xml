@@ -75,6 +75,8 @@
 
     <!-- Sidebar -->
     <string name="work_dir">Work Dir</string>
+    <string name="drawer_computer">My Computer</string>
+    <string name="drive_usage">%1$s used / %2$s total · %3$s free</string>
     <string name="settings">Settings</string>
 
     <!-- File actions -->

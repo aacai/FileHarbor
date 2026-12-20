@@ -65,6 +65,8 @@ import zhiqiu.app.fileharbor.core.util.FileTypeUtils
 import zhiqiu.app.fileharbor.core.util.FileUtils
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
 import zhiqiu.app.fileharbor.core.util.ResourceIdResolver
+import zhiqiu.app.fileharbor.core.util.VirtualRootPaths
+import zhiqiu.app.fileharbor.core.util.listFileSystemRoots
 import zhiqiu.app.fileharbor.core.util.rootLaunchCommand
 import zhiqiu.app.fileharbor.core.util.SortConfig
 import zhiqiu.app.fileharbor.core.util.XmlResourceAnnotator
@@ -686,6 +688,23 @@ class FileManagerViewModel(
 
     fun navigateTo(panelIndex: Int, path: String) {
         AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path" }
+        // 「此电脑」是虚拟根，不进入 SAF / 文件校验逻辑
+        if (VirtualRootPaths.isComputer(path)) {
+            updatePanel(panelIndex) {
+                it.copy(
+                    path = path,
+                    selectedFiles = emptySet(),
+                    searchQuery = "",
+                    swipeAnchorPath = null,
+                    isMultiSelectMode = false,
+                    archivePreview = null,
+                    lastOpenedPath = null,
+                    fileListState = FileListState.Loading,
+                )
+            }
+            doLoadFiles(panelIndex, path)
+            return
+        }
         // Android/data、obb：已有 SAF 树则转 content://；否则弹授权，不硬闯 File API
         if (!isSafPath(path) && !isFtpPath(path) && isRestrictedAndroidStoragePath(path)) {
             resolveSafUriForFilePath(path)?.let { safUri ->
@@ -765,6 +784,12 @@ class FileManagerViewModel(
             return
         }
         val path = panel.path
+        // 此电脑无上级；盘符根返回此电脑；其余走原有逻辑
+        if (VirtualRootPaths.isComputer(path)) return
+        if (VirtualRootPaths.isWindowsDriveRoot(path)) {
+            navigateTo(panelIndex, VirtualRootPaths.COMPUTER)
+            return
+        }
         if (isFtpPath(path)) {
             val parent = getFtpParentPath(path)
             if (parent != null) {
@@ -1276,7 +1301,7 @@ class FileManagerViewModel(
     private fun setupPanelStatePersistence() {
         combine(_panels, _activePanel) { panels, activePanelIndex ->
             panels.mapIndexed { index, panel ->
-                if (FtpPathUtils.isFtpPath(panel.path)) return@mapIndexed ""
+                if (FtpPathUtils.isFtpPath(panel.path) || VirtualRootPaths.isComputer(panel.path)) return@mapIndexed ""
                 PanelStateManager.serializePanelState(
                     index,
                     panel.path,
@@ -1319,6 +1344,15 @@ class FileManagerViewModel(
 
             if (isFtpPath(path)) {
                 loadFtpFiles(panelIndex, path)
+                return@launch
+            }
+
+            if (VirtualRootPaths.isComputer(path)) {
+                val config = _sortConfig.value
+                val drives = listFileSystemRoots()
+                val sorted = FileUtils.sortFiles(drives, config.field, config.order)
+                val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+                updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
                 return@launch
             }
 

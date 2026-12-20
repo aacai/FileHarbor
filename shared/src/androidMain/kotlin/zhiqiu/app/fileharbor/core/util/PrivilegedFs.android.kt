@@ -21,6 +21,8 @@ import java.io.File
 actual fun tryFallbackListDirectory(path: String): List<FileInfo>? =
     AndroidFallbackFs.listDirectory(path)
 
+actual fun listFileSystemRoots(): List<FileInfo> = emptyList()
+
 actual fun describePermissionProblem(path: String): String? = "ANDROID"
 
 actual fun rootLaunchCommand(): String? = null

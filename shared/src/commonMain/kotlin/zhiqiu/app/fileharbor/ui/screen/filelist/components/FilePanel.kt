@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import zhiqiu.app.fileharbor.core.util.FileTypeUtils
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
+import zhiqiu.app.fileharbor.core.util.VirtualRootPaths
 import zhiqiu.app.fileharbor.data.SettingsRepository
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.domain.model.FileListState
@@ -299,8 +300,9 @@ internal fun FilePanel(
             )
             Column(modifier = Modifier.weight(1f).fillMaxHeight().onSizeChanged { paneWidth = it.width }) {
             // 独立的「..」文件夹项（常规文件夹样式），点按返回上级
+            // 此电脑是虚拟根，没有更上一级，不显示该项
             val parentFileInfo = remember(panelState.path, panelState.archivePreview) {
-                FileInfo(
+                if (VirtualRootPaths.isComputer(panelState.path)) null else FileInfo(
                     name = "..",
                     path = panelState.archivePreview?.archivePath
                         ?: computeParentPath(panelState.path),
@@ -310,19 +312,21 @@ internal fun FilePanel(
                     mimeType = "",
                 )
             }
-            FileItem(
-                fileInfo = parentFileInfo,
-                isSelected = false,
-                onClick = {
-                    onActivate()
-                    dispatcher.onNavigateUp()
-                },
-                onLongClick = {},
-                onSwipeSelect = null,
-                showSelectionGutter = isWideLayout,
-                compact = compactPane,
-                selectionBackground = selectionBackground,
-            )
+            if (parentFileInfo != null) {
+                FileItem(
+                    fileInfo = parentFileInfo,
+                    isSelected = false,
+                    onClick = {
+                        onActivate()
+                        dispatcher.onNavigateUp()
+                    },
+                    onLongClick = {},
+                    onSwipeSelect = null,
+                    showSelectionGutter = isWideLayout,
+                    compact = compactPane,
+                    selectionBackground = selectionBackground,
+                )
+            }
 
             AnimatedContent(
                 targetState = renderTarget,
@@ -784,6 +788,7 @@ private fun EmptyFolderPlaceholder(
 }
 
 private fun computeParentPath(path: String): String {
+    if (VirtualRootPaths.isWindowsDriveRoot(path)) return VirtualRootPaths.COMPUTER
     if (FtpPathUtils.isFtpPath(path)) {
         return FtpPathUtils.getParentPath(path) ?: path
     }

@@ -374,6 +374,10 @@ fun FileListScreenContent(
                                     viewModel.navigateTo(activePanel, workDir)
                                 }
                             },
+                            onComputerClick = {
+                                scope.launch { drawerState.close() }
+                                viewModel.navigateTo(activePanel, zhiqiu.app.fileharbor.core.util.VirtualRootPaths.COMPUTER)
+                            },
                             onSettingsClick = {
                                 scope.launch { drawerState.close() }
                                 navCallbacks.onNavigateToSettings()
