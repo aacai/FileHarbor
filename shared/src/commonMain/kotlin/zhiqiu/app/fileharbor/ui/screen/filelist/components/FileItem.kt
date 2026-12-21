@@ -447,7 +447,7 @@ private fun FileItemContent(
     }
 }
 
-// 图片/视频缩略图内存缓存（APK 走 ApkIconRepository）
+// 图片/视频缩略图内存缓存（APK 图标走 AppIconRepository）
 // ScatterMap 无 per-entry Node 对象，比 HashMap 更省内存；缩略图缓存可能累积大量条目。
 private val mediaThumbnailCache = MutableScatterMap<String, ImageBitmap>()
 

@@ -1375,7 +1375,7 @@ class FileManagerViewModel(
                 val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
                 // 先出列表，APK 图标后台补；不再阻塞等 preload
                 updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
-                requestApkIcons(sorted)
+                requestAppIcons(sorted)
             } else {
                 val e = result.exceptionOrNull()!!
                 AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }
@@ -1415,27 +1415,23 @@ class FileManagerViewModel(
         }
     }
 
-    private fun requestApkIcons(files: List<FileInfo>) {
-        val apkPaths = files
+    private fun requestAppIcons(files: List<FileInfo>) {
+        // APK 文件作为缩略图；macOS .app 包 / Android/data/<包名> 目录作为角标。
+        // 两类路径互斥，统一交给 AppIconRepository 一次提取。
+        val paths = files
             .asSequence()
-            .filter { !it.isDirectory && FileTypeUtils.isApkFile(it.name) }
-            .map { it.path }
-            .toList()
-        if (apkPaths.isNotEmpty()) {
-            ApkIconRepository.requestLoad(apkPaths, viewModelScope)
-        }
-        // 目录应用图标：macOS .app 包 + Android/data/<包名>
-        val appDirPaths = files
-            .asSequence()
-            .filter { it.isDirectory }
-            .filter { path ->
-                zhiqiu.app.fileharbor.isAppBundleName(path.name) ||
-                    zhiqiu.app.fileharbor.packageNameFromAndroidDataPath(path.path) != null
+            .filter { file ->
+                if (file.isDirectory) {
+                    zhiqiu.app.fileharbor.isAppBundleName(file.name) ||
+                        zhiqiu.app.fileharbor.packageNameFromAndroidDataPath(file.path) != null
+                } else {
+                    FileTypeUtils.isApkFile(file.name)
+                }
             }
             .map { it.path }
             .toList()
-        if (appDirPaths.isNotEmpty()) {
-            AppIconRepository.requestLoad(appDirPaths, viewModelScope)
+        if (paths.isNotEmpty()) {
+            AppIconRepository.requestLoad(paths, viewModelScope)
         }
     }
 

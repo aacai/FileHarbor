@@ -96,7 +96,6 @@ import zhiqiu.app.fileharbor.ui.util.WindowSizeClass
 import zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass
 import zhiqiu.app.fileharbor.ui.component.LazyColumnScrollbar
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
-import zhiqiu.app.fileharbor.ui.screen.filelist.ApkIconRepository
 import zhiqiu.app.fileharbor.ui.screen.filelist.FileActionDispatcher
 import zhiqiu.app.fileharbor.ui.screen.filelist.PanelState
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.FileDragSession
@@ -692,7 +691,7 @@ internal fun FilePanel(
                                                 onDropOntoArchive = onDropOntoArchive,
                                                 folderDropEnabled = isFolderDropTarget,
                                                 onDropIntoFolder = onDropIntoFolder,
-                                                thumbnail = ApkIconRepository.get(file.path),
+                                                thumbnail = AppIconRepository.get(file.path),
                                                 appBadgeIcon = AppIconRepository.get(file.path),
                                                 showSelectionGutter = isWideLayout,
                                                 compact = compactPane,
