@@ -62,12 +62,13 @@ class SmaliNativeEditorViewModel(
         className: String,
         // 上次离开该类时的浏览位置；生成的 smali 另有真相来源（dex 编辑缓存），不带文本草稿
         session: EditorSession? = null,
+        stripLineInfo: Boolean = false,
     ) {
         _state.value = _state.value.copy(dexPath = dexPath, className = className)
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val content = DexParser.extractSmaliCode(File(dexPath), className)
+                    val content = DexParser.extractSmaliCode(File(dexPath), className, stripLineInfo)
                     // 预加载 dex 类映射缓存，使后续保存无需全量重读/重排整包 dex
                     beginDexEdit(File(dexPath))
                     val apk = ResourceIdResolver.findApkForDex(dexPath)

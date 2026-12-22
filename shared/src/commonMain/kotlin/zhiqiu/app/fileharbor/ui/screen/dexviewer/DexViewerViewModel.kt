@@ -98,6 +98,8 @@ data class DexViewerState(
     val packageTree: DexPackageNode? = null,
     val classes: List<DexClassInfo> = emptyList(),
     val archiveContext: DexArchiveContext? = null,
+    /** 顶栏 Option：打开类时是否移除反编译结果中的 .line 行号信息 */
+    val stripLineInfo: Boolean = false,
     val modifiedDexFiles: Set<String> = emptySet(),
     val saveTask: DexSaveTaskState? = null,
 
@@ -259,6 +261,10 @@ class DexViewerViewModel : ViewModel() {
 
     fun setSelectedSearchPackages(packages: Set<String>) {
         _state.value = _state.value.copy(selectedSearchPackages = packages)
+    }
+
+    fun setStripLineInfo(enabled: Boolean) {
+        _state.value = _state.value.copy(stripLineInfo = enabled)
     }
 
     fun setSelectedSearchTypes(types: Set<DexSearchType>) {

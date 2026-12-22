@@ -167,8 +167,8 @@ fun AppNavHost(
                 dexFiles = route.dexFiles(),
                 archiveContext = route.archiveContext(),
                 onBack = { navController.popBackStackIfPossible() },
-                onOpenSmaliCode = { dexPath, className ->
-                    navController.navigate(SmaliEditorRoute(dexPath, className))
+                onOpenSmaliCode = { dexPath, className, stripLineInfo ->
+                    navController.navigate(SmaliEditorRoute(dexPath, className, stripLineInfo))
                 },
             )
         }
@@ -228,6 +228,7 @@ fun AppNavHost(
             SmaliNativeEditorScreenContent(
                 dexPath = route.dexPath,
                 className = route.className,
+                stripLineInfo = route.stripLineInfo,
                 onBack = { navController.popBackStackIfPossible() },
                 onNavigateToDecompile = { type, mode ->
                     navController.navigate(

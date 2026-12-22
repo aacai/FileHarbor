@@ -15,6 +15,7 @@ import fileharbor.shared.generated.resources.smali_remove_line_directives
 import fileharbor.shared.generated.resources.smali_remove_line_empty
 import fileharbor.shared.generated.resources.smali_remove_line_summary
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileharbor.core.util.SmaliCodeHelper
 import zhiqiu.app.fileharbor.ui.component.AppDialog
 import zhiqiu.app.fileharbor.ui.component.DialogPrimaryButton
 import zhiqiu.app.fileharbor.ui.component.DialogTextButton
@@ -24,12 +25,6 @@ import zhiqiu.codeeditor.NativeEditorEvent
 import zhiqiu.codeeditor.NativeEditorState
 import zhiqiu.codeeditor.NativeEditorViewModel
 
-// Match complete directives only. Smali string literals and comments may mention ".line".
-private val lineDirective = Regex(
-    """^[\t ]*\.line[\t ]+[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+)[\t ]*(?:#[^\r\n]*)?(?:\r\n|\r|\n|\z)""",
-    RegexOption.MULTILINE,
-)
-
 @Composable
 internal fun SmaliEditActionsDialog(
     state: NativeEditorState,
@@ -37,7 +32,7 @@ internal fun SmaliEditActionsDialog(
     onDismiss: () -> Unit,
 ) {
     val count = remember(state.content, state.contentRevision) {
-        lineDirective.findAll(state.content.getText()).count()
+        SmaliCodeHelper.countLineDirectives(state.content.getText())
     }
     var removeLines by remember { mutableStateOf(false) }
     val canRemoveLines = count > 0 && !state.isReadOnly && !state.isLoading
@@ -74,12 +69,12 @@ internal fun removeLineDirectives(editor: NativeEditorViewModel) {
     if (state.isReadOnly || state.isLoading) return
 
     val text = state.content.getText()
-    val cleaned = lineDirective.replace(text, "")
+    val cleaned = SmaliCodeHelper.stripLineDirectives(text)
     if (cleaned == text) return
 
     val cursor = editor.cursor
     val removedBeforeCursor = text.lineSequence().take(cursor.line)
-        .count { lineDirective.matches(it) }
+        .count { SmaliCodeHelper.isLineDirective(it) }
     val targetLine = cursor.line - removedBeforeCursor
     val targetColumn = cursor.column
     editor.onEvent(NativeEditorEvent.SelectionCleared)

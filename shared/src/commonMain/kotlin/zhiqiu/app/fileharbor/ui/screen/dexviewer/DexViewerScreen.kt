@@ -71,7 +71,7 @@ fun DexViewerScreenContent(
     dexFiles: List<String>,
     archiveContext: DexArchiveContext? = null,
     onBack: () -> Unit,
-    onOpenSmaliCode: (dexPath: String, className: String) -> Unit = { _, _ -> },
+    onOpenSmaliCode: (dexPath: String, className: String, stripLineInfo: Boolean) -> Unit = { _, _, _ -> },
     viewModel: DexViewerViewModel = remember(dexFiles) { DexViewerViewModel.acquire(dexFiles) }
 ) {
     val state by viewModel.state.collectAsState()
@@ -145,7 +145,7 @@ fun DexViewerScreenContent(
     val handleOpenSmaliCode = remember(onOpenSmaliCode) {
         { dexPath: String, className: String ->
             RecentClassEntry.addEntry(className, dexPath)
-            onOpenSmaliCode(dexPath, className)
+            onOpenSmaliCode(dexPath, className, latestState.stripLineInfo)
         }
     }
 
@@ -250,7 +250,9 @@ fun DexViewerScreenContent(
                 DexTopBar(
                     onBack = handleBack,
                     onSave = { runSave() },
-                    saveEnabled = viewModel.hasModifications() && state.saveTask == null
+                    saveEnabled = viewModel.hasModifications() && state.saveTask == null,
+                    stripLineInfo = state.stripLineInfo,
+                    onStripLineInfoChanged = { viewModel.setStripLineInfo(it) }
                 )
             }
         ) { paddingValues ->

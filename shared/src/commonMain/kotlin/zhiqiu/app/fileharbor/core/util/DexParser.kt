@@ -311,9 +311,10 @@ object DexParser {
      * 从 DEX 文件中提取指定类的 smali 代码
      * @param dexFile DEX 文件
      * @param className 类全名（如 Lcom/example/MainActivity;）
+     * @param stripLineInfo 是否移除 .line 行号调试指令
      * @return smali 代码字符串
      */
-    fun extractSmaliCode(dexFile: File, className: String): String {
+    fun extractSmaliCode(dexFile: File, className: String, stripLineInfo: Boolean = false): String {
         val dex = DexFileFactory.loadDexFile(dexFile, null)
         val targetName = toDexType(className).removePrefix("L").removeSuffix(";")
 
@@ -326,7 +327,8 @@ object DexParser {
                 val writer = BaksmaliWriter(stringWriter)
                 classDefinition.writeTo(writer)
                 writer.flush()
-                return stringWriter.toString()
+                val smali = stringWriter.toString()
+                return if (stripLineInfo) SmaliCodeHelper.stripLineDirectives(smali) else smali
             }
         }
         return "// Class not found: $className"

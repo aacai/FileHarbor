@@ -31,12 +31,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import fileharbor.shared.generated.resources.Res
-import fileharbor.shared.generated.resources.copied_to_clipboard
-import fileharbor.shared.generated.resources.editor_cut_done
-import fileharbor.shared.generated.resources.editor_pasted
 import fileharbor.shared.generated.resources.editor_save_failed
 import fileharbor.shared.generated.resources.editor_saved
 import java.io.File
@@ -49,7 +44,6 @@ import zhiqiu.app.fileharbor.core.util.ResourceIdResolver
 import zhiqiu.app.fileharbor.core.util.SmaliCodeHelper
 import zhiqiu.app.fileharbor.core.util.SmaliMember
 import zhiqiu.app.fileharbor.core.util.SmaliMemberType
-import zhiqiu.app.fileharbor.core.util.TranslateUtils
 import zhiqiu.app.fileharbor.data.EditorDocuments
 import zhiqiu.app.fileharbor.data.EditorSessionStore
 import zhiqiu.app.fileharbor.data.SettingsRepository
@@ -62,11 +56,7 @@ import zhiqiu.app.fileharbor.ui.screen.ai.AiViewModelHolder
 import zhiqiu.app.fileharbor.ui.screen.texteditor.ApplyEditorFontSetting
 import zhiqiu.codeeditor.render.EditorTheme
 
-import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeSearchReplacePanel
-import zhiqiu.codeeditor.components.TranslateResultDialog
-import zhiqiu.codeeditor.components.autoTargetLang
-import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.DecompileModeDialog
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.ResourceLookupDialog
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.SavingDialog
@@ -78,8 +68,6 @@ import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.components.SmaliNativeE
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.components.SmaliEditActionsDialog
 import zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass
 import zhiqiu.codeeditor.NativeEditorEvent
-import zhiqiu.codeeditor.text.EditorShortcut
-import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileharbor.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 
@@ -87,6 +75,7 @@ import zhiqiu.codeeditor.NativeEditorViewModel
 fun SmaliNativeEditorScreenContent(
         dexPath: String,
         className: String,
+        stripLineInfo: Boolean = false,
         onBack: () -> Unit,
         onNavigateToDecompile: (DecompilerUtils.DecompilerType, DecompilerUtils.JadxMode) -> Unit =
                 { _, _ ->
@@ -105,7 +94,7 @@ fun SmaliNativeEditorScreenContent(
     ApplyEditorFontSetting(nativeEditorViewModel)
     val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
+    val actions = rememberEditorActions(nativeEditorViewModel, toastState)
     val isDesktop = !getPlatform().name.startsWith("Android")
     val settingsRepository = LocalSettingsRepository.current
     val aiViewModel = remember { AiViewModelHolder.getViewModel() }
@@ -121,76 +110,8 @@ fun SmaliNativeEditorScreenContent(
 
     val apkPath = remember(dexPath) { ResourceIdResolver.findApkForDex(dexPath) }
 
-    // 翻译弹窗状态
-    var translateText by remember { mutableStateOf<String?>(null) }
-    var translateSourceLang by remember { mutableStateOf("en") }
-    var translateTargetLang by remember { mutableStateOf("zh-CN") }
-    var translateResult by remember { mutableStateOf<String?>(null) }
-    var translateIsLoading by remember { mutableStateOf(false) }
-    var translateError by remember { mutableStateOf<String?>(null) }
-
     val savedMsg = stringResource(Res.string.editor_saved)
     val saveFailedTemplate = stringResource(Res.string.editor_save_failed, "%s")
-    val copiedMsg = stringResource(Res.string.copied_to_clipboard)
-    val cutDoneMsg = stringResource(Res.string.editor_cut_done)
-    val pastedMsg = stringResource(Res.string.editor_pasted)
-
-    fun runTranslate(text: String) {
-        translateIsLoading = true
-        translateError = null
-        translateResult = null
-        scope.launch {
-            TranslateUtils.translate(text, translateSourceLang, translateTargetLang)
-                    .onSuccess { translateResult = it }
-                    .onFailure { translateError = it.message ?: "translate failed" }
-            translateIsLoading = false
-        }
-    }
-
-    fun startTranslate(text: String) {
-        translateText = text
-        translateSourceLang = detectSourceLang(text)
-        translateTargetLang = autoTargetLang(translateSourceLang)
-        runTranslate(text)
-    }
-
-    fun selectedText(): String {
-        val sel = nativeEditorViewModel.state.value.selection ?: return ""
-        return sel.getSelectedText(nativeEditorViewModel.state.value.content.getLines())
-    }
-
-    fun copySelection() {
-        val text = selectedText()
-        if (text.isNotBlank()) {
-            clipboardManager.setText(AnnotatedString(text))
-            toastState.show(copiedMsg)
-        }
-    }
-
-    fun cutSelection() {
-        val s = nativeEditorViewModel.state.value
-        val sel = s.selection
-        if (sel != null && sel.isNotEmpty()) {
-            val text = sel.getSelectedText(s.content.getLines())
-            clipboardManager.setText(AnnotatedString(text))
-            nativeEditorViewModel.onEvent(NativeEditorEvent.CutSelection)
-            if (text.isNotBlank()) toastState.show(cutDoneMsg)
-        } else {
-            val currentLine = s.cursorLine.coerceIn(0, s.content.lineCount - 1)
-            val lineText = s.content.getLine(currentLine)
-            clipboardManager.setText(AnnotatedString(lineText))
-            nativeEditorViewModel.onEvent(NativeEditorEvent.CutCurrentLine)
-            toastState.show(cutDoneMsg)
-        }
-    }
-
-    fun pasteSelection() {
-        val clip = clipboardManager.getText()?.text ?: return
-        if (clip.isNotBlank()) {
-            nativeEditorViewModel.onEvent(NativeEditorEvent.PasteSelection(clip))
-            toastState.show(pastedMsg)
-        }
-    }
 
     val currentJadxMode =
             when (decompileJadxMode) {
@@ -208,9 +129,9 @@ fun SmaliNativeEditorScreenContent(
     val sessionDocumentId = remember(dexPath, className) { EditorDocuments.smali(dexPath, className) }
     var sessionRestoreIssued by remember { mutableStateOf(false) }
 
-    LaunchedEffect(dexPath, className) {
+    LaunchedEffect(dexPath, className, stripLineInfo) {
         val session = EditorSessionStore.peek(sessionDocumentId)?.first
-        viewModel.loadSmaliFromDex(dexPath, className, session)
+        viewModel.loadSmaliFromDex(dexPath, className, session, stripLineInfo)
         sessionRestoreIssued = true
     }
 
@@ -259,7 +180,7 @@ fun SmaliNativeEditorScreenContent(
         showAiSidePanel = true
     }
     val appendSelectionToAi = {
-        val selection = selectedText()
+        val selection = actions.selectedText()
         if (selection.isBlank()) {
             toastState.show("No selection")
         } else {
@@ -367,7 +288,7 @@ fun SmaliNativeEditorScreenContent(
                             onIrAnalysisClick = onNavigateToIrAnalysis,
                             onTitleClick = { showMembersDialog = true },
                             onAiClick = { showAiSidePanel = !showAiSidePanel },
-                            onCopySelection = { copySelection() },
+                            onCopySelection = { actions.copySelection() },
                             onJumpToLine = { showGotoLineDialog = true },
                             onOpenSearch = {
                                 nativeEditorViewModel.onEvent(NativeEditorEvent.OpenSearch)
@@ -467,149 +388,11 @@ fun SmaliNativeEditorScreenContent(
                                                 if (isDark) EditorTheme.dark()
                                                 else EditorTheme.light()
                                             }
-                                    NativeCodeEditor(
+                                    SharedCodeEditor(
                                             state = state,
-                                            cursor = nativeEditorViewModel.cursor,
-                                            onLineContentChange = { lineIndex, newLineText ->
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.LineContentChanged(
-                                                                lineIndex,
-                                                                newLineText
-                                                        )
-                                                )
-                                            },
-                                            onCursorChange =
-                                                    remember(nativeEditorViewModel) {
-                                                        { line, column ->
-                                                            nativeEditorViewModel.onEvent(
-                                                                    NativeEditorEvent.CursorMoved(
-                                                                            line,
-                                                                            column
-                                                                    )
-                                                            )
-                                                        }
-                                                    },
-                                            onEnterKey = { line, column ->
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.EnterPressed(line, column)
-                                                )
-                                            },
-                                            onEditorShortcut = { shortcut ->
-                                                if (shortcut == EditorShortcut.GoToLine) {
-                                                    showGotoLineDialog = true
-                                                } else {
-                                                    shortcut.toEditorEvent()?.let(
-                                                            nativeEditorViewModel::onEvent,
-                                                    )
-                                                }
-                                            },
-                                            onSelectionStarted =
-                                                    remember(nativeEditorViewModel) {
-                                                        { line, col ->
-                                                            nativeEditorViewModel.onEvent(
-                                                                    NativeEditorEvent
-                                                                            .SelectionStarted(
-                                                                                    line,
-                                                                                    col
-                                                                            )
-                                                            )
-                                                        }
-                                                    },
-                                            onSelectionUpdated =
-                                                    remember(nativeEditorViewModel) {
-                                                        { line, col ->
-                                                            nativeEditorViewModel.onEvent(
-                                                                    NativeEditorEvent
-                                                                            .SelectionUpdated(
-                                                                                    line,
-                                                                                    col
-                                                                            )
-                                                            )
-                                                        }
-                                                    },
-                                            onSelectionBoxChanged =
-                                                    remember(nativeEditorViewModel) {
-                                                        { anchorLine, anchorCol, focusLine, focusCol ->
-                                                            nativeEditorViewModel.onEvent(
-                                                                    NativeEditorEvent
-                                                                            .SelectionBoxChanged(
-                                                                                    anchorLine,
-                                                                                    anchorCol,
-                                                                                    focusLine,
-                                                                                    focusCol
-                                                                            )
-                                                            )
-                                                        }
-                                                    },
-                                            onSelectWord = { line, col ->
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.SelectWord(line, col)
-                                                )
-                                            },
-                                            onSelectionHandleDragged = {
-                                                    anchorLine,
-                                                    anchorCol,
-                                                    dragLine,
-                                                    dragCol ->
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.SelectionHandleDragged(
-                                                                anchorLine,
-                                                                anchorCol,
-                                                                dragLine,
-                                                                dragCol
-                                                        )
-                                                )
-                                            },
-                                            onSelectionCleared =
-                                                    remember(nativeEditorViewModel) {
-                                                        {
-                                                            nativeEditorViewModel.onEvent(
-                                                                    NativeEditorEvent
-                                                                            .SelectionCleared
-                                                            )
-                                                        }
-                                                    },
-                                            onFontSizeChanged = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.FontSizeChanged(it)
-                                                )
-                                            },
-                                            onCopy = { copySelection() },
-                                            onCut = { cutSelection() },
-                                            onPaste = { pasteSelection() },
-                                            onPasteText = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.PasteSelection(it)
-                                                )
-                                            },
-                                            onSelectionTyped = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.PasteSelection(it)
-                                                )
-                                            },
-                                            onSelectAll = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.SelectAll
-                                                )
-                                            },
-                                            onSelectLine = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.SelectLine(it)
-                                                )
-                                            },
-                                            onToggleFold = {
-                                                nativeEditorViewModel.onEvent(
-                                                        NativeEditorEvent.ToggleFold(it)
-                                                )
-                                            },
-                                            onTranslate = {
-                                                val text = selectedText()
-                                                if (text.isNotBlank()) startTranslate(text)
-                                            },
-                                            searchMatches = state.searchMatches,
-                                            searchCurrentIndex = state.searchCurrentIndex,
-                                            highlightCache = nativeEditorViewModel.highlightCache,
+                                            actions = actions,
                                             theme = editorTheme,
+                                            onGotoLine = { showGotoLineDialog = true },
                                             modifier = Modifier.fillMaxSize()
                                     )
 
@@ -676,32 +459,7 @@ fun SmaliNativeEditorScreenContent(
             )
         }
 
-        translateText?.let { src ->
-            TranslateResultDialog(
-                    sourceText = src,
-                    translatedResult = translateResult,
-                    isTranslating = translateIsLoading,
-                    error = translateError,
-                    sourceLang = translateSourceLang,
-                    targetLang = translateTargetLang,
-                    onSourceLangChange = {
-                        translateSourceLang = it
-                        runTranslate(src)
-                    },
-                    onTargetLangChange = {
-                        translateTargetLang = it
-                        runTranslate(src)
-                    },
-                    onSwapLangs = {
-                        val t = translateSourceLang
-                        translateSourceLang = translateTargetLang
-                        translateTargetLang = t
-                        runTranslate(src)
-                    },
-                    onSplitText = { startTranslate(it) },
-                    onDismiss = { translateText = null },
-            )
-        }
+        actions.TranslateDialog()
     }
 }
 

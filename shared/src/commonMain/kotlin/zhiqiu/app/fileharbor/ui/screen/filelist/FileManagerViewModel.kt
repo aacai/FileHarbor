@@ -686,8 +686,13 @@ class FileManagerViewModel(
         }
     }
 
-    fun navigateTo(panelIndex: Int, path: String) {
-        AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path" }
+    /** 点击文件夹条目进入：沿单一子目录链自动深入。返回、面包屑、路径输入等只到目标路径。 */
+    fun navigateToFolder(panelIndex: Int, path: String) {
+        navigateTo(panelIndex, path, allowAutoDescend = true)
+    }
+
+    fun navigateTo(panelIndex: Int, path: String, allowAutoDescend: Boolean = false) {
+        AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path, allowAutoDescend=$allowAutoDescend" }
         // 「此电脑」是虚拟根，不进入 SAF / 文件校验逻辑
         if (VirtualRootPaths.isComputer(path)) {
             updatePanel(panelIndex) {
@@ -702,14 +707,14 @@ class FileManagerViewModel(
                     fileListState = FileListState.Loading,
                 )
             }
-            doLoadFiles(panelIndex, path)
+            doLoadFiles(panelIndex, path, allowAutoDescend = allowAutoDescend)
             return
         }
         // Android/data、obb：已有 SAF 树则转 content://；否则弹授权，不硬闯 File API
         if (!isSafPath(path) && !isFtpPath(path) && isRestrictedAndroidStoragePath(path)) {
             resolveSafUriForFilePath(path)?.let { safUri ->
                 AppLogger.logger.i(tag = "navigateTo") { "restricted → SAF $safUri" }
-                navigateTo(panelIndex, safUri)
+                navigateTo(panelIndex, safUri, allowAutoDescend)
                 return
             }
             if (needsSafAuthorization(path)) {
@@ -746,7 +751,7 @@ class FileManagerViewModel(
             )
         }
         // 有缓存时后台静默复核；无缓存时正常加载（图标仅在扫描完成后 request，避免双协程重复解包）
-        doLoadFiles(panelIndex, path, silent = cached != null)
+        doLoadFiles(panelIndex, path, silent = cached != null, allowAutoDescend = allowAutoDescend)
     }
 
     fun dismissSafAccessPrompt() {
@@ -1322,8 +1327,13 @@ class FileManagerViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun doLoadFiles(panelIndex: Int, path: String, silent: Boolean = false) {
-        AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent" }
+    private fun doLoadFiles(
+        panelIndex: Int,
+        path: String,
+        silent: Boolean = false,
+        allowAutoDescend: Boolean = false,
+    ) {
+        AppLogger.logger.i(tag = "loadFiles") { "panelIndex=$panelIndex, path=$path, silent=$silent, allowAutoDescend=$allowAutoDescend" }
         // 列表刷新会清掉「返回高亮」，避免视觉残留（已是 null 则不触发多余 emit）
         updatePanel(panelIndex) {
             if (it.lastOpenedPath == null) it else it.copy(lastOpenedPath = null)
@@ -1369,13 +1379,43 @@ class FileManagerViewModel(
             val files = result.getOrNull()
             if (files != null) {
                 AppLogger.logger.i(tag = "loadFiles") { "success: panelIndex=$panelIndex, path=$path, fileCount=${files.size}" }
-                val filtered = files.filterVisible()
                 val config = _sortConfig.value
-                val sorted = FileUtils.sortFiles(filtered, config.field, config.order)
-                val state = if (sorted.isEmpty()) FileListState.Empty else FileListState.Success(sorted)
+                var finalPath = path
+                var finalSorted = FileUtils.sortFiles(files.filterVisible(), config.field, config.order)
+                if (allowAutoDescend && AutoDescendLogic.isSupported(path)) {
+                    val deepest = AutoDescendLogic.resolve(path) { dirPath ->
+                        val scanned =
+                            if (dirPath == path) {
+                                files
+                            } else {
+                                runCatching { FileUtils.scanDirectory(File(dirPath)) }.getOrNull()
+                            }
+                        (scanned ?: emptyList()).filterVisible()
+                    }
+                    if (deepest != path) {
+                        finalPath = deepest
+                        val deepFiles = runCatching { FileUtils.scanDirectory(File(deepest)) }.getOrNull()
+                        if (deepFiles != null) fileOpManager.cache[deepest] = deepFiles
+                        finalSorted = FileUtils.sortFiles(
+                            (deepFiles ?: emptyList()).filterVisible(),
+                            config.field,
+                            config.order
+                        )
+                        AppLogger.logger.i(tag = "loadFiles") { "autoDescend: $path -> $deepest" }
+                    }
+                }
+                // 导航已切换时放弃本次结果，避免异步加载覆盖新目录
+                if (_panels.value[panelIndex].path != path) return@launch
+                val state = if (finalSorted.isEmpty()) FileListState.Empty else FileListState.Success(finalSorted)
                 // 先出列表，APK 图标后台补；不再阻塞等 preload
-                updatePanel(panelIndex) { it.copy(fileListState = state, listEpoch = it.listEpoch + 1) }
-                requestAppIcons(sorted)
+                updatePanel(panelIndex) {
+                    it.copy(
+                        path = finalPath,
+                        fileListState = state,
+                        listEpoch = it.listEpoch + 1,
+                    )
+                }
+                requestAppIcons(finalSorted)
             } else {
                 val e = result.exceptionOrNull()!!
                 AppLogger.logger.e(tag = "loadFiles") { "failed: panelIndex=$panelIndex, path=$path, error=${e.message}" }

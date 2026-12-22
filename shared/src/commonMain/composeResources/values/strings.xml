@@ -485,6 +485,7 @@
     <string name="dex_select_parse">Parse</string>
     <string name="dex_validate_error_title">Parse Failed</string>
     <string name="dex_viewer_title">DEX Viewer</string>
+    <string name="dex_option_strip_line_info">Remove .line info</string>
     <string name="dex_unsaved_title">Unsaved DEX Changes</string>
     <string name="dex_unsaved_message">The following DEX files have been modified. Save before exiting?</string>
     <string name="dex_save_exit">Save &amp; Exit</string>

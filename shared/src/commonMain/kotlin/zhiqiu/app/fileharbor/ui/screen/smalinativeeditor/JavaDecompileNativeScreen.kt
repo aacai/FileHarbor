@@ -31,15 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import fileharbor.shared.generated.resources.Res
-import fileharbor.shared.generated.resources.copied_to_clipboard
 import fileharbor.shared.generated.resources.editor_annotate_resources
-import fileharbor.shared.generated.resources.editor_cut_done
 import fileharbor.shared.generated.resources.editor_go_to_line
-import fileharbor.shared.generated.resources.editor_pasted
 import fileharbor.shared.generated.resources.editor_resource_lookup
 import fileharbor.shared.generated.resources.editor_search_hint
 import fileharbor.shared.generated.resources.editor_word_wrap_off
@@ -48,7 +43,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import zhiqiu.app.fileharbor.core.util.DecompilerUtils
 import zhiqiu.app.fileharbor.core.util.ResourceIdResolver
-import zhiqiu.app.fileharbor.core.util.TranslateUtils
 import zhiqiu.app.fileharbor.data.EditorDocuments
 import zhiqiu.app.fileharbor.data.EditorSessionStore
 import zhiqiu.app.fileharbor.getPlatform
@@ -58,13 +52,9 @@ import zhiqiu.app.fileharbor.ui.component.TopBarItem
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
 import zhiqiu.codeeditor.render.EditorTheme
 
-import zhiqiu.codeeditor.components.NativeCodeEditor
 import zhiqiu.codeeditor.components.NativeEditorStatusBar
 import zhiqiu.codeeditor.components.NativeGoToLineDialog
 import zhiqiu.codeeditor.components.NativeSearchReplacePanel
-import zhiqiu.codeeditor.components.TranslateResultDialog
-import zhiqiu.codeeditor.components.autoTargetLang
-import zhiqiu.codeeditor.components.detectSourceLang
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.DecompileErrorDialog
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.DecompilingDialog
 import zhiqiu.app.fileharbor.ui.screen.smalieditor.components.ResourceLookupDialog
@@ -72,15 +62,13 @@ import zhiqiu.app.fileharbor.ui.screen.texteditor.ApplyEditorFontSetting
 import zhiqiu.app.fileharbor.ui.screen.texteditor.EditorSessionAutosave
 import zhiqiu.app.fileharbor.ui.screen.texteditor.cycleEditorFont
 import zhiqiu.codeeditor.NativeEditorEvent
-import zhiqiu.codeeditor.text.EditorShortcut
-import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileharbor.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
 
 /**
  * 原生编辑器版「Java 反编译结果查看」（对应 [zhiqiu.app.fileharbor.ui.screen.smalieditor.JavaDecompileScreen]）。
  *
- * 与 web view 版本的差异只是编辑器实现：这里用 [NativeCodeEditor] + [NativeEditorViewModel] 取代
+ * 与 web view 版本的差异只是编辑器实现：这里用 zhiqiu.codeeditor.components.NativeCodeEditor + [NativeEditorViewModel] 取代
  * [zhiqiu.app.fileharbor.ui.screen.texteditor.components.EditorWebView] + TextEditorViewModel，
  * 其余反编译/资源注释/资源查找逻辑完全一致（复用 [JavaDecompileNativeViewModel]）。
  */
@@ -103,7 +91,7 @@ fun JavaDecompileNativeScreenContent(
     ApplyEditorFontSetting(nativeEditorViewModel)
     val toastState = rememberCustomToastState()
     val scope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
+    val actions = rememberEditorActions(nativeEditorViewModel, toastState)
     val isDesktop = !getPlatform().name.startsWith("Android")
     val settingsRepository = LocalSettingsRepository.current
 
@@ -113,74 +101,7 @@ fun JavaDecompileNativeScreenContent(
     val apkPath = remember(dexPath) { ResourceIdResolver.findApkForDex(dexPath) }
     val actionsEnabled = decompileState.rawJavaCode != null && !decompileState.isDecompiling
 
-    // 翻译弹窗状态
-    var translateText by remember { mutableStateOf<String?>(null) }
-    var translateSourceLang by remember { mutableStateOf("en") }
-    var translateTargetLang by remember { mutableStateOf("zh-CN") }
-    var translateResult by remember { mutableStateOf<String?>(null) }
-    var translateIsLoading by remember { mutableStateOf(false) }
-    var translateError by remember { mutableStateOf<String?>(null) }
 
-    val copiedMsg = stringResource(Res.string.copied_to_clipboard)
-    val cutDoneMsg = stringResource(Res.string.editor_cut_done)
-    val pastedMsg = stringResource(Res.string.editor_pasted)
-
-    fun runTranslate(text: String) {
-        translateIsLoading = true
-        translateError = null
-        translateResult = null
-        scope.launch {
-            TranslateUtils.translate(text, translateSourceLang, translateTargetLang)
-                    .onSuccess { translateResult = it }
-                    .onFailure { translateError = it.message ?: "translate failed" }
-            translateIsLoading = false
-        }
-    }
-
-    fun startTranslate(text: String) {
-        translateText = text
-        translateSourceLang = detectSourceLang(text)
-        translateTargetLang = autoTargetLang(translateSourceLang)
-        runTranslate(text)
-    }
-
-    fun selectedText(): String {
-        val sel = nativeEditorViewModel.state.value.selection ?: return ""
-        return sel.getSelectedText(nativeEditorViewModel.state.value.content.getLines())
-    }
-
-    fun copySelection() {
-        val text = selectedText()
-        if (text.isNotBlank()) {
-            clipboardManager.setText(AnnotatedString(text))
-            toastState.show(copiedMsg)
-        }
-    }
-
-    fun cutSelection() {
-        val s = nativeEditorViewModel.state.value
-        val sel = s.selection
-        if (sel != null && sel.isNotEmpty()) {
-            val text = sel.getSelectedText(s.content.getLines())
-            clipboardManager.setText(AnnotatedString(text))
-            nativeEditorViewModel.onEvent(NativeEditorEvent.CutSelection)
-            if (text.isNotBlank()) toastState.show(cutDoneMsg)
-        } else {
-            val currentLine = s.cursorLine.coerceIn(0, s.content.lineCount - 1)
-            val lineText = s.content.getLine(currentLine)
-            clipboardManager.setText(AnnotatedString(lineText))
-            nativeEditorViewModel.onEvent(NativeEditorEvent.CutCurrentLine)
-            toastState.show(cutDoneMsg)
-        }
-    }
-
-    fun pasteSelection() {
-        val clip = clipboardManager.getText()?.text ?: return
-        if (clip.isNotBlank()) {
-            nativeEditorViewModel.onEvent(NativeEditorEvent.PasteSelection(clip))
-            toastState.show(pastedMsg)
-        }
-    }
 
     // 反编译结果只读，会话只记「上次看到哪」；两种反编译模式内容不同，各记各的
     val sessionDocumentId =
@@ -250,117 +171,11 @@ fun JavaDecompileNativeScreenContent(
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
-                    NativeCodeEditor(
+                    SharedCodeEditor(
                             state = state,
-                            cursor = nativeEditorViewModel.cursor,
-                            onLineContentChange = { lineIndex, newLineText ->
-                                nativeEditorViewModel.onEvent(
-                                        NativeEditorEvent.LineContentChanged(lineIndex, newLineText)
-                                )
-                            },
-                            onCursorChange =
-                                    remember(nativeEditorViewModel) {
-                                        { line, column ->
-                                            nativeEditorViewModel.onEvent(
-                                                    NativeEditorEvent.CursorMoved(line, column)
-                                            )
-                                        }
-                                    },
-                            onEnterKey = { line, column ->
-                                nativeEditorViewModel.onEvent(
-                                        NativeEditorEvent.EnterPressed(line, column)
-                                )
-                            },
-                            onEditorShortcut = { shortcut ->
-                                if (shortcut == EditorShortcut.GoToLine) {
-                                    showGotoLine = true
-                                } else {
-                                    shortcut.toEditorEvent()?.let(nativeEditorViewModel::onEvent)
-                                }
-                            },
-                            onSelectionStarted =
-                                    remember(nativeEditorViewModel) {
-                                        { line, col ->
-                                            nativeEditorViewModel.onEvent(
-                                                    NativeEditorEvent.SelectionStarted(line, col)
-                                            )
-                                        }
-                                    },
-                            onSelectionUpdated =
-                                    remember(nativeEditorViewModel) {
-                                        { line, col ->
-                                            nativeEditorViewModel.onEvent(
-                                                    NativeEditorEvent.SelectionUpdated(line, col)
-                                            )
-                                        }
-                                    },
-                            onSelectionBoxChanged =
-                                    remember(nativeEditorViewModel) {
-                                        { anchorLine, anchorCol, focusLine, focusCol ->
-                                            nativeEditorViewModel.onEvent(
-                                                    NativeEditorEvent.SelectionBoxChanged(
-                                                            anchorLine,
-                                                            anchorCol,
-                                                            focusLine,
-                                                            focusCol,
-                                                    )
-                                            )
-                                        }
-                                    },
-                            onSelectWord = { line, col ->
-                                nativeEditorViewModel.onEvent(
-                                        NativeEditorEvent.SelectWord(line, col)
-                                )
-                            },
-                            onSelectionHandleDragged = { anchorLine, anchorCol, dragLine, dragCol ->
-                                nativeEditorViewModel.onEvent(
-                                        NativeEditorEvent.SelectionHandleDragged(
-                                                anchorLine,
-                                                anchorCol,
-                                                dragLine,
-                                                dragCol
-                                        )
-                                )
-                            },
-                            onSelectionCleared =
-                                    remember(nativeEditorViewModel) {
-                                        {
-                                            nativeEditorViewModel.onEvent(
-                                                    NativeEditorEvent.SelectionCleared
-                                            )
-                                        }
-                                    },
-                            onFontSizeChanged = {
-                                nativeEditorViewModel.onEvent(NativeEditorEvent.FontSizeChanged(it))
-                            },
-                            onCopy = { copySelection() },
-                            onCut = { cutSelection() },
-                            onPaste = { pasteSelection() },
-                            onPasteText = {
-                                nativeEditorViewModel.onEvent(NativeEditorEvent.PasteSelection(it))
-                            },
-                            onSelectionTyped = {
-                                nativeEditorViewModel.onEvent(
-                                        NativeEditorEvent.PasteSelection(it)
-                                )
-                            },
-                            onSelectAll = {
-                                nativeEditorViewModel.onEvent(NativeEditorEvent.SelectAll)
-                            },
-                            onSelectLine = {
-                                nativeEditorViewModel.onEvent(NativeEditorEvent.SelectLine(it))
-                            },
-                            onToggleFold = {
-                                nativeEditorViewModel.onEvent(NativeEditorEvent.ToggleFold(it))
-                            },
-                            onTranslate = {
-                                val text = selectedText()
-                                if (text.isNotBlank()) startTranslate(text)
-                            },
-                            searchMatches = state.searchMatches,
-                            searchCurrentIndex = state.searchCurrentIndex,
-                            highlightCache = nativeEditorViewModel.highlightCache,
+                            actions = actions,
                             theme = editorTheme,
+                            onGotoLine = { showGotoLine = true },
                             modifier = Modifier.fillMaxSize()
                     )
 
@@ -402,32 +217,7 @@ fun JavaDecompileNativeScreenContent(
             )
         }
 
-        translateText?.let { src ->
-            TranslateResultDialog(
-                    sourceText = src,
-                    translatedResult = translateResult,
-                    isTranslating = translateIsLoading,
-                    error = translateError,
-                    sourceLang = translateSourceLang,
-                    targetLang = translateTargetLang,
-                    onSourceLangChange = {
-                        translateSourceLang = it
-                        runTranslate(src)
-                    },
-                    onTargetLangChange = {
-                        translateTargetLang = it
-                        runTranslate(src)
-                    },
-                    onSwapLangs = {
-                        val t = translateSourceLang
-                        translateSourceLang = translateTargetLang
-                        translateTargetLang = t
-                        runTranslate(src)
-                    },
-                    onSplitText = { startTranslate(it) },
-                    onDismiss = { translateText = null }
-            )
-        }
+        actions.TranslateDialog()
     }
 }
 

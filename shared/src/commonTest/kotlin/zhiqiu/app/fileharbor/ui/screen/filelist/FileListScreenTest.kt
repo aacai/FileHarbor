@@ -367,4 +367,53 @@ class FileListScreenTest {
     }
 
     // endregion
+
+    // region 单一子目录链自动深入（AutoDescendLogic）
+
+    private fun dir(name: String) = FileInfo(name, name, 0, 0, true, "")
+
+    @Test
+    fun autoDescendWalksToInnermostDirectory() {
+        val children = mapOf(
+            "/root/a" to listOf(dir("/root/a/b")),
+            "/root/a/b" to listOf(dir("/root/a/b/c")),
+            "/root/a/b/c" to listOf(dir("/root/a/b/c/d")),
+            "/root/a/b/c/d" to listOf(dir("/root/a/b/c/d/e")),
+            "/root/a/b/c/d/e" to listOf(dir("/root/a/b/c/d/e/f"), dir("/root/a/b/c/d/e/g")),
+        )
+        assertEquals(
+            "/root/a/b/c/d/e",
+            AutoDescendLogic.resolve("/root/a") { children[it] ?: emptyList() },
+        )
+    }
+
+    @Test
+    fun autoDescendStopsAtSingleFileOrEmptyDirectory() {
+        val children = mapOf(
+            "/root/a" to listOf(FileInfo("x.txt", "/root/a/x.txt", 1, 0, false, "text/plain")),
+            "/root/empty" to emptyList<FileInfo>(),
+        )
+        assertEquals("/root/a", AutoDescendLogic.resolve("/root/a") { children[it] ?: emptyList() })
+        assertEquals("/root/empty", AutoDescendLogic.resolve("/root/empty") { children[it] ?: emptyList() })
+    }
+
+    @Test
+    fun autoDescendStopsOnCycle() {
+        val children = mapOf(
+            "/root/a" to listOf(dir("/root/a/b")),
+            "/root/a/b" to listOf(dir("/root/a")),
+        )
+        assertEquals("/root/a/b", AutoDescendLogic.resolve("/root/a") { children[it] ?: emptyList() })
+    }
+
+    @Test
+    fun autoDescendSkipsVirtualAndRemotePaths() {
+        assertFalse(AutoDescendLogic.isSupported("fileharbor://computer"))
+        assertFalse(AutoDescendLogic.isSupported("C:\\"))
+        assertFalse(AutoDescendLogic.isSupported("ftp://mount1/"))
+        assertFalse(AutoDescendLogic.isSupported("content://com.android.externalstorage.documents/tree/primary"))
+        assertTrue(AutoDescendLogic.isSupported("/storage/emulated/0/Download/a"))
+    }
+
+    // endregion
 }

@@ -469,6 +469,7 @@
     <string name="dex_select_parse">解析</string>
     <string name="dex_validate_error_title">解析失败</string>
     <string name="dex_viewer_title">DEX 查看器</string>
+    <string name="dex_option_strip_line_info">去除 .line 信息</string>
     <string name="dex_unsaved_title">DEX 未保存的更改</string>
     <string name="dex_unsaved_message">以下 DEX 文件已修改，退出前是否保存？</string>
     <string name="dex_save_exit">保存并退出</string>

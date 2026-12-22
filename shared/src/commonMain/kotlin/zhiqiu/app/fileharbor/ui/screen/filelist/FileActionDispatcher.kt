@@ -141,7 +141,7 @@ class FileActionDispatcher(
                     viewModel.previewArchive(panelIndex, file.path)
                 }
             }
-            file.isDirectory -> viewModel.navigateTo(panelIndex, file.path)
+            file.isDirectory -> viewModel.navigateToFolder(panelIndex, file.path)
             !file.isDirectory -> openResolvedFile(file)
         }
     }

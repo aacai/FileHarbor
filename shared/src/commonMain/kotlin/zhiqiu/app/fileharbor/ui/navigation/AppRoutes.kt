@@ -112,7 +112,11 @@ data class DeviceTransferRoute(val deviceJson: String) {
 }
 
 @Serializable
-data class SmaliEditorRoute(val dexPath: String, val className: String)
+data class SmaliEditorRoute(
+    val dexPath: String,
+    val className: String,
+    val stripLineInfo: Boolean = false,
+)
 
 @Serializable
 data class JavaDecompileRoute(

@@ -16,6 +16,18 @@ enum class SmaliMemberType {
 }
 
 object SmaliCodeHelper {
+    // 只匹配完整的 .line 指令行，避免误伤字符串字面量与注释中的 ".line"
+    private val lineDirective = Regex(
+        """^[\t ]*\.line[\t ]+[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+)[\t ]*(?:#[^\r\n]*)?(?:\r\n|\r|\n|\z)""",
+        RegexOption.MULTILINE,
+    )
+
+    fun countLineDirectives(text: String): Int = lineDirective.findAll(text).count()
+
+    fun isLineDirective(line: String): Boolean = lineDirective.matches(line)
+
+    fun stripLineDirectives(text: String): String = lineDirective.replace(text, "")
+
     private val methodAccessFlags = setOf(
         "constructor",
         "bridge",
