@@ -11,5 +11,6 @@ interface FileNavigator {
     fun openDexViewer(dexFiles: List<String>, archiveContext: zhiqiu.app.fileharbor.ui.screen.dexviewer.DexArchiveContext? = null)
     fun openSoFile(path: String)
     fun openArscFile(path: String)
+    fun openSqliteFile(path: String)
     fun requestDexMerge(directory: String)
 }

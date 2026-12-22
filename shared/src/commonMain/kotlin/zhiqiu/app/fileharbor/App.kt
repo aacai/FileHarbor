@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import zhiqiu.app.fileharbor.core.ftp.FtpServerManager
 import zhiqiu.app.fileharbor.core.ftp.startFtpForegroundService
 import zhiqiu.app.fileharbor.core.webdav.WebDavShareServer
+import zhiqiu.app.fileharbor.data.DbManagerRepository
 import zhiqiu.app.fileharbor.data.FtpMountRepository
 import zhiqiu.app.fileharbor.data.KeystoreRepository
 import zhiqiu.app.fileharbor.data.SettingsRepository
@@ -28,6 +29,7 @@ import zhiqiu.app.fileharbor.ui.component.AppToast
 import zhiqiu.app.fileharbor.ui.component.liquidglass.AppBackdropRoot
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
 import zhiqiu.app.fileharbor.ui.navigation.AppNavHost
+import zhiqiu.app.fileharbor.ui.navigation.LocalDbManagerRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalFtpMountRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
@@ -46,6 +48,7 @@ fun App(
     settingsRepository: SettingsRepository = remember { SettingsRepository() },
     keystoreRepository: KeystoreRepository = remember { KeystoreRepository() },
     ftpMountRepository: FtpMountRepository = remember { FtpMountRepository() },
+    dbManagerRepository: DbManagerRepository = remember { DbManagerRepository() },
 ) {
     // 必须在渲染主题相关 UI 之前完成设置加载，否则首次组合/页面重建时
     // darkMode 仍处于初始的 FOLLOW_SYSTEM，若系统此刻未上报夜间模式，
@@ -61,6 +64,7 @@ fun App(
         // 共享服务随进程常驻：离开页面/切后台都不停止，只有进程被杀才结束。
         // 服务失败不能阻塞 UI 渲染，否则会表现为整窗白屏。
         runCatching { ftpMountRepository.load() }
+        runCatching { dbManagerRepository.load() }
         runCatching { WebDavShareServer.setRepository(ftpMountRepository) }
         runCatching { WebDavShareServer.ensureStarted() }
         runCatching { startFtpForegroundService() }
@@ -86,6 +90,7 @@ fun App(
         LocalSettingsRepository provides settingsRepository,
         LocalKeystoreRepository provides keystoreRepository,
         LocalFtpMountRepository provides ftpMountRepository,
+        LocalDbManagerRepository provides dbManagerRepository,
         LocalThemeAnimationState provides animationState,
     ) {
         // Locale 只更新 CompositionLocal，不拆 NavHost，避免 FileList 栈被重建

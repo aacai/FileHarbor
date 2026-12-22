@@ -24,6 +24,7 @@ import zhiqiu.app.fileharbor.ui.screen.apkextractor.ApkExtractorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerViewModel
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscXmlEditorScreenContent
+import zhiqiu.app.fileharbor.ui.screen.dbmanager.DbManagerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexViewerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.filelist.FileListRoute
 import zhiqiu.app.fileharbor.ui.screen.ftp.NetworkShareScreenContent
@@ -38,6 +39,7 @@ import zhiqiu.app.fileharbor.ui.screen.settings.SignatureManagementScreen
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.JavaDecompileNativeScreenContent
 import zhiqiu.app.fileharbor.ui.screen.smalinativeeditor.SmaliNativeEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.soviewer.SoViewerScreenContent
+import zhiqiu.app.fileharbor.ui.screen.sqliteeditor.SqliteEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.textdiff.TextDiffScreenContent
 import zhiqiu.app.fileharbor.ui.screen.texteditor.TextEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.translate.TranslateScreenContent
@@ -142,6 +144,21 @@ fun AppNavHost(
                     navController.navigate(ImagePreviewRoute.of(listOf(path), 0))
                 },
                 onOpenFile = { path -> openFileWithSystem(path) },
+            )
+        }
+        composable<DbManagerRoute> {
+            DbManagerScreenContent(
+                onBack = { navController.popBackStackIfPossible() },
+                onOpenSqliteFile = { path -> navController.navigate(SqliteEditorRoute(path)) },
+                onOpenConnection = { id -> navController.navigate(SqliteEditorRoute(connectionId = id)) },
+            )
+        }
+        composable<SqliteEditorRoute> { entry ->
+            val route = entry.toRoute<SqliteEditorRoute>()
+            SqliteEditorScreenContent(
+                filePath = route.filePath,
+                connectionId = route.connectionId,
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<TextEditorRoute> { entry ->

@@ -7,6 +7,7 @@ import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexArchiveContext
  */
 data class FileListNavCallbacks(
     val onNavigateToSettings: () -> Unit,
+    val onNavigateToDbManager: () -> Unit = {},
     val onNavigateToAbout: () -> Unit = {},
     val onNavigateToTranslate: () -> Unit,
     val onNavigateToFtpServer: () -> Unit,
@@ -24,5 +25,6 @@ data class FileListNavCallbacks(
     val onOpenImageFile: (imagePaths: List<String>, initialIndex: Int) -> Unit,
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
-    val onOpenArscFile: (String) -> Unit
+    val onOpenArscFile: (String) -> Unit,
+    val onOpenSqliteFile: (String) -> Unit = {},
 )

@@ -38,6 +38,7 @@ import fileharbor.shared.generated.resources.search_scope_empty
 import fileharbor.shared.generated.resources.search_scope_picker_title
 import fileharbor.shared.generated.resources.search_scope_use_this
 import fileharbor.shared.generated.resources.search_searching_progress
+import fileharbor.shared.generated.resources.db_manager_title
 import fileharbor.shared.generated.resources.search_stop
 import fileharbor.shared.generated.resources.sort
 import fileharbor.shared.generated.resources.sort_by_name
@@ -83,6 +84,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.outlined.Storage
 import zhiqiu.app.fileharbor.ui.m3.CircularProgressIndicator
 import zhiqiu.app.fileharbor.ui.m3.DropdownMenu
 import zhiqiu.app.fileharbor.ui.m3.DropdownMenuItem
@@ -160,6 +162,7 @@ fun FileListTopBar(
     onPathEditingChange: (Boolean) -> Unit = {},
     onOpenTerminal: () -> Unit = {},
     onCopyAbsolutePath: () -> Unit = {},
+    onOpenDbManager: () -> Unit = {},
 ) {
     var isSortExpanded by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -189,6 +192,7 @@ fun FileListTopBar(
     val strMenu = stringResource(Res.string.menu)
     val strSearch = stringResource(Res.string.search)
     val strSort = stringResource(Res.string.sort)
+    val strDbManager = stringResource(Res.string.db_manager_title)
     val strMore = stringResource(Res.string.more)
     val strOpenTerminal = stringResource(Res.string.open_terminal_here)
     val strCopyAbsolutePath = stringResource(Res.string.copy_absolute_path)
@@ -281,6 +285,10 @@ fun FileListTopBar(
                 ToolbarActionGroup(spacing = 0.dp) {
                     OinkToolbarAction(
                         onClick = onSearchClick, label = strSearch, icon = Icons.Default.Search,
+                        minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
+                    )
+                    OinkToolbarAction(
+                        onClick = onOpenDbManager, label = strDbManager, icon = Icons.Outlined.Storage,
                         minSize = OinkMetrics.HeightMd, showTooltip = isDesktop,
                     )
                     if (!compact) Box {

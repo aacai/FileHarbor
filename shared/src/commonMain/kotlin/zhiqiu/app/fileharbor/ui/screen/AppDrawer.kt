@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Wifi
@@ -52,6 +53,7 @@ import fileharbor.shared.generated.resources.drawer_ftp_mounts
 import fileharbor.shared.generated.resources.drawer_lan
 import fileharbor.shared.generated.resources.drawer_main_func
 import fileharbor.shared.generated.resources.drawer_no_ftp_mounts
+import fileharbor.shared.generated.resources.db_manager_title
 import fileharbor.shared.generated.resources.drawer_tools
 import fileharbor.shared.generated.resources.file_manager
 import fileharbor.shared.generated.resources.network_share_title
@@ -83,6 +85,7 @@ fun AppDrawer(
     onApkExtractorClick: () -> Unit = {},
     onTextEditorClick: () -> Unit = {},
     onLanClick: () -> Unit = {},
+    onDbManagerClick: () -> Unit = {},
     ftpMounts: List<FtpMountEntity> = emptyList(),
     onFtpMountClick: (FtpMountEntity) -> Unit = {},
     onFtpMountRemove: (FtpMountEntity) -> Unit = {},
@@ -130,6 +133,7 @@ fun AppDrawer(
             item { DrawerHeading(stringResource(Res.string.drawer_tools)) }
             item { DrawerRow(Icons.Outlined.Wifi, stringResource(Res.string.drawer_lan), onLanClick) }
             item { DrawerRow(Icons.Outlined.Share, stringResource(Res.string.network_share_title), onFtpServerClick) }
+            item { DrawerRow(Icons.Outlined.Storage, stringResource(Res.string.db_manager_title), onDbManagerClick) }
             item { DrawerHeading(stringResource(Res.string.drawer_ftp_mounts)) }
             if (ftpMounts.isEmpty()) {
                 item {

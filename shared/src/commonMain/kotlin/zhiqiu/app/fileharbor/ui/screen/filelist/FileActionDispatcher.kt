@@ -208,6 +208,7 @@ class FileActionDispatcher(
                 viewModel.openAndroidResourceFile(file, apkPath, archiveEntry?.path)
             }
             isDexFile(file) -> onOpenDexFile(file)
+            isSqliteFile(file) && archiveEntry == null -> navigator.openSqliteFile(file.path)
             isSoFile(file.name) -> navigator.openSoFile(file.path)
             isEditableTextFile(file.mimeType, file.name) -> navigator.openTextFile(file.path)
             archiveEntry != null -> viewModel.scope.launch {
@@ -294,6 +295,10 @@ class FileActionDispatcher(
     private fun isXmlFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".xml")
     private fun isArscFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".arsc")
     private fun isDexFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".dex")
+    private fun isSqliteFile(file: FileInfo): Boolean {
+        val lower = file.name.lowercase()
+        return lower.endsWith(".db") || lower.endsWith(".sqlite") || lower.endsWith(".sqlite3")
+    }
     private fun isJksFile(file: FileInfo): Boolean {
         val name = file.name.lowercase()
         return name.endsWith(".jks") || name.endsWith(".keystore") || name.endsWith(".bks")

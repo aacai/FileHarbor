@@ -69,6 +69,7 @@ import zhiqiu.app.fileharbor.ui.navigation.AboutRoute
 import zhiqiu.app.fileharbor.ui.navigation.AiChatRoute
 import zhiqiu.app.fileharbor.ui.navigation.ApkExtractorRoute
 import zhiqiu.app.fileharbor.ui.navigation.ArscViewerRoute
+import zhiqiu.app.fileharbor.ui.navigation.DbManagerRoute
 import zhiqiu.app.fileharbor.ui.navigation.DexViewerRoute
 import zhiqiu.app.fileharbor.ui.navigation.FtpServerRoute
 import zhiqiu.app.fileharbor.ui.navigation.ImagePreviewRoute
@@ -80,6 +81,7 @@ import zhiqiu.app.fileharbor.ui.navigation.RemoteMountNavigationBus
 import zhiqiu.app.fileharbor.ui.navigation.QrScannerRoute
 import zhiqiu.app.fileharbor.ui.navigation.SettingsRoute
 import zhiqiu.app.fileharbor.ui.navigation.SoViewerRoute
+import zhiqiu.app.fileharbor.ui.navigation.SqliteEditorRoute
 import zhiqiu.app.fileharbor.ui.navigation.TextDiffRoute
 import zhiqiu.app.fileharbor.ui.navigation.TextEditorRoute
 import zhiqiu.app.fileharbor.ui.navigation.TranslateRoute
@@ -136,6 +138,7 @@ fun FileListRoute(navController: NavHostController) {
         remember(navController) {
             FileListNavCallbacks(
                 onNavigateToSettings = { navController.navigate(SettingsRoute) },
+                onNavigateToDbManager = { navController.navigate(DbManagerRoute) },
                 onNavigateToAbout = { navController.navigate(AboutRoute) },
                 onNavigateToTranslate = { navController.navigate(TranslateRoute) },
                 onNavigateToFtpServer = { navController.navigate(FtpServerRoute) },
@@ -170,6 +173,9 @@ fun FileListRoute(navController: NavHostController) {
                 },
                 onOpenArscFile = { arscPath ->
                     navController.navigate(ArscViewerRoute(arscPath))
+                },
+                onOpenSqliteFile = { dbPath ->
+                    navController.navigate(SqliteEditorRoute(dbPath))
                 },
                 onOpenDiff = { leftPath, rightPath ->
                     navController.navigate(TextDiffRoute(leftPath, rightPath))
@@ -252,6 +258,7 @@ fun FileListScreenContent(
                     ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
                     override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
                     override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+                    override fun openSqliteFile(path: String) = navCallbacks.onOpenSqliteFile(path)
                     override fun requestDexMerge(directory: String) {
                         viewModel.showDexMergeDialog(directory)
                     }
@@ -410,6 +417,10 @@ fun FileListScreenContent(
                                 scope.launch { drawerState.close() }
                                 navCallbacks.onNavigateToLan()
                             },
+                            onDbManagerClick = {
+                                scope.launch { drawerState.close() }
+                                navCallbacks.onNavigateToDbManager()
+                            },
                             ftpMounts = ftpMounts,
                             onFtpMountClick = { mount ->
                                 scope.launch {
@@ -454,6 +465,7 @@ fun FileListScreenContent(
                             panelState = activePanelState,
                             onMenuClick = { scope.launch { drawerState.open() } },
                             onSearchClick = { showFileSearchDialog = true },
+                            onOpenDbManager = { navCallbacks.onNavigateToDbManager() },
                             onSort = { viewModel.updateSortConfig(it) },
                             sortConfig = sortConfig,
                             onNavigatePath = { path -> viewModel.navigateTo(activePanel, path) },

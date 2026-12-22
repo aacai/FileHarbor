@@ -88,6 +88,9 @@ kotlin {
             implementation(libs.bouncycastle.pkix)
             // Windows 原生标题栏着色（DWM），与 macOS 的 installMacCustomTitleBar 对称
             implementation(libs.jna)
+            // 远端 DB 管理：sqlx4k 只放在 JVM，Android 侧走 expect/actual 占位
+            implementation(libs.sqlx4k.postgres)
+            implementation(libs.sqlx4k.mysql)
         }
         jvmMain.get().dependsOn(jvmShared)
         commonMain.dependencies {

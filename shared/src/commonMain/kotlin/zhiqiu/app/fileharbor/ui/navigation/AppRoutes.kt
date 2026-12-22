@@ -12,6 +12,9 @@ private val navJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 data object FileListRoute
 
 @Serializable
+data object DbManagerRoute
+
+@Serializable
 data object SettingsRoute
 
 @Serializable
@@ -46,6 +49,12 @@ data object LanRoute
 
 @Serializable
 data object LanSettingsRoute
+
+@Serializable
+data class SqliteEditorRoute(
+    val filePath: String = "",
+    val connectionId: String? = null,
+)
 
 @Serializable
 data class TextEditorRoute(
