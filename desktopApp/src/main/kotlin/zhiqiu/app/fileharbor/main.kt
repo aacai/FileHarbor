@@ -98,7 +98,14 @@ private fun applicationMain() = application {
             if (fatalError != null) {
                 ErrorScreen(fatalError!!)
             } else {
-                App()
+                App(databasePage = { exit ->
+                    zhiqiu.dbviewer.DatabaseWorkbench(
+                        connect = { port, user, password -> zhiqiu.dbviewer.LocalMySql(port, user, password) },
+                        onExit = exit,
+                        compact = zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass() ==
+                            zhiqiu.app.fileharbor.ui.util.WindowSizeClass.COMPACT,
+                    )
+                })
             }
         }
     }

@@ -31,6 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import com.mikepenz.markdown.compose.Markdown as CoreMarkdown
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import com.mikepenz.markdown.model.DefaultMarkdownColors
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
 
@@ -49,12 +53,12 @@ object MenuDefaults {
 
     @Composable
     fun itemColors(
-        textColor: Color = MaterialTheme.colorScheme.onSurface,
-        leadingIconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        trailingIconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        disabledTextColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        disabledLeadingIconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        disabledTrailingIconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        textColor: Color = OinkTheme.colors.text,
+        leadingIconColor: Color = OinkTheme.colors.text2,
+        trailingIconColor: Color = OinkTheme.colors.text2,
+        disabledTextColor: Color = OinkTheme.colors.text.copy(alpha = 0.38f),
+        disabledLeadingIconColor: Color = OinkTheme.colors.text.copy(alpha = 0.38f),
+        disabledTrailingIconColor: Color = OinkTheme.colors.text.copy(alpha = 0.38f),
     ) = MenuItemColors(
         textColor = textColor,
         leadingIconColor = leadingIconColor,
@@ -65,7 +69,7 @@ object MenuDefaults {
     )
 }
 
-/** 下拉菜单：自绘 Popup 容器，避免 Material 主题依赖。 */
+/** 下拉菜单：基于 Compose 基础 Popup 实现。 */
 @Composable
 fun DropdownMenu(
     expanded: Boolean,
@@ -75,13 +79,13 @@ fun DropdownMenu(
 ) {
     if (!expanded) return
     Popup(onDismissRequest = onDismissRequest) {
-        Surface(
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(content = content)
-        }
+        Column(
+            modifier = modifier
+                .clip(OinkShape(OinkRadii.r2))
+                .background(OinkTheme.colors.pop)
+                .padding(6.dp),
+            content = content,
+        )
     }
 }
 
@@ -120,7 +124,7 @@ fun ExposedDropdownMenu(
 object ExposedDropdownMenuDefaults {
     @Composable
     fun TrailingIcon(expanded: Boolean) {
-        Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (expanded) "▲" else "▼", color = OinkTheme.colors.text2)
     }
 }
 
@@ -135,13 +139,14 @@ fun ModalBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(content = content)
-        }
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(OinkShape(OinkRadii.r4))
+                .background(OinkTheme.colors.surface)
+                .padding(16.dp),
+            content = content,
+        )
     }
 }
 
@@ -150,7 +155,7 @@ fun PrimaryScrollableTabRow(
     selectedTabIndex: Int,
     modifier: Modifier = Modifier,
     edgePadding: Dp = 0.dp,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = OinkTheme.colors.surface,
     divider: @Composable () -> Unit = {},
     tabs: @Composable () -> Unit,
 ) {
@@ -170,8 +175,8 @@ fun Tab(
     text: @Composable (() -> Unit)? = null,
     icon: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
-    selectedContentColor: Color = MaterialTheme.colorScheme.primary,
-    unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContentColor: Color = OinkTheme.colors.accent,
+    unselectedContentColor: Color = OinkTheme.colors.text2,
 ) {
     Column(
         modifier = modifier
@@ -218,9 +223,9 @@ fun SegmentedButton(
     enabled: Boolean = true,
 ) {
     val colors = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        OinkTheme.colors.fill to OinkTheme.colors.text
     } else {
-        MaterialTheme.colorScheme.surfaceContainer to MaterialTheme.colorScheme.onSurfaceVariant
+        OinkTheme.colors.card to OinkTheme.colors.text2
     }
     Surface(
         modifier = modifier,
@@ -243,7 +248,7 @@ fun SegmentedButton(
 @Composable
 fun ElevatedCard(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = OinkShape(OinkRadii.r2),
     colors: CardColors = CardDefaults.cardColors(),
     elevation: CardElevation = CardDefaults.cardElevation(),
     content: @Composable ColumnScope.() -> Unit,
@@ -260,8 +265,8 @@ fun AssistChip(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = OinkTheme.colors.well,
+        contentColor = OinkTheme.colors.text2,
         onClick = onClick,
         enabled = enabled,
     ) {
@@ -275,8 +280,8 @@ fun AssistChip(
 @Composable
 fun Badge(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.error,
-    contentColor: Color = MaterialTheme.colorScheme.onError,
+    containerColor: Color = OinkTheme.colors.danger,
+    contentColor: Color = OinkTheme.colors.onAccent,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -331,15 +336,15 @@ fun Markdown(
     typography: MarkdownTypographyShim,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = OinkTheme.colors
     CoreMarkdown(
         content = content,
         modifier = modifier,
         colors = DefaultMarkdownColors(
-            text = colors.onSurface,
-            codeBackground = colors.surfaceVariant,
-            inlineCodeBackground = colors.surfaceVariant,
-            dividerColor = colors.outlineVariant,
+            text = colors.text,
+            codeBackground = colors.well,
+            inlineCodeBackground = colors.well,
+            dividerColor = colors.line,
             tableBackground = colors.surface,
         ),
         typography = DefaultMarkdownTypography(
@@ -357,7 +362,7 @@ fun Markdown(
             ordered = typography.paragraph,
             bullet = typography.paragraph,
             list = typography.paragraph,
-            textLink = TextLinkStyles(style = SpanStyle(color = colors.primary)),
+            textLink = TextLinkStyles(style = SpanStyle(color = colors.accent)),
             table = typography.text,
         ),
     )

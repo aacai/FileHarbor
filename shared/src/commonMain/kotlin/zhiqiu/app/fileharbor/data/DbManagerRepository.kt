@@ -1,11 +1,15 @@
 package zhiqiu.app.fileharbor.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import zhiqiu.app.fileharbor.core.util.openRemoteSession
+import zhiqiu.app.fileharbor.core.util.openSqliteSession
 import java.util.UUID
 
 @Serializable
@@ -65,31 +69,67 @@ class DbManagerRepository {
     }
 
     suspend fun addConnection(connection: DbConnectionEntity) {
-        val stored = connection.copy(password = encryptCredential(connection.password))
-        _connections.value = listOf(stored) + _connections.value.filterNot { it.id == stored.id }
-        SettingsPersistence.save(KEY_CONNECTIONS, json.encodeToString<List<DbConnectionEntity>>(_connections.value))
+        val stored = connection.copy(password = encodeCredential(connection.password))
+        val next = listOf(stored) + _connections.value.filterNot { it.id == stored.id }
+        persistConnections(next)
     }
 
     suspend fun updateConnection(connection: DbConnectionEntity) {
-        val stored = connection.copy(password = encryptCredential(connection.password))
-        _connections.value = _connections.value.map { if (it.id == stored.id) stored else it }
-        SettingsPersistence.save(KEY_CONNECTIONS, json.encodeToString<List<DbConnectionEntity>>(_connections.value))
+        val stored = connection.copy(password = encodeCredential(connection.password))
+        val next = _connections.value.map { if (it.id == stored.id) stored else it }
+        persistConnections(next)
     }
 
     suspend fun removeConnection(id: String) {
-        _connections.value = _connections.value.filterNot { it.id == id }
-        SettingsPersistence.save(KEY_CONNECTIONS, json.encodeToString<List<DbConnectionEntity>>(_connections.value))
+        persistConnections(_connections.value.filterNot { it.id == id })
     }
 
     suspend fun touchConnection(id: String) {
-        _connections.value = _connections.value.map {
+        persistConnections(_connections.value.map {
             if (it.id == id) it.copy(lastUsedAt = System.currentTimeMillis()) else it
-        }
-        SettingsPersistence.save(KEY_CONNECTIONS, json.encodeToString<List<DbConnectionEntity>>(_connections.value))
+        })
+    }
+
+    private suspend fun persistConnections(connections: List<DbConnectionEntity>) {
+        val encoded = json.encodeToString<List<DbConnectionEntity>>(connections)
+        SettingsPersistence.save(KEY_CONNECTIONS, encoded)
+        _connections.value = connections
     }
 
     fun decryptedPassword(connection: DbConnectionEntity): String =
-        runCatching { decryptCredential(connection.password) }.getOrDefault("")
+        decodeCredential(connection.password)
+
+    /** 在 IO 线程真实建立连接并执行一次轻量查询，返回成功或带原因的失败。 */
+    suspend fun testConnection(connection: DbConnectionEntity): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (connection.type == "sqlite") {
+                require(connection.path.isNotBlank()) { "数据库文件路径不能为空" }
+                val session = openSqliteSession(connection.path, readOnly = true)
+                try {
+                    session.listObjects()
+                } finally {
+                    session.close()
+                }
+            } else {
+                require(connection.host.isNotBlank()) { "主机不能为空" }
+                require(connection.port in 1..65535) { "端口需在 1–65535 之间" }
+                val session = openRemoteSession(
+                    connection.type,
+                    connection.host,
+                    connection.port,
+                    connection.database,
+                    connection.username,
+                    decodeCredential(connection.password),
+                )
+                try {
+                    session.execute("SELECT 1")
+                } finally {
+                    session.close()
+                }
+            }
+            Unit
+        }
+    }
 
     suspend fun addRecentFile(path: String, name: String) {
         val entry = DbRecentFile(path, name, System.currentTimeMillis())

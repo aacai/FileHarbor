@@ -1,20 +1,20 @@
 package zhiqiu.app.fileharbor.ui.m3
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor as AwLocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkColors
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTextStyles
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 
 /**
- * M3 API 兼容层：色板 / 字体映射到 [OinkTheme]，便于去 Material3 依赖后逐步迁调用方。
+ * 主题兼容映射层：色板 / 字体 / 圆角全部映射到 [OinkTheme]，不含任何 Material 3 视觉。
  */
 @Immutable
 data class ColorScheme(
@@ -76,11 +76,11 @@ data class Typography(
 
 @Immutable
 data class Shapes(
-    val extraSmall: Shape = RoundedCornerShape(4.dp),
-    val small: Shape = RoundedCornerShape(8.dp),
-    val medium: Shape = RoundedCornerShape(12.dp),
-    val large: Shape = RoundedCornerShape(16.dp),
-    val extraLarge: Shape = RoundedCornerShape(28.dp),
+    val extraSmall: Shape = OinkShape(OinkRadii.r1),
+    val small: Shape = OinkShape(OinkRadii.r1),
+    val medium: Shape = OinkShape(OinkRadii.r2),
+    val large: Shape = OinkShape(OinkRadii.r3),
+    val extraLarge: Shape = OinkShape(OinkRadii.r4),
 )
 
 fun OinkColors.toColorScheme(): ColorScheme = ColorScheme(

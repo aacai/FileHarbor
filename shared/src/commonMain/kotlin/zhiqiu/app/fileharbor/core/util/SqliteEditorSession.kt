@@ -42,6 +42,9 @@ interface DbSession {
     fun commit()
     fun rollback()
     fun close()
+
+    /** 引用表名/列名；MySQL 使用反引号，SQLite/PostgreSQL 使用双引号。 */
+    fun quoteIdentifier(name: String): String = "\"${name.replace("\"", "\"\"")}\""
 }
 
 /**

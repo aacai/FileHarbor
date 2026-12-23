@@ -13,6 +13,8 @@ plugins {
 
 dependencies {
     implementation(projects.shared)
+    implementation(project(":workbench-ui"))
+    implementation(project(":mysql-jdbc"))
     implementation(project(":oink"))
 
     implementation(compose.desktop.currentOs)

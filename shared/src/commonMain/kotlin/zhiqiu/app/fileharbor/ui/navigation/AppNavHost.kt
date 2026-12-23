@@ -48,6 +48,7 @@ import zhiqiu.app.fileharbor.ui.screen.translate.TranslateScreenContent
 fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    databasePage: (@Composable (onExit: () -> Unit) -> Unit)? = null,
 ) {
     val settingsRepository = LocalSettingsRepository.current
 
@@ -147,7 +148,9 @@ fun AppNavHost(
             )
         }
         composable<DbManagerRoute> {
-            DbManagerScreenContent(
+            if (databasePage != null) {
+                databasePage { navController.popBackStackIfPossible() }
+            } else DbManagerScreenContent(
                 onBack = { navController.popBackStackIfPossible() },
                 onOpenSqliteFile = { path -> navController.navigate(SqliteEditorRoute(path)) },
                 onOpenConnection = { id -> navController.navigate(SqliteEditorRoute(connectionId = id)) },

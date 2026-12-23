@@ -42,6 +42,7 @@ import zhiqiu.app.fileharbor.ui.theme.rememberTitleBarContentInset
 
 @Composable
 fun App(
+    databasePage: (@Composable (onExit: () -> Unit) -> Unit)? = null,
     // 默认参数每次重组都会重新求值，等于每次新建一个仓库实例，
     // 会把设置状态（显示隐藏文件、隐藏文件夹展开数量等）重置回默认值。
     // 这里用 remember 固定为同一实例，保证设置状态与持久化一致。
@@ -109,7 +110,7 @@ fun App(
                                 .padding(top = topInset),
                     ) {
                         if (settingsLoaded) {
-                            AppNavHost()
+                            AppNavHost(databasePage = databasePage)
                         } else {
                             Box(modifier = Modifier.fillMaxSize())
                         }

@@ -2,6 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "dbviewer: Run",
+      "type": "shell",
+      "command": "./gradlew",
+      "options": { "cwd": "${workspaceFolder}/dbviewer" },
+      "args": ["-PokuiDir=../okui", ":desktop-app:run"],
+      "problemMatcher": []
+    },
+    {
       "label": "Desktop: Run",
       "type": "shell",
       "command": "./gradlew",

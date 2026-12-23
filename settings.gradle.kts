@@ -41,6 +41,11 @@ plugins {
 
 include(":androidApp")
 include(":desktopApp")
+// Share FileHarbor's okui projects when embedding dbviewer.
+for (name in listOf("workbench-core", "workbench-ui", "mysql-jdbc")) {
+    include(":$name")
+    project(":$name").projectDir = file("dbviewer/$name")
+}
 include(":shared")
 include(":mcpServer")
 include(":headless")

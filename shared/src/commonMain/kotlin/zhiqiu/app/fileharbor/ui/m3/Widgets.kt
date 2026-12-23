@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -39,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -47,6 +50,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -59,15 +66,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import zhiqiu.applewidgets.kmp.basic.PullToRefresh
-import zhiqiu.applewidgets.kmp.oink.basic.OinkButton
-import zhiqiu.applewidgets.kmp.oink.basic.OinkButtonVariant
-import zhiqiu.applewidgets.kmp.oink.basic.OinkCheckbox
-import zhiqiu.applewidgets.kmp.oink.basic.OinkRadio
-import zhiqiu.applewidgets.kmp.oink.basic.OinkSwitch
-import zhiqiu.applewidgets.kmp.oink.form.OinkTextField
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
+import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor
-import zhiqiu.applewidgets.kmp.layout.Scaffold as AwScaffold
 
 @Composable
 fun Text(
@@ -84,7 +87,7 @@ fun Text(
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
-    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    style: TextStyle = OinkTheme.textStyles.body,
 ) {
     val resolved = if (color == Color.Unspecified) LocalContentColor.current else color
     val merged = style.merge(
@@ -114,7 +117,7 @@ fun Text(
     text: androidx.compose.ui.text.AnnotatedString,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
-    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    style: TextStyle = OinkTheme.textStyles.body,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
@@ -147,9 +150,9 @@ fun Text(
 @Composable
 fun Surface(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.medium,
-    color: Color = MaterialTheme.colorScheme.surface,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    shape: Shape = OinkShape(OinkRadii.r3),
+    color: Color = OinkTheme.colors.surface,
+    contentColor: Color = OinkTheme.colors.text,
     tonalElevation: Dp = 0.dp,
     shadowElevation: Dp = 0.dp,
     border: androidx.compose.foundation.BorderStroke? = null,
@@ -176,7 +179,7 @@ fun Surface(
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = OinkShape(OinkRadii.r3),
     colors: CardColors = CardDefaults.cardColors(),
     elevation: CardElevation = CardDefaults.cardElevation(),
     content: @Composable ColumnScope.() -> Unit,
@@ -197,8 +200,8 @@ data class CardElevation(val defaultElevation: Dp = 0.dp)
 object CardDefaults {
     @Composable
     fun cardColors(
-        containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor: Color = MaterialTheme.colorScheme.onSurface,
+        containerColor: Color = OinkTheme.colors.card,
+        contentColor: Color = OinkTheme.colors.text,
     ) = CardColors(containerColor, contentColor)
 
     @Composable
@@ -211,8 +214,8 @@ object CardDefaults {
 @Composable
 fun HorizontalDivider(
     modifier: Modifier = Modifier,
-    thickness: Dp = 1.dp,
-    color: Color = MaterialTheme.colorScheme.outlineVariant,
+    thickness: Dp = OinkMetrics.Hairline,
+    color: Color = OinkTheme.colors.line,
 ) {
     Box(modifier.fillMaxWidth().height(thickness).background(color))
 }
@@ -220,8 +223,8 @@ fun HorizontalDivider(
 @Composable
 fun VerticalDivider(
     modifier: Modifier = Modifier,
-    thickness: Dp = 1.dp,
-    color: Color = MaterialTheme.colorScheme.outlineVariant,
+    thickness: Dp = OinkMetrics.Hairline,
+    color: Color = OinkTheme.colors.line,
 ) {
     Box(modifier.fillMaxHeight().width(thickness).background(color))
 }
@@ -229,7 +232,7 @@ fun VerticalDivider(
 @Composable
 fun CircularProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
+    color: Color = OinkTheme.colors.accent,
     strokeWidth: Dp = 3.dp,
 ) {
     val transition = rememberInfiniteTransition(label = "progress")
@@ -254,9 +257,9 @@ fun CircularProgressIndicator(
 fun CircularProgressIndicator(
     progress: () -> Float,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
+    color: Color = OinkTheme.colors.accent,
     strokeWidth: Dp = 3.dp,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    trackColor: Color = OinkTheme.colors.well2,
 ) {
     val p = progress().coerceIn(0f, 1f)
     Canvas(modifier = modifier.size(40.dp)) {
@@ -280,24 +283,42 @@ fun CircularProgressIndicator(
 @Composable
 fun LinearProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = OinkTheme.colors.accent,
+    trackColor: Color = OinkTheme.colors.well2,
 ) {
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(trackColor)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(0.4f).background(color))
-    }
+    val transition = rememberInfiniteTransition(label = "linear")
+    val offset by transition.animateFloat(
+        initialValue = -0.4f,
+        targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(tween(1400)),
+        label = "offset",
+    )
+    LinearProgressTrack(modifier, offset.coerceIn(0f, 1f), 0.35f, color, trackColor)
 }
 
 @Composable
 fun LinearProgressIndicator(
     progress: () -> Float,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = OinkTheme.colors.accent,
+    trackColor: Color = OinkTheme.colors.well2,
 ) {
-    val p = progress().coerceIn(0f, 1f)
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(trackColor)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(p).background(color))
+    LinearProgressTrack(modifier, 0f, progress().coerceIn(0f, 1f), color, trackColor)
+}
+
+@Composable
+private fun LinearProgressTrack(
+    modifier: Modifier,
+    offset: Float,
+    fraction: Float,
+    color: Color,
+    trackColor: Color,
+) {
+    Canvas(modifier = modifier.fillMaxWidth().height(4.dp)) {
+        drawRect(color = trackColor)
+        val start = size.width * offset
+        val width = size.width * fraction
+        drawRect(color = color, topLeft = androidx.compose.ui.geometry.Offset(start, 0f), size = androidx.compose.ui.geometry.Size(width, size.height))
     }
 }
 
@@ -372,28 +393,28 @@ object IconButtonDefaults {
     @Composable
     fun iconButtonColors(
         containerColor: Color = Color.Transparent,
-        contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        contentColor: Color = OinkTheme.colors.text2,
         disabledContainerColor: Color = Color.Transparent,
-        disabledContentColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledContentColor: Color = OinkTheme.colors.text3,
     ) = IconButtonColors(containerColor, contentColor, disabledContainerColor, disabledContentColor)
 
     @Composable
     fun filledIconButtonColors(
-        containerColor: Color = MaterialTheme.colorScheme.primary,
-        contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-        disabledContainerColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-        disabledContentColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        containerColor: Color = OinkTheme.colors.accentFill,
+        contentColor: Color = OinkTheme.colors.onAccent,
+        disabledContainerColor: Color = OinkTheme.colors.fill,
+        disabledContentColor: Color = OinkTheme.colors.text3,
     ) = IconButtonColors(containerColor, contentColor, disabledContainerColor, disabledContentColor)
 
     @Composable
     fun filledTonalIconButtonColors(
-        containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+        containerColor: Color = OinkTheme.colors.fill,
+        contentColor: Color = OinkTheme.colors.text,
     ) = IconButtonColors(
         containerColor = containerColor,
         contentColor = contentColor,
-        disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledContainerColor = OinkTheme.colors.fill,
+        disabledContentColor = OinkTheme.colors.text3,
     )
 }
 
@@ -403,16 +424,21 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    OinkButton(
+    M3Button(
         onClick = onClick,
-        modifier = modifier.clip(shape),
+        modifier = modifier,
         enabled = enabled,
-        variant = OinkButtonVariant.Accent,
-        insideMargin = contentPadding,
+        shape = shape,
+        contentPadding = contentPadding,
+        containerColor = colors.containerColor,
+        contentColor = colors.contentColor,
+        disabledContainerColor = colors.disabledContainerColor,
+        disabledContentColor = colors.disabledContentColor,
+        borderColor = Color.Transparent,
         content = content,
     )
 }
@@ -425,11 +451,17 @@ fun TextButton(
     colors: ButtonColors = ButtonDefaults.textButtonColors(),
     content: @Composable RowScope.() -> Unit,
 ) {
-    OinkButton(
+    M3Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        variant = OinkButtonVariant.Ghost,
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        containerColor = colors.containerColor,
+        contentColor = colors.contentColor,
+        disabledContainerColor = colors.disabledContainerColor,
+        disabledContentColor = colors.disabledContentColor,
+        borderColor = Color.Transparent,
         content = content,
     )
 }
@@ -441,11 +473,17 @@ fun OutlinedButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    OinkButton(
+    M3Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        variant = OinkButtonVariant.Outline,
+        shape = OinkShape(OinkRadii.r1),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        containerColor = Color.Transparent,
+        contentColor = OinkTheme.colors.text,
+        disabledContainerColor = Color.Transparent,
+        disabledContentColor = OinkTheme.colors.text2,
+        borderColor = OinkTheme.colors.line2,
         content = content,
     )
 }
@@ -455,16 +493,57 @@ fun FilledTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     content: @Composable RowScope.() -> Unit,
 ) {
-    OinkButton(
+    M3Button(
         onClick = onClick,
-        modifier = modifier.clip(shape),
+        modifier = modifier,
         enabled = enabled,
-        variant = OinkButtonVariant.Soft,
+        shape = shape,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        containerColor = OinkTheme.colors.fill,
+        contentColor = OinkTheme.colors.text,
+        disabledContainerColor = OinkTheme.colors.fill,
+        disabledContentColor = OinkTheme.colors.text2,
+        borderColor = Color.Transparent,
         content = content,
     )
+}
+
+@Composable
+private fun M3Button(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    shape: Shape,
+    contentPadding: PaddingValues,
+    containerColor: Color,
+    contentColor: Color,
+    disabledContainerColor: Color,
+    disabledContentColor: Color,
+    borderColor: Color,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val bg = if (enabled) containerColor else disabledContainerColor
+    val fg = if (enabled) contentColor else disabledContentColor
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val actualBg = if (enabled && hovered && bg != Color.Transparent) bg.copy(alpha = 0.85f) else bg
+    CompositionLocalProvider(LocalContentColor provides fg) {
+        Row(
+            modifier = modifier
+                .clip(shape)
+                .background(actualBg)
+                .then(if (borderColor != Color.Transparent) Modifier.border(OinkMetrics.Hairline, borderColor, shape) else Modifier)
+                .hoverable(interaction)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+                .padding(contentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            content = content,
+        )
+    }
 }
 
 data class ButtonColors(
@@ -477,13 +556,13 @@ data class ButtonColors(
 object ButtonDefaults {
     @Composable
     fun buttonColors(
-        containerColor: Color = MaterialTheme.colorScheme.primary,
-        contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+        containerColor: Color = OinkTheme.colors.accent,
+        contentColor: Color = OinkTheme.colors.onAccent,
     ) = ButtonColors(containerColor, contentColor)
 
     @Composable
     fun textButtonColors(
-        contentColor: Color = MaterialTheme.colorScheme.primary,
+        contentColor: Color = OinkTheme.colors.accent,
     ) = ButtonColors(contentColor = contentColor)
 }
 
@@ -494,12 +573,37 @@ fun Checkbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    OinkCheckbox(
-        checked = checked,
-        onCheckedChange = { onCheckedChange?.invoke(it) },
-        modifier = modifier,
-        enabled = enabled && onCheckedChange != null,
-    )
+    val active = enabled && onCheckedChange != null
+    val color = if (checked) OinkTheme.colors.accent else OinkTheme.colors.line2
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (active && checked) color else Color.Transparent)
+            .border(OinkMetrics.ControlStroke, color, RoundedCornerShape(4.dp))
+            .clickable(enabled = active) { onCheckedChange?.invoke(!checked) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            val checkColor = OinkTheme.colors.onAccent
+            Canvas(modifier = Modifier.size(12.dp)) {
+                drawLine(
+                    color = checkColor,
+                    start = androidx.compose.ui.geometry.Offset(1f, size.height * 0.5f),
+                    end = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 1f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = checkColor,
+                    start = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 1f),
+                    end = androidx.compose.ui.geometry.Offset(size.width - 1f, 1f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -509,27 +613,20 @@ fun RadioButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    OinkRadio(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-    )
-}
-
-@Composable
-fun Switch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    OinkSwitch(
-        checked = checked,
-        onCheckedChange = { onCheckedChange?.invoke(it) },
-        modifier = modifier,
-        enabled = enabled && onCheckedChange != null,
-    )
+    val active = enabled && onClick != null
+    val color = if (selected) OinkTheme.colors.accent else OinkTheme.colors.line2
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .border(OinkMetrics.ControlStroke, color, CircleShape)
+            .clickable(enabled = active) { onClick?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        }
+    }
 }
 
 @Composable
@@ -539,9 +636,10 @@ fun OutlinedTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = OinkTheme.textStyles.body,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
+    placeholderText: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     supportingText: @Composable (() -> Unit)? = null,
@@ -550,26 +648,63 @@ fun OutlinedTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
+    cursorColor: Color = OinkTheme.colors.accent,
     contentPadding: PaddingValues? = null,
     colors: OutlinedTextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
     Column(modifier = modifier) {
-        OinkTextField(
+        if (label != null) {
+            Box(Modifier.padding(bottom = OinkMetrics.Space1)) { label() }
+        }
+        val borderColor = if (isError) OinkTheme.colors.danger else OinkTheme.colors.line2
+        val pad = contentPadding ?: PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        BasicTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            enabled = enabled && !readOnly,
+            enabled = enabled,
+            readOnly = readOnly,
+            textStyle = textStyle.copy(color = OinkTheme.colors.text),
             singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
+            cursorBrush = SolidColor(cursorColor),
+            decorationBox = { inner ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(OinkTheme.colors.surface)
+                        .border(OinkMetrics.Hairline, borderColor, shape)
+                        .padding(pad),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (leadingIcon != null) {
+                        Box(Modifier.padding(end = 8.dp)) { leadingIcon() }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            if (placeholderText != null) {
+                                BasicText(placeholderText, style = textStyle.copy(color = OinkTheme.colors.text2))
+                            } else {
+                                placeholder?.invoke()
+                            }
+                        }
+                        inner()
+                    }
+                    if (trailingIcon != null) {
+                        Box(Modifier.padding(start = 8.dp)) { trailingIcon() }
+                    }
+                }
+            },
         )
-        if (label != null) Box { label() }
-        if (supportingText != null) Box(Modifier.padding(top = 4.dp)) { supportingText() }
+        if (supportingText != null) Box(Modifier.padding(top = OinkMetrics.Space1)) { supportingText() }
     }
 }
 
@@ -580,9 +715,10 @@ fun OutlinedTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = OinkTheme.textStyles.body,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
+    placeholderText: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     supportingText: @Composable (() -> Unit)? = null,
@@ -591,10 +727,10 @@ fun OutlinedTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
+    cursorColor: Color = OinkTheme.colors.accent,
     contentPadding: PaddingValues? = null,
     colors: OutlinedTextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
@@ -631,7 +767,7 @@ fun TextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = OinkTheme.textStyles.body,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
@@ -642,10 +778,10 @@ fun TextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
+    cursorColor: Color = OinkTheme.colors.accent,
     contentPadding: PaddingValues? = null,
     colors: OutlinedTextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
@@ -682,9 +818,10 @@ fun TextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = OinkTheme.textStyles.body,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
+    placeholderText: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     supportingText: @Composable (() -> Unit)? = null,
@@ -693,10 +830,10 @@ fun TextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = OinkShape(OinkRadii.r1),
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
+    cursorColor: Color = OinkTheme.colors.accent,
     contentPadding: PaddingValues? = null,
     colors: OutlinedTextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
@@ -709,6 +846,7 @@ fun TextField(
         textStyle = textStyle,
         label = label,
         placeholder = placeholder,
+        placeholderText = placeholderText,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         supportingText = supportingText,
@@ -757,29 +895,29 @@ typealias TextFieldColors = OutlinedTextFieldColors
 object OutlinedTextFieldDefaults {
     @Composable
     fun colors(
-        focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor: Color = MaterialTheme.colorScheme.outline,
-        errorBorderColor: Color = MaterialTheme.colorScheme.error,
-        focusedContainerColor: Color = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor: Color = MaterialTheme.colorScheme.surface,
-        disabledContainerColor: Color = MaterialTheme.colorScheme.surface,
-        focusedTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        disabledTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        cursorColor: Color = MaterialTheme.colorScheme.primary,
-        focusedLabelColor: Color = MaterialTheme.colorScheme.primary,
-        unfocusedLabelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        disabledLabelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedIndicatorColor: Color = MaterialTheme.colorScheme.primary,
-        unfocusedIndicatorColor: Color = MaterialTheme.colorScheme.outline,
-        disabledIndicatorColor: Color = MaterialTheme.colorScheme.outline,
-        disabledBorderColor: Color = MaterialTheme.colorScheme.outline,
-        focusedPlaceholderColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        disabledPlaceholderColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedTrailingIconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedTrailingIconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-        disabledTrailingIconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedBorderColor: Color = OinkTheme.colors.accent,
+        unfocusedBorderColor: Color = OinkTheme.colors.line2,
+        errorBorderColor: Color = OinkTheme.colors.danger,
+        focusedContainerColor: Color = OinkTheme.colors.surface,
+        unfocusedContainerColor: Color = OinkTheme.colors.surface,
+        disabledContainerColor: Color = OinkTheme.colors.surface,
+        focusedTextColor: Color = OinkTheme.colors.text,
+        unfocusedTextColor: Color = OinkTheme.colors.text,
+        disabledTextColor: Color = OinkTheme.colors.text,
+        cursorColor: Color = OinkTheme.colors.accent,
+        focusedLabelColor: Color = OinkTheme.colors.accent,
+        unfocusedLabelColor: Color = OinkTheme.colors.text2,
+        disabledLabelColor: Color = OinkTheme.colors.text2,
+        focusedIndicatorColor: Color = OinkTheme.colors.accent,
+        unfocusedIndicatorColor: Color = OinkTheme.colors.line2,
+        disabledIndicatorColor: Color = OinkTheme.colors.line2,
+        disabledBorderColor: Color = OinkTheme.colors.line2,
+        focusedPlaceholderColor: Color = OinkTheme.colors.text2,
+        unfocusedPlaceholderColor: Color = OinkTheme.colors.text2,
+        disabledPlaceholderColor: Color = OinkTheme.colors.text2,
+        focusedTrailingIconColor: Color = OinkTheme.colors.text2,
+        unfocusedTrailingIconColor: Color = OinkTheme.colors.text2,
+        disabledTrailingIconColor: Color = OinkTheme.colors.text2,
     ) = OutlinedTextFieldColors(
         focusedBorderColor = focusedBorderColor,
         unfocusedBorderColor = unfocusedBorderColor,
@@ -810,19 +948,19 @@ object OutlinedTextFieldDefaults {
 object TextFieldDefaults {
     @Composable
     fun colors(
-        focusedContainerColor: Color = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor: Color = MaterialTheme.colorScheme.surface,
-        disabledContainerColor: Color = MaterialTheme.colorScheme.surface,
-        focusedTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        disabledTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        cursorColor: Color = MaterialTheme.colorScheme.primary,
-        focusedIndicatorColor: Color = MaterialTheme.colorScheme.primary,
-        unfocusedIndicatorColor: Color = MaterialTheme.colorScheme.outline,
-        disabledIndicatorColor: Color = MaterialTheme.colorScheme.outline,
-        focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor: Color = MaterialTheme.colorScheme.outline,
-        errorBorderColor: Color = MaterialTheme.colorScheme.error,
+        focusedContainerColor: Color = OinkTheme.colors.surface,
+        unfocusedContainerColor: Color = OinkTheme.colors.surface,
+        disabledContainerColor: Color = OinkTheme.colors.surface,
+        focusedTextColor: Color = OinkTheme.colors.text,
+        unfocusedTextColor: Color = OinkTheme.colors.text,
+        disabledTextColor: Color = OinkTheme.colors.text,
+        cursorColor: Color = OinkTheme.colors.accent,
+        focusedIndicatorColor: Color = OinkTheme.colors.accent,
+        unfocusedIndicatorColor: Color = OinkTheme.colors.line2,
+        disabledIndicatorColor: Color = OinkTheme.colors.line2,
+        focusedBorderColor: Color = OinkTheme.colors.accent,
+        unfocusedBorderColor: Color = OinkTheme.colors.line2,
+        errorBorderColor: Color = OinkTheme.colors.danger,
     ) = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = focusedContainerColor,
         unfocusedContainerColor = unfocusedContainerColor,
@@ -846,19 +984,18 @@ fun Scaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
-    containerColor: Color = MaterialTheme.colorScheme.background,
+    containerColor: Color = OinkTheme.colors.bg,
     contentWindowInsets: Any? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    AwScaffold(
-        modifier = modifier.background(containerColor),
-        topBar = { topBar() },
-        bottomBar = {
-            bottomBar()
-            floatingActionButton()
-        },
-        content = content,
-    )
+    Column(modifier = modifier.fillMaxSize().background(containerColor)) {
+        topBar()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            content(PaddingValues(0.dp))
+            Box(modifier = Modifier.fillMaxSize()) { floatingActionButton() }
+        }
+        bottomBar()
+    }
 }
 
 @Composable
@@ -901,10 +1038,10 @@ data class TopAppBarColors(
 object TopAppBarDefaults {
     @Composable
     fun topAppBarColors(
-        containerColor: Color = MaterialTheme.colorScheme.surface,
-        titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
-        navigationIconContentColor: Color = MaterialTheme.colorScheme.onSurface,
-        actionIconContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        containerColor: Color = OinkTheme.colors.surface,
+        titleContentColor: Color = OinkTheme.colors.text,
+        navigationIconContentColor: Color = OinkTheme.colors.text,
+        actionIconContentColor: Color = OinkTheme.colors.text2,
     ) = TopAppBarColors(containerColor, titleContentColor, navigationIconContentColor, actionIconContentColor)
 }
 
@@ -940,7 +1077,7 @@ fun ModalNavigationDrawer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f))
+                    .background(OinkTheme.colors.scrim.copy(alpha = 0.42f))
                     .clickable {
                         scope.launch { drawerState.close() }
                     },
@@ -964,7 +1101,7 @@ fun ModalNavigationDrawer(
 @Composable
 fun ModalDrawerSheet(
     modifier: Modifier = Modifier,
-    drawerContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    drawerContainerColor: Color = OinkTheme.colors.card,
     drawerShape: Shape = RoundedCornerShape(0.dp),
     drawerTonalElevation: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
@@ -1030,9 +1167,9 @@ data class NavigationDrawerItemColors(
 object NavigationDrawerItemDefaults {
     @Composable
     fun colors(
-        selectedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-        selectedTextColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-        unselectedTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedContainerColor: Color = OinkTheme.colors.fill,
+        selectedTextColor: Color = OinkTheme.colors.text,
+        unselectedTextColor: Color = OinkTheme.colors.text2,
         unselectedContainerColor: Color = Color.Transparent,
         selectedIconColor: Color = Color.Unspecified,
         unselectedIconColor: Color = Color.Unspecified,
@@ -1054,12 +1191,38 @@ fun PullToRefreshBox(
     state: Any? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    PullToRefresh(
-        refreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier,
-        content = content,
-    )
+    var drag by remember { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(isRefreshing) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (drag > 120f && !isRefreshing) {
+                            onRefresh()
+                            scope.launch {
+                                kotlinx.coroutines.delay(50)
+                                drag = 0f
+                            }
+                        } else {
+                            drag = 0f
+                        }
+                    },
+                    onVerticalDrag = { change, amount ->
+                        change.consume()
+                        if (amount > 0 || drag > 0) {
+                            drag = (drag + amount).coerceIn(0f, 180f)
+                        }
+                    },
+                )
+            },
+    ) {
+        if (isRefreshing || drag > 40f) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        }
+        Box(Modifier.fillMaxSize(), content = content)
+    }
 }
 
 @Composable
@@ -1075,8 +1238,8 @@ fun FilterChip(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (selected) OinkTheme.colors.fill else OinkTheme.colors.well
+    val fg = if (selected) OinkTheme.colors.text else OinkTheme.colors.text2
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
@@ -1104,15 +1267,36 @@ fun Slider(
     onValueChangeFinished: (() -> Unit)? = null,
     colors: SliderColors = SliderDefaults.colors(),
 ) {
-    zhiqiu.applewidgets.kmp.oink.basic.OinkSlider(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        valueRange = valueRange,
-        onValueChangeFinished = onValueChangeFinished,
-        showBubble = false,
-    )
+    val fraction = if (valueRange.endInclusive <= valueRange.start) 0f
+    else ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+    val thumb = colors.thumbColor
+    val active = colors.activeTrackColor
+    val inactive = colors.inactiveTrackColor
+    Canvas(
+        modifier = modifier
+            .height(32.dp)
+            .fillMaxWidth()
+            .then(
+                if (enabled) Modifier.pointerInput(valueRange) {
+                    fun update(x: Float) {
+                        val f = (x / size.width).coerceIn(0f, 1f)
+                        onValueChange(valueRange.start + f * (valueRange.endInclusive - valueRange.start))
+                    }
+                    detectTapGestures(onPress = { update(it.x) }, onTap = { update(it.x) })
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, _ -> update(change.position.x) },
+                        onDragEnd = { onValueChangeFinished?.invoke() },
+                    )
+                } else Modifier,
+            ),
+    ) {
+        val trackH = 4.dp.toPx()
+        val cy = size.height / 2f
+        drawLine(inactive, androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(size.width, cy), trackH, StrokeCap.Round)
+        val thumbX = (size.width * fraction).coerceIn(0f, size.width)
+        drawLine(active, androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(thumbX, cy), trackH, StrokeCap.Round)
+        drawCircle(thumb, radius = 9.dp.toPx(), center = androidx.compose.ui.geometry.Offset(thumbX, cy))
+    }
 }
 
 data class SliderColors(
@@ -1124,9 +1308,9 @@ data class SliderColors(
 object SliderDefaults {
     @Composable
     fun colors(
-        thumbColor: Color = MaterialTheme.colorScheme.primary,
-        activeTrackColor: Color = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+        thumbColor: Color = OinkTheme.colors.accent,
+        activeTrackColor: Color = OinkTheme.colors.accent,
+        inactiveTrackColor: Color = OinkTheme.colors.well,
     ) = SliderColors(thumbColor, activeTrackColor, inactiveTrackColor)
 }
 

@@ -56,28 +56,46 @@ private class Sqlx4kDbSession(
     private val database: String,
     private val isMySql: Boolean,
 ) : DbSession {
-    override fun listObjects(): List<SqliteObjectInfo> {
-        val schema = sqlString(database)
-        val sql = if (isMySql) {
-            "SELECT table_name, table_type, '' AS ddl FROM information_schema.tables WHERE table_schema = $schema ORDER BY table_name"
-        } else {
-            "SELECT table_name, table_type, '' AS ddl FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
+    private fun splitSchema(table: String): Pair<String, String> {
+        val dot = table.indexOf('.')
+        return if (dot > 0) table.substring(0, dot) to table.substring(dot + 1)
+        else database to table
+    }
+
+    override fun quoteIdentifier(name: String): String =
+        name.split('.').joinToString(".") { part ->
+            if (isMySql) "`${part.replace("`", "``")}`" else "\"${part.replace("\"", "\"\"")}\""
         }
-        return fetch(sql).rows.map { row ->
-            SqliteObjectInfo(
-                name = row.get(0).asStringOrNull() ?: "",
-                type = row.get(1).asStringOrNull()?.lowercase() ?: "table",
-                sql = row.get(2).asStringOrNull() ?: "",
-            )
+
+    override fun listObjects(): List<SqliteObjectInfo> {
+        val sql = if (isMySql) {
+            val schemaFilter = if (database.isNotBlank()) {
+                "table_schema = ${sqlString(database)}"
+            } else {
+                "table_schema NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys')"
+            }
+            "SELECT table_schema, table_name, table_type FROM information_schema.tables " +
+                "WHERE $schemaFilter ORDER BY table_schema, table_name"
+        } else {
+            "SELECT 'public', table_name, table_type FROM information_schema.tables " +
+                "WHERE table_schema = 'public' ORDER BY table_name"
+        }
+        return fetch(sql).rows.mapNotNull { row ->
+            val schema = row.get(0).asStringOrNull() ?: return@mapNotNull null
+            val name = row.get(1).asStringOrNull() ?: return@mapNotNull null
+            val rawType = row.get(2).asStringOrNull()?.lowercase() ?: "table"
+            val type = if (rawType.contains("view")) "view" else "table"
+            val displayName = if (isMySql && database.isBlank()) "$schema.$name" else name
+            SqliteObjectInfo(name = displayName, type = type, sql = "")
         }
     }
 
     override fun tableInfo(table: String): List<SqliteColumnInfo> {
-        val t = sqlString(table)
+        val (schema, name) = splitSchema(table)
+        val t = sqlString(name)
         val sql = if (isMySql) {
-            val schema = sqlString(database)
             "SELECT column_name, data_type, is_nullable, column_default, column_key = 'PRI' AS pk " +
-                "FROM information_schema.columns WHERE table_schema = $schema AND table_name = $t ORDER BY ordinal_position"
+                "FROM information_schema.columns WHERE table_schema = ${sqlString(schema)} AND table_name = $t ORDER BY ordinal_position"
         } else {
             "SELECT c.column_name, c.data_type, c.is_nullable, c.column_default, " +
                 "EXISTS (SELECT 1 FROM information_schema.table_constraints tc " +
@@ -99,12 +117,12 @@ private class Sqlx4kDbSession(
     }
 
     override fun foreignKeys(table: String): List<SqliteForeignKeyInfo> {
-        val t = sqlString(table)
+        val (schema, name) = splitSchema(table)
+        val t = sqlString(name)
         val sql = if (isMySql) {
-            val schema = sqlString(database)
             "SELECT referenced_table_name, column_name, referenced_column_name " +
                 "FROM information_schema.key_column_usage " +
-                "WHERE table_schema = $schema AND table_name = $t AND referenced_table_name IS NOT NULL"
+                "WHERE table_schema = ${sqlString(schema)} AND table_name = $t AND referenced_table_name IS NOT NULL"
         } else {
             "SELECT ccu.table_name, kcu.column_name, ccu.column_name " +
                 "FROM information_schema.table_constraints tc " +

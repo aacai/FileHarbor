@@ -127,7 +127,7 @@ class SqliteEditorViewModel(
                     val columns = current.tableInfo(name)
                     val foreignKeys = current.foreignKeys(name)
                     val ddl = _state.value.objects.firstOrNull { it.name == name }?.sql ?: ""
-                    val data = current.execute("SELECT * FROM \"${name.replace("\"", "\"\"")}\" LIMIT 100")
+                    val data = current.execute("SELECT * FROM ${current.quoteIdentifier(name)} LIMIT 100")
                     Quad(columns, foreignKeys, ddl, data)
                 }
             }
@@ -261,7 +261,7 @@ class SqliteEditorViewModel(
         }
     }
 
-    private fun ident(name: String): String = "\"${name.replace("\"", "\"\"")}\""
+    private fun ident(name: String): String = session?.quoteIdentifier(name) ?: "\"${name.replace("\"", "\"\"")}\""
 
     private fun sqlValue(value: String): String =
         if (value == "NULL") "NULL" else "'${value.replace("'", "''")}'"

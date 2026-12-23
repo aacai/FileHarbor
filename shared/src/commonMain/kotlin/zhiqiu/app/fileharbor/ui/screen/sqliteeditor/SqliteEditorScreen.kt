@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,14 +47,21 @@ import fileharbor.shared.generated.resources.Res
 import fileharbor.shared.generated.resources.cancel
 import fileharbor.shared.generated.resources.db_begin
 import fileharbor.shared.generated.resources.db_commit
+import fileharbor.shared.generated.resources.db_connected
+import fileharbor.shared.generated.resources.db_connecting
+import fileharbor.shared.generated.resources.db_connection_failed
 import fileharbor.shared.generated.resources.db_delete
+import fileharbor.shared.generated.resources.db_detail_back
 import fileharbor.shared.generated.resources.db_export_csv
 import fileharbor.shared.generated.resources.db_filter
+import fileharbor.shared.generated.resources.db_filter_placeholder
 import fileharbor.shared.generated.resources.db_insert
+import fileharbor.shared.generated.resources.db_no_tables_detail
 import fileharbor.shared.generated.resources.db_query_history
 import fileharbor.shared.generated.resources.db_rollback
 import fileharbor.shared.generated.resources.db_save
 import fileharbor.shared.generated.resources.db_value
+import fileharbor.shared.generated.resources.db_value_placeholder
 import fileharbor.shared.generated.resources.sqlite_affected
 import fileharbor.shared.generated.resources.sqlite_data
 import fileharbor.shared.generated.resources.sqlite_edit
@@ -75,6 +83,7 @@ import fileharbor.shared.generated.resources.sqlite_triggers
 import fileharbor.shared.generated.resources.sqlite_views
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastVariant
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.app.fileharbor.core.util.SqliteColumnInfo
 import zhiqiu.app.fileharbor.core.util.openRemoteSession
@@ -130,6 +139,10 @@ fun SqliteEditorScreenContent(
     val objectsLabel = stringResource(Res.string.sqlite_tables)
     val runLabel = stringResource(Res.string.sqlite_run)
     val hintLabel = stringResource(Res.string.sqlite_sql_hint)
+    val connectingLabel = stringResource(Res.string.db_connecting)
+    val connectedLabel = stringResource(Res.string.db_connected)
+    val connectionFailedLabel = stringResource(Res.string.db_connection_failed)
+    val backLabel = stringResource(Res.string.db_detail_back)
 
     val openLauncher = rememberFilePickerLauncher { picked ->
         if (picked != null) viewModel.open(picked.path)
@@ -138,11 +151,14 @@ fun SqliteEditorScreenContent(
         scope.launch { toast.show(if (ok) savedMsg else saveFailedMsg) }
     }
 
+    var connecting by remember(connectionId) { mutableStateOf(connectionId != null) }
     LaunchedEffect(filePath, connectionId) {
         val connection = connectionId?.let { id ->
             repository.connections.value.firstOrNull { it.id == id }
         }
         if (connection != null) {
+            connecting = true
+            toast.show(connectingLabel, OinkToastVariant.Info)
             runCatching {
                 val remote = openRemoteSession(
                     connection.type,
@@ -154,13 +170,29 @@ fun SqliteEditorScreenContent(
                 )
                 viewModel.openSession(remote, connection.name)
             }.onFailure { throwable ->
-                toast.show(throwable.message ?: "连接失败")
+                connecting = false
+                toast.show(
+                    "$connectionFailedLabel：${throwable.message ?: ""}",
+                    OinkToastVariant.Danger,
+                )
             }
         } else if (filePath.isNotBlank()) {
             viewModel.open(filePath)
             runCatching {
                 repository.addRecentFile(filePath, java.io.File(filePath).name)
             }
+        }
+    }
+    LaunchedEffect(state.error) {
+        state.error?.let { message ->
+            connecting = false
+            toast.show(message, OinkToastVariant.Danger)
+        }
+    }
+    LaunchedEffect(state.fileName, state.objects, state.error) {
+        if (connectionId != null && state.error == null && !state.isLoading && state.fileName.isNotBlank()) {
+            connecting = false
+            toast.show(connectedLabel, OinkToastVariant.Success)
         }
     }
     DisposableEffect(Unit) { onDispose { viewModel.close() } }
@@ -177,10 +209,13 @@ fun SqliteEditorScreenContent(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
                     }
                 },
                 actions = {
+                    if (connectionId != null) {
+                        TextButton(onClick = onBack) { Text(backLabel) }
+                    }
                     IconButton(onClick = { openLauncher.launch() }) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = openLabel)
                     }
@@ -225,12 +260,18 @@ fun SqliteEditorScreenContent(
             if (state.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.height(32.dp).padding(4.dp))
             }
-            if (state.objects.isEmpty() && !state.isLoading) {
+            if (state.objects.isEmpty() && !state.isLoading && state.error == null) {
                 Text(
                     text = stringResource(Res.string.sqlite_no_tables),
                     style = OinkTheme.textStyles.body,
                     color = OinkTheme.colors.text2,
                     modifier = Modifier.padding(16.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.db_no_tables_detail),
+                    style = OinkTheme.textStyles.caption,
+                    color = OinkTheme.colors.text2,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
 
@@ -434,7 +475,7 @@ private fun DataTable(
             OutlinedTextField(
                 value = filter,
                 onValueChange = { filter = it; page = 0 },
-                label = { Text(stringResource(Res.string.db_filter)) },
+                placeholderText = stringResource(Res.string.db_filter_placeholder),
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -536,7 +577,7 @@ private fun DataTable(
             OutlinedTextField(
                 value = editValue,
                 onValueChange = { editValue = it },
-                label = { Text(stringResource(Res.string.db_value)) },
+                placeholderText = stringResource(Res.string.db_value_placeholder),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -556,13 +597,23 @@ private fun DataTable(
         ) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 columns.forEach { column ->
-                    OutlinedTextField(
-                        value = insertValues[column.name] ?: "",
-                        onValueChange = { insertValues = insertValues + (column.name to it) },
-                        label = { Text(column.name) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = column.name,
+                            style = OinkTheme.textStyles.label,
+                            color = OinkTheme.colors.text2,
+                            modifier = Modifier.width(96.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        OutlinedTextField(
+                            value = insertValues[column.name] ?: "",
+                            onValueChange = { insertValues = insertValues + (column.name to it) },
+                            placeholderText = stringResource(Res.string.db_value_placeholder),
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
             }
@@ -594,7 +645,7 @@ private fun SqlPanel(
             value = draft,
             onValueChange = onDraftChange,
             modifier = Modifier.fillMaxWidth().height(140.dp),
-            placeholder = { Text(hintLabel) },
+            placeholderText = hintLabel,
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
