@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+ohosApp/.hvigor/
+ohosApp/oh_modules/
+ohosApp/entry/oh_modules/
+ohosApp/entry/.cxx/
+ohosApp/entry/build/

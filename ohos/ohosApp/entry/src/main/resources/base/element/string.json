@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "FileHarbor Kuikly entry module" },
+    { "name": "EntryAbility_desc", "value": "FileHarbor" },
+    { "name": "EntryAbility_label", "value": "FileHarbor" }
+  ]
+}

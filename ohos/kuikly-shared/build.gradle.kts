@@ -1,0 +1,41 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+
+plugins {
+    kotlin("multiplatform")
+    id("com.google.devtools.ksp")
+}
+
+val kuiklyArtifact = providers.gradleProperty("kuikly.artifact").get()
+val coreDirs = providers.gradleProperty("fileharbor.coreDirs").get()
+    .split(",")
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+kotlin {
+    ohosArm64 {
+        binaries.sharedLib("shared") {
+            freeCompilerArgs += "-Xadd-light-debug=enable"
+            linkerOpts += "--build-id=sha1"
+        }
+    }
+
+    sourceSets {
+        commonMain {
+            // 独立 ohos 构建的 rootDir 是 ohos/，core 源码位于主工程（上级目录）
+            kotlin.srcDirs(coreDirs.map { rootDir.parentFile.resolve("$it/src/commonMain/kotlin") })
+            dependencies {
+                implementation("com.tencent.kuikly-open:core:$kuiklyArtifact")
+                implementation("com.tencent.kuikly-open:core-annotations:$kuiklyArtifact")
+            }
+        }
+    }
+}
+
+dependencies {
+    add("kspOhosArm64", "com.tencent.kuikly-open:core-ksp:$kuiklyArtifact")
+}
+
+ksp {
+    arg("catchException", "false")
+}
