@@ -47,6 +47,10 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
             }
         } catch (e: SQLException) {
             if (committing) throw DatabaseError("提交结果未知，请刷新核对后再操作。", true)
+            if (e is com.mysql.cj.jdbc.exceptions.MySQLStatementCancelledException)
+                throw DatabaseError("驱动已中断查询，服务器状态未确认。", interruption = QueryInterruption.DRIVER_CANCELLED)
+            if (e.errorCode == 1317)
+                throw DatabaseError("服务器已中断查询。", interruption = QueryInterruption.SERVER_INTERRUPTED)
             throw DatabaseError(when (e.errorCode) {
                 1045 -> "用户名或密码不正确，请检查 MySQL 账号。"
                 1044, 1142, 1143 -> "当前账号没有执行此操作的权限。"
@@ -58,7 +62,8 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
                 1064 -> "SQL 语法错误，请检查查询。"
                 else -> if (e.sqlState?.startsWith("08") == true) "连接失败，请检查 MySQL 服务和端口。"
                     else "MySQL 错误 ${e.errorCode}（${e.sqlState}）"
-            })
+            }, line = if (e.errorCode == 1064)
+                Regex("""at line (\d+)$""").find(e.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull() else null)
         }
     }
 
@@ -129,9 +134,20 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
         require(query.number >= 0)
         val schema = schema(c, table)
         val search = schema.fields.filterNot { it.binary }.filter { query.search.isNotBlank() }
-        val where = if (search.isEmpty()) "" else search.joinToString(" OR ", " WHERE ") {
+        val textSearch = search.joinToString(" OR ") {
             "LOCATE(?, CAST(${q(it.name)} AS CHAR CHARACTER SET utf8mb4)) > 0"
         }
+        val condition = query.condition
+        val columnFilter = condition?.let {
+            val column = q(it.field(schema).name)
+            when (it.operator) {
+                FilterOperator.IS_NULL -> "$column IS NULL"
+                FilterOperator.EQUALS -> "BINARY CAST(${column} AS CHAR CHARACTER SET utf8mb4) = BINARY ?"
+                FilterOperator.CONTAINS -> "LOCATE(LOWER(?), LOWER(CAST(${column} AS CHAR CHARACTER SET utf8mb4))) > 0"
+            }
+        }
+        val where = listOfNotNull(textSearch.takeIf { it.isNotEmpty() }?.let { "($it)" }, columnFilter)
+            .takeIf { it.isNotEmpty() }?.joinToString(" AND ", " WHERE ").orEmpty()
         val sort = schema.fields.firstOrNull { it.name == query.sort }
         val order = buildList {
             if (sort != null) add(q(sort.name) + if (query.desc) " DESC" else " ASC")
@@ -141,6 +157,8 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
         val sql = "SELECT ${projection(schema)} FROM ${table.sql}$where$by LIMIT ${PAGE_SIZE + 1} OFFSET ${query.number.toLong() * PAGE_SIZE}"
         c.prepareStatement(sql).use { s ->
             search.indices.forEach { s.setString(it + 1, query.search) }
+            if (condition != null && condition.operator != FilterOperator.IS_NULL)
+                s.setString(search.size + 1, condition.value)
             s.executeQuery().use { r ->
                 val rows = buildList { while (size < PAGE_SIZE && r.next()) add(row(r, schema)) }
                 Page(schema, rows, r.next(), rows.indices.filter { rows[it].oversized() }.toSet())
@@ -161,8 +179,11 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
             c.prepareStatement("SELECT ${projection(schema)} FROM $target WHERE $where FOR UPDATE").use { s ->
                 key.forEachIndexed { i, value -> s.setString(i + 1, value) }
                 s.executeQuery().use { r ->
-                    if (!r.next() || row(r, schema) != before || r.next())
-                        throw DatabaseError("这条记录已被修改或删除。请保留需要的值，刷新后重新编辑。")
+                    if (!r.next()) throw DatabaseError("记录已被删除或定位键已变化，请刷新。")
+                    val current = row(r, schema)
+                    if (r.next()) throw DatabaseError("定位键匹配多条记录，已取消写入。")
+                    if (current != before) throw DatabaseError("记录已被修改，已回滚。请对照冲突值并刷新。",
+                        conflictingRow = current)
                 }
             }
         }
@@ -179,22 +200,40 @@ class LocalMySql(port: Int, user: String, password: String) : Catalog {
         }
     }
 
-    override suspend fun query(database: String, sql: String) = execute { c ->
-        val statement = sql.trim().removeSuffix(";")
-        if (!Regex("^select\\s", RegexOption.IGNORE_CASE).containsMatchIn(statement) ||
-            Regex("""(?i)\b(into|outfile|dumpfile)\b|/\*""").containsMatchIn(statement))
-            throw DatabaseError("查询页仅支持单条 SELECT，不能写入文件。")
-        c.catalog = database
-        c.createStatement().use { s ->
-            s.queryTimeout = 15
-            s.maxRows = PAGE_SIZE + 1
-            s.maxFieldSize = 4096
-            s.executeQuery(statement).use { r ->
-                val md = r.metaData
-                val fields = (1..md.columnCount).map { Field(md.getColumnLabel(it), md.getColumnTypeName(it)) }
-                val schema = Schema(Table(database, "查询结果"), fields, "SELECT")
-                val rows = buildList { while (size < PAGE_SIZE && r.next()) add(row(r, schema)) }
-                Page(schema, rows, r.next())
+    override suspend fun query(database: String, sql: String) = prepareQuery(database, sql).execute()
+
+    override fun prepareQuery(database: String, sql: String) = object : QueryTask {
+        @Volatile private var stopped = false
+        @Volatile private var active: java.sql.Statement? = null
+
+        override suspend fun stop() = withContext(Dispatchers.IO) {
+            stopped = true
+            active?.cancel()
+            Unit
+        }
+
+        override suspend fun execute(): Page {
+            val statement = selectRange(sql, 0, 0, whole = true).text(sql)
+            try {
+                return execute { c ->
+                    c.catalog = database
+                    c.createStatement().use { s ->
+                        s.queryTimeout = 15
+                        s.maxRows = PAGE_SIZE + 1
+                        s.maxFieldSize = 4096
+                        active = s
+                        if (stopped) throw DatabaseError("已停止，查询未发送。", interruption = QueryInterruption.NOT_SENT)
+                        s.executeQuery(statement).use { r ->
+                            val md = r.metaData
+                            val fields = (1..md.columnCount).map { Field(md.getColumnLabel(it), md.getColumnTypeName(it)) }
+                            val schema = Schema(Table(database, "查询结果"), fields, "SELECT")
+                            val rows = buildList { while (size < PAGE_SIZE && r.next()) add(row(r, schema)) }
+                            Page(schema, rows, r.next())
+                        }
+                    }
+                }
+            } finally {
+                active = null
             }
         }
     }

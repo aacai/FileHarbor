@@ -3,14 +3,15 @@ package zhiqiu.dbviewer
 import java.sql.DriverManager
 import java.util.UUID
 import kotlin.test.*
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
 
 class LocalMySqlTest {
     @Test fun realTransactions() {
         val password = System.getenv("DBVIEWER_TEST_PASSWORD") ?: return
         val db = "dbviewer_test_" + UUID.randomUUID().toString().replace("-", "")
-        val catalog = LocalMySql(3306, "root", password)
-        DriverManager.getConnection("jdbc:mysql://127.0.0.1:3306/", "root", password).use { c ->
+        val port = System.getenv("DBVIEWER_TEST_PORT")?.toInt() ?: 3306
+        val catalog = LocalMySql(port, "root", password)
+        DriverManager.getConnection("jdbc:mysql://127.0.0.1:$port/", "root", password).use { c ->
             c.createStatement().use { s ->
                 s.execute("CREATE DATABASE $db CHARACTER SET utf8mb4")
                 try {
@@ -34,6 +35,15 @@ class LocalMySqlTest {
                         val current = catalog.page(table, search).rows.single()
                         assertEquals("", current[2])
                         assertEquals("A'中文", catalog.query(db, "SELECT title FROM items").rows.single().single())
+                        assertEquals("a;b", catalog.query(db, "/* ; */ SELECT 'a;b'; -- end").rows.single().single())
+                        assertFailsWith<DatabaseError> { catalog.query(db, "SELECT 1; DELETE FROM items") }
+                        val slow = catalog.prepareQuery(db, "SELECT SLEEP(10)")
+                        val execution = async { runCatching { slow.execute() } }
+                        delay(500)
+                        slow.stop()
+                        val stopped = withTimeout(5000) { execution.await() }.exceptionOrNull()
+                        assertIs<DatabaseError>(stopped)
+                        assertTrue(stopped.interruption in setOf(QueryInterruption.SERVER_INTERRUPTED, QueryInterruption.DRIVER_CANCELLED))
                         catalog.commit(Change(schema, current, emptyMap(), Operation.DELETE))
                         assertTrue(read().rows.isEmpty())
                     }

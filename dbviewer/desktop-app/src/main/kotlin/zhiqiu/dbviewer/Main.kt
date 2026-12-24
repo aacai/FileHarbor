@@ -11,10 +11,11 @@ private val initialWidth = 1180.dp
 private val initialHeight = 760.dp
 
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "dbviewer",
+    val lifecycle = androidx.compose.runtime.remember { WorkbenchWindow() }
+    Window(onCloseRequest = { lifecycle.close(::exitApplication) }, title = lifecycle.title,
         state = rememberWindowState(width = initialWidth, height = initialHeight)) {
         OinkTheme(accent = OinkAccent.Blue) {
-            DatabaseWorkbench(connect = ::LocalMySql)
+            DatabaseWorkbench(connect = ::LocalMySql, postgres = ::LocalPostgres, credentials = localCredentials, window = lifecycle)
         }
     }
 }

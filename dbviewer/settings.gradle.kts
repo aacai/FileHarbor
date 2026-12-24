@@ -17,7 +17,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "dbviewer"
-include(":workbench-core", ":workbench-ui", ":mysql-jdbc", ":desktop-app")
+include(":workbench-core", ":workbench-ui", ":mysql-jdbc", ":postgres-jdbc", ":desktop-app")
 val okui = file(providers.gradleProperty("okuiDir").getOrElse("vendor/okui"))
 require(okui.resolve("oink/build.gradle.kts").exists()) { "Set -PokuiDir=<okui checkout>. See README.md" }
 for (name in listOf("applewidgets-ui", "oink")) {

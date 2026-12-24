@@ -76,10 +76,13 @@ private fun fixDialogWindowsOnMac() {
 }
 
 private fun applicationMain() = application {
+    val databaseWindow = androidx.compose.runtime.remember { zhiqiu.dbviewer.WorkbenchWindow() }
     Window(
         onCloseRequest = {
-            AppLogger.flush()
-            exitApplication()
+            databaseWindow.close {
+                AppLogger.flush()
+                exitApplication()
+            }
         },
         title = "FileHarbor",
         state = WindowState(width = 1280.dp, height = 800.dp),
@@ -100,6 +103,9 @@ private fun applicationMain() = application {
             } else {
                 App(databasePage = { exit ->
                     zhiqiu.dbviewer.DatabaseWorkbench(
+                        window = databaseWindow,
+                        credentials = zhiqiu.dbviewer.localCredentials,
+                        postgres = { port, user, password -> zhiqiu.dbviewer.LocalPostgres(port, user, password) },
                         connect = { port, user, password -> zhiqiu.dbviewer.LocalMySql(port, user, password) },
                         onExit = exit,
                         compact = zhiqiu.app.fileharbor.ui.util.rememberWindowSizeClass() ==

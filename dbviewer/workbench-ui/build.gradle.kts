@@ -13,9 +13,14 @@ kotlin {
         implementation(libs.compose.runtime)
     }
     sourceSets.jvmTest.dependencies {
+        implementation(project(":postgres-jdbc"))
         implementation(libs.kotlin.test)
         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
         implementation("org.jetbrains.compose.ui:ui-test:${libs.versions.composeMultiplatform.get()}")
         implementation(compose.desktop.currentOs)
     }
+}
+
+tasks.withType<Test>().configureEach {
+    if (System.getenv("DBVIEWER_PG_TEST_PASSWORD") != null) outputs.upToDateWhen { false }
 }

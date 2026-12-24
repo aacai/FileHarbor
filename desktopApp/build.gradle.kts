@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.shared)
     implementation(project(":workbench-ui"))
     implementation(project(":mysql-jdbc"))
+    implementation(project(":postgres-jdbc"))
     implementation(project(":oink"))
 
     implementation(compose.desktop.currentOs)
@@ -56,6 +57,9 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = dmgPackageName
             packageVersion = dmgPackageVersion
+            // dbviewer shares the host's bundled runtime when opened from FileHarbor.
+            modules("java.sql", "java.naming", "java.security.jgss", "java.security.sasl",
+                "java.management", "java.instrument", "jdk.unsupported")
         }
 
         // release 任务链自带 ProGuard 裁剪；只 shrink 不改名——插件不输出 mapping，

@@ -1,193 +1,428 @@
 package zhiqiu.dbviewer
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.CoroutineScope
 import zhiqiu.applewidgets.kmp.oink.basic.*
 import zhiqiu.applewidgets.kmp.oink.form.OinkTextField
 import zhiqiu.applewidgets.kmp.oink.layout.OinkDivider
+import zhiqiu.applewidgets.kmp.oink.overlay.*
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics as M
-import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
-
 
 @Composable
-internal fun TableView(source: Catalog, table: Table, narrow: Boolean, browse: Browse, change: (Browse) -> Unit,
-                       revision: Int, status: String?, clear: () -> Unit, edit: (Editor) -> Unit) {
-    var structure by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf(browse.search) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var page by remember(browse, revision, refresh) { mutableStateOf<Page?>(null) }
-    var failure by remember(browse, revision, refresh) { mutableStateOf<String?>(null) }
-    LaunchedEffect(browse, revision, refresh) {
+internal fun TableTab.TablePane(source: Catalog, narrow: Boolean, sideBySide: Boolean,
+                                scope: CoroutineScope, design: (DesignRequest) -> Unit) {
+    val browse = request
+    LaunchedEffect(revision) {
+        if (page != null || failure != null) return@LaunchedEffect
+        val version = revision
         try {
             val result = source.page(table, browse)
-            if (result.rows.isEmpty() && browse.number > 0) change(browse.copy(number = browse.number - 1))
-            else page = result
-        } catch (e: Exception) { failure = e.display() }
-    }
-    val data = page
-    Row(Modifier.fillMaxWidth().padding(M.Space2), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(M.Space1)) {
-        Heading(icons.TableChart, table.name, Modifier.weight(1f))
-        OinkButton(if (structure) "数据" else "结构", { structure = !structure }, variant = OinkButtonVariant.Ghost,
-            leadingIcon = if (structure) icons.GridOn else icons.AccountTree)
-        Action("刷新表", icons.Refresh) { clear(); refresh++ }
-    }
-    OinkDivider()
-    if (!structure) Row(Modifier.fillMaxWidth().padding(M.Space2), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(M.Space1)) {
-        OinkTextField(filter, { filter = it; if (it.isEmpty() && browse.search.isNotEmpty()) change(browse.copy(search = "", number = 0)) },
-            Modifier.weight(1f), placeholder = "搜索记录", showClear = true)
-        Action("查找记录", icons.Search) { clear(); change(browse.copy(number = 0, search = filter.trim())) }
-        if (data != null && data.schema.readOnly == null) {
-            OinkButton("新增", { edit(Editor(data.schema, null)) }, variant = OinkButtonVariant.Accent, leadingIcon = icons.Add)
+            if (version != revision) return@LaunchedEffect
+            if (result.rows.isEmpty() && browse.number > 0) {
+                request = browse.copy(number = browse.number - 1)
+                revision++
+                return@LaunchedEffect
+            }
+            previousFilterPage = null
+            page = result
+            grid.column = grid.column.coerceAtMost(result.schema.fields.lastIndex.coerceAtLeast(0))
+            grid.rangeEnd = null
+            grid.lastVisibleSelection = null
+            grid.row = 0
+            restoreKeys?.let { keys ->
+                val found = result.rows.indexOfFirst { row -> result.schema.keys.map { row[it] } == keys }
+                if (found >= 0) grid.row = found else status = "提交成功，原记录不在当前页或已不符合筛选条件。"
+                restoreKeys = null
+            }
+        } catch (e: Exception) {
+            if (version == revision) {
+                failure = e.display()
+                previousFilterPage?.let { (previous, records) ->
+                    request = previous
+                    page = records
+                }
+                previousFilterPage = null
+            }
         }
     }
-    status?.let { Notice(it) }
+    val editing = editor
+    val showing = inspector && editing != null
+    Row(Modifier.fillMaxSize()) {
+        if (!showing || sideBySide) BoxWithConstraints(Modifier.weight(1f)) {
+            val compact = narrow || maxWidth < DbSizes.compact
+            Column(Modifier.fillMaxSize()) { Content(source, compact, design) }
+        }
+        if (editing != null && showing) {
+            if (sideBySide) ResizeHandle("调整记录检查器宽度", Modifier.fillMaxHeight().width(M.Space1)) {
+                inspectorWidth = (inspectorWidth - it).coerceIn(DbSizes.inspectorMin, DbSizes.form)
+            }
+            Box(if (sideBySide) Modifier.width(inspectorWidth) else Modifier.fillMaxSize()) {
+                key(editing) {
+                    editing.EditRecord(source, scope, { clearEditor() }, { message ->
+                        if (editing.review?.op == Operation.UPDATE && editing.original != null)
+                            restoreKeys = editing.schema.keys.map { editing.original[it] }
+                        clearEditor()
+                        status = message
+                        failure = null
+                        page = null
+                        revision++
+                    }, collapse = { inspector = false })
+                }
+            }
+        }
+    }
+    pending?.let { next ->
+        Dialog(onDismissRequest = { pending = null }) {
+            Column(Modifier.background(colors.surface).verticalScroll(rememberScrollState()).padding(M.Space4),
+                verticalArrangement = Arrangement.spacedBy(M.Space3)) {
+                OinkText("当前记录有未提交的修改", style = styles.h4)
+                OinkText(title, style = styles.mono)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(M.Space2)) {
+                    OinkButton("继续编辑", { pending = null })
+                    OinkButton("查看更改", { pending = null; review() })
+                    OinkButton("放弃并继续", { pending = null; clearEditor(); next() }, variant = OinkButtonVariant.Danger)
+                }
+            }
+        }
+    }
+}
+
+private fun TableTab.reload(next: Browse) = leaveRecord {
+    previousFilterPage = page?.let {
+        if (request.search != next.search || request.condition != next.condition) request to it else null
+    }
+    request = next
+    status = null
+    failure = null
+    page = null
+    revision++
+}
+
+internal fun TableTab.select(row: Int, column: Int, show: Boolean = false, edit: Boolean = false) {
+    val data = page ?: return
+    val record = data.rows.getOrNull(row) ?: return
+    val field = data.schema.fields.getOrNull(column) ?: return
+    val previous = editor
+    val different = previous != null && (previous.original == null || grid.row != row)
+    val inspecting = inspector
+    fun move() {
+        acceptInput()
+        grid.select(row, column)
+        if (show || edit || inspecting) {
+            keep()
+            if (editor == null) editor = Editor(data.schema, record, row in data.truncated)
+            val form = editor ?: return
+            inspector = show || inspecting
+            if (edit && !inspector) {
+                if (form.truncated || data.schema.readOnly != null || !field.editable(false) ||
+                    field.type.contains("text") && record[column].orEmpty().contains('\n') || field.type.startsWith("json")) {
+                    inspector = true
+                } else {
+                    val value = if (column in form.draft) form.draft[column] else record[column]
+                    inline = InlineEdit(column, value.orEmpty())
+                }
+            }
+        }
+    }
+    if (previous?.busy == true || previous?.uncertain == true || previous?.review != null || previous?.confirmingDiscard == true) {
+        inspector = true
+    } else if (different) leaveRecord(::move) else move()
+}
+
+@Composable
+private fun TableTab.Content(source: Catalog, compact: Boolean, design: (DesignRequest) -> Unit) {
+    val data = page
+    val browse = request
+    val cards = compact && !forceGrid
+    val schema = data?.schema
+    val designable = source is StructureEditor && schema?.engine == "PostgreSQL"
+    val hasRows = data?.rows?.isNotEmpty() == true
+    fun switch(toStructure: Boolean) {
+        if (structure == toStructure) return
+        acceptInput()
+        if (toStructure) keep()
+        structure = toStructure
+    }
+    fun add() = leaveRecord {
+        if (schema != null) {
+            keep()
+            editor = Editor(schema, null)
+            inspector = true
+        }
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = if (compact) M.Space2 else M.Space3, vertical = M.Space1),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) M.Space1 else M.Space2),
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(M.Space1)) {
+            TableViewOption("数据", icons.TableChart, !structure, !compact) { switch(false) }
+            TableViewOption("结构", icons.ViewColumn, structure, !compact) { switch(true) }
+        }
+        if (compact) Spacer(Modifier.weight(1f))
+        else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(M.Space2)) {
+            Spacer(Modifier.width(M.Hairline).height(M.Space4).background(colors.line))
+            OinkText(listOfNotNull(table.database, table.namespace).joinToString(" / "),
+                style = styles.caption, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!structure && schema != null) {
+            if (compact) Action(if (cards) "切到网格" else "记录摘要", if (cards) icons.GridOn else icons.ViewList) {
+                acceptInput(); forceGrid = !forceGrid
+            }
+            Action("查找当前页", icons.FindInPage) { searchOpen = !searchOpen }
+            if (!cards) Action("记录检查器", icons.ViewSidebar, hasRows || editor != null) {
+                if (editor != null) { acceptInput(); inspector = !inspector }
+                else select(grid.row, grid.column, show = true)
+            }
+            if (schema.readOnly == null && !inspector) {
+                if (compact) Action("新增", icons.Add, click = ::add)
+                else OinkButton("新增", ::add, leadingIcon = icons.Add, variant = OinkButtonVariant.Ghost)
+            }
+        }
+        if (!compact || structure || schema == null) Action("刷新表", icons.Refresh) { reload(browse) }
+    }
+    OinkDivider()
+    if (!structure && schema != null && !(compact && searchOpen)) FilterBar(schema)
+    if (searchOpen && !structure) SearchBar()
+    status?.let { msg ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OinkText(msg, Modifier.weight(1f).padding(start = M.Space3), style = styles.caption, color = colors.text2)
+            Action("关闭消息", icons.Close) { status = null }
+        }
+    }
     failure?.let { Notice(it, true) }
     if (data == null) {
         if (failure == null) OinkProgress()
         return
     }
-    val schema = data.schema
     if (structure) {
-        Structure(schema)
+        Structure(data.schema, compact, designable) { action -> leaveRecord { design(action) } }
         return
     }
-    schema.readOnly?.let { Notice(it) }
+    data.schema.readOnly?.let { Notice(it) }
     Column(Modifier.fillMaxSize()) {
-        Grid(data, narrow, browse, { column ->
-            clear()
-            change(browse.copy(sort = column, desc = browse.sort == column && !browse.desc, number = 0))
-        }) { i -> edit(Editor(schema, data.rows[i], i in data.truncated)) }
+        Grid(data, cards, this@Content) { column ->
+            reload(browse.copy(sort = column, desc = browse.sort == column && !browse.desc, number = 0))
+        }
+        if (dirty && !inspector) {
+            val count = (editor?.draft?.size ?: 0) + if (inline?.changed == true && inline?.column !in editor?.draft.orEmpty()) 1 else 0
+            FlowRow(Modifier.fillMaxWidth().background(colors.accentSoft).padding(M.Space2),
+                horizontalArrangement = Arrangement.spacedBy(M.Space2), itemVerticalAlignment = Alignment.CenterVertically) {
+                OinkText("1 行 · $count 处未提交", style = styles.label, color = colors.accentText)
+                OinkButton("放弃", { pending = {} }, variant = OinkButtonVariant.Ghost)
+                OinkButton("查看更改", { review() }, variant = OinkButtonVariant.Accent)
+            }
+        }
         OinkDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = M.Space2), verticalAlignment = Alignment.CenterVertically) {
             OinkText("第 ${browse.number + 1} 页 · ${data.rows.size} 行" +
-                if (narrow) "" else "    ${schema.fields.size} 列   /   ${schema.engine}",
+                if (compact) "" else "  ·  ${data.schema.fields.size} 列",
                 Modifier.weight(1f), style = styles.caption, color = colors.text2)
-            Action("上一页", icons.ChevronLeft, browse.number > 0) { clear(); change(browse.copy(number = browse.number - 1)) }
-            Action("下一页", icons.ChevronRight, data.hasNext) { clear(); change(browse.copy(number = browse.number + 1)) }
+            if (compact) Action("刷新表", icons.Refresh) { reload(browse) }
+            Action("上一页", icons.ChevronLeft, browse.number > 0) { reload(browse.copy(number = browse.number - 1)) }
+            Action("下一页", icons.ChevronRight, data.hasNext) { reload(browse.copy(number = browse.number + 1)) }
         }
     }
 }
 
 @Composable
-private fun Structure(schema: Schema) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        items(schema.fields) { field ->
-            Row(Modifier.fillMaxWidth().padding(M.Space3), horizontalArrangement = Arrangement.spacedBy(M.Space3)) {
-                OinkIcon(if (field.key) icons.Key else icons.ViewColumn, null,
-                    tint = if (field.key) colors.warningText else colors.text3)
-                Column(Modifier.weight(1f)) {
-                    OinkText(field.name, style = styles.label)
-                    OinkText(field.type, style = styles.mono, color = colors.accentText)
-                    OinkText(listOfNotNull(if (field.nullable) "可空" else "非空", if (field.key) "定位键" else null,
-                        if (field.auto) "自增" else null, if (field.generated) "生成列" else null,
-                        field.default?.let { "默认值 $it" }, field.comment.takeIf { it.isNotBlank() }).joinToString(" · "),
-                        style = styles.caption, color = colors.text2)
+private fun TableViewOption(
+    label: String, icon: ImageVector, selected: Boolean, showIcon: Boolean, select: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val tint = if (selected) colors.text else colors.text2
+    Row(
+        Modifier.heightIn(min = M.HeightMd).clip(OinkShape(OinkRadii.r2))
+            .background(when {
+                selected -> colors.well2
+                hovered -> colors.well
+                else -> Color.Transparent
+            })
+            .hoverable(interaction)
+            .selectable(selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = select)
+            .padding(horizontal = M.Space2, vertical = M.Space1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(M.Space1),
+    ) {
+        if (showIcon) OinkIcon(icon, null, tint = tint, size = M.Space4)
+        OinkText(label, color = tint, style = styles.label.copy(
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+    }
+}
+
+private val FilterOperator.label get() = when (this) {
+    FilterOperator.EQUALS -> "等于"
+    FilterOperator.CONTAINS -> "包含"
+    FilterOperator.IS_NULL -> "是 NULL"
+}
+
+@Composable
+private fun TableTab.FilterBar(schema: Schema) {
+    val column = schema.fields.firstOrNull { it.name == filterColumn }
+    var columns by remember { mutableStateOf(false) }
+    var operators by remember { mutableStateOf(false) }
+    fun apply() {
+        val condition = column?.let { ColumnFilter(it.name, filterOperator, filter) }
+        reload(request.copy(number = 0, search = if (column == null) filter.trim() else "", condition = condition))
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = M.Space3, vertical = M.Space1),
+        horizontalArrangement = Arrangement.spacedBy(M.Space1), itemVerticalAlignment = Alignment.CenterVertically) {
+        Box {
+            OinkButton(column?.name ?: "所有列", { columns = true }, Modifier.widthIn(max = DbSizes.tabMin),
+                leadingIcon = icons.ExpandMore, variant = OinkButtonVariant.Ghost)
+            OinkMenu(columns, { columns = false }, Modifier.heightIn(max = DbSizes.form).verticalScroll(rememberScrollState())) {
+                OinkMenuItem("所有列", { filterColumn = null; columns = false }, selected = column == null)
+                schema.fields.forEach { field ->
+                    OinkMenuItem(field.name, {
+                        filterColumn = field.name
+                        if (field.binary) filterOperator = FilterOperator.IS_NULL
+                        columns = false
+                    }, selected = field == column)
                 }
             }
-            OinkDivider()
         }
+        if (column != null) Box {
+            OinkButton(filterOperator.label, { operators = true }, leadingIcon = icons.ExpandMore,
+                variant = OinkButtonVariant.Ghost)
+            OinkMenu(operators, { operators = false }) {
+                FilterOperator.entries.forEach { op ->
+                    OinkMenuItem(op.label, { filterOperator = op; operators = false },
+                        enabled = !column.binary || op == FilterOperator.IS_NULL, selected = filterOperator == op)
+                }
+            }
+        }
+        if (column == null || filterOperator != FilterOperator.IS_NULL)
+            OinkTextField(filter, { filter = it }, Modifier.widthIn(min = DbSizes.identity).weight(1f)
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyDown && it.key == Key.Enter) { apply(); true } else false
+                }, placeholder = "筛选值")
+        OinkButton("筛选", ::apply, variant = OinkButtonVariant.Accent)
+        if (request.condition != null || request.search.isNotBlank())
+            Action("清除筛选", icons.Close) {
+                reload(request.copy(condition = null, search = "", number = 0))
+                if (request.condition == null && request.search.isBlank()) filter = ""
+            }
+    }
+    val applied = request.condition?.let {
+        if (it.operator == FilterOperator.IS_NULL) "${it.column} ${it.operator.label}"
+        else "${it.column} ${it.operator.label} ${it.value.ifEmpty { "（空字符串）" }}"
+    } ?: request.search
+    if (applied.isNotBlank()) OinkText("已筛选 · $applied", Modifier.padding(horizontal = M.Space3),
+        style = styles.caption, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun TableTab.SearchBar() {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun search() {
+        val rows = page?.rows.orEmpty()
+        for (i in 1..rows.size) {
+            val index = (grid.row + i) % rows.size
+            val col = rows[index].indexOfFirst { it?.contains(localSearch, true) == true }
+            if (col >= 0) { status = null; select(index, col); return }
+        }
+        status = "当前页没有匹配的记录"
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = M.Space2), verticalAlignment = Alignment.CenterVertically) {
+        OinkTextField(localSearch, { localSearch = it },
+            Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && it.key == Key.Enter) { search(); true } else false
+            }, placeholder = "查找当前页", showClear = true)
+        Action("下一匹配", icons.Search, click = ::search)
+        Action("关闭查找", icons.Close) { searchOpen = false }
     }
 }
 
 @Composable
-private fun ColumnScope.Grid(page: Page, narrow: Boolean, browse: Browse? = null,
-                             sort: ((String) -> Unit)? = null, open: ((Int) -> Unit)? = null) {
-    val fields = page.schema.fields
-    val horizontal = rememberScrollState()
-    val vertical = androidx.compose.foundation.lazy.rememberLazyListState()
-    val cards = narrow && open != null
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().then(if (cards) Modifier else Modifier.horizontalScroll(horizontal))) {
-            if (!cards) Row(Modifier.background(colors.well), verticalAlignment = Alignment.CenterVertically) {
-                if (open != null) Box(Modifier.width(M.HeightMd))
-                fields.forEach { field ->
-                    Row(Modifier.width(if (field.key) DbSizes.key else DbSizes.cell)
-                        .clickable(enabled = sort != null) { sort?.invoke(field.name) }
-                        .heightIn(min = M.HeightMd).padding(M.Space2), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(M.Space1)) {
-                        if (field.key) OinkIcon(icons.Key, null, tint = colors.warningText, size = M.Space4)
-                        OinkText(field.name, Modifier.weight(1f), style = styles.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (browse?.sort == field.name) OinkIcon(if (browse.desc) icons.ArrowDownward else icons.ArrowUpward,
-                            null, tint = colors.accentText, size = M.Space4)
+private fun TableTab.Structure(schema: Schema, compact: Boolean, canDesign: Boolean, design: (DesignRequest) -> Unit) {
+    val fields = schema.fields.filter {
+        it.name.contains(columnFilter, true) || it.type.contains(columnFilter, true) || it.comment.contains(columnFilter, true)
+    }
+    val selected = fields.find { it.name == selectedField } ?: fields.firstOrNull()
+    var menu by remember { mutableStateOf(false) }
+    fun show(action: DesignAction, field: Field? = null) {
+        menu = false
+        design(DesignRequest(action, db, schema, field))
+    }
+    Column(Modifier.fillMaxSize()) {
+        FlowRow(Modifier.fillMaxWidth().padding(M.Space2), horizontalArrangement = Arrangement.spacedBy(M.Space1),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            if (canDesign) {
+                OinkButton("添加列", { show(DesignAction.ADD) }, variant = OinkButtonVariant.Ghost, leadingIcon = icons.Add)
+                OinkButton("修改列", { show(DesignAction.ALTER, selected) }, enabled = selected != null, variant = OinkButtonVariant.Ghost)
+                Box {
+                    Action("表和列操作", icons.MoreHoriz) { menu = true }
+                    OinkMenu(menu, { menu = false }) {
+                        OinkMenuItem("列注释", { show(DesignAction.COMMENT, selected) }, enabled = selected != null)
+                        OinkMenuItem("表注释", { show(DesignAction.COMMENT) })
+                        OinkMenuItem("重命名表", { show(DesignAction.RENAME) })
+                        OinkMenuItem("删除列", { show(DesignAction.REMOVE, selected) },
+                            enabled = selected != null && schema.fields.size > 1, destructive = true)
+                        OinkMenuItem("删除表", { show(DesignAction.DROP) }, destructive = true)
                     }
                 }
             }
-            LazyColumn(state = vertical, contentPadding = PaddingValues(bottom = M.Space3)) {
-                items(page.rows.size) { i ->
-                    val row = page.rows[i]
-                    val rowMod = Modifier.background(if (i % 2 == 0) colors.surface else colors.bg)
-                        .clickable(enabled = open != null) { open?.invoke(i) }
-                    val editIcon = if (page.schema.readOnly != null || i in page.truncated) icons.Visibility else icons.Edit
-                    if (cards) Row(rowMod.fillMaxWidth().padding(M.Space3), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            fields.take(3).forEachIndexed { j, field ->
-                                OinkText("${field.name}   ${row[j] ?: "NULL"}", style = if (j == 0) styles.label else styles.body,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            OinkTextField(columnFilter, { columnFilter = it }, Modifier.widthIn(max = DbSizes.form).fillMaxWidth(),
+                placeholder = "查找列名、类型或注释", showClear = true, leadingIcon = icons.Search)
+        }
+        if (schema.comment.isNotEmpty()) OinkText(schema.comment, Modifier.padding(horizontal = M.Space2),
+            style = styles.caption, color = colors.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (fields.isEmpty()) Notice("没有匹配的列")
+        val scroll = rememberScrollState()
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val width = (DbSizes.cell * 4 + DbSizes.identity * 2).coerceAtLeast(maxWidth)
+            Column(Modifier.fillMaxSize().horizontalScroll(scroll).width(width)) {
+                Row(Modifier.fillMaxWidth().background(colors.well)) {
+                    listOf("列名", "类型", "可空", "键", "默认值", "注释").forEachIndexed { i, name ->
+                        OinkText(name, Modifier.width(if (i in 2..3) DbSizes.identity else DbSizes.cell).padding(M.Space2),
+                            style = styles.label)
+                    }
+                }
+                OinkDivider()
+                LazyColumn(state = structureScroll) {
+                    items(fields, key = { it.name }) { field ->
+                        val values = listOf(field.name, field.type, if (field.nullable) "是" else "否",
+                            if (field.key) "定位键" else "—", when {
+                                field.auto -> "自增"; field.generated -> "生成列"; else -> field.default ?: "—"
+                            }, field.comment)
+                        Row(Modifier.fillMaxWidth().background(if (selected == field) colors.accentSoft else colors.surface)
+                            .onPreviewKeyEvent {
+                                if (it.key == Key.Enter && it.type == KeyEventType.KeyDown && canDesign) {
+                                    show(DesignAction.ALTER, field); true
+                                } else false
+                            }.combinedClickable(onClick = { selectedField = field.name },
+                                onDoubleClick = { if (canDesign) show(DesignAction.ALTER, field) })) {
+                            values.forEachIndexed { i, text ->
+                                OinkText(text, Modifier.width(if (i in 2..3) DbSizes.identity else DbSizes.cell).padding(M.Space2),
+                                    style = if (i < 2) styles.mono else styles.body, color = if (i == 1) colors.accentText else colors.text)
                             }
                         }
-                        OinkIcon(editIcon, null, tint = colors.accentText)
-                    } else Row(rowMod.heightIn(min = M.HeightMd), verticalAlignment = Alignment.CenterVertically) {
-                        if (open != null) Box(Modifier.width(M.HeightMd), contentAlignment = Alignment.Center) {
-                            OinkIcon(editIcon, null, tint = colors.accentText, size = M.Space4)
-                        }
-                        fields.forEachIndexed { j, field ->
-                            val value = row[j]
-                            OinkText(when (value) { null -> "NULL"; "" -> "空串"; else -> value.take(180) },
-                                Modifier.width(if (field.key) DbSizes.key else DbSizes.cell).padding(M.Space2),
-                                color = if (value.isNullOrEmpty()) colors.text3 else colors.text,
-                                style = styles.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        OinkDivider()
                     }
                 }
             }
         }
-        if (!cards) OinkHorizontalScrollbar(horizontal, Modifier.align(Alignment.BottomCenter))
-        OinkVerticalScrollbar(vertical, Modifier.align(Alignment.CenterEnd))
-        if (page.rows.isEmpty()) OinkText("没有匹配的记录", Modifier.align(Alignment.Center), color = colors.text2)
-    }
-}
-
-@Composable
-internal fun Console(source: Catalog, database: String, text: String, update: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<Page?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(M.Space2), verticalAlignment = Alignment.CenterVertically) {
-            Heading(icons.Terminal, "SQL · $database", Modifier.weight(1f))
-            OinkButton("运行", {
-                busy = true
-                error = null
-                result = null
-                scope.launch {
-                    try { result = source.query(database, text) }
-                    catch (e: Exception) { error = e.display() }
-                    finally { busy = false }
-                }
-            }, enabled = !busy && text.isNotBlank(), leadingIcon = icons.PlayArrow, variant = OinkButtonVariant.Accent)
-        }
-        OinkTextField(text, update, Modifier.fillMaxWidth().padding(horizontal = M.Space2).height(DbSizes.sqlHeight),
-            singleLine = false, textStyle = styles.mono, enabled = !busy)
-        OinkText("单条 SELECT · 最多预览 $PAGE_SIZE 行 · 长字段可能截断", Modifier.padding(M.Space2),
-            style = styles.caption, color = colors.text2)
-        if (busy) OinkProgress()
-        error?.let { Notice(it, true) }
-        result?.let { Grid(it, false) }
     }
 }

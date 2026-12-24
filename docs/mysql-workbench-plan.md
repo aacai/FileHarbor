@@ -1,11 +1,6 @@
-# dbviewer · MySQL 工作台设计方案与 FileHarbor 接入
+# 归档 · dbviewer 初版 MySQL 工作台与 FileHarbor 接入
 
-**接续开发请先看 [当前进度与 AI 交接说明](../dbviewer/docs/HANDOFF.md)。**
-
-**新版主设计稿 → [完整功能地图与 7 张 ASCII 界面图](../dbviewer/docs/workbench-design.md)**
-新版采用可折叠对象树、多文档标签、按需展开的检查器与底部结果区。优先开发 [SQL 编辑器与执行流程](../dbviewer/docs/workbench-design.md#04-sql-编辑器与执行流程)，并把报表设计、存档和自动运行纳入完整路线。后续界面与交付顺序以新版为准，本文保留初版交互细节、写入规则和独立工程接入说明。
-
-> 本文是目标设计，当前可用功能见 [运行与编辑说明](../dbviewer/README.md)。桌面版已支持本机 MySQL 单行新增、修改、删除和 SELECT 预览。模拟数据只用于自动化测试。
+> 本文保留初版交互、写入规则和独立工程接入资料。当前 UI 方向见[工作台重构研讨稿](../dbviewer/docs/workbench-review.md)，已实现能力见[交接记录](../dbviewer/docs/HANDOFF.md)，跨阶段功能见[长期功能清单](../dbviewer/docs/workbench-design.md)。以下为历史方案。
 
 **从第一版起，工作台就能独立启动。** 同一套界面和数据库逻辑提供两个桌面入口。独立启动时直接进入连接页或工作区。嵌入 FileHarbor 时，从侧边栏点「数据库」占满内容区，离开时回到原来的文件目录、选中项和滚动位置。两种入口都能直接连接本机 MySQL。
 

@@ -4,40 +4,37 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import zhiqiu.applewidgets.kmp.oink.basic.*
 import zhiqiu.applewidgets.kmp.oink.form.OinkTextField
 import zhiqiu.applewidgets.kmp.oink.layout.OinkDivider
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics as M
-import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 
 
-internal class Editor(val schema: Schema, val original: Values?, val truncated: Boolean = false)
+internal class Editor(val schema: Schema, val original: Values?, val truncated: Boolean = false) {
+    val draft = mutableStateMapOf<Int, String?>()
+    fun setValue(column: Int, value: String?) {
+        if (original != null && original[column] == value) draft.remove(column) else draft[column] = value
+    }
+    var review by mutableStateOf<Change?>(null)
+    var confirmingDiscard by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+    var conflict by mutableStateOf<Values?>(null)
+    var failure by mutableStateOf<String?>(null)
+    var uncertain by mutableStateOf(false)
+    var filter by mutableStateOf("")
+}
 
 @Composable
-internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, finish: (String) -> Unit) {
-    val schema = editor.schema
-    val before = editor.original
+internal fun Editor.EditRecord(source: Catalog, scope: kotlinx.coroutines.CoroutineScope, close: () -> Unit, finish: (String) -> Unit, collapse: () -> Unit) {
+    val before = original
     val insert = before == null
-    val writable = schema.readOnly == null && !editor.truncated
-    val draft = remember { mutableStateMapOf<Int, String?>() }
-    val scope = rememberCoroutineScope()
-    var review by remember { mutableStateOf<Change?>(null) }
-    var confirmingDiscard by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var uncertain by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf("") }
+    val writable = schema.readOnly == null && !truncated
     val change = review
     val deleting = change?.op == Operation.DELETE
     val title = when {
@@ -51,17 +48,18 @@ internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, fini
         Column(Modifier.widthIn(max = DbSizes.editor).fillMaxSize().background(colors.surface)) {
             Row(Modifier.fillMaxWidth().padding(M.Space3), verticalAlignment = Alignment.CenterVertically) {
                 Heading(when { deleting -> icons.Delete; insert -> icons.Add; else -> icons.Edit }, title, Modifier.weight(1f))
+                if (!insert && change == null && !confirmingDiscard && !uncertain) Action("收起记录", icons.ViewSidebar, click = collapse)
                 if (!insert && writable && !confirmingDiscard && change == null) {
                     OinkButton("删除", { review = Change(schema, before, emptyMap(), Operation.DELETE) },
                         variant = OinkButtonVariant.Danger, leadingIcon = icons.DeleteOutline)
                 }
             }
-            OinkText("${schema.table.database}   /   ${schema.table.name}", Modifier.padding(horizontal = M.Space3),
-                style = styles.mono, color = colors.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            OinkText("${schema.table.database}   /   ${listOfNotNull(schema.table.namespace, schema.table.name).joinToString(".")}", Modifier.padding(horizontal = M.Space3),
+                style = styles.mono, color = colors.text2)
             if (before != null && schema.keys.isNotEmpty()) OinkText(schema.keys.joinToString("   ") {
                 "${schema.fields[it].name} = ${before[it]}"
-            }, Modifier.padding(M.Space3), style = styles.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (editor.truncated) Notice("记录包含超长字段，仅显示预览，禁止写入。")
+            }, Modifier.padding(M.Space3), style = styles.label)
+            if (truncated) Notice("记录包含超长字段，仅显示预览，禁止写入。")
             if (deleting) Notice("删除后无法在工作台撤销。请核对定位键和原始内容。", true)
             if (change == null && !confirmingDiscard && schema.fields.size > 8)
                 OinkTextField(filter, { filter = it }, Modifier.fillMaxWidth().padding(M.Space2),
@@ -76,13 +74,16 @@ internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, fini
                         val present = i in draft
                         val value = if (present) draft[i] else original
                         if (change != null || confirmingDiscard) {
-                            if (deleting || present) {
+                            val server = conflict
+                            if (deleting || present || server != null && server[i] != original) {
                                 OinkText(field.name, style = styles.label)
                                 if (!insert) OinkText("原值   ${displayValue(original)}", color = colors.text2)
-                                if (!deleting) OinkText("新值   ${displayValue(value)}", color = colors.accentText)
+                                if (server != null && server[i] != original)
+                                    OinkText("冲突时   ${displayValue(server[i])}", color = colors.warningText)
+                                if (!deleting && present) OinkText("新值   ${displayValue(value)}", color = colors.accentText)
                                 OinkDivider()
                             }
-                            if (i == 0 && insert && draft.isEmpty()) Notice("全部字段由 MySQL 填入默认值。")
+                            if (i == 0 && insert && draft.isEmpty()) Notice("全部字段由数据库填入默认值。")
                         } else if (field.name.contains(filter.trim(), true)) {
                             val editable = writable && field.editable(insert)
                             Column(verticalArrangement = Arrangement.spacedBy(M.Space1)) {
@@ -96,7 +97,7 @@ internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, fini
                                 }, style = styles.caption, color = colors.text2)
                                 if (editable) {
                                     fun set(v: String?) {
-                                        if (!insert && v == original) draft.remove(i) else draft[i] = v
+                                        setValue(i, v)
                                     }
                                     val multi = field.type.contains("text") || field.type == "json" || value?.contains('\n') == true
                                     OinkTextField(value.orEmpty(), { set(it) },
@@ -131,7 +132,7 @@ internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, fini
                         OinkButton("放弃修改", close, variant = OinkButtonVariant.Danger)
                     }
                     change != null -> {
-                        OinkButton("返回编辑", { review = null; failure = null }, enabled = !busy)
+                        OinkButton("返回编辑", { review = null; failure = null; conflict = null }, enabled = !busy)
                         OinkButton(if (deleting) "确认删除" else "提交更改", {
                             busy = true
                             failure = null
@@ -141,10 +142,11 @@ internal fun EditRecord(source: Catalog, editor: Editor, close: () -> Unit, fini
                                     finish("已${change.op.label} 1 行")
                                 } catch (e: Exception) {
                                     failure = e.display()
+                                    conflict = (e as? DatabaseError)?.conflictingRow
                                     uncertain = (e as? DatabaseError)?.uncertain == true
                                 } finally { busy = false }
                             }
-                        }, enabled = !busy, variant = if (deleting) OinkButtonVariant.Danger else OinkButtonVariant.Accent,
+                        }, enabled = !busy && conflict == null, variant = if (deleting) OinkButtonVariant.Danger else OinkButtonVariant.Accent,
                             leadingIcon = if (deleting) icons.Delete else icons.Check)
                     }
                     else -> {
