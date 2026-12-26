@@ -1,5 +1,10 @@
 package zhiqiu.app.fileharbor.core.util
 
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+import zhiqiu.app.fileharbor.core.archive.ArchiveManager
+
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -144,19 +149,60 @@ class FileSearchEngineIntegrationTest {
         }
     }
 
+    // Minimal ISO9660 directory with one file. Sparse padding exercises large image headers.
+    private fun makeIso(dir: File): File {
+        val iso = File(dir, "sample.iso")
+        val data = ByteArray(20 * 2048)
+        val primary = 16 * 2048
+        data[primary] = 1
+        data[primary + 2048] = -1
+        for (offset in listOf(primary, primary + 2048)) {
+            "CD001".encodeToByteArray().copyInto(data, offset + 1)
+            data[offset + 6] = 1
+        }
+        val root = primary + 156
+        data[root] = 34
+        data[root + 2] = 18
+        data[root + 11] = 8
+        data[root + 25] = 2
+        data[root + 32] = 1
+        val entry = 18 * 2048
+        data[entry] = 44
+        data[entry + 2] = 19
+        data[entry + 32] = 10
+        "TEST.TXT;1".encodeToByteArray().copyInto(data, entry + 33)
+        FileChannel.open(iso.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+            StandardOpenOption.SPARSE).use { channel ->
+            val buffer = ByteBuffer.wrap(data)
+            while (buffer.hasRemaining()) channel.write(buffer)
+            channel.write(ByteBuffer.wrap(byteArrayOf(0)), (3L shl 30) - 1)
+        }
+        return iso
+    }
+
+    @Test
+    fun preview_largeIsoAndZip() = runBlocking {
+        val dir = tempDir()
+        try {
+            assertEquals("TEST.TXT", ArchiveManager.listZipEntries(makeIso(dir)).single().name)
+            val zip = File(dir, "sample.zip")
+            makeZip(zip, mapOf("test.txt" to "hello"))
+            assertEquals("test.txt", ArchiveManager.listZipEntries(zip).single().name)
+            val invalid = File(dir, "invalid.iso").apply { writeBytes(byteArrayOf(0)) }
+            assertEquals(ArchiveContainer.UNKNOWN, InstallerFormatVerifier.sniffArchiveContainer(invalid))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun archive_iso_contentUnsupportedFlagSet() = runBlocking {
         val dir = tempDir()
         try {
-            val iso = File(dir, "dummy.iso")
-            iso.writeBytes(byteArrayOf(0x00))
+            val iso = makeIso(dir)
             var unsupported = false
             val req = SearchRequest(scope = SearchScope.Archive(iso.absolutePath, null), contentQuery = "x")
-            try {
-                FileSearchEngine.search(req) { if (it.contentUnsupported) unsupported = true }.toList()
-            } catch (_: Exception) {
-                // 非法 iso 可能抛错；关键行为（先置 contentUnsupported 标志）已在调用 listAllEntries 前触发
-            }
+            FileSearchEngine.search(req) { if (it.contentUnsupported) unsupported = true }.toList()
             assertTrue(unsupported)
         } finally {
             dir.deleteRecursively()

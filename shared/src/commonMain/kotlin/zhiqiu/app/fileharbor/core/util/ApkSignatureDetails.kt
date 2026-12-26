@@ -13,4 +13,6 @@ data class ApkSignatureDetails(
     val v2Signed: Boolean,
     val v3Signed: Boolean,
     val certificates: List<ApkCertDetails>,
+    /** HAP 签名块版本描述（如 "HAP V3"）；非空时优先展示，替代 V1/V2/V3 文案。 */
+    val hapScheme: String? = null,
 )

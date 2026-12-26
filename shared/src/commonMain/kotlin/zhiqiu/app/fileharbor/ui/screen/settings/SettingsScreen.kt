@@ -94,16 +94,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Visibility
-import zhiqiu.app.fileharbor.ui.m3.AlertDialog
 import zhiqiu.app.fileharbor.ui.m3.HorizontalDivider
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import zhiqiu.app.fileharbor.ui.m3.IconButton
-import zhiqiu.app.fileharbor.ui.m3.RadioButton
 import zhiqiu.app.fileharbor.ui.m3.Scaffold
 import zhiqiu.app.fileharbor.ui.m3.CardDefaults
 import zhiqiu.app.fileharbor.ui.m3.ElevatedCard
 import zhiqiu.switcher.PillSwitcher
-import zhiqiu.app.fileharbor.ui.m3.TextButton
 import zhiqiu.app.fileharbor.ui.m3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -123,8 +120,14 @@ import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.TextFields
 import zhiqiu.app.fileharbor.data.ApkSignSchemeConfig
+import zhiqiu.app.fileharbor.ui.component.AppDialogLayout
 import zhiqiu.app.fileharbor.ui.component.ConfirmDialog
+import zhiqiu.app.fileharbor.ui.component.DialogTextButton
+import zhiqiu.app.fileharbor.ui.component.DialogTitle
 import zhiqiu.app.fileharbor.ui.component.InputDialog
+import zhiqiu.applewidgets.kmp.oink.basic.OinkRadioLabel
+import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.applewidgets.kmp.overlay.DialogActions
 import zhiqiu.app.fileharbor.ui.component.rememberCustomToastState
 import zhiqiu.app.fileharbor.ui.component.rememberStorageAccess
 import zhiqiu.app.fileharbor.data.SettingsRepository
@@ -185,17 +188,9 @@ fun SettingsScreenContent(
             v3Enabled = apkSignV3 == SettingsRepository.VALUE_TRUE
         ).summaryLabel()
     }
-    var showClearDataConfirm by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
     val toastState = rememberCustomToastState()
     val clearDataSuccessMessage = stringResource(Res.string.settings_clear_data_success)
-    var showLanguageSheet by remember { mutableStateOf(false) }
-    var showDarkModeSheet by remember { mutableStateOf(false) }
-    var showDecompileSheet by remember { mutableStateOf(false) }
-    var showTerminalTypeSheet by remember { mutableStateOf(false) }
-    var showListMotionSheet by remember { mutableStateOf(false) }
-    var showEditorFontSheet by remember { mutableStateOf(false) }
-    var showApkExtractDirDialog by remember { mutableStateOf(false) }
-    var showXmlAnnotateMaxLinesDialog by remember { mutableStateOf(false) }
     val isSystemDark = isSystemInDarkTheme()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -247,7 +242,7 @@ fun SettingsScreenContent(
                             SettingsRepository.VALUE_LIGHT -> stringResource(Res.string.settings_dark_mode_light)
                             else -> stringResource(Res.string.settings_dark_mode_follow_system)
                         },
-                        onClick = { showDarkModeSheet = true }
+                        onClick = { dialog = SettingsDialog.DarkMode }
                     )
                     GroupDivider()
                     SettingItem(
@@ -264,7 +259,7 @@ fun SettingsScreenContent(
                             SettingsRepository.VALUE_LANG_EN -> stringResource(Res.string.settings_language_english)
                             else -> stringResource(Res.string.settings_language_follow_system)
                         },
-                        onClick = { showLanguageSheet = true }
+                        onClick = { dialog = SettingsDialog.Language }
                     )
                 }
             }
@@ -287,7 +282,7 @@ fun SettingsScreenContent(
                             Res.string.settings_editor_font_summary,
                             editorFontDisplayName(editorFontId),
                         ),
-                        onClick = { showEditorFontSheet = true }
+                        onClick = { dialog = SettingsDialog.EditorFont }
                     )
                 }
             }
@@ -362,7 +357,7 @@ fun SettingsScreenContent(
                                 SettingsRepository.VALUE_TERMINAL_POWERSHELL -> "PowerShell"
                                 else -> "跟随系统"
                             },
-                            onClick = { showTerminalTypeSheet = true }
+                            onClick = { dialog = SettingsDialog.TerminalType }
                         )
                         GroupDivider()
                     }
@@ -380,7 +375,7 @@ fun SettingsScreenContent(
                                 stringResource(Res.string.settings_list_motion_ios)
                             else -> stringResource(Res.string.settings_list_motion_m3)
                         },
-                        onClick = { showListMotionSheet = true }
+                        onClick = { dialog = SettingsDialog.ListMotion }
                     )
                 }
             }
@@ -443,7 +438,7 @@ fun SettingsScreenContent(
                         },
                         title = stringResource(Res.string.apk_extractor_extract_dir),
                         summary = apkExtractDir.ifBlank { stringResource(Res.string.apk_extractor_extract_dir_summary) },
-                        onClick = { showApkExtractDirDialog = true }
+                        onClick = { dialog = SettingsDialog.ApkExtractDir }
                     )
                 }
             }
@@ -463,7 +458,7 @@ fun SettingsScreenContent(
                         },
                         title = stringResource(Res.string.settings_default_decompiler),
                         summary = decompileSummary(decompileType, decompileJadxMode),
-                        onClick = { showDecompileSheet = true }
+                        onClick = { dialog = SettingsDialog.Decompile }
                     )
                 }
             }
@@ -510,7 +505,7 @@ fun SettingsScreenContent(
                             Res.string.settings_xml_annotate_max_lines_summary,
                             xmlAnnotateMaxLines
                         ),
-                        onClick = { showXmlAnnotateMaxLinesDialog = true }
+                        onClick = { dialog = SettingsDialog.XmlAnnotateMaxLines }
                     )
                 }
             }
@@ -530,120 +525,185 @@ fun SettingsScreenContent(
                         },
                         title = stringResource(Res.string.settings_clear_data),
                         summary = stringResource(Res.string.settings_clear_data_summary),
-                        onClick = { showClearDataConfirm = true }
+                        onClick = { dialog = SettingsDialog.ClearDataConfirm }
                     )
                 }
             }
         }
     }
 
-    if (showClearDataConfirm) {
-        ConfirmDialog(
+    val dismiss: () -> Unit = { dialog = null }
+    when (dialog) {
+        null -> Unit
+        SettingsDialog.ClearDataConfirm -> ConfirmDialog(
             title = stringResource(Res.string.settings_clear_data),
             message = stringResource(Res.string.settings_clear_data_confirm),
             confirmLabel = stringResource(Res.string.confirm),
             isDestructive = true,
             onConfirm = {
-                showClearDataConfirm = false
+                dismiss()
                 viewModel.clearCachedData { toastState.show(clearDataSuccessMessage) }
             },
-            onDismiss = { showClearDataConfirm = false }
+            onDismiss = dismiss,
         )
-    }
 
-    if (showDarkModeSheet) {
-        DarkModeBottomSheet(
-            currentMode = darkMode,
-            onSelect = { mode ->
-                viewModel.setDarkMode(mode)
-                showDarkModeSheet = false
-            },
-            onDismiss = { showDarkModeSheet = false }
-        )
-    }
+        SettingsDialog.DarkMode -> AppDialogLayout(
+            onDismiss = dismiss,
+            header = { DialogTitle(stringResource(Res.string.settings_dark_mode)) },
+            actions = { CancelDialogActions(dismiss) },
+            scrollContent = true,
+        ) {
+            RadioOptionList(
+                options = listOf(
+                    SettingsRepository.VALUE_FOLLOW_SYSTEM to stringResource(Res.string.settings_dark_mode_follow_system),
+                    SettingsRepository.VALUE_LIGHT to stringResource(Res.string.settings_dark_mode_light),
+                    SettingsRepository.VALUE_DARK to stringResource(Res.string.settings_dark_mode_dark),
+                ),
+                selectedId = darkMode,
+                onSelect = { mode -> viewModel.setDarkMode(mode); dismiss() },
+            )
+        }
 
-    if (showLanguageSheet) {
-        LanguageSelectionDialog(
-            currentLang = language,
-            onSelect = { lang ->
-                viewModel.selectLanguage(lang, onRecreate)
-                showLanguageSheet = false
-            },
-            onDismiss = { showLanguageSheet = false }
-        )
-    }
+        SettingsDialog.Language -> AppDialogLayout(
+            onDismiss = dismiss,
+            header = { DialogTitle(stringResource(Res.string.settings_language)) },
+            actions = { CancelDialogActions(dismiss) },
+            scrollContent = true,
+        ) {
+            RadioOptionList(
+                options = listOf(
+                    SettingsRepository.VALUE_FOLLOW_SYSTEM to stringResource(Res.string.settings_language_follow_system),
+                    SettingsRepository.VALUE_LANG_ZH_CN to stringResource(Res.string.settings_language_chinese),
+                    SettingsRepository.VALUE_LANG_EN to stringResource(Res.string.settings_language_english),
+                ),
+                selectedId = language,
+                onSelect = { lang -> viewModel.selectLanguage(lang, onRecreate); dismiss() },
+            )
+        }
 
-    if (showDecompileSheet) {
-        DecompileBottomSheet(
-            currentType = decompileType,
-            currentJadxMode = decompileJadxMode,
-            onSelect = { type, jadxMode ->
-                viewModel.setDecompile(type, jadxMode)
-                showDecompileSheet = false
-            },
-            onDismiss = { showDecompileSheet = false }
-        )
-    }
+        SettingsDialog.Decompile -> AppDialogLayout(
+            onDismiss = dismiss,
+            header = { DialogTitle(stringResource(Res.string.settings_default_decompiler)) },
+            actions = { CancelDialogActions(dismiss) },
+            scrollContent = true,
+        ) {
+            RadioOptionList(
+                options = listOf(
+                    SettingsRepository.VALUE_JADX_MODE_AUTO to "JADX Auto",
+                    SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE to "JADX Restructure",
+                    SettingsRepository.VALUE_JADX_MODE_SIMPLE to "JADX Simple",
+                    SettingsRepository.VALUE_JADX_MODE_FALLBACK to "JADX Fallback",
+                ),
+                selectedId = decompileJadxMode,
+                onSelect = { jadxMode -> viewModel.setDecompile(SettingsRepository.VALUE_DECOMPILE_JADX, jadxMode); dismiss() },
+            )
+        }
 
-    if (showTerminalTypeSheet) {
-        TerminalTypeBottomSheet(
-            currentType = terminalType,
-            onSelect = { type ->
-                viewModel.setTerminalType(type)
-                showTerminalTypeSheet = false
-            },
-            onDismiss = { showTerminalTypeSheet = false }
-        )
-    }
+        SettingsDialog.TerminalType -> AppDialogLayout(
+            onDismiss = dismiss,
+            header = { DialogTitle("终端类型") },
+            actions = { CancelDialogActions(dismiss) },
+            scrollContent = true,
+        ) {
+            RadioOptionList(
+                options = listOf(
+                    SettingsRepository.VALUE_TERMINAL_SYSTEM to "跟随系统",
+                    SettingsRepository.VALUE_TERMINAL_CMD to "命令提示符 (CMD)",
+                    SettingsRepository.VALUE_TERMINAL_POWERSHELL to "PowerShell",
+                ),
+                selectedId = terminalType,
+                onSelect = { type -> viewModel.setTerminalType(type); dismiss() },
+            )
+        }
 
-    if (showListMotionSheet) {
-        ListMotionBottomSheet(
-            currentStyle = listMotionStyle,
-            onSelect = { style ->
-                viewModel.setListMotionStyle(style)
-                showListMotionSheet = false
-            },
-            onDismiss = { showListMotionSheet = false }
-        )
-    }
+        SettingsDialog.ListMotion -> AppDialogLayout(
+            onDismiss = dismiss,
+            header = { DialogTitle(stringResource(Res.string.settings_list_motion)) },
+            actions = { CancelDialogActions(dismiss) },
+            scrollContent = true,
+        ) {
+            RadioOptionList(
+                options = listOf(
+                    SettingsRepository.VALUE_LIST_MOTION_M3 to stringResource(Res.string.settings_list_motion_m3),
+                    SettingsRepository.VALUE_LIST_MOTION_IOS to stringResource(Res.string.settings_list_motion_ios),
+                ),
+                selectedId = listMotionStyle,
+                onSelect = { style -> viewModel.setListMotionStyle(style); dismiss() },
+            )
+        }
 
-    if (showEditorFontSheet) {
-        EditorFontBottomSheet(
-            currentId = editorFontId,
-            onSelect = { id ->
-                viewModel.setEditorFont(id)
-                showEditorFontSheet = false
-            },
-            onDismiss = { showEditorFontSheet = false }
-        )
-    }
+        SettingsDialog.EditorFont -> {
+            val fonts = remember { availableEditorFonts() }
+            AppDialogLayout(
+                onDismiss = dismiss,
+                header = { DialogTitle(stringResource(Res.string.settings_editor_font)) },
+                actions = { CancelDialogActions(dismiss) },
+                scrollContent = true,
+            ) {
+                RadioOptionList(
+                    options = fonts.map { it.id to it.displayName },
+                    selectedId = editorFontId,
+                    onSelect = { id -> viewModel.setEditorFont(id); dismiss() },
+                )
+            }
+        }
 
-    if (showApkExtractDirDialog) {
-        InputDialog(
+        SettingsDialog.ApkExtractDir -> InputDialog(
             title = stringResource(Res.string.apk_extractor_select_dir),
             initialValue = apkExtractDir,
             positiveLabel = stringResource(Res.string.confirm),
-            onConfirm = { path ->
-                viewModel.setApkExtractDir(path)
-                showApkExtractDirDialog = false
-            },
-            onDismiss = { showApkExtractDirDialog = false }
+            onConfirm = { path -> viewModel.setApkExtractDir(path); dismiss() },
+            onDismiss = dismiss,
         )
-    }
 
-    if (showXmlAnnotateMaxLinesDialog) {
-        InputDialog(
+        SettingsDialog.XmlAnnotateMaxLines -> InputDialog(
             title = stringResource(Res.string.settings_xml_annotate_max_lines_title),
             initialValue = xmlAnnotateMaxLines,
             positiveLabel = stringResource(Res.string.confirm),
-            onConfirm = { value ->
-                viewModel.setXmlAnnotateMaxLines(value)
-                showXmlAnnotateMaxLinesDialog = false
-            },
-            onDismiss = { showXmlAnnotateMaxLinesDialog = false }
+            onConfirm = { value -> viewModel.setXmlAnnotateMaxLines(value); dismiss() },
+            onDismiss = dismiss,
         )
     }
 
+    }
+}
+
+private sealed interface SettingsDialog {
+    data object ClearDataConfirm : SettingsDialog
+    data object DarkMode : SettingsDialog
+    data object Language : SettingsDialog
+    data object Decompile : SettingsDialog
+    data object TerminalType : SettingsDialog
+    data object ListMotion : SettingsDialog
+    data object EditorFont : SettingsDialog
+    data object ApkExtractDir : SettingsDialog
+    data object XmlAnnotateMaxLines : SettingsDialog
+}
+
+@Composable
+private fun ColumnScope.CancelDialogActions(onDismiss: () -> Unit) {
+    DialogActions {
+        DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun ColumnScope.RadioOptionList(
+    options: List<Pair<String, String>>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        options.forEach { (id, label) ->
+            OinkRadioLabel(
+                selected = id == selectedId,
+                onClick = { onSelect(id) },
+                label = label,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = OinkMetrics.Space1),
+            )
+        }
     }
 }
 
@@ -776,229 +836,6 @@ private fun SettingsSwitchRow(
 }
 
 @Composable
-private fun DarkModeBottomSheet(
-    currentMode: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = stringResource(Res.string.settings_dark_mode),
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_dark_mode_follow_system),
-                    selected = currentMode == SettingsRepository.VALUE_FOLLOW_SYSTEM,
-                    onClick = { onSelect(SettingsRepository.VALUE_FOLLOW_SYSTEM) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_dark_mode_light),
-                    selected = currentMode == SettingsRepository.VALUE_LIGHT,
-                    onClick = { onSelect(SettingsRepository.VALUE_LIGHT) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_dark_mode_dark),
-                    selected = currentMode == SettingsRepository.VALUE_DARK,
-                    onClick = { onSelect(SettingsRepository.VALUE_DARK) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}
-
-@Composable
-private fun LanguageSelectionDialog(
-    currentLang: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = stringResource(Res.string.settings_language),
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_language_follow_system),
-                    selected = currentLang == SettingsRepository.VALUE_FOLLOW_SYSTEM,
-                    onClick = { onSelect(SettingsRepository.VALUE_FOLLOW_SYSTEM) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_language_chinese),
-                    selected = currentLang == SettingsRepository.VALUE_LANG_ZH_CN,
-                    onClick = { onSelect(SettingsRepository.VALUE_LANG_ZH_CN) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_language_english),
-                    selected = currentLang == SettingsRepository.VALUE_LANG_EN,
-                    onClick = { onSelect(SettingsRepository.VALUE_LANG_EN) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}
-
-@Composable
-private fun LanguageDialogOption(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null // null because Row handles the click
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        BasicText(
-            text = text,
-            style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
-        )
-    }
-}
-
-@Composable
-private fun TerminalTypeBottomSheet(
-    currentType: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = "终端类型",
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = "跟随系统",
-                    selected = currentType == SettingsRepository.VALUE_TERMINAL_SYSTEM,
-                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_SYSTEM) }
-                )
-                LanguageDialogOption(
-                    text = "命令提示符 (CMD)",
-                    selected = currentType == SettingsRepository.VALUE_TERMINAL_CMD,
-                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_CMD) }
-                )
-                LanguageDialogOption(
-                    text = "PowerShell",
-                    selected = currentType == SettingsRepository.VALUE_TERMINAL_POWERSHELL,
-                    onClick = { onSelect(SettingsRepository.VALUE_TERMINAL_POWERSHELL) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}
-
-@Composable
-private fun ListMotionBottomSheet(
-    currentStyle: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = stringResource(Res.string.settings_list_motion),
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_list_motion_m3),
-                    selected = currentStyle == SettingsRepository.VALUE_LIST_MOTION_M3,
-                    onClick = { onSelect(SettingsRepository.VALUE_LIST_MOTION_M3) }
-                )
-                LanguageDialogOption(
-                    text = stringResource(Res.string.settings_list_motion_ios),
-                    selected = currentStyle == SettingsRepository.VALUE_LIST_MOTION_IOS,
-                    onClick = { onSelect(SettingsRepository.VALUE_LIST_MOTION_IOS) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}
-
-@Composable
-private fun EditorFontBottomSheet(
-    currentId: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val fonts = remember { availableEditorFonts() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = stringResource(Res.string.settings_editor_font),
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                fonts.forEach { option ->
-                    LanguageDialogOption(
-                        text = option.displayName,
-                        selected = currentId == option.id,
-                        onClick = { onSelect(option.id) },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}
-
-@Composable
 private fun decompileSummary(type: String, jadxMode: String): String {
     return when (type) {
         else -> when (jadxMode) {
@@ -1010,50 +847,3 @@ private fun decompileSummary(type: String, jadxMode: String): String {
     }
 }
 
-@Composable
-private fun DecompileBottomSheet(
-    currentType: String,
-    currentJadxMode: String,
-    onSelect: (String, String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { BasicText(
-            text = stringResource(Res.string.settings_default_decompiler),
-            style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-        ) },
-        text = {
-            Column {
-                LanguageDialogOption(
-                    text = "JADX Auto",
-                    selected = currentType == SettingsRepository.VALUE_DECOMPILE_JADX && currentJadxMode == SettingsRepository.VALUE_JADX_MODE_AUTO,
-                    onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_JADX, SettingsRepository.VALUE_JADX_MODE_AUTO) }
-                )
-                LanguageDialogOption(
-                    text = "JADX Restructure",
-                    selected = currentType == SettingsRepository.VALUE_DECOMPILE_JADX && currentJadxMode == SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE,
-                    onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_JADX, SettingsRepository.VALUE_JADX_MODE_RESTRUCTURE) }
-                )
-                LanguageDialogOption(
-                    text = "JADX Simple",
-                    selected = currentType == SettingsRepository.VALUE_DECOMPILE_JADX && currentJadxMode == SettingsRepository.VALUE_JADX_MODE_SIMPLE,
-                    onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_JADX, SettingsRepository.VALUE_JADX_MODE_SIMPLE) }
-                )
-                LanguageDialogOption(
-                    text = "JADX Fallback",
-                    selected = currentType == SettingsRepository.VALUE_DECOMPILE_JADX && currentJadxMode == SettingsRepository.VALUE_JADX_MODE_FALLBACK,
-                    onClick = { onSelect(SettingsRepository.VALUE_DECOMPILE_JADX, SettingsRepository.VALUE_JADX_MODE_FALLBACK) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                BasicText(
-                    text = stringResource(Res.string.cancel),
-                    style = OinkTheme.textStyles.body.copy(color = LocalContentColor.current)
-                )
-            }
-        }
-    )
-}

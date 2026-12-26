@@ -177,6 +177,57 @@
       }
     },
     {
+      "label": "HarmonyOS: Build HAP (Debug)",
+      "type": "shell",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        "$ErrorActionPreference='Stop'; $env:DEVECO_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk'; $env:OHOS_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk\\default\\openharmony'; & 'D:\\env\\commandline-tools-windows-x64-26.0.1.450\\command-line-tools\\bin\\ohpm.bat' install; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & '${workspaceFolder}\\ohos\\build-ohos.ps1'; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Set-Location '${workspaceFolder}\\ohos\\ohosApp'; & 'D:\\soft-tool\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon; exit $LASTEXITCODE"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "HarmonyOS: Assemble HAP (Debug, quick)",
+      "type": "shell",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        "$ErrorActionPreference='Stop'; $env:DEVECO_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk'; $env:OHOS_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk\\default\\openharmony'; Set-Location '${workspaceFolder}\\ohos\\ohosApp'; & 'D:\\soft-tool\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon; exit $LASTEXITCODE"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "HarmonyOS: Assemble HAP (Release, quick)",
+      "type": "shell",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        "$ErrorActionPreference='Stop'; $env:DEVECO_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk'; $env:OHOS_SDK_HOME='D:\\soft-tool\\DevEco Studio\\sdk\\default\\openharmony'; Set-Location '${workspaceFolder}\\ohos\\ohosApp'; & 'D:\\soft-tool\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=release --no-daemon; exit $LASTEXITCODE"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
       "label": "Clean",
       "type": "shell",
       "command": "./gradlew",

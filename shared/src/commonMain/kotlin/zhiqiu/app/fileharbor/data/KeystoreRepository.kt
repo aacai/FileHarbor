@@ -3,42 +3,21 @@ package zhiqiu.app.fileharbor.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.decodeFromString
-import java.io.File
+import zhiqiu.app.fileharbor.core.util.ApkSigner
 import zhiqiu.app.fileharbor.getSigningKeyDir
+import zhiqiu.app.fileharbor.signature.SignatureKey
+import zhiqiu.app.fileharbor.signature.SignatureKeyType
+import zhiqiu.app.fileharbor.signature.SignatureManager
+import java.io.File
 
-@Serializable
-enum class KeystoreType {
-    JKS,
-    PK8_PEM,
-    BKS
-}
-
-@Serializable
-data class KeystoreInfo(
-    val id: String,
-    val name: String,
-    val filePath: String,
-    val alias: String,
-    val storePassword: String,
-    val keyPassword: String,
-    val isDebug: Boolean = false,
-    val type: KeystoreType = KeystoreType.JKS,
-    val certificatePath: String? = null,
-    val locked: Boolean = false,
-)
+/** 统一签名数据模型来自纯 KMP 签名核心，Android / Desktop / 鸿蒙端共用同一套定义。 */
+typealias KeystoreInfo = SignatureKey
+typealias KeystoreType = SignatureKeyType
 
 class KeystoreRepository {
 
-    companion object {
-        private const val KEY_KEYSTORES = "keystores"
-        private const val KEY_ACTIVE_KEYSTORE = "active_keystore"
-    }
-
-    private val json = Json { ignoreUnknownKeys = true }
+    private val manager = SignatureManager()
+    private var loaded = false
 
     private val _keystores = MutableStateFlow<List<KeystoreInfo>>(emptyList())
     val keystores: StateFlow<List<KeystoreInfo>> = _keystores.asStateFlow()
@@ -46,41 +25,60 @@ class KeystoreRepository {
     private val _activeKeystore = MutableStateFlow<KeystoreInfo?>(null)
     val activeKeystore: StateFlow<KeystoreInfo?> = _activeKeystore.asStateFlow()
 
+    /** 应用启动时加载已导入的签名数据；也可在首次读写时惰性加载。 */
     suspend fun loadKeystores() {
+        if (loaded) return
         val store = SettingsPersistence.load()
-        val jsonString = store[KEY_KEYSTORES]
-        val list: List<KeystoreInfo> = if (jsonString != null) {
-            runCatching { json.decodeFromString<List<KeystoreInfo>>(jsonString) }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
-        _keystores.value = list
-
-        val activeId = store[KEY_ACTIVE_KEYSTORE]
-        _activeKeystore.value = list.find { it.id == activeId }
+        manager.load(
+            keysJson = store[SignatureManager.KEY_KEYSTORES],
+            activeId = store[SignatureManager.KEY_ACTIVE_KEYSTORE],
+        )
+        loaded = true
+        syncFlows()
     }
 
     suspend fun addKeystore(info: KeystoreInfo) {
-        val current = _keystores.value.toMutableList()
-        val existingIndex = current.indexOfFirst { it.id == info.id }
-        if (existingIndex >= 0) {
-            current[existingIndex] = info
-        } else {
-            current.add(info)
-        }
-        _keystores.value = current
-        saveKeystores()
-        setActiveKeystore(info.id)
+        ensureLoaded()
+        manager.upsert(info)
+        syncAndPersist()
+    }
+
+    /** 编辑已有签名数据的元信息（名称 / 别名 / 密码 / 证书路径）。 */
+    suspend fun updateKeystore(id: String, transform: (KeystoreInfo) -> KeystoreInfo): KeystoreInfo? {
+        ensureLoaded()
+        val updated = manager.update(id, transform)
+        syncAndPersist()
+        return updated
+    }
+
+    /**
+     * 解锁已有 JKS/BKS 密钥：用输入的密码通过 ApkSigner 校验后，
+     * 以同一 id 覆盖内存中的条目（明文密码仅驻留内存，不落盘）。
+     */
+    suspend fun unlockKeystore(
+        id: String,
+        storePassword: String,
+        keyPassword: String,
+    ): KeystoreInfo? {
+        ensureLoaded()
+        val existing = manager.find(id) ?: return null
+        val verified = ApkSigner.importKeystore(
+            sourcePath = existing.filePath,
+            id = id,
+            name = existing.name,
+            alias = existing.alias,
+            storePassword = storePassword,
+            keyPassword = keyPassword,
+        ) ?: return null
+        manager.unlock(id, storePassword, keyPassword)
+        syncFlows()
+        return verified.copy(id = id, name = existing.name, locked = false)
     }
 
     suspend fun removeKeystore(id: String) {
-        val removed = _keystores.value.firstOrNull { it.id == id } ?: return
-        val current = _keystores.value.filterNot { it.id == id }
-        _keystores.value = current
-        saveKeystores()
-        if (_activeKeystore.value?.id == id) {
-            setActiveKeystore(null)
-        }
+        ensureLoaded()
+        val removed = manager.remove(id) ?: return
+        syncAndPersist()
         val directory = File(getSigningKeyDir()).canonicalFile
         for (path in listOfNotNull(removed.filePath, removed.certificatePath)) {
             val file = File(path).canonicalFile
@@ -89,19 +87,28 @@ class KeystoreRepository {
     }
 
     suspend fun setActiveKeystore(id: String?) {
-        val keystore = _keystores.value.find { it.id == id }
-        _activeKeystore.value = keystore
-        if (id != null) {
-            SettingsPersistence.save(KEY_ACTIVE_KEYSTORE, id)
-        } else {
-            SettingsPersistence.delete(KEY_ACTIVE_KEYSTORE)
-        }
+        ensureLoaded()
+        manager.select(id)
+        syncAndPersist()
     }
 
-    private suspend fun saveKeystores() {
-        val publicMetadata = _keystores.value.map { key ->
-            key.copy(storePassword = "", keyPassword = "", locked = key.type != KeystoreType.PK8_PEM)
+    private suspend fun ensureLoaded() {
+        if (!loaded) loadKeystores()
+    }
+
+    private fun syncFlows() {
+        _keystores.value = manager.list()
+        _activeKeystore.value = manager.active()
+    }
+
+    private suspend fun syncAndPersist() {
+        syncFlows()
+        SettingsPersistence.save(SignatureManager.KEY_KEYSTORES, manager.currentKeysJson())
+        val activeId = manager.currentActiveId()
+        if (activeId != null) {
+            SettingsPersistence.save(SignatureManager.KEY_ACTIVE_KEYSTORE, activeId)
+        } else {
+            SettingsPersistence.delete(SignatureManager.KEY_ACTIVE_KEYSTORE)
         }
-        SettingsPersistence.save(KEY_KEYSTORES, json.encodeToString(publicMetadata))
     }
 }

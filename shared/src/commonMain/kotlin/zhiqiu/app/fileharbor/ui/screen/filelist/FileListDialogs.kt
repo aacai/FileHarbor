@@ -19,6 +19,7 @@ import fileharbor.shared.generated.resources.apk_decompile_java_only
 import fileharbor.shared.generated.resources.apk_loading_info
 import fileharbor.shared.generated.resources.apk_sign_action
 import fileharbor.shared.generated.resources.apk_sign_title
+import fileharbor.shared.generated.resources.apk_unsigned_warning_title
 import fileharbor.shared.generated.resources.apk_signing
 import fileharbor.shared.generated.resources.apk_unsigned_install_anyway
 import fileharbor.shared.generated.resources.apk_unsigned_warning
@@ -114,7 +115,7 @@ fun FileListDialogs(
             onFeatures = { viewModel.showApkFeatures() },
             onView = { viewModel.previewApkAsArchive() },
             onInstall =
-                if (getPlatform().name.startsWith("Android")) {
+                if (getPlatform().name.startsWith("Android") && !info.isHap) {
                     { viewModel.installApkWithSignatureCheck(info.filePath) }
                 } else null,
             onDismiss = { viewModel.clearApkInfo() }
@@ -177,7 +178,8 @@ fun FileListDialogs(
                     )
                     decompileVm.decompile(state.info.filePath, apkFileName, decompileDir, exportOptions)
                 },
-                onDismiss = { viewModel.clearApkFeatures() }
+                onDismiss = { viewModel.clearApkFeatures() },
+                isHap = state.info.isHap,
             )
         }
 
@@ -208,7 +210,8 @@ fun FileListDialogs(
                 onConfirm = { v1, v2, v3 ->
                     viewModel.signApkWithConfig(v1, v2, v3, keystoreRepository)
                 },
-                onDismiss = { viewModel.clearApkSignDialog() }
+                onDismiss = { viewModel.clearApkSignDialog() },
+                isHap = state.info.isHap,
             )
         }
 
@@ -222,7 +225,7 @@ fun FileListDialogs(
         is ApkUiState.UnsignedWarning -> {
             AppDialog(
                 onDismiss = { viewModel.clearApkUnsignedWarning() },
-                title = { DialogTitle(stringResource(Res.string.apk_sign_title)) },
+                title = { DialogTitle(stringResource(Res.string.apk_unsigned_warning_title)) },
                 buttons = {
                     DialogTextButton(
                         label = stringResource(Res.string.apk_unsigned_install_anyway),

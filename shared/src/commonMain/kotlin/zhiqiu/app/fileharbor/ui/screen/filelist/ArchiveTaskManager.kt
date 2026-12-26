@@ -63,6 +63,17 @@ data class ArchivePreviewState(
             extractedEntries.values.any { it.hasChanged }
 }
 
+/** 面包屑在 Windows 上会把包内分隔符也转成反斜杠。空串代表包根，null 代表包外。 */
+internal fun ArchivePreviewState.navigationTarget(path: String): String? {
+    val root = archivePath.replace('\\', '/')
+    val target = path.replace('\\', '/').trimEnd('/')
+    return when {
+        target == root -> ""
+        target.startsWith("$root/") -> target.removePrefix("$root/")
+        else -> null
+    }
+}
+
 /** 编辑器 / DEX 写回 APK 后登记脏状态，由当前 ArchiveTaskManager 消费 */
 object ArchiveInPlaceDirtyBridge {
     @Volatile
@@ -383,7 +394,7 @@ internal class ArchiveTaskManager(
             getEntriesMetadataFile(preview.tempExtractDir).delete()
         }
         provider.updatePanel(panelIndex) {
-            it.copy(archivePreview = null, path = preview.originPath, isReturningFromArchiveFile = false)
+            it.copy(archivePreview = null, archiveLoadToken = null, path = preview.originPath, isReturningFromArchiveFile = false)
         }
         provider.loadFiles(panelIndex, preview.originPath)
     }
@@ -643,10 +654,13 @@ internal class ArchiveTaskManager(
         password: String? = null
     ) {
         val resolvedPath = ArchiveManager.resolvePreviewArchiveFile(File(archivePath)).absolutePath
+        // 在调度 IO 前确定请求顺序，返回上层或退出后旧列表不能覆盖新目录。
+        val token = Any()
+        provider.updatePanel(panelIndex) {
+            it.copy(fileListState = FileListState.Loading, archiveLoadToken = token)
+        }
         scope.launch(Dispatchers.IO) {
-            provider.updatePanel(panelIndex) {
-                it.copy(fileListState = FileListState.Loading)
-            }
+            if (provider.getPanel(panelIndex).archiveLoadToken !== token) return@launch
             val result = runCatching {
                 ArchiveManager.listZipEntries(File(resolvedPath), innerPath, password)
             }
@@ -654,6 +668,7 @@ internal class ArchiveTaskManager(
             val wrongMsg = getString(Res.string.archive_password_wrong)
             val reqMsg = getString(Res.string.archive_password_required)
             val failedMsg = getString(Res.string.archive_preview_failed)
+            if (provider.getPanel(panelIndex).archiveLoadToken !== token) return@launch
             if (failure != null) {
                 if (ArchiveManager.isPasswordRequiredError(failure)) {
                     _archivePasswordRequest.value = ArchivePasswordRequest(
@@ -664,6 +679,7 @@ internal class ArchiveTaskManager(
                         wrongPassword = password != null
                     )
                     provider.updatePanel(panelIndex) {
+                        if (it.archiveLoadToken !== token) return@updatePanel it
                         it.copy(
                             fileListState = FileListState.Error(
                                 if (password != null) wrongMsg else reqMsg
@@ -675,6 +691,7 @@ internal class ArchiveTaskManager(
                     provider.toastState.show(failedMsg)
                     val panel = provider.getPanel(panelIndex)
                     provider.updatePanel(panelIndex) {
+                        if (it.archiveLoadToken !== token) return@updatePanel it
                         val cachedFiles = provider.cache()[panel.path]
                         it.copy(
                             fileListState = cachedFiles?.let { files ->
@@ -710,6 +727,7 @@ internal class ArchiveTaskManager(
                 }
                 val sortedFiles = zhiqiu.app.fileharbor.core.util.FileUtils.sortFiles(filteredFiles, provider.sortConfig().field, provider.sortConfig().order)
                 provider.updatePanel(panelIndex) {
+                    if (it.archiveLoadToken !== token) return@updatePanel it
                     it.copy(
                         path = ArchiveManager.archiveDisplayPath(resolvedPath, innerPath),
                         fileListState = if (sortedFiles.isEmpty()) FileListState.Empty else FileListState.Success(sortedFiles),

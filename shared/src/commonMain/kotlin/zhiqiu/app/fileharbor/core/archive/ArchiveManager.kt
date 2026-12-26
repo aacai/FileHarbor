@@ -25,7 +25,9 @@ import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream
 import org.tukaani.xz.LZMA2Options
+import zhiqiu.app.fileharbor.core.util.ArchiveContainer
 import zhiqiu.app.fileharbor.core.util.FileTypeUtils
+import zhiqiu.app.fileharbor.core.util.InstallerFormatVerifier
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import java.io.BufferedInputStream
 import java.io.File
@@ -277,6 +279,24 @@ data class ArchiveEntryInfo(
         }
     }
 
+    /** 解析分卷并做内容 magic 校验：防止任意文件改后缀后被当作压缩包解析。 */
+    private fun resolveAndVerify(archiveFile: File): Pair<File, ArchiveKind> {
+        val resolved = resolvePreviewArchiveFile(archiveFile)
+        val kind = detectArchiveKind(resolved.name)
+        val expected = when (kind) {
+            ArchiveKind.ZIP -> ArchiveContainer.ZIP
+            ArchiveKind.SEVEN_Z -> ArchiveContainer.SEVEN_Z
+            ArchiveKind.ISO -> ArchiveContainer.ISO
+            ArchiveKind.TAR -> ArchiveContainer.TAR
+            ArchiveKind.TAR_GZ -> ArchiveContainer.GZIP
+            ArchiveKind.TAR_BZ2 -> ArchiveContainer.BZIP2
+            ArchiveKind.TAR_XZ -> ArchiveContainer.XZ
+            ArchiveKind.TAR_ZST -> ArchiveContainer.ZSTD
+        }
+        InstallerFormatVerifier.verifyArchiveContent(resolved, expected)
+        return resolved to kind
+    }
+
     fun isPasswordRequiredError(error: Throwable): Boolean {
         val msg = generateSequence(error) { it.cause }
             .mapNotNull { it.message?.lowercase() }
@@ -294,6 +314,7 @@ data class ArchiveEntryInfo(
     fun addFilesToArchive(archiveFile: File, sources: List<File>) {
         require(isZipWritableArchive(archiveFile)) { "不支持的压缩包格式：${archiveFile.name}" }
         require(sources.isNotEmpty()) { "没有可添加的文件" }
+        InstallerFormatVerifier.verifyArchiveContent(archiveFile, ArchiveContainer.ZIP)
         if (zipNeedsCommonsFallback(archiveFile)) {
             throw IOException("该压缩包使用了 ZSTD 等压缩方式，暂不支持直接追加文件")
         }
@@ -336,8 +357,8 @@ data class ArchiveEntryInfo(
         innerPath: String = "",
         password: String? = null
     ): List<FileInfo> = withContext(Dispatchers.IO) {
-        val resolved = resolvePreviewArchiveFile(archiveFile)
-        when (detectArchiveKind(resolved.name)) {
+        val (resolved, kind) = resolveAndVerify(archiveFile)
+        when (kind) {
             ArchiveKind.SEVEN_Z -> listSevenZEntries(resolved, innerPath, password)
             ArchiveKind.ISO -> listIsoEntries(resolved, innerPath)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,
@@ -1048,9 +1069,9 @@ data class ArchiveEntryInfo(
         onProgress: (Int) -> Unit,
         shouldCancel: () -> Boolean
     ) = withContext(Dispatchers.IO) {
+        val (resolved, kind) = resolveAndVerify(archiveFile)
         outputDirectory.mkdirs()
-        val resolved = resolvePreviewArchiveFile(archiveFile)
-        when (detectArchiveKind(resolved.name)) {
+        when (kind) {
             ArchiveKind.SEVEN_Z -> extractSevenZ(resolved, outputDirectory, password, onProgress, shouldCancel)
             ArchiveKind.ISO -> {
                 val emit = makeProgressEmitter(onProgress)
@@ -1228,8 +1249,8 @@ data class ArchiveEntryInfo(
         password: String? = null
     ) {
         val normalizedEntry = entryPath.trim('/')
-        val resolved = resolvePreviewArchiveFile(archiveFile)
-        when (detectArchiveKind(resolved.name)) {
+        val (resolved, kind) = resolveAndVerify(archiveFile)
+        when (kind) {
             ArchiveKind.SEVEN_Z -> extractSevenZSingleEntry(resolved, normalizedEntry, outputFile, password)
             ArchiveKind.ISO -> Iso9660Archive.extractSingle(resolved, normalizedEntry, outputFile)
             ArchiveKind.TAR, ArchiveKind.TAR_GZ, ArchiveKind.TAR_BZ2,

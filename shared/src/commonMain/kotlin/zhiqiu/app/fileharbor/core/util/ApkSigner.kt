@@ -19,6 +19,9 @@ expect object ApkSigner {
 
     fun getApkSignatureDetails(apkPath: String): ApkSignatureDetails?
 
+    /** 读取已导入密钥库对应签名证书详情（供签名数据管理页查看）。 */
+    fun getKeystoreCertDetails(keystoreInfo: KeystoreInfo): ApkCertDetails?
+
     fun importKeystore(
         sourcePath: String,
         id: String,

@@ -1,5 +1,6 @@
 import { IKuiklyViewDelegate, IKuiklyRenderViewLifecycleCallback, KRRenderViewExportCreator, KRRenderModuleExportCreator } from '@kuikly-open/render';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { SignatureModuleAdapter } from './adapters/SignatureModuleAdapter';
 
 export class KuiklyViewDelegate extends IKuiklyViewDelegate {
   getCustomRenderViewCreatorRegisterMap(): Map<string, KRRenderViewExportCreator> {
@@ -7,7 +8,9 @@ export class KuiklyViewDelegate extends IKuiklyViewDelegate {
   }
 
   getCustomRenderModuleCreatorRegisterMap(): Map<string, KRRenderModuleExportCreator> {
-    return new Map<string, KRRenderModuleExportCreator>();
+    return new Map<string, KRRenderModuleExportCreator>([
+      [SignatureModuleAdapter.MODULE_NAME, () => new SignatureModuleAdapter()],
+    ]);
   }
 
   getKuiklyRenderViewLifecycleCallback(): IKuiklyRenderViewLifecycleCallback | null {

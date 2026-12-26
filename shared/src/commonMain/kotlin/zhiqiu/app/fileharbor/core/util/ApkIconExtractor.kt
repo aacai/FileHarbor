@@ -1,10 +1,11 @@
-package zhiqiu.app.fileharbor
+package zhiqiu.app.fileharbor.core.util
 
 import androidx.compose.ui.graphics.ImageBitmap
 import net.dongliu.apk.parser.ApkFile
 import java.io.File
 
 fun extractApkIcon(apkPath: String): ImageBitmap? {
+    if (InstallerFormatVerifier.detect(apkPath) != InstallerFormat.APK) return null
     val file = File(apkPath)
     if (!file.exists()) return null
 
@@ -25,7 +26,7 @@ fun extractApkIcon(apkPath: String): ImageBitmap? {
 }
 
 /** PNG / JPEG / WEBP，排除 adaptive icon 的 XML 等无法 Bitmap 解码的数据 */
-private fun isRasterImageBytes(bytes: ByteArray): Boolean {
+internal fun isRasterImageBytes(bytes: ByteArray): Boolean {
     if (bytes.size < 12) return false
     // PNG
     if (bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()) {

@@ -195,6 +195,8 @@ class FileActionDispatcher(
         when {
             file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name) ->
                 viewModel.loadApkInfoWithQuickPreview(panelIndex, file)
+            FileTypeUtils.isHapFile(file.name) ->
+                viewModel.loadHapInfoWithQuickPreview(panelIndex, file)
             FileTypeUtils.isInstallerFile(file.name) -> installerFile = file
             FileTypeUtils.opensArchiveDirectoryOnClick(file.path) ->
                 viewModel.previewArchive(panelIndex, file.path)

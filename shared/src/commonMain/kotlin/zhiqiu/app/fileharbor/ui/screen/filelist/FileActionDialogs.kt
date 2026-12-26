@@ -99,7 +99,7 @@ import zhiqiu.app.fileharbor.ui.component.filenameValidator
 import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexFileSelectionDialog
 import zhiqiu.app.fileharbor.ui.screen.filelist.FileActionDispatcher.FileDialog
 import zhiqiu.app.fileharbor.ui.component.ActionMenuDialog
-import zhiqiu.app.fileharbor.ui.screen.filelist.components.getFileIcon
+import zhiqiu.app.fileharbor.ui.util.FileTypeIcons
 import java.io.File
 
 private fun File.totalSize(): Long =
@@ -297,7 +297,7 @@ fun FileActionDialog(
                 file.isDirectory -> stringResource(Res.string.type_folder)
                 else -> file.size.formatFileSize()
             },
-            icon = if (isSelectionMode) Icons.Default.Checklist else getFileIcon(file),
+            icon = if (isSelectionMode) Icons.Default.Checklist else FileTypeIcons.iconFor(file),
             actions = actions,
             featuredTag = compareAction?.tag,
             onDismiss = { dispatcher.actionFile = null }
@@ -405,6 +405,9 @@ fun FileActionDialog(
             if (file.mimeType == "application/vnd.android.package-archive" || FileTypeUtils.isApkFile(file.name)) {
                 // APK 复用统一的 ApkInfoDialog（含包名/版本/签名/安装），避免重复的通用文本详情。
                 dispatcher.viewModel.loadApkInfoWithQuickPreview(dispatcher.panelIndex, file)
+                dispatcher.fileDialog = FileDialog.None
+            } else if (FileTypeUtils.isHapFile(file.name)) {
+                dispatcher.viewModel.loadHapInfoWithQuickPreview(dispatcher.panelIndex, file)
                 dispatcher.fileDialog = FileDialog.None
             } else {
                 FileDetailDialog(

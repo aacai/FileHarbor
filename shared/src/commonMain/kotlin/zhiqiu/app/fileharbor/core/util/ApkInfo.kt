@@ -3,8 +3,6 @@ package zhiqiu.app.fileharbor.core.util
 import androidx.compose.ui.graphics.ImageBitmap
 import net.dongliu.apk.parser.ApkFile
 import java.io.File
-import zhiqiu.app.fileharbor.extractApkIcon
-import zhiqiu.app.fileharbor.loadApkArchiveBasicInfo
 
 data class ApkInfo(
     val appName: String,
@@ -21,7 +19,9 @@ data class ApkInfo(
     val isSigned: Boolean = false,
     /** 是否成功判定过签名；失败则详情里不显示签名行 */
     val signatureReadable: Boolean = false,
-    val signatureDetails: ApkSignatureDetails? = null
+    val signatureDetails: ApkSignatureDetails? = null,
+    /** 鸿蒙 HAP / HSP 包，复用 APK 详情与签名管理 UI，但隐藏 Android 专有字段 */
+    val isHap: Boolean = false,
 ) {
     companion object {
         /**
@@ -32,6 +32,10 @@ data class ApkInfo(
             val file = File(path)
             if (!file.exists()) {
                 AppLogger.logger.w(tag = TAG) { "APK 不存在: $path" }
+                return null
+            }
+            if (InstallerFormatVerifier.detect(path) != InstallerFormat.APK) {
+                AppLogger.logger.w(tag = TAG) { "非有效 APK 内容，放弃弹窗: $path" }
                 return null
             }
 
@@ -90,6 +94,44 @@ data class ApkInfo(
                 isSigned = isSigned,
                 signatureReadable = signedResult.isSuccess,
                 signatureDetails = signatureDetails
+            )
+        }
+
+        /** 加载 HAP/HSP 包信息：内容校验后读取图标与基础信息，识别签名块与证书详情，复用 ApkInfoDialog 展示。 */
+        fun loadHapFromFile(path: String): ApkInfo? {
+            val file = File(path)
+            if (!file.exists()) {
+                AppLogger.logger.w(tag = TAG) { "HAP 不存在: $path" }
+                return null
+            }
+            if (InstallerFormatVerifier.detect(path) != InstallerFormat.HAP) {
+                AppLogger.logger.w(tag = TAG) { "非有效 HAP 内容，放弃弹窗: $path" }
+                return null
+            }
+            val hap = runCatching { extractHapAppInfo(path) }
+                .onFailure { e ->
+                    AppLogger.logger.w(tag = TAG) { "HAP 图标/信息读取失败: $path (${e.message})" }
+                }
+                .getOrNull()
+            val details = runCatching { HapSigner.getHapSignatureDetails(path) }
+                .onFailure { e ->
+                    AppLogger.logger.w(tag = TAG) { "HAP 签名详情读取失败: $path (${e.message})" }
+                }
+                .getOrNull()
+            return ApkInfo(
+                appName = hap?.appName ?: file.nameWithoutExtension,
+                packageName = hap?.packageName.orEmpty(),
+                versionName = hap?.versionName.orEmpty(),
+                versionCode = hap?.versionCode ?: 0L,
+                icon = hap?.icon,
+                targetSdkVersion = 0,
+                minSdkVersion = null,
+                fileSize = file.length(),
+                filePath = path,
+                isSigned = details?.certificates?.isNotEmpty() == true,
+                signatureReadable = true,
+                signatureDetails = details,
+                isHap = true,
             )
         }
 

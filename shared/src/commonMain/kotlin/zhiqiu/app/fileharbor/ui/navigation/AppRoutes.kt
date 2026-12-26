@@ -61,6 +61,9 @@ data class TextEditorRoute(
     val filePath: String = "",
     val sourceApkPath: String = "",
     val sourceEntryName: String = "",
+    val initialSearchQuery: String = "",
+    val initialSearchCaseSensitive: Boolean = false,
+    val initialSearchRegex: Boolean = false,
 )
 
 @Serializable

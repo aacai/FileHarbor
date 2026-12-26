@@ -17,7 +17,6 @@ import fileharbor.shared.generated.resources.apk_install_path
 import fileharbor.shared.generated.resources.apk_min_sdk
 import fileharbor.shared.generated.resources.apk_package
 import fileharbor.shared.generated.resources.apk_sign_action
-import fileharbor.shared.generated.resources.apk_sign_desc
 import fileharbor.shared.generated.resources.apk_signature_details_title
 import fileharbor.shared.generated.resources.apk_signature_scheme
 import fileharbor.shared.generated.resources.apk_signature_scheme_none
@@ -128,6 +127,10 @@ import fileharbor.shared.generated.resources.keystore_pk8_pem_hint
 import fileharbor.shared.generated.resources.keystore_pk8_pem_import
 import fileharbor.shared.generated.resources.keystore_pk8_pem_invalid
 import fileharbor.shared.generated.resources.keystore_select
+import fileharbor.shared.generated.resources.keystore_select_hint
+import fileharbor.shared.generated.resources.keystore_status_locked
+import fileharbor.shared.generated.resources.hap_details_title
+import fileharbor.shared.generated.resources.hap_sign_hint
 import fileharbor.shared.generated.resources.keystore_store_password
 import fileharbor.shared.generated.resources.file_detail_checksum
 import fileharbor.shared.generated.resources.file_detail_checksum_actual
@@ -174,15 +177,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.VerifiedUser
 import zhiqiu.app.fileharbor.ui.m3.AppIcon
 import zhiqiu.app.fileharbor.ui.m3.Checkbox
 import zhiqiu.app.fileharbor.ui.m3.FilledIconButton
@@ -246,9 +252,15 @@ import zhiqiu.app.fileharbor.core.archive.SplitMode
 import zhiqiu.app.fileharbor.core.archive.ZipCompressionMethod
 import zhiqiu.app.fileharbor.core.media.createAudioPlayer
 import zhiqiu.app.fileharbor.domain.model.FileInfo
+import zhiqiu.applewidgets.kmp.oink.basic.OinkCheckbox
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
+import zhiqiu.applewidgets.kmp.oink.theme.OinkShape
+import zhiqiu.applewidgets.kmp.oink.theme.OinkRadii
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import zhiqiu.applewidgets.kmp.oink.theme.OinkMetrics
+import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenu
+import zhiqiu.app.fileharbor.ui.component.liquidglass.LiquidGlassDropdownMenuItem
+import zhiqiu.applewidgets.kmp.overlay.DialogActions
 
 @Composable
 fun ActionGridDialog(
@@ -1448,7 +1460,13 @@ internal fun ApkInfoDialog(
     AppDialog(
         onDismiss = onDismiss,
         widthFraction = if (isAndroid) 0.92f else 0.60f,
-        title = { DialogTitle(stringResource(Res.string.apk_details_title)) },
+        title = {
+            DialogTitle(
+                stringResource(
+                    if (apkInfo.isHap) Res.string.hap_details_title else Res.string.apk_details_title
+                )
+            )
+        },
         buttons = {
             if (onFeatures != null) {
                 DialogOutlinedButton(
@@ -1671,6 +1689,7 @@ private fun ApkSignatureDetailsDialog(
 
 @Composable
 private fun signingSchemeText(details: ApkSignatureDetails): String {
+    details.hapScheme?.let { return it }
     val schemes = buildList {
         if (details.v1Signed) add("V1")
         if (details.v2Signed) add("V2")
@@ -1686,7 +1705,8 @@ internal fun ApkFeaturesDialog(
     onDexMerge: () -> Unit = {},
     onSignApk: () -> Unit = {},
     onDecompile: () -> Unit = {},
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isHap: Boolean = false,
 ) {
     AppDialog(
         onDismiss = onDismiss,
@@ -1695,31 +1715,33 @@ internal fun ApkFeaturesDialog(
             DialogTextButton(label = stringResource(Res.string.close), onClick = onDismiss)
         }
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onDexMerge() }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.MergeType,
-                contentDescription = null,
-                tint = OinkTheme.colors.accent
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = stringResource(Res.string.dex_merge_apk),
-                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
+        if (!isHap) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDexMerge() }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MergeType,
+                    contentDescription = null,
+                    tint = OinkTheme.colors.accent
                 )
-                BasicText(
-                    text = stringResource(Res.string.dex_merge_desc),
-                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = stringResource(Res.string.dex_merge_apk),
+                        style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
+                    )
+                    BasicText(
+                        text = stringResource(Res.string.dex_merge_desc),
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
+                    )
+                }
             }
+            HorizontalDivider()
         }
-        HorizontalDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1727,46 +1749,36 @@ internal fun ApkFeaturesDialog(
                 .padding(vertical = 12.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.VerifiedUser,
-                contentDescription = null,
-                tint = OinkTheme.colors.accent
+            BasicText(
+                text = stringResource(Res.string.apk_sign_title),
+                style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = stringResource(Res.string.apk_sign_title),
-                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
-                )
-                BasicText(
-                    text = stringResource(Res.string.apk_sign_desc),
-                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-                )
-            }
         }
-        HorizontalDivider()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onDecompile() }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Code,
-                contentDescription = null,
-                tint = OinkTheme.colors.accent
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = stringResource(Res.string.apk_decompile),
-                    style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
+        if (!isHap) {
+            HorizontalDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDecompile() }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Code,
+                    contentDescription = null,
+                    tint = OinkTheme.colors.accent
                 )
-                BasicText(
-                    text = stringResource(Res.string.apk_decompile_desc),
-                    style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = stringResource(Res.string.apk_decompile),
+                        style = OinkTheme.textStyles.bodyLarge.copy(color = LocalContentColor.current)
+                    )
+                    BasicText(
+                        text = stringResource(Res.string.apk_decompile_desc),
+                        style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
+                    )
+                }
             }
         }
     }
@@ -1781,7 +1793,8 @@ internal fun ApkSignDialog(
     onCreateKeystore: (KeystoreInfo) -> Unit,
     onDeleteKeystore: (String) -> Unit,
     onConfirm: (v1Enabled: Boolean, v2Enabled: Boolean, v3Enabled: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isHap: Boolean = false,
 ) {
     var v1Enabled by remember { mutableStateOf(true) }
     var v2Enabled by remember { mutableStateOf(true) }
@@ -1840,123 +1853,192 @@ internal fun ApkSignDialog(
         return
     }
 
-    AppDialog(
+    AppDialogLayout(
         onDismiss = onDismiss,
-        title = { DialogTitle(stringResource(Res.string.apk_sign_title)) },
-        buttons = {
-            DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
-            Spacer(modifier = Modifier.width(8.dp))
-            DialogPrimaryButton(
-                label = stringResource(Res.string.apk_sign_action),
-                onClick = { onConfirm(v1Enabled, v2Enabled, v3Enabled) },
-                enabled = v1Enabled || v2Enabled || v3Enabled
-            )
-        }
+        scrollContent = true,
+        header = {
+            DialogTitle(stringResource(Res.string.apk_sign_title))
+        },
+        actions = {
+            DialogActions {
+                DialogTextButton(label = stringResource(Res.string.cancel), onClick = onDismiss)
+                DialogPrimaryButton(
+                    label = stringResource(Res.string.apk_sign_action),
+                    onClick = { onConfirm(v1Enabled, v2Enabled, v3Enabled) },
+                    enabled = (isHap || v1Enabled || v2Enabled || v3Enabled) && activeKeystore?.locked != true
+                )
+            }
+        },
     ) {
-        BasicText(
-            text = stringResource(Res.string.keystore_label),
-            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (keystores.isNotEmpty()) {
-            val debugDefaultLabel = stringResource(Res.string.keystore_debug_default)
-            DialogDropdownField(
-                value = activeKeystore,
-                values = listOf(null) + keystores,
-                label = stringResource(Res.string.keystore_select),
-                displayName = { ks ->
-                    if (ks == null) debugDefaultLabel
-                    else {
-                        val typeTag = when (ks.type) {
-                            KeystoreType.PK8_PEM -> "[PK8] "
-                            KeystoreType.JKS -> "[JKS] "
-                            KeystoreType.BKS -> "[BKS] "
-                        }
-                        "$typeTag${ks.name}"
-                    }
-                },
-                onSelect = { onSelectKeystore(it) }
+        Column(verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space3)) {
+            ApkSignSectionLabel(stringResource(Res.string.keystore_label))
+            ApkSignKeystoreItem(
+                keystores = keystores,
+                activeKeystore = activeKeystore,
+                onSelect = onSelectKeystore,
+                onDelete = { showDeleteConfirm = it },
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space2),
+            ) {
+                DialogOutlinedButton(label = stringResource(Res.string.keystore_import), onClick = { showImportDialog = true }, modifier = Modifier.weight(1f))
+                DialogOutlinedButton(label = "PK8 + X.509", onClick = { showPk8PemImportDialog = true }, modifier = Modifier.weight(1f))
+                DialogOutlinedButton(label = stringResource(Res.string.keystore_create), onClick = { showCreateDialog = true }, modifier = Modifier.weight(1f))
+            }
 
-            if (activeKeystore != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { showDeleteConfirm = activeKeystore }) {
-                        BasicText(
-                            text = stringResource(Res.string.keystore_delete),
-                            style = OinkTheme.textStyles.body.copy(color = OinkTheme.colors.danger)
-                        )
-                    }
+            HorizontalDivider()
+
+            if (isHap) {
+                ApkSignSectionLabel(stringResource(Res.string.apk_sign_version_hint))
+                OinkText(
+                    text = stringResource(Res.string.hap_sign_hint),
+                    style = OinkTheme.textStyles.caption,
+                    color = OinkTheme.colors.text2,
+                )
+            } else {
+                ApkSignSectionLabel(stringResource(Res.string.apk_sign_version_hint))
+                Column(verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space1)) {
+                    ApkSignSchemeRow(checked = v1Enabled, onCheckedChange = { v1Enabled = it }, label = stringResource(Res.string.apk_sign_v1))
+                    ApkSignSchemeRow(checked = v2Enabled, onCheckedChange = { v2Enabled = it }, label = stringResource(Res.string.apk_sign_v2))
+                    ApkSignSchemeRow(checked = v3Enabled, onCheckedChange = { v3Enabled = it }, label = stringResource(Res.string.apk_sign_v3))
                 }
             }
-        } else {
-            BasicText(
-                text = stringResource(Res.string.keystore_none_hint),
-                style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
+        }
+    }
+}
+
+@Composable
+private fun ApkSignSectionLabel(text: String) {
+    OinkText(
+        text = text,
+        style = OinkTheme.textStyles.caption,
+        color = OinkTheme.colors.text2,
+    )
+}
+
+/** 简约密钥库选择项：当前选中项一行展示，点击弹出列表；仅一个入口，去掉重复的说明与删除行。 */
+@Composable
+private fun ApkSignKeystoreItem(
+    keystores: List<KeystoreInfo>,
+    activeKeystore: KeystoreInfo?,
+    onSelect: (KeystoreInfo?) -> Unit,
+    onDelete: (KeystoreInfo) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val debugDefault = stringResource(Res.string.keystore_debug_default)
+    val lockedLabel = stringResource(Res.string.keystore_status_locked)
+    val typeLabel = { ks: KeystoreInfo ->
+        when (ks.type) {
+            KeystoreType.PK8_PEM -> "PK8"
+            KeystoreType.JKS -> "JKS"
+            KeystoreType.BKS -> "BKS"
+        }
+    }
+    val summary = remember(activeKeystore, debugDefault, lockedLabel) {
+        if (activeKeystore == null) debugDefault
+        else buildString {
+            append(activeKeystore.name)
+            if (activeKeystore.locked) append(" · ").append(lockedLabel)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(OinkShape(OinkRadii.r3))
+                .background(OinkTheme.colors.well)
+                .clickable { expanded = true }
+                .padding(horizontal = OinkMetrics.Space3, vertical = OinkMetrics.Space2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                OinkText(
+                    text = summary,
+                    style = OinkTheme.textStyles.body,
+                    color = OinkTheme.colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (activeKeystore != null) {
+                    OinkText(
+                        text = typeLabel(activeKeystore),
+                        style = OinkTheme.textStyles.micro,
+                        color = OinkTheme.colors.text2,
+                    )
+                }
+            }
+            if (activeKeystore != null) {
+                IconButton(
+                    onClick = { onDelete(activeKeystore) },
+                    modifier = Modifier.size(OinkMetrics.HeightSm),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(Res.string.keystore_delete),
+                        tint = OinkTheme.colors.danger,
+                        modifier = Modifier.size(OinkMetrics.Space5),
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = OinkTheme.colors.text2,
+                modifier = Modifier.size(OinkMetrics.Space5),
             )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            OutlinedButton(
-                onClick = { showImportDialog = true },
-                modifier = Modifier.weight(1f)
-            ) {
-                BasicText(
-                    text = stringResource(Res.string.keystore_import),
-                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
-                )
-            }
-            OutlinedButton(
-                onClick = { showPk8PemImportDialog = true },
-                modifier = Modifier.weight(1f)
-            ) {
-                BasicText(
-                    text = "PK8 + X.509",
-                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
-                )
-            }
-            OutlinedButton(
-                onClick = { showCreateDialog = true },
-                modifier = Modifier.weight(1f)
-            ) {
-                BasicText(
-                    text = stringResource(Res.string.keystore_create),
-                    style = OinkTheme.textStyles.micro.copy(color = LocalContentColor.current)
+        LiquidGlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LiquidGlassDropdownMenuItem(
+                text = { OinkText(text = debugDefault, style = OinkTheme.textStyles.body, color = OinkTheme.colors.text) },
+                trailingIcon = if (activeKeystore == null) {
+                    { Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = OinkTheme.colors.accentText) }
+                } else null,
+                onClick = { onSelect(null); expanded = false },
+            )
+            keystores.forEach { ks ->
+                LiquidGlassDropdownMenuItem(
+                    text = {
+                        OinkText(
+                            text = buildString {
+                                append(ks.name)
+                                if (ks.locked) append(" · ").append(lockedLabel)
+                                append("  ").append(typeLabel(ks))
+                            },
+                            style = OinkTheme.textStyles.body,
+                            color = OinkTheme.colors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    trailingIcon = if (activeKeystore?.id == ks.id) {
+                        { Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = OinkTheme.colors.accentText) }
+                    } else null,
+                    onClick = { onSelect(ks); expanded = false },
                 )
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
-        HorizontalDivider()
-        Spacer(modifier = Modifier.height(12.dp))
-
-        BasicText(
-            text = stringResource(Res.string.apk_sign_version_hint),
-            style = OinkTheme.textStyles.caption.copy(color = OinkTheme.colors.text2)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        DialogCheckboxRow(
-            checked = v1Enabled,
-            onCheckedChange = { v1Enabled = it },
-            label = stringResource(Res.string.apk_sign_v1)
-        )
-        DialogCheckboxRow(
-            checked = v2Enabled,
-            onCheckedChange = { v2Enabled = it },
-            label = stringResource(Res.string.apk_sign_v2)
-        )
-        DialogCheckboxRow(
-            checked = v3Enabled,
-            onCheckedChange = { v3Enabled = it },
-            label = stringResource(Res.string.apk_sign_v3)
-        )
+/** 签名方案复选行：用复选框而非开关，语义更贴合「多选版本」。 */
+@Composable
+private fun ApkSignSchemeRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    label: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = OinkMetrics.Space1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OinkCheckbox(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(modifier = Modifier.width(OinkMetrics.Space2))
+        OinkText(text = label, style = OinkTheme.textStyles.body, color = OinkTheme.colors.text)
     }
 }
 

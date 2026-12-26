@@ -1,4 +1,4 @@
-package zhiqiu.app.fileharbor
+package zhiqiu.app.fileharbor.core.util
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap

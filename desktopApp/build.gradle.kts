@@ -60,6 +60,9 @@ compose.desktop {
             // dbviewer shares the host's bundled runtime when opened from FileHarbor.
             modules("java.sql", "java.naming", "java.security.jgss", "java.security.sasl",
                 "java.management", "java.instrument", "jdk.unsupported")
+            macOS { iconFile.set(project.file("src/main/resources/icon.icns")) }
+            windows { iconFile.set(project.file("src/main/resources/icon.ico")) }
+            linux { iconFile.set(project.file("src/main/resources/icon.png")) }
         }
 
         // release 任务链自带 ProGuard 裁剪；只 shrink 不改名——插件不输出 mapping，

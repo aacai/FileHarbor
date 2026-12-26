@@ -2,6 +2,7 @@ package zhiqiu.app.fileharbor.ohos
 
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.ViewBuilder
+import com.tencent.kuikly.core.module.RouterModule
 import com.tencent.kuikly.core.pager.Pager
 import com.tencent.kuikly.core.views.Scroller
 import com.tencent.kuikly.core.views.Text
@@ -52,6 +53,48 @@ class FileHarborHomePager : Pager() {
                             text("crypto-core sha256Hex(\"FileHarbor\") = ${"FileHarbor".sha256Hex()}")
                             color(0xFF1664FF)
                             fontSize(12f)
+                        }
+                    }
+                    View {
+                        attr {
+                            marginTop(18f)
+                            backgroundColor(0xFF1664FF)
+                            borderRadius(8f)
+                            padding(12f)
+                        }
+                        event {
+                            click {
+                                ctx.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                    .openPage("fileharbor_signature_manager")
+                            }
+                        }
+                        Text {
+                            attr {
+                                text("签名数据管理")
+                                color(0xFFFFFFFF)
+                                fontSize(15f)
+                            }
+                        }
+                    }
+                    View {
+                        attr {
+                            marginTop(10f)
+                            backgroundColor(0xFFE8F3FF)
+                            borderRadius(8f)
+                            padding(12f)
+                        }
+                        event {
+                            click {
+                                ctx.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                    .openPage("fileharbor_signature_picker")
+                            }
+                        }
+                        Text {
+                            attr {
+                                text("选择用于签名的密钥")
+                                color(0xFF1664FF)
+                                fontSize(15f)
+                            }
                         }
                     }
                 }

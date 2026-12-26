@@ -27,13 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SwapHoriz
 import zhiqiu.app.fileharbor.ui.m3.Icon
 import androidx.compose.runtime.Composable
@@ -78,6 +71,7 @@ import zhiqiu.app.fileharbor.extractImageThumbnail
 import zhiqiu.app.fileharbor.extractVideoThumbnail
 import zhiqiu.app.fileharbor.getPlatform
 import zhiqiu.app.fileharbor.isSecondaryClick
+import zhiqiu.app.fileharbor.ui.util.FileTypeIcons
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileArchiveDropTarget
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileFolderDropTarget
 import zhiqiu.app.fileharbor.ui.screen.filelist.dnd.fileItemDragSource
@@ -87,24 +81,12 @@ private const val SWIPE_DIRECTION_THRESHOLD_DP = 20f
 private const val SWIPE_TRIGGER_THRESHOLD_DP = 80f
 private const val SWIPE_DIRECTION_RATIO = 1.5f
 
-private fun isApkFile(fileInfo: FileInfo): Boolean =
-    FileTypeUtils.isApkFile(fileInfo.name) ||
-        fileInfo.mimeType == "application/vnd.android.package-archive"
+private fun isInstallerFile(fileInfo: FileInfo): Boolean =
+    FileTypeUtils.isApkFile(fileInfo.name) || FileTypeUtils.isHapFile(fileInfo.name) ||
+        fileInfo.mimeType == "application/vnd.android.package-archive" ||
+        fileInfo.mimeType == "application/vnd.harmonyos.hap"
 
 private const val THUMBNAIL_MAX_SIZE = 128
-
-internal fun getFileIcon(fileInfo: FileInfo): ImageVector {
-    if (fileInfo.isDirectory) return Icons.Default.Folder
-    return when {
-        isApkFile(fileInfo) -> Icons.Default.Android
-        isImageFile(fileInfo.mimeType, fileInfo.name) -> Icons.Default.Image
-        isVideoFile(fileInfo.mimeType, fileInfo.name) -> Icons.Default.Movie
-        fileInfo.mimeType.startsWith("audio/") -> Icons.Default.MusicNote
-        fileInfo.mimeType.startsWith("text/") -> Icons.Default.Description
-        FileTypeUtils.isArchiveFile(fileInfo.name) -> Icons.Default.FolderZip
-        else -> Icons.Default.Description
-    }
-}
 
 internal val SelectionGutterWidth = 18.dp
 
@@ -501,7 +483,7 @@ internal fun FileThumbnail(
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Icon(
-            imageVector = getFileIcon(fileInfo),
+            imageVector = FileTypeIcons.iconFor(fileInfo),
             contentDescription = null,
             tint = if (fileInfo.isDirectory) OinkTheme.colors.accent
             else OinkTheme.colors.text2,
@@ -515,7 +497,7 @@ internal fun FileThumbnail(
                 // 应用包/包名目录：文件夹图标右下角叠加应用图标角标
                 Box(modifier = modifier) {
                     Icon(
-                        imageVector = getFileIcon(fileInfo),
+                        imageVector = FileTypeIcons.iconFor(fileInfo),
                         contentDescription = null,
                         tint = OinkTheme.colors.accent,
                         modifier = Modifier.size(20.dp),
@@ -534,7 +516,7 @@ internal fun FileThumbnail(
                 fallbackIcon()
             }
         }
-        isApkFile(fileInfo) -> {
+        isInstallerFile(fileInfo) -> {
             if (thumbnail != null) {
                 Image(
                     bitmap = thumbnail,
@@ -544,7 +526,7 @@ internal fun FileThumbnail(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.Android,
+                    imageVector = FileTypeIcons.iconFor(fileInfo),
                     contentDescription = null,
                     tint = OinkTheme.colors.text2,
                     modifier = modifier,

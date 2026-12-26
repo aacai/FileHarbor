@@ -10,11 +10,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import zhiqiu.app.fileharbor.core.util.FileTypeUtils
-import zhiqiu.app.fileharbor.extractApkIcon
-import zhiqiu.app.fileharbor.extractAppBundleIcon
-import zhiqiu.app.fileharbor.extractInstalledAppIcon
-import zhiqiu.app.fileharbor.isAppBundleName
-import zhiqiu.app.fileharbor.packageNameFromAndroidDataPath
+import zhiqiu.app.fileharbor.core.util.extractApkIcon
+import zhiqiu.app.fileharbor.core.util.extractHapIcon
+import zhiqiu.app.fileharbor.core.util.extractAppBundleIcon
+import zhiqiu.app.fileharbor.core.util.extractInstalledAppIcon
+import zhiqiu.app.fileharbor.core.util.isAppBundleName
+import zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath
 
 /**
  * 应用图标仓库：APK 文件、macOS `.app` 包、Android/data/<包名> 目录统一按 path 缓存。
@@ -39,6 +40,7 @@ object AppIconRepository {
                     val name = path.trimEnd('/').substringAfterLast('/')
                     when {
                         FileTypeUtils.isApkFile(name) -> extractApkIcon(path)
+                        FileTypeUtils.isHapFile(name) -> extractHapIcon(path)
                         isAppBundleName(name) -> extractAppBundleIcon(path)
                         else -> packageNameFromAndroidDataPath(path)?.let { extractInstalledAppIcon(it) }
                     }

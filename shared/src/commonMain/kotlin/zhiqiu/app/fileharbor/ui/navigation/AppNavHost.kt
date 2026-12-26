@@ -171,6 +171,9 @@ fun AppNavHost(
                 initialFilePath = route.filePath.ifBlank { null },
                 sourceApkPath = route.sourceApkPath.ifBlank { null },
                 sourceEntryName = route.sourceEntryName.ifBlank { null },
+                initialSearchQuery = route.initialSearchQuery,
+                initialSearchCaseSensitive = route.initialSearchCaseSensitive,
+                initialSearchRegex = route.initialSearchRegex,
             )
         }
         composable<ImagePreviewRoute> { entry ->

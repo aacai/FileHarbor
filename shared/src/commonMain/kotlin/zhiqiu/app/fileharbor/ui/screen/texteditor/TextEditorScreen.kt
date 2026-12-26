@@ -84,6 +84,7 @@ import zhiqiu.app.fileharbor.ui.navigation.LocalSettingsRepository
 import zhiqiu.app.fileharbor.ui.navigation.LocalKeystoreRepository
 import zhiqiu.app.fileharbor.ui.screen.texteditor.components.TextEditorTopBar
 import zhiqiu.codeeditor.NativeEditorEvent
+import zhiqiu.codeeditor.SearchOption
 import zhiqiu.codeeditor.toEditorEvent
 import zhiqiu.app.fileharbor.core.util.AppEditorFileBridge
 import zhiqiu.codeeditor.NativeEditorViewModel
@@ -96,6 +97,9 @@ fun TextEditorScreenContent(
     initialFilePath: String? = null,
     sourceApkPath: String? = null,
     sourceEntryName: String? = null,
+    initialSearchQuery: String = "",
+    initialSearchCaseSensitive: Boolean = false,
+    initialSearchRegex: Boolean = false,
     viewModel: NativeEditorViewModel = remember { NativeEditorViewModel(fileBridge = AppEditorFileBridge) },
 ) {
     val state by viewModel.state.collectAsState()
@@ -324,6 +328,29 @@ fun TextEditorScreenContent(
             }
         }
         sessionRestoreIssued = true
+    }
+
+    // 从搜索结果跳转进来：文档装载完成后打开搜索栏、高亮关键词并定位到首个命中（编辑器会自动滚到光标行）
+    val initialHighlightApplied = remember { mutableStateOf(false) }
+    LaunchedEffect(
+        initialFilePath,
+        initialSearchQuery,
+        initialSearchCaseSensitive,
+        initialSearchRegex,
+        state.isLoading,
+        state.filePath,
+    ) {
+        if (initialHighlightApplied.value || initialSearchQuery.isEmpty()) return@LaunchedEffect
+        if (initialFilePath == null || state.isLoading || state.filePath != initialFilePath) return@LaunchedEffect
+        initialHighlightApplied.value = true
+        viewModel.onEvent(NativeEditorEvent.OpenSearch)
+        if (initialSearchCaseSensitive) {
+            viewModel.onEvent(NativeEditorEvent.SearchOptionToggled(SearchOption.CASE))
+        }
+        if (initialSearchRegex) {
+            viewModel.onEvent(NativeEditorEvent.SearchOptionToggled(SearchOption.REGEX))
+        }
+        viewModel.onEvent(NativeEditorEvent.SearchQueryChanged(initialSearchQuery))
     }
 
     EditorSessionAutosave(

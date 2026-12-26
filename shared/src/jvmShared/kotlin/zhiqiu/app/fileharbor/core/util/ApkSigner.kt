@@ -71,6 +71,38 @@ actual object ApkSigner {
         }.getOrNull()
     }
 
+    actual fun getKeystoreCertDetails(keystoreInfo: KeystoreInfo): ApkCertDetails? = runCatching {
+        val cert: X509Certificate = if (keystoreInfo.type == KeystoreType.PK8_PEM) {
+            val candidates = listOfNotNull(
+                keystoreInfo.certificatePath,
+                keystoreInfo.filePath.removeSuffix(".pk8") + ".x509",
+                keystoreInfo.filePath.removeSuffix(".pk8") + ".pem",
+                keystoreInfo.filePath.removeSuffix(".pk8") + ".pem_cert",
+            )
+            val certFile = candidates.map(::File).firstOrNull { it.exists() } ?: return null
+            loadPk8Pair(File(keystoreInfo.filePath), certFile).second
+        } else {
+            val entry = readStoreEntry(
+                File(keystoreInfo.filePath),
+                keystoreInfo.type,
+                keystoreInfo.alias,
+                keystoreInfo.storePassword,
+                keystoreInfo.keyPassword,
+            ) ?: return null
+            entry.certificate as? X509Certificate ?: return null
+        }
+        val sha256 = MessageDigest.getInstance("SHA-256")
+            .digest(cert.encoded)
+            .joinToString("") { "%02x".format(it) }
+        ApkCertDetails(
+            subjectDn = cert.subjectX500Principal.name,
+            issuerDn = cert.issuerX500Principal.name,
+            sha256Fingerprint = sha256,
+            notBefore = cert.notBefore.toString(),
+            notAfter = cert.notAfter.toString(),
+        )
+    }.getOrNull()
+
     /**
      * 容器（.apks/.xapk）解压出内部所有 .apk 到临时目录；单 APK 直接返回。
      * 返回（文件列表, 临时目录?）；临时目录在使用后清理。
@@ -189,18 +221,22 @@ actual object ApkSigner {
         return SignerConfig.Builder("debug", privateKey, listOf(cert)).build()
     }
 
-    private fun createDefaultSignerConfig(): SignerConfig {
+    internal fun resolveDefaultKeyPair(): Pair<java.security.PrivateKey, X509Certificate> {
         val keyBytes = Base64.decode(DEFAULT_PK8_BASE64)
         val privateKey = KeyFactory.getInstance("RSA")
             .generatePrivate(PKCS8EncodedKeySpec(keyBytes))
         val certBytes = Base64.decode(DEFAULT_PEM_BASE64)
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(certBytes.inputStream()) as X509Certificate
+        return privateKey to cert
+    }
 
+    private fun createDefaultSignerConfig(): SignerConfig {
+        val (privateKey, cert) = resolveDefaultKeyPair()
         return SignerConfig.Builder("testkey", privateKey, listOf(cert)).build()
     }
 
-    private fun readStoreEntry(
+    internal fun readStoreEntry(
         file: File, type: KeystoreType, alias: String, storePassword: String, keyPassword: String,
     ): KeyStore.PrivateKeyEntry? {
         val keyStore = if (type == KeystoreType.BKS) {
@@ -264,7 +300,7 @@ actual object ApkSigner {
         return File(directory, "$id.$suffix")
     }
 
-    private fun loadPk8Pair(key: File, certificate: File): Pair<java.security.PrivateKey, X509Certificate> {
+    internal fun loadPk8Pair(key: File, certificate: File): Pair<java.security.PrivateKey, X509Certificate> {
         val privateKey = JcaPEMKeyConverter().setProvider(BouncyCastleProvider())
             .getPrivateKey(PrivateKeyInfo.getInstance(key.readBytes()))
         val cert = certificate.inputStream().use {

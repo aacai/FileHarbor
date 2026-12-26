@@ -19,6 +19,8 @@ kotlin {
             dependencies {
                 // 纯 KMP 密码学原语：凭据加密用 ChaCha20-Poly1305
                 implementation(projects.cryptoCore)
+                // 纯 KMP 签名核心：密钥库统一管理与 HAP 签名识别
+                api(projects.signatureCore)
             }
         }
     }

@@ -98,7 +98,7 @@ internal fun ActionMenuDialogContent(
         val columns = (availableWidth / (ActionMenuDialogDefaults.TwoColumnContentWidth / 2))
             .toInt().coerceIn(1, maxColumns.coerceAtLeast(1))
         AppDialogSurface(
-            title = {
+            header = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space3),

@@ -24,6 +24,7 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       const context = getContext(this);
+      AppStorage.setOrCreate('abilityContext', this.context);
       Napi.setResourceManager(context.resourceManager);
       Napi.setCacheDir(context.cacheDir);
       Napi.setResfileDir(context.resourceDir);

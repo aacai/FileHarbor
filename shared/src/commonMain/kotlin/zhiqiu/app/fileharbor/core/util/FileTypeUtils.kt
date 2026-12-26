@@ -21,7 +21,7 @@ object FileTypeUtils {
         "zip", "7z", "rar", "tar",
         "gz", "bz2", "xz", "lzma", "lz4", "zst",
         "tgz", "tbz2", "txz",
-        "apk", "apks", "xapk", "aab",
+        "apk", "apks", "xapk", "aab", "hap", "hsp",
         "jar", "aar", "war", "ear",
         "dmg", "iso", "cab", "arj", "deb", "rpm", "cpio", "wim", "pkg",
     )
@@ -32,14 +32,14 @@ object FileTypeUtils {
     )
 
     /** 可在应用内预览目录结构（含 apk/jar，供长按菜单「预览压缩包」） */
-    private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z", "apk", "jar", "aar", "tar", "iso")
+    private val PREVIEWABLE_EXTENSIONS = setOf("zip", "7z", "apk", "hap", "hsp", "jar", "aar", "tar", "iso")
 
     /** 单击直接进入目录浏览的压缩包（不含 apk/jar/aar 等特殊容器） */
     private val CLICK_ARCHIVE_PREVIEW_EXTENSIONS = setOf("zip", "7z", "tar", "iso")
 
     /** zip4j 可追加写入的 zip 系容器 */
     private val ZIP_WRITABLE_EXTENSIONS = setOf(
-        "zip", "apk", "apks", "xapk", "jar", "aar", "war", "ear",
+        "zip", "apk", "apks", "xapk", "hap", "hsp", "jar", "aar", "war", "ear",
     )
 
     /**
@@ -161,6 +161,14 @@ object FileTypeUtils {
 
     fun isApkFile(file: File): Boolean = file.isFile && isApkFile(file.name)
 
+    /** 鸿蒙应用包（HAP / HSP），与 APK 共用签名详情与签名管理流程。 */
+    fun isHapFile(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".hap") || lower.endsWith(".hsp")
+    }
+
+    fun isHapFile(file: File): Boolean = file.isFile && isHapFile(file.name)
+
     /** 可直接安装到设备的包文件：普通 APK、拆分/增量包 .apks、APKPure 容器 .xapk（不含不能直接安装的 .aab）。 */
     fun isInstallableApk(name: String): Boolean {
         val lower = name.lowercase()
@@ -259,6 +267,7 @@ object FileTypeUtils {
             "xml", "plist" -> "application/xml"
             "html" -> "text/html"
             "apk" -> "application/vnd.android.package-archive"
+            "hap", "hsp" -> "application/vnd.harmonyos.hap"
             else -> "application/octet-stream"
         }
     }

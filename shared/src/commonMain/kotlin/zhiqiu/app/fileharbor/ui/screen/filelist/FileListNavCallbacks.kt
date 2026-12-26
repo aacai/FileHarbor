@@ -19,6 +19,9 @@ data class FileListNavCallbacks(
     val onNavigateToNativeEditor: (String) -> Unit = {},
     val onOpenDiff: (String, String) -> Unit = { _, _ -> },
     val onOpenTextFile: (String) -> Unit,
+    /** 打开文本编辑器并自动高亮、定位到搜索关键词（默认回退到普通打开） */
+    val onOpenTextFileWithHighlight: (filePath: String, query: String, caseSensitive: Boolean, useRegex: Boolean) -> Unit =
+        { filePath, _, _, _ -> onOpenTextFile(filePath) },
     val onOpenAndroidXml: (filePath: String, apkPath: String, entryName: String) -> Unit = { filePath, _, _ ->
         onOpenTextFile(filePath)
     },

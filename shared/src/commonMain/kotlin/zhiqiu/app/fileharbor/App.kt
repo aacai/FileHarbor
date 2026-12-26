@@ -66,6 +66,7 @@ fun App(
         // 服务失败不能阻塞 UI 渲染，否则会表现为整窗白屏。
         runCatching { ftpMountRepository.load() }
         runCatching { dbManagerRepository.load() }
+        runCatching { keystoreRepository.loadKeystores() }
         runCatching { WebDavShareServer.setRepository(ftpMountRepository) }
         runCatching { WebDavShareServer.ensureStarted() }
         runCatching { startFtpForegroundService() }

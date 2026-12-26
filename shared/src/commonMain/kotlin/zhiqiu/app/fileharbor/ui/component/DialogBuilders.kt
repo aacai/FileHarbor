@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ui.component
 
+import zhiqiu.app.fileharbor.ui.util.FileTypeIcons
 import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -76,8 +77,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Folder
 import zhiqiu.app.fileharbor.ui.m3.HorizontalDivider
 import androidx.compose.ui.text.style.TextAlign
 import fileharbor.shared.generated.resources.directory_picker_empty
@@ -124,6 +125,49 @@ fun OinkDialogPaper(
     )
 }
 
+/**
+ * 通用弹窗布局骨架：统一遮罩、进出场动画、纸面、响应式宽度/内边距、键盘与导航栏边距、
+ * 标题/内容/按钮三段插槽。新弹窗只需填充 [header]、[content]、[actions] 等 composable，
+ * 不要另写 [Popup] / [LiquidGlassScrim] / [OinkDialogPaper]。
+ *
+ * 与 [AppDialog] 的区别：[AppDialog] 是固定「标题 + 内容 + 按钮行」的常用入口，
+ * 本函数允许完全自定义三段插槽（例如头部带图标与关闭按钮、底部自定义布局）。
+ */
+@Composable
+fun AppDialogLayout(
+    onDismiss: () -> Unit,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    widthFraction: Float? = null,
+    maxWidth: Dp = 560.dp,
+    /** false 时点遮罩、按返回键都不会关闭，只能由按钮处理 */
+    dismissible: Boolean = true,
+    /** 长按唤出时忽略本次按下的抬起，避免松手即关闭或误触菜单项 */
+    guardInitialPointerUp: Boolean = false,
+    scrollContent: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sizeClass = rememberWindowSizeClass()
+    val resolvedWidth = widthFraction ?: ResponsiveLayout.dialogWidthFraction(sizeClass)
+    AnimatedDialog(
+        visible = true,
+        onDismiss = onDismiss,
+        dismissible = dismissible,
+        guardInitialPointerUp = guardInitialPointerUp,
+        widthFraction = resolvedWidth,
+        maxWidth = maxWidth,
+    ) { _ ->
+        AppDialogSurface(
+            modifier = modifier,
+            header = header,
+            actions = actions,
+            scrollContent = scrollContent,
+            content = content,
+        )
+    }
+}
+
 @Composable
 fun AppDialog(
     onDismiss: () -> Unit,
@@ -138,64 +182,63 @@ fun AppDialog(
     scrollContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sizeClass = rememberWindowSizeClass()
-    val resolvedWidth = widthFraction ?: ResponsiveLayout.dialogWidthFraction(sizeClass)
-    AnimatedDialog(
-        visible = true,
+    val colors = OinkTheme.colors
+    AppDialogLayout(
         onDismiss = onDismiss,
-        dismissible = dismissible,
-        widthFraction = resolvedWidth,
+        header = {
+            title()
+            if (!contextLine.isNullOrBlank()) {
+                BasicText(
+                    text = contextLine,
+                    modifier = Modifier.padding(top = OinkMetrics.Space1),
+                    style = OinkTheme.textStyles.caption.copy(color = colors.text2),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        actions = buttons?.let { rowButtons -> { DialogActions(content = rowButtons) } },
+        widthFraction = widthFraction,
         maxWidth = maxWidth,
-    ) { _ ->
-        AppDialogSurface(
-            title = title,
-            contextLine = contextLine,
-            actions = buttons,
-            scrollContent = scrollContent,
-            content = content,
-        )
-    }
+        dismissible = dismissible,
+        scrollContent = scrollContent,
+        content = content,
+    )
 }
 
 private val LocalCompactDialog = staticCompositionLocalOf { false }
 
 @Composable
 internal fun AppDialogSurface(
-    title: @Composable ColumnScope.() -> Unit,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    contextLine: String? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
     scrollContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OinkTheme.colors
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().imePadding()) {
         CompositionLocalProvider(
             LocalContentColor provides colors.text,
             LocalCompactDialog provides ResponsiveLayout.isNarrowPane(maxWidth),
         ) {
             OinkDialogPaper(contentPadding = ResponsiveLayout.dialogPadding(maxWidth, maxHeight)) {
-                DialogContent(
-                    title = {
-                        title()
-                        if (!contextLine.isNullOrBlank()) {
-                            BasicText(
-                                text = contextLine,
-                                modifier = Modifier.padding(top = OinkMetrics.Space1),
-                                style = OinkTheme.textStyles.caption.copy(color = colors.text2),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    actions = actions,
-                    sectionSpacing = OinkMetrics.Space2,
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space2),
                 ) {
+                    header?.invoke(this)
                     if (scrollContent) {
-                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            content = content,
+                        )
                     } else {
                         content()
                     }
+                    actions?.invoke(this)
                 }
             }
         }
@@ -817,7 +860,8 @@ private fun DirectoryRow(
             .padding(vertical = 10.dp, horizontal = 12.dp)
     ) {
         Icon(
-            imageVector = if (isParent) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.Folder,
+            imageVector = if (isParent) Icons.AutoMirrored.Filled.KeyboardArrowRight
+            else FileTypeIcons.iconFor(name, isDirectory = true),
             contentDescription = null,
             tint = OinkTheme.colors.accent
         )

@@ -1,6 +1,7 @@
 package zhiqiu.app.fileharbor.core.util
 
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
@@ -32,34 +33,56 @@ import java.nio.file.attribute.BasicFileAttributes
 
 object FileSearchEngine {
 
+    private class SearchLimitReached : RuntimeException()
+
     /** 统一搜索入口：按 [SearchRequest.scope] 分流，支持文件名 + 内容组合，并上报进度。 */
     fun search(
         request: SearchRequest,
         onProgress: (DeepSearchProgress) -> Unit
     ): Flow<FileInfo> = channelFlow {
-        val sendFile: (FileInfo) -> Unit = { trySend(it) }
+        // The filesystem visitor is synchronous. Blocking at the channel boundary
+        // applies backpressure and preserves every match when the UI is busy.
+        val sendFile: (FileInfo) -> Boolean = { trySendBlocking(it).isSuccess }
         val nameMatcher = buildNameMatcher(request)
         val contentMatcher = buildContentMatcher(request)
 
         var scanned = 0
         var found = 0
-        val onScan: (String) -> Unit = { path -> onProgress(DeepSearchProgress(++scanned, found, path)) }
+        var reachedLimit = false
+        var lastReportedScan = 0
+        val onScan: (String) -> Unit = { path ->
+            scanned++
+            // Directory walkers can visit hundreds of thousands of entries. Reporting
+            // every entry creates avoidable allocations and UI work, while the VM
+            // already throttles the progress stream to 100 ms.
+            if (scanned - lastReportedScan >= 32) {
+                lastReportedScan = scanned
+                onProgress(DeepSearchProgress(scanned, found, path))
+            }
+            if (reachedLimit) throw SearchLimitReached()
+        }
         val emit: (FileInfo) -> Unit = { file ->
-            sendFile(file)
-            found++
-            onProgress(DeepSearchProgress(scanned, found))
+            if (found < request.maxResults) {
+                if (sendFile(file)) {
+                    found++
+                    if (found >= request.maxResults) reachedLimit = true
+                    onProgress(DeepSearchProgress(scanned, found))
+                }
+            }
         }
 
-        when (val scope = request.scope) {
-            is SearchScope.Local -> searchLocalContent(
+        try {
+            when (val scope = request.scope) {
+                is SearchScope.Local -> searchLocalContent(
                 rootDir = scope.rootDir,
                 request = request,
                 nameMatcher = nameMatcher,
                 contentMatcher = contentMatcher,
                 onScan = onScan,
-                emit = emit
+                emit = emit,
+                shouldStop = { reachedLimit }
             )
-            is SearchScope.Archive -> searchArchiveContent(
+                is SearchScope.Archive -> searchArchiveContent(
                 archivePath = scope.archivePath,
                 password = scope.password,
                 request = request,
@@ -69,14 +92,18 @@ object FileSearchEngine {
                 onContentUnsupported = { onProgress(DeepSearchProgress(scanned, found, null, contentUnsupported = true)) },
                 emit = emit
             )
-            is SearchScope.FtpCached -> searchCachedContent(
+                is SearchScope.FtpCached -> searchCachedContent(
                 cachedFiles = scope.cachedFiles,
                 nameMatcher = nameMatcher,
                 contentMatcher = contentMatcher,
                 onScan = onScan,
                 emit = emit
-            )
+                )
+            }
+        } catch (_: SearchLimitReached) {
+            // The requested result limit is a normal successful completion.
         }
+        onProgress(DeepSearchProgress(scanned, found))
     }
 
     // ---------- 文件名匹配器 ----------
@@ -111,14 +138,15 @@ object FileSearchEngine {
         nameMatcher: ((String) -> Boolean)?,
         contentMatcher: ByteSubstringMatcher?,
         onScan: (String) -> Unit,
-        emit: (FileInfo) -> Unit
+        emit: (FileInfo) -> Unit,
+        shouldStop: () -> Boolean = { false }
     ) {
         val root = Path.of(rootDir)
         if (!Files.isDirectory(root)) return
 
         Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
             override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (!isActive) return FileVisitResult.TERMINATE
+                if (!isActive || shouldStop()) return FileVisitResult.TERMINATE
                 if (dir == root) return FileVisitResult.CONTINUE
                 // 内容搜索下目录无内容，跳过
                 if (contentMatcher != null) return FileVisitResult.CONTINUE
@@ -141,7 +169,7 @@ object FileSearchEngine {
             }
 
             override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (!isActive) return FileVisitResult.TERMINATE
+                if (!isActive || shouldStop()) return FileVisitResult.TERMINATE
                 val fname = file.fileName?.toString() ?: return FileVisitResult.CONTINUE
                 onScan(file.toString())
                 if (nameMatcher != null && !nameMatcher(fname)) return FileVisitResult.CONTINUE
@@ -191,6 +219,20 @@ object FileSearchEngine {
         val file = File(archivePath)
         if (!file.isFile) return
         val lower = file.name.lowercase()
+        // 内容 magic 校验，防止任意文件改后缀后被当作压缩包解析（搜索同样适用）
+        val expected = when {
+            isZipLike(lower) -> ArchiveContainer.ZIP
+            lower.endsWith(".7z") -> ArchiveContainer.SEVEN_Z
+            lower.endsWith(".iso") -> ArchiveContainer.ISO
+            lower.endsWith(".tar.gz") || lower.endsWith(".tgz") -> ArchiveContainer.GZIP
+            lower.endsWith(".tar.bz2") || lower.endsWith(".tbz2") -> ArchiveContainer.BZIP2
+            lower.endsWith(".tar.xz") || lower.endsWith(".txz") -> ArchiveContainer.XZ
+            lower.endsWith(".tar.zst") -> ArchiveContainer.ZSTD
+            lower.endsWith(".tar") -> ArchiveContainer.TAR
+            else -> null
+        } ?: return
+        val container = runCatching { InstallerFormatVerifier.sniffArchiveContainer(file) }.getOrDefault(ArchiveContainer.UNKNOWN)
+        if (container != expected && !(expected == ArchiveContainer.TAR && container == ArchiveContainer.UNKNOWN)) return
         when {
             isZipLike(lower) -> searchZipEntriesContent(file, password, request, nameMatcher, contentMatcher, onScan, emit)
             lower.endsWith(".7z") -> searchSevenZEntriesContent(file, password, request, nameMatcher, contentMatcher, onScan, emit)

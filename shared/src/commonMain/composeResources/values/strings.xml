@@ -46,6 +46,8 @@
 
     <!-- File Search -->
     <string name="search_stop">Stop</string>
+    <string name="search_save">Save search</string>
+    <string name="search_save_title">Save search as</string>
     <string name="search_searching_progress">Searching… %1$d found</string>
     <string name="search_results_count">Found %1$d item(s)</string>
     <string name="search_no_results">No matching files</string>
@@ -378,13 +380,14 @@
     <string name="apk_signature_cert_sha256">SHA-256</string>
     <string name="apk_signature_cert_valid_from">Valid from</string>
     <string name="apk_signature_cert_valid_until">Valid until</string>
-    <string name="apk_sign_title">APK Sign</string>
-    <string name="apk_sign_desc">Sign APK with debug keystore, generate new signed file</string>
-    <string name="apk_sign_action">Sign</string>
-    <string name="apk_sign_version_hint">Select signing scheme versions (at least one):</string>
-    <string name="apk_sign_v1">V1 Scheme (JAR signing)</string>
-    <string name="apk_sign_v2">V2 Scheme (APK Signature Scheme v2)</string>
-    <string name="apk_sign_v3">V3 Scheme (APK Signature Scheme v3)</string>
+    <string name="apk_sign_title">Software Signing</string>
+    <string name="apk_sign_desc">Choose a keystore and signing scheme to create a signed APK copy</string>
+    <string name="apk_sign_action">Start Signing</string>
+    <string name="apk_sign_version_hint">Signing schemes (select at least one)</string>
+    <string name="apk_sign_v1">V1 · JAR signing</string>
+    <string name="apk_sign_v2">V2 · APK Signature Scheme v2</string>
+    <string name="apk_sign_v3">V3 · APK Signature Scheme v3</string>
+    <string name="apk_unsigned_warning_title">Unsigned APK</string>
     <string name="apk_unsigned_warning">This APK is not signed. It must be signed before installation.</string>
     <string name="apk_unsigned_install_anyway">Install anyway (may fail)</string>
     <string name="apk_signing">Signing APK…</string>
@@ -410,6 +413,23 @@
     <string name="keystore_pk8_pem_import">Import PK8 + X.509</string>
     <string name="keystore_pk8_pem_hint">Select the PK8 private key and its matching X.509 certificate</string>
     <string name="keystore_pk8_pem_invalid">Invalid PK8 key, X.509 certificate, or mismatched key pair</string>
+    <string name="keystore_import_jks">Import key.jks</string>
+    <string name="keystore_details">Signature Details</string>
+    <string name="keystore_edit">Edit</string>
+    <string name="keystore_edit_title">Edit Signature Data</string>
+    <string name="keystore_status">Status</string>
+    <string name="keystore_status_active">Selected</string>
+    <string name="keystore_status_locked">Locked</string>
+    <string name="keystore_status_unlocked">Unlocked</string>
+    <string name="keystore_file_path">Key File</string>
+    <string name="keystore_cert_path">Certificate File</string>
+    <string name="keystore_cert_hint_locked">Unlock to view certificate details</string>
+    <string name="keystore_cert_none">Certificate details unavailable</string>
+    <string name="keystore_password_keep_hint">Leave blank to keep unchanged</string>
+    <string name="keystore_select_hint">Choose an imported signature for signing</string>
+    <string name="keystore_manage">Manage Signatures</string>
+    <string name="hap_details_title">HAP Details</string>
+    <string name="hap_sign_hint">HAP signing writes a HarmonyOS signing block with the selected key. Installing on a real device requires an official certificate chain and profile.</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">Unsaved Changes</string>

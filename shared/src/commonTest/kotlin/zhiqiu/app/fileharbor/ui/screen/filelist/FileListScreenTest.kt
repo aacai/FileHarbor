@@ -341,29 +341,29 @@ class FileListScreenTest {
 
     @Test
     fun appBundleNameDetection() {
-        assertTrue(zhiqiu.app.fileharbor.isAppBundleName("AlgerMusicPlayer.app"))
-        assertTrue(zhiqiu.app.fileharbor.isAppBundleName("APP.APP"))
-        assertFalse(zhiqiu.app.fileharbor.isAppBundleName("SomeApp"))
-        assertFalse(zhiqiu.app.fileharbor.isAppBundleName("readme.apk"))
+        assertTrue(zhiqiu.app.fileharbor.core.util.isAppBundleName("AlgerMusicPlayer.app"))
+        assertTrue(zhiqiu.app.fileharbor.core.util.isAppBundleName("APP.APP"))
+        assertFalse(zhiqiu.app.fileharbor.core.util.isAppBundleName("SomeApp"))
+        assertFalse(zhiqiu.app.fileharbor.core.util.isAppBundleName("readme.apk"))
     }
 
     @Test
     fun androidDataPackageNameExtraction() {
         assertEquals(
             "com.example.app",
-            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/com.example.app"),
+            zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("/sdcard/Android/data/com.example.app"),
         )
         assertEquals(
             "com.tencent.mm",
-            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/storage/emulated/0/Android/data/com.tencent.mm/files"),
+            zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("/storage/emulated/0/Android/data/com.tencent.mm/files"),
         )
         assertEquals(
             "com.foo.bar",
-            zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("C:\\Android\\data\\com.foo.bar"),
+            zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("C:\\Android\\data\\com.foo.bar"),
         )
-        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Download/com.example.app"))
-        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/"))
-        assertNull(zhiqiu.app.fileharbor.packageNameFromAndroidDataPath("/sdcard/Android/data/1bad-package"))
+        assertNull(zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("/sdcard/Download/com.example.app"))
+        assertNull(zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("/sdcard/Android/data/"))
+        assertNull(zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath("/sdcard/Android/data/1bad-package"))
     }
 
     // endregion

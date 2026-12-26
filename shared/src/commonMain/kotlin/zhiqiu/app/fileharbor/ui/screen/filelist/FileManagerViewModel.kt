@@ -37,7 +37,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import zhiqiu.app.fileharbor.SignatureMismatchInfo
@@ -55,12 +59,16 @@ import zhiqiu.app.fileharbor.core.ftp.FtpFileResolver
 import zhiqiu.app.fileharbor.core.util.AndroidResourceDecoder
 import zhiqiu.app.fileharbor.core.util.ApkInfo
 import zhiqiu.app.fileharbor.core.util.ApkSigner
+import zhiqiu.app.fileharbor.core.util.HapSigner
 import zhiqiu.app.fileharbor.core.util.AppLogger
+import zhiqiu.app.fileharbor.core.util.DeepSearchHighlight
 import zhiqiu.app.fileharbor.core.util.DeepSearchProgress
 import zhiqiu.app.fileharbor.core.util.DexParser
 import zhiqiu.app.fileharbor.core.util.FileSearchEngine
 import zhiqiu.app.fileharbor.core.util.SearchRequest
 import zhiqiu.app.fileharbor.core.util.SearchScope
+import zhiqiu.app.fileharbor.core.util.SearchCriteria
+import zhiqiu.app.fileharbor.core.util.SavedSearch
 import zhiqiu.app.fileharbor.core.util.FileTypeUtils
 import zhiqiu.app.fileharbor.core.util.FileUtils
 import zhiqiu.app.fileharbor.core.util.FtpPathUtils
@@ -77,6 +85,7 @@ import zhiqiu.app.fileharbor.data.FtpMountRepository
 import zhiqiu.app.fileharbor.data.KeystoreInfo
 import zhiqiu.app.fileharbor.data.KeystoreRepository
 import zhiqiu.app.fileharbor.data.SettingsRepository
+import zhiqiu.app.fileharbor.data.SettingsPersistence
 import zhiqiu.app.fileharbor.domain.model.FileInfo
 import zhiqiu.app.fileharbor.domain.model.FileListState
 import zhiqiu.app.fileharbor.getTempDir
@@ -113,6 +122,7 @@ data class PanelState(
      * silent 刷新内容不变时 FileListState 可能 equals，用它驱动下拉刷新结束。
      */
     val listEpoch: Long = 0,
+    internal val archiveLoadToken: Any? = null,
 )
 
 data class DexMergeState(
@@ -193,6 +203,9 @@ class FileManagerViewModel(
     companion object {
         const val PANEL_LEFT = 0
         const val PANEL_RIGHT = 1
+        private const val SEARCH_HISTORY_KEY = "file_search_history_v2"
+        private const val SAVED_SEARCHES_KEY = "file_saved_searches_v1"
+        private const val PANEL_SEARCH_KEY = "file_panel_search_criteria_v1"
         private val FTP_PATH_PATTERN = Regex("^(ftp|sftp|webdav|webdavs)://(\\d+)/(.*)$")
     }
 
@@ -271,6 +284,14 @@ class FileManagerViewModel(
     private val _fileSearchUseRegex = MutableStateFlow(false)
     val fileSearchUseRegex: StateFlow<Boolean> = _fileSearchUseRegex.asStateFlow()
 
+    private val _panelSearchCriteria = MutableStateFlow<Map<Int, SearchCriteria>>(emptyMap())
+    val panelSearchCriteria: StateFlow<Map<Int, SearchCriteria>> = _panelSearchCriteria.asStateFlow()
+    private val _savedSearches = MutableStateFlow<List<SavedSearch>>(emptyList())
+    val savedSearches: StateFlow<List<SavedSearch>> = _savedSearches.asStateFlow()
+    private val searchJson = Json { ignoreUnknownKeys = true }
+    private val searchPersistenceMutex = Mutex()
+    private var searchPreferencesLoaded = false
+
     // Deep search state
     private val _deepSearchResults = MutableStateFlow<List<FileInfo>>(emptyList())
     val deepSearchResults: StateFlow<List<FileInfo>> = _deepSearchResults.asStateFlow()
@@ -281,12 +302,12 @@ class FileManagerViewModel(
     private val _deepSearchProgress = MutableStateFlow(DeepSearchProgress())
     val deepSearchProgress: StateFlow<DeepSearchProgress> = _deepSearchProgress.asStateFlow()
 
-    // 记忆的搜索目录：非 null 表示最近一次实际使用的本地搜索根，优先于当前活动窗口路径；
-    // 浏览搜索结果导致面板跳转不会重置它，保证「继续搜索」仍在上一次目录
-    private val _deepSearchScope = MutableStateFlow<String?>(null)
-    val deepSearchScope: StateFlow<String?> = _deepSearchScope.asStateFlow()
+    // 本次搜索的关键词（供点击结果打开文档后自动高亮并定位）
+    private val _deepSearchHighlight = MutableStateFlow<DeepSearchHighlight?>(null)
+    val deepSearchHighlight: StateFlow<DeepSearchHighlight?> = _deepSearchHighlight.asStateFlow()
 
     private var _deepSearchJob: Job? = null
+    private var _deepSearchOwnerPanel = PANEL_LEFT
 
     private val _fileLoadingState = MutableStateFlow(FileLoadingState())
     val fileLoadingState: StateFlow<FileLoadingState> = _fileLoadingState.asStateFlow()
@@ -392,6 +413,20 @@ class FileManagerViewModel(
                         getString(Res.string.apk_info_failed_icon)
                     )
                 )
+            }
+        }
+    }
+
+    /** 加载 HAP/HSP 详情后弹出与 APK 一致的详情/签名管理弹窗。 */
+    fun loadHapInfoWithQuickPreview(panelIndex: Int, file: FileInfo) {
+        _apkUiState.value = ApkUiState.LoadingInfo(panelIndex)
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = ApkInfo.loadHapFromFile(file.path)
+            if (info != null) {
+                _apkUiState.value = ApkUiState.Info(info, panelIndex)
+            } else {
+                _apkUiState.value = ApkUiState.Idle
+                toastState.show(getString(Res.string.toast_apk_info_failed_detail, getString(Res.string.apk_info_failed_icon)))
             }
         }
     }
@@ -566,14 +601,22 @@ class FileManagerViewModel(
             val signResult = runCatching {
                 val outputName = "${inputApk.nameWithoutExtension}_sign.${inputApk.extension}"
                 val outputApk = File(inputApk.parentFile, outputName)
-                ApkSigner.signApk(
-                    inputApk = inputApk.absolutePath,
-                    outputApk = outputApk.absolutePath,
-                    keystoreInfo = keystoreInfo,
-                    v1SigningEnabled = v1Enabled,
-                    v2SigningEnabled = v2Enabled,
-                    v3SigningEnabled = v3Enabled
-                )
+                if (info.isHap) {
+                    HapSigner.signHap(
+                        inputHap = inputApk.absolutePath,
+                        outputHap = outputApk.absolutePath,
+                        keystoreInfo = keystoreInfo,
+                    )
+                } else {
+                    ApkSigner.signApk(
+                        inputApk = inputApk.absolutePath,
+                        outputApk = outputApk.absolutePath,
+                        keystoreInfo = keystoreInfo,
+                        v1SigningEnabled = v1Enabled,
+                        v2SigningEnabled = v2Enabled,
+                        v3SigningEnabled = v3Enabled
+                    )
+                }
                 outputApk.absolutePath
             }
             val failure = signResult.exceptionOrNull()
@@ -603,11 +646,13 @@ class FileManagerViewModel(
 
     // --- Hidden files ---
     fun setShowHiddenFiles(show: Boolean) {
+        if (_showHiddenFiles.value == show) return
         _showHiddenFiles.value = show
         reloadPanelsForVisibility()
     }
 
     fun setHideOsJunkFiles(hide: Boolean) {
+        if (_hideOsJunkFiles.value == hide) return
         _hideOsJunkFiles.value = hide
         reloadPanelsForVisibility()
     }
@@ -692,6 +737,21 @@ class FileManagerViewModel(
     }
 
     fun navigateTo(panelIndex: Int, path: String, allowAutoDescend: Boolean = false) {
+        val preview = getPanel(panelIndex).archivePreview
+        if (preview != null) {
+            val target = preview.navigationTarget(path)
+            if (target != null) {
+                if (target == preview.innerPath.trim('/').substringBeforeLast('/', "") &&
+                    preview.innerPath.isNotBlank()
+                ) navigateUp(panelIndex)
+                else openArchiveDirectory(panelIndex, target)
+                return
+            }
+            if (preview.innerPath.isBlank() && path == preview.originPath) {
+                navigateUp(panelIndex)
+                return
+            }
+        }
         AppLogger.logger.i(tag = "navigateTo") { "panelIndex=$panelIndex, path=$path, allowAutoDescend=$allowAutoDescend" }
         // 「此电脑」是虚拟根，不进入 SAF / 文件校验逻辑
         if (VirtualRootPaths.isComputer(path)) {
@@ -703,6 +763,7 @@ class FileManagerViewModel(
                     swipeAnchorPath = null,
                     isMultiSelectMode = false,
                     archivePreview = null,
+                    archiveLoadToken = null,
                     lastOpenedPath = null,
                     fileListState = FileListState.Loading,
                 )
@@ -745,6 +806,7 @@ class FileManagerViewModel(
                 swipeAnchorPath = null,
                 isMultiSelectMode = false,
                 archivePreview = null,
+                archiveLoadToken = null,
                 lastOpenedPath = null,
                 fileListState = instant ?: FileListState.Loading,
                 listEpoch = if (instant != null) it.listEpoch + 1 else it.listEpoch,
@@ -849,6 +911,48 @@ class FileManagerViewModel(
         _fileSearchHistory.update { history ->
             (listOf(query) + history.filter { it != query }).take(20)
         }
+        persistSearchPreferences()
+    }
+
+    fun saveSearch(name: String, criteria: SearchCriteria) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || (criteria.nameQuery.isBlank() && criteria.contentQuery.isBlank())) return
+        _savedSearches.update { current ->
+            (listOf(SavedSearch(trimmed, criteria, currentTimeMillis())) +
+                current.filterNot { it.name.equals(trimmed, ignoreCase = true) }).take(30)
+        }
+        persistSearchPreferences()
+    }
+
+    fun deleteSavedSearch(name: String) {
+        _savedSearches.update { it.filterNot { saved -> saved.name == name } }
+        persistSearchPreferences()
+    }
+
+    fun searchCriteriaForPanel(panelIndex: Int): SearchCriteria =
+        _panelSearchCriteria.value[panelIndex] ?: SearchCriteria()
+
+    private fun persistSearchPreferences() {
+        viewModelScope.launch {
+            if (!searchPreferencesLoaded) return@launch
+            searchPersistenceMutex.withLock {
+                runCatching {
+                    SettingsPersistence.save(SEARCH_HISTORY_KEY, searchJson.encodeToString(_fileSearchHistory.value))
+                    SettingsPersistence.save(SAVED_SEARCHES_KEY, searchJson.encodeToString(_savedSearches.value))
+                    SettingsPersistence.save(PANEL_SEARCH_KEY, searchJson.encodeToString(_panelSearchCriteria.value))
+                }
+            }
+        }
+    }
+
+    private suspend fun restoreSearchPreferences() {
+        runCatching {
+            val store = SettingsPersistence.load()
+            store[SEARCH_HISTORY_KEY]?.let { _fileSearchHistory.value = searchJson.decodeFromString<List<String>>(it).take(20) }
+            store[SAVED_SEARCHES_KEY]?.let { _savedSearches.value = searchJson.decodeFromString<List<SavedSearch>>(it).take(30) }
+            store[PANEL_SEARCH_KEY]?.let { _panelSearchCriteria.value = searchJson.decodeFromString<Map<Int, SearchCriteria>>(it) }
+        }
+        searchPreferencesLoaded = true
     }
 
     fun startDeepSearch(
@@ -857,20 +961,29 @@ class FileManagerViewModel(
         useRegex: Boolean,
         contentQuery: String? = null,
         onlyTextFiles: Boolean = true,
-        scopeRoot: String? = null
+        scopeRoot: String? = null,
+        panelIndex: Int = _activePanel.value
     ) {
         cancelDeepSearch()
+        val highlightQuery = contentQuery?.takeIf { it.isNotBlank() } ?: query
+        _deepSearchHighlight.value = highlightQuery.takeIf { it.isNotBlank() }?.let {
+            DeepSearchHighlight(
+                query = it,
+                caseSensitive = caseSensitive,
+                // 内容搜索是纯子串匹配，只有文件名关键词才按正则高亮
+                useRegex = useRegex && contentQuery.isNullOrBlank(),
+            )
+        }
         _deepSearchResults.value = emptyList()
         _deepSearchProgress.value = DeepSearchProgress()
         _deepSearchState.value = DeepSearchState.SEARCHING
 
-        val panel = _panels.value[_activePanel.value]
-        val maxResults = 500
+        val panel = _panels.value[panelIndex]
+        val criteria = SearchCriteria(query, caseSensitive, useRegex, contentQuery.orEmpty(), onlyTextFiles, scopeRoot)
+        _panelSearchCriteria.update { it + (panelIndex to criteria) }
+        persistSearchPreferences()
+        _deepSearchOwnerPanel = panelIndex
         val request = buildSearchRequest(panel, query, caseSensitive, useRegex, contentQuery, onlyTextFiles, scopeRoot)
-
-        // 记住本次实际搜索的本地根目录（显式选择优先，否则取当前窗口本地路径；FTP/归档仍跟随窗口）
-        _deepSearchScope.value = scopeRoot
-            ?: if (panel.archivePreview == null && !FtpPathUtils.isFtpPath(panel.path)) panel.path else null
 
         _deepSearchJob = viewModelScope.launch(Dispatchers.IO) {
             val batch = mutableListOf<FileInfo>()
@@ -887,10 +1000,6 @@ class FileManagerViewModel(
                     lastProgressEmit = now
                 }
             }.collect { file ->
-                if (foundCount >= maxResults) {
-                    _deepSearchJob?.cancel()
-                    return@collect
-                }
                 batch.add(file)
                 foundCount++
                 val now = currentTimeMillis()
@@ -949,13 +1058,14 @@ class FileManagerViewModel(
 
     fun clearDeepSearch() {
         cancelDeepSearch()
+        _deepSearchHighlight.value = null
         _deepSearchResults.value = emptyList()
         _deepSearchProgress.value = DeepSearchProgress()
         _deepSearchState.value = DeepSearchState.IDLE
     }
 
     fun navigateToSearchResult(file: FileInfo) {
-        val panelIndex = _activePanel.value
+        val panelIndex = _deepSearchOwnerPanel
         val panel = _panels.value[panelIndex]
 
         if (panel.archivePreview != null) {
@@ -1222,6 +1332,7 @@ class FileManagerViewModel(
         FtpFileResolver.repository = ftpMountRepository
         // 必须在持久化监听之前同步恢复，避免 UI 层 LaunchedEffect 重复入口、也避免空白态抢跑
         restorePanelStateIfNeeded()
+        viewModelScope.launch { restoreSearchPreferences() }
 
         _sortConfig
             .onEach { config ->
@@ -1409,6 +1520,7 @@ class FileManagerViewModel(
                 val state = if (finalSorted.isEmpty()) FileListState.Empty else FileListState.Success(finalSorted)
                 // 先出列表，APK 图标后台补；不再阻塞等 preload
                 updatePanel(panelIndex) {
+                    if (it.path != path || it.archivePreview != null) return@updatePanel it
                     it.copy(
                         path = finalPath,
                         fileListState = state,
@@ -1446,6 +1558,7 @@ class FileManagerViewModel(
                     else -> e.message ?: unknownMsg
                 }
                 updatePanel(panelIndex) {
+                    if (it.path != path || it.archivePreview != null) return@updatePanel it
                     it.copy(
                         fileListState = FileListState.Error(msg, command),
                         listEpoch = it.listEpoch + 1,
@@ -1462,10 +1575,10 @@ class FileManagerViewModel(
             .asSequence()
             .filter { file ->
                 if (file.isDirectory) {
-                    zhiqiu.app.fileharbor.isAppBundleName(file.name) ||
-                        zhiqiu.app.fileharbor.packageNameFromAndroidDataPath(file.path) != null
+                    zhiqiu.app.fileharbor.core.util.isAppBundleName(file.name) ||
+                        zhiqiu.app.fileharbor.core.util.packageNameFromAndroidDataPath(file.path) != null
                 } else {
-                    FileTypeUtils.isApkFile(file.name)
+                    FileTypeUtils.isApkFile(file.name) || FileTypeUtils.isHapFile(file.name)
                 }
             }
             .map { it.path }

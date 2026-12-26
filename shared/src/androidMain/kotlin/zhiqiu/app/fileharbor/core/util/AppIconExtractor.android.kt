@@ -1,6 +1,7 @@
-package zhiqiu.app.fileharbor
+package zhiqiu.app.fileharbor.core.util
 
 import androidx.compose.ui.graphics.ImageBitmap
+import zhiqiu.app.fileharbor.getApplicationContext
 
 internal actual fun extractAppBundleIcon(appPath: String): ImageBitmap? = null
 

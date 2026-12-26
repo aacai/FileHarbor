@@ -46,6 +46,8 @@
 
     <!-- File Search -->
     <string name="search_stop">停止</string>
+    <string name="search_save">保存搜索</string>
+    <string name="search_save_title">保存搜索</string>
     <string name="search_searching_progress">正在搜索… 已找到 %1$d 项</string>
     <string name="search_results_count">共找到 %1$d 项</string>
     <string name="search_no_results">未找到匹配文件</string>
@@ -376,13 +378,14 @@
     <string name="apk_signature_cert_sha256">SHA-256</string>
     <string name="apk_signature_cert_valid_from">生效时间</string>
     <string name="apk_signature_cert_valid_until">过期时间</string>
-    <string name="apk_sign_title">APK 签名</string>
-    <string name="apk_sign_desc">使用调试密钥库签名 APK，生成新的签名文件</string>
-    <string name="apk_sign_action">签名</string>
-    <string name="apk_sign_version_hint">选择签名方案版本（至少选一个）：</string>
-    <string name="apk_sign_v1">V1 方案 (JAR 签名)</string>
-    <string name="apk_sign_v2">V2 方案 (APK 签名方案 v2)</string>
-    <string name="apk_sign_v3">V3 方案 (APK 签名方案 v3)</string>
+    <string name="apk_sign_title">软件签名</string>
+    <string name="apk_sign_desc">选择密钥库与签名方案，生成已签名的 APK 副本</string>
+    <string name="apk_sign_action">开始签名</string>
+    <string name="apk_sign_version_hint">签名方案（至少选一个）</string>
+    <string name="apk_sign_v1">V1 · JAR 签名</string>
+    <string name="apk_sign_v2">V2 · APK 签名方案 v2</string>
+    <string name="apk_sign_v3">V3 · APK 签名方案 v3</string>
+    <string name="apk_unsigned_warning_title">APK 未签名</string>
     <string name="apk_unsigned_warning">此 APK 未签名，需要先签名才能安装。</string>
     <string name="apk_unsigned_install_anyway">仍然安装（可能失败）</string>
     <string name="apk_signing">正在签名 APK…</string>
@@ -408,6 +411,23 @@
     <string name="keystore_pk8_pem_import">导入 PK8 + X.509</string>
     <string name="keystore_pk8_pem_hint">选择 PK8 私钥和与之匹配的 X.509 证书</string>
     <string name="keystore_pk8_pem_invalid">PK8 私钥或 X.509 证书无效，或两者不匹配</string>
+    <string name="keystore_import_jks">导入 key.jks</string>
+    <string name="keystore_details">签名详情</string>
+    <string name="keystore_edit">编辑</string>
+    <string name="keystore_edit_title">编辑签名数据</string>
+    <string name="keystore_status">状态</string>
+    <string name="keystore_status_active">已选中</string>
+    <string name="keystore_status_locked">已锁定</string>
+    <string name="keystore_status_unlocked">已解锁</string>
+    <string name="keystore_file_path">密钥文件</string>
+    <string name="keystore_cert_path">证书文件</string>
+    <string name="keystore_cert_hint_locked">解锁后可查看证书详情</string>
+    <string name="keystore_cert_none">未读取到证书详情</string>
+    <string name="keystore_password_keep_hint">留空表示不修改</string>
+    <string name="keystore_select_hint">选择用于签名的密钥</string>
+    <string name="keystore_manage">管理签名</string>
+    <string name="hap_details_title">HAP 详情</string>
+    <string name="hap_sign_hint">HAP 签名将使用所选密钥写入鸿蒙签名块。真机安装还需要华为签发的证书链与 Profile 文件。</string>
 
     <!-- Text Editor -->
     <string name="editor_unsaved_changes">未保存的更改</string>

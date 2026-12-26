@@ -1,4 +1,4 @@
-package zhiqiu.app.fileharbor
+package zhiqiu.app.fileharbor.core.util
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import zhiqiu.app.fileharbor.getApplicationContext
 import java.io.File
 
 internal actual fun extractApkIconPlatform(apkPath: String): ImageBitmap? {

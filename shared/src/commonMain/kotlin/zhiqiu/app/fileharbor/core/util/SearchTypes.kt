@@ -1,6 +1,7 @@
 package zhiqiu.app.fileharbor.core.util
 
 import zhiqiu.app.fileharbor.domain.model.FileInfo
+import kotlinx.serialization.Serializable
 
 /**
  * 深度搜索进度（供 UI 展示）。
@@ -15,6 +16,32 @@ data class DeepSearchProgress(
     val found: Int = 0,
     val currentPath: String? = null,
     val contentUnsupported: Boolean = false
+)
+
+/** 本次深度搜索用于在打开的文档中自动高亮并定位的关键词与匹配选项。 */
+data class DeepSearchHighlight(
+    val query: String,
+    val caseSensitive: Boolean = false,
+    val useRegex: Boolean = false,
+)
+
+/** Serializable search form. It intentionally contains no credentials or live results. */
+@Serializable
+data class SearchCriteria(
+    val nameQuery: String = "",
+    val caseSensitive: Boolean = false,
+    val useRegex: Boolean = false,
+    val contentQuery: String = "",
+    val onlyTextFiles: Boolean = true,
+    /** null means follow the panel that starts the search. */
+    val scopeRoot: String? = null,
+)
+
+@Serializable
+data class SavedSearch(
+    val name: String,
+    val criteria: SearchCriteria,
+    val createdAt: Long,
 )
 
 /** 搜索范围，由活动窗口决定。 */
