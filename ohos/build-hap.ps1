@@ -27,4 +27,7 @@ if ($Full) {
 
 Set-Location "$ohosDir\ohosApp"
 & $hvigorw assembleHap --mode module -p product=default -p "buildMode=$BuildMode" --no-daemon
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& "$ohosDir\sign-hap.ps1"
 exit $LASTEXITCODE
