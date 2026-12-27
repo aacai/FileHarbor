@@ -49,6 +49,9 @@ export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
   private async pickJksFile(callback: KuiklyRenderCallback | null): Promise<void> {
     try {
       const context = AppStorage.get<common.UIAbilityContext>('abilityContext');
+      if (!context) {
+        throw new Error('abilityContext not initialized');
+      }
       const documentPicker = new picker.DocumentViewPicker(context);
       const result = await documentPicker.select({
         maxSelectNumber: 1,
