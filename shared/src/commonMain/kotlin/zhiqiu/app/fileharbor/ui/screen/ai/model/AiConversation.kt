@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.ai.model
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -10,6 +11,6 @@ data class AiConversation(
     val messages: List<AiMessage> = emptyList(),
     val providerId: String = "openai",
     val modelId: String = "gpt-4o",
-    val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val createdAt: Long = currentTimeMillis(),
+    val updatedAt: Long = currentTimeMillis()
 )

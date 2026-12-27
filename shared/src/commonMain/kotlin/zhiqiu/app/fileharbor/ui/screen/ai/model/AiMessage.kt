@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.ai.model
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -9,7 +10,7 @@ data class AiMessage(
     val role: AiRole,
     val content: String,
     val images: List<String> = emptyList(),
-    val timestamp: Long = System.currentTimeMillis(),
+    val timestamp: Long = currentTimeMillis(),
     val isStreaming: Boolean = false,
     val searchQuery: String? = null,
     val searchResults: List<WebSearchResultItem>? = null

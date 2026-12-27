@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.lan
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -285,7 +286,7 @@ class LanViewModel(
             port = if (resp.port > 0) resp.port else DiscoveryConfig.HTTP_PORT,
             protocolVersion = resp.version.ifBlank { DiscoveryConfig.PROTOCOL_VERSION },
             protocol = resp.protocol.ifBlank { "http" },
-            lastSeenTime = System.currentTimeMillis(),
+            lastSeenTime = currentTimeMillis(),
             wsPort = if (resp.wsPort > 0) resp.wsPort else DiscoveryConfig.WS_PORT
         )
     }
@@ -804,14 +805,14 @@ class LanViewModel(
             isOutgoing = false,
             fileName = transfer.fileName,
             fileSize = transfer.fileSize,
-            startTime = System.currentTimeMillis()
+            startTime = currentTimeMillis()
         )
         val inMessage = TextMessage(
             messageId = UUID.randomUUID().toString(),
             content = "",
             senderDevice = peerDeviceById(transfer.sourceDevice.deviceId, transfer.sourceDevice.deviceName),
             receiverDevice = selfLanDevice(),
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeMillis(),
             attachment = MessageAttachment(
                 sessionId = transfer.sessionId,
                 fileName = transfer.fileName,
@@ -937,7 +938,7 @@ class LanViewModel(
         timeoutJob?.cancel()
         timeoutJob = null
 
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeMillis()
         _state.update {
             it.copy(
                 discoveryPhase = LanDiscoveryPhase.Preparing,
@@ -951,7 +952,7 @@ class LanViewModel(
 
         viewModelScope.launch {
             while (session == discoverySessionId) {
-                val elapsed = System.currentTimeMillis() - startTime
+                val elapsed = currentTimeMillis() - startTime
                 val timeout = _state.value.discoveryTimeoutMs
                 val remaining = ((timeout - elapsed) / 1000).toInt().coerceAtLeast(0)
                 _state.update { it.copy(remainingSeconds = remaining) }
@@ -1020,7 +1021,7 @@ class LanViewModel(
                         "ping=${selfPing?.deviceId?.take(8) ?: "FAIL"}"
                 }
 
-                val scanStartTime = System.currentTimeMillis()
+                val scanStartTime = currentTimeMillis()
                 _state.update {
                     it.copy(
                         discoveryPhase = LanDiscoveryPhase.Scanning,
@@ -1224,7 +1225,7 @@ class LanViewModel(
                     protocolVersion = resp.version.ifBlank { device.protocolVersion },
                     port = if (resp.port > 0) resp.port else peerPort,
                     protocol = protocolOverrides[device.deviceId] ?: resp.protocol.ifBlank { "http" },
-                    lastSeenTime = System.currentTimeMillis(),
+                    lastSeenTime = currentTimeMillis(),
                     wsPort = if (resp.wsPort > 0) resp.wsPort else DiscoveryConfig.WS_PORT
                 )
                 discovery.upsertDevice(confirmed)
@@ -1325,7 +1326,7 @@ class LanViewModel(
                 isOutgoing = true,
                 fileName = file.name,
                 fileSize = file.size,
-                startTime = System.currentTimeMillis()
+                startTime = currentTimeMillis()
             )
 
             val outMessage = TextMessage(
@@ -1333,7 +1334,7 @@ class LanViewModel(
                 content = "",
                 senderDevice = selfLanDevice(),
                 receiverDevice = targetDevice,
-                timestamp = System.currentTimeMillis(),
+                timestamp = currentTimeMillis(),
                 attachment = MessageAttachment(
                     sessionId = sessionId,
                     fileName = file.name,
@@ -1794,7 +1795,7 @@ class LanViewModel(
             content = content,
             senderDevice = device,
             receiverDevice = device,
-            timestamp = System.currentTimeMillis()
+            timestamp = currentTimeMillis()
         )
     }
 
@@ -1806,7 +1807,7 @@ class LanViewModel(
         ipAddress = "",
         port = 0,
         protocolVersion = "1.0",
-        lastSeenTime = System.currentTimeMillis()
+        lastSeenTime = currentTimeMillis()
     )
 
     /** 按 deviceId 查已发现设备；找不到时返回一个占位 LanDevice。 */
@@ -1820,7 +1821,7 @@ class LanViewModel(
                 ipAddress = "",
                 port = 0,
                 protocolVersion = "1.0",
-                lastSeenTime = System.currentTimeMillis()
+                lastSeenTime = currentTimeMillis()
             )
     }
 
@@ -1834,7 +1835,7 @@ class LanViewModel(
         details: Map<String, String> = emptyMap()
     ) {
         val log = DiscoveryLog(
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeMillis(),
             level = level,
             category = category,
             message = message,

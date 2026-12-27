@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.discovery
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -58,7 +59,7 @@ data class LocalSendAnnouncement(
             port = if (httpPort > 0) httpPort else DiscoveryConfig.HTTP_PORT,
             protocolVersion = appProtocol,
             protocol = if (protocol.isBlank()) "http" else protocol,
-            lastSeenTime = System.currentTimeMillis(),
+            lastSeenTime = currentTimeMillis(),
             wsPort = if (wsPort > 0) wsPort else DiscoveryConfig.WS_PORT
         )
     }
@@ -81,7 +82,7 @@ fun buildLocalAnnouncement(
     httpPort = port,
     wsPort = DiscoveryConfig.WS_PORT,
     protocol = protocol,
-    timestamp = System.currentTimeMillis()
+    timestamp = currentTimeMillis()
 )
 
 /**

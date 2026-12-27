@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.discovery
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.serialization.Serializable
 import zhiqiu.app.fileharbor.domain.model.DeviceType
@@ -33,7 +34,7 @@ data class LocalSendRegisterDto(
             port = if (port > 0) port else DiscoveryConfig.HTTP_PORT,
             protocolVersion = version.ifBlank { DiscoveryConfig.PROTOCOL_VERSION },
             protocol = if (protocol.isBlank()) "http" else protocol,
-            lastSeenTime = System.currentTimeMillis(),
+            lastSeenTime = currentTimeMillis(),
             wsPort = if (wsPort > 0) wsPort else DiscoveryConfig.WS_PORT
         )
     }

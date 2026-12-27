@@ -142,26 +142,14 @@ internal fun decodeDerTime(node: DerNode): String {
             // UTCTime: YYMMDDHHMMSSZ
             val year = raw.substring(0, 2).toIntOrNull()?.let { if (it >= 50) 1900 + it else 2000 + it }
             if (year != null && raw.length >= 13) {
-                "%04d-%s-%s %s:%s:%s".format(
-                    year,
-                    raw.substring(2, 4),
-                    raw.substring(4, 6),
-                    raw.substring(6, 8),
-                    raw.substring(8, 10),
-                    raw.substring(10, 12),
-                )
+                "${year.toString().padStart(4, '0')}-${raw.substring(2, 4)}-${raw.substring(4, 6)} " +
+                    "${raw.substring(6, 8)}:${raw.substring(8, 10)}:${raw.substring(10, 12)}"
             } else raw
         }
         raw.length >= 15 && node.tag == 0x18 -> {
             // GeneralizedTime: YYYYMMDDHHMMSSZ
-            "%s-%s-%s %s:%s:%s".format(
-                raw.substring(0, 4),
-                raw.substring(4, 6),
-                raw.substring(6, 8),
-                raw.substring(8, 10),
-                raw.substring(10, 12),
-                raw.substring(12, 14),
-            )
+            "${raw.substring(0, 4)}-${raw.substring(4, 6)}-${raw.substring(6, 8)} " +
+                "${raw.substring(8, 10)}:${raw.substring(10, 12)}:${raw.substring(12, 14)}"
         }
         else -> raw
     }

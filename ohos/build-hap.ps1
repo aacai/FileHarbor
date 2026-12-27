@@ -19,8 +19,6 @@ $ohosDir = $PSScriptRoot
 $hvigorw = 'D:\soft-tool\DevEco Studio\tools\hvigor\bin\hvigorw.bat'
 
 if ($Full) {
-    & 'D:\env\commandline-tools-windows-x64-26.0.1.450\command-line-tools\bin\ohpm.bat' install
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & "$ohosDir\build-ohos.ps1"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

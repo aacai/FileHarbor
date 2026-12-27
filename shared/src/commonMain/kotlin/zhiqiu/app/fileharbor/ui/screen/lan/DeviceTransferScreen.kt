@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.lan
+import zhiqiu.app.fileharbor.currentTimeMillis
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
@@ -170,16 +171,16 @@ fun DeviceChatContent(
 
     LaunchedEffect(isRecording) {
         while (isRecording) {
-            recordSeconds = ((System.currentTimeMillis() - recordStartMs) / 1000).toInt()
+            recordSeconds = ((currentTimeMillis() - recordStartMs) / 1000).toInt()
             kotlinx.coroutines.delay(500)
         }
     }
     val startVoice = {
         val dir = System.getProperty("java.io.tmpdir") ?: "."
-        val f = java.io.File(dir, "${AttachmentKind.VOICE_PREFIX}${System.currentTimeMillis()}.${recorder.fileExtension}")
+        val f = java.io.File(dir, "${AttachmentKind.VOICE_PREFIX}${currentTimeMillis()}.${recorder.fileExtension}")
         if (recorder.start(f.absolutePath)) {
             voicePath = f.absolutePath
-            recordStartMs = System.currentTimeMillis()
+            recordStartMs = currentTimeMillis()
             recordSeconds = 0
             isRecording = true
         } else {
@@ -225,7 +226,7 @@ fun DeviceChatContent(
 
     // 实时在线状态：优先取 ViewModel 维护的连接态，回退到 lastSeenTime 心跳窗口
     val online = state.peerOnlineStatus[peer.deviceId]
-        ?: (System.currentTimeMillis() - peer.lastSeenTime < 30_000)
+        ?: (currentTimeMillis() - peer.lastSeenTime < 30_000)
     val listState = rememberLazyListState()
 
     val items = remember(state.messages, state.activeTransfers, peer.deviceId) {
@@ -808,6 +809,6 @@ private fun deviceTypeIcon(type: DeviceType) = when (type) {
 }
 
 private fun formatTime(time: Long, justNow: String): String {
-    if (System.currentTimeMillis() - time < 60_000) return justNow
+    if (currentTimeMillis() - time < 60_000) return justNow
     return time.formatHm()
 }

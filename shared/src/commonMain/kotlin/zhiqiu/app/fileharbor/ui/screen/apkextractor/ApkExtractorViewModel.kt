@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.apkextractor
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
@@ -193,7 +194,7 @@ class ApkExtractorViewModel : ViewModel() {
     }
 
     private fun groupByTime(apps: List<InstalledAppInfo>): List<AppSection> {
-        val threshold = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        val threshold = currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
         val (recent, older) = apps.partition { it.lastUpdateTime >= threshold }
         return buildList {
             if (recent.isNotEmpty()) add(AppSection(SECTION_RECENT, recent))

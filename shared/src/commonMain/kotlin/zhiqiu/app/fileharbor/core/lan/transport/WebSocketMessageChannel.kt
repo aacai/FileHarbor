@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.transport
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import io.ktor.client.*
 import io.ktor.client.engine.cio.CIO
@@ -346,7 +347,7 @@ class WebSocketMessageChannel(
             content = text,
             senderDevice = currentDeviceInfo!!.toLanDevice(),
             receiverDevice = targetDevice,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeMillis(),
             messageType = messageType
         )
 
@@ -530,7 +531,7 @@ private fun DeviceInfo.toLanDevice(): LanDevice {
         ipAddress = this.ipAddress,
         port = this.port,
         protocolVersion = "1.0",
-        lastSeenTime = System.currentTimeMillis()
+        lastSeenTime = currentTimeMillis()
     )
 }
 

@@ -11,12 +11,12 @@ import pasteboard from '@ohos.pasteboard';
 struct Index {
   private kuiklyViewDelegate = new KuiklyViewDelegate();
   private kuiklyController: KRNativeRenderController | null = null;
-  private pageName: string = 'fileharbor_home';
+  private pageName: string = 'fileharbor_filemanager';
   private pageData: KRPageData = {};
 
   aboutToAppear(): void {
     const params = router.getParams() as Record<string, Object>;
-    this.pageName = (params?.pageName as string) || LaunchParams.pageName || 'fileharbor_home';
+    this.pageName = (params?.pageName as string) || LaunchParams.pageName || 'fileharbor_filemanager';
     this.pageData = KRRouterParams.resolvePageData(params);
   }
 

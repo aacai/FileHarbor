@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.transport
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import io.ktor.client.*
 import io.ktor.client.call.body
@@ -232,7 +233,7 @@ class HttpFileClient {
     ): Boolean = withContext(Dispatchers.IO) {
         val fileSize = file.length()
         var bytesTransferred = 0L
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeMillis()
 
         try {
             val response = fileClient.post("$targetAddress/api/transfer/file") {
@@ -257,7 +258,7 @@ class HttpFileClient {
 
                                 // 节流：至多每100ms或每4个chunk上报一次进度
                                 chunkCount++
-                                val now = System.currentTimeMillis()
+                                val now = currentTimeMillis()
                                 if (chunkCount % 4 == 0 || now - lastEmit >= 100L) {
                                     emitProgress(sessionId, bytesTransferred, fileSize, startTime)
                                     lastEmit = now
@@ -287,7 +288,7 @@ class HttpFileClient {
         fileSize: Long,
         startTime: Long
     ) {
-        val elapsedTime = System.currentTimeMillis() - startTime
+        val elapsedTime = currentTimeMillis() - startTime
         val speed = if (elapsedTime > 0) (bytesTransferred * 1000L) / elapsedTime else 0L
         val remainingBytes = fileSize - bytesTransferred
         val remainingTime = if (speed > 0) (remainingBytes * 1000L) / speed else 0L

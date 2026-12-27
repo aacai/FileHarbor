@@ -65,10 +65,10 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 }
 
                 when (ctx.mode) {
-                    "import" -> ctx.buildImportForm(rev)
-                    "detail" -> ctx.buildDetail(rev)
-                    "edit" -> ctx.buildEditForm(rev)
-                    else -> ctx.buildList(rev)
+                    "import" -> ctx.buildImportForm(rev).invoke(this)
+                    "detail" -> ctx.buildDetail(rev).invoke(this)
+                    "edit" -> ctx.buildEditForm(rev).invoke(this)
+                    else -> ctx.buildList(rev).invoke(this)
                 }
 
                 View {
@@ -162,7 +162,8 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
-    private fun ViewBuilder.buildList(rev: Int) {
+    private fun buildList(rev: Int): ViewBuilder = {
+        val ctx = this@SignatureManagementPager
         View {
             attr {
                 marginTop(14f)
@@ -195,7 +196,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 event {
                     click {
                         this@SignatureManagementPager.ctxResetForm()
-                        mode = "import"
+                        ctx.mode= "import"
                     }
                 }
                 Text {
@@ -220,39 +221,39 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     Text {
                         attr {
                             marginTop(4f)
-                            text(labelOf(key))
+                            text(ctx.labelOf(key))
                             color(0xFF4E5969)
                             fontSize(12f)
                         }
                     }
                     View {
                         attr { marginTop(8f) }
-                        actionButton("选择") {
+                        ctx.actionButton("选择") {
                             if (key.locked) {
-                                selectedId = key.id
-                                mode = "edit"
-                                message = "请重新输入密码以解锁"
+                                ctx.selectedId= key.id
+                                ctx.mode= "edit"
+                                ctx.message= "请重新输入密码以解锁"
                             } else {
                                 SignatureBridge.select(key.id)
-                                message = "已选择：${key.name}"
+                                ctx.message= "已选择：${key.name}"
                             }
-                        }
-                        actionButton("详情") {
-                            selectedId = key.id
-                            mode = "detail"
-                        }
-                        actionButton("编辑") {
-                            selectedId = key.id
-                            formName = key.name
-                            formAlias = key.alias
-                            formStorePwd = ""
-                            formKeyPwd = ""
-                            mode = "edit"
-                        }
-                        actionButton("删除") {
+                        }.invoke(this)
+                        ctx.actionButton("详情") {
+                            ctx.selectedId= key.id
+                            ctx.mode= "detail"
+                        }.invoke(this)
+                        ctx.actionButton("编辑") {
+                            ctx.selectedId= key.id
+                            ctx.formName= key.name
+                            ctx.formAlias= key.alias
+                            ctx.formStorePwd= ""
+                            ctx.formKeyPwd= ""
+                            ctx.mode= "edit"
+                        }.invoke(this)
+                        ctx.actionButton("删除") {
                             SignatureBridge.remove(key.id)
-                            message = "已删除：${key.name}"
-                        }
+                            ctx.message= "已删除：${key.name}"
+                        }.invoke(this)
                     }
                 }
             }
@@ -266,7 +267,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 event {
                     click {
                         SignatureBridge.select(null)
-                        message = "已切换为调试（默认）签名"
+                        ctx.message= "已切换为调试（默认）签名"
                     }
                 }
                 Text {
@@ -276,7 +277,8 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
-    private fun ViewBuilder.buildImportForm(rev: Int) {
+    private fun buildImportForm(rev: Int): ViewBuilder = {
+        val ctx = this@SignatureManagementPager
         View {
             attr {
                 marginTop(14f)
@@ -288,16 +290,16 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 attr { text("导入 key.jks"); color(0xFF1F2329); fontSize(16f) }
             }
             Text {
-                attr { marginTop(8f); text("名称：$formName"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(8f); text("名称：$ctx.formName"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("别名：$formAlias"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("库密码：${if (formStorePwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("密钥密码：${if (formKeyPwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
                 attr { marginTop(6f); text("提示：点击导入后请在系统文件选择器中选中 key.jks"); color(0xFF86909C); fontSize(12f) }
@@ -306,17 +308,17 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 attr { marginTop(10f); backgroundColor(0xFF1664FF); borderRadius(8f); padding(10f) }
                 event {
                     click {
-                        if (formAlias.isBlank() || formStorePwd.isBlank()) {
-                            message = "请填写别名与密钥库密码"
+                        if (ctx.formAlias.isBlank() || ctx.formStorePwd.isBlank()) {
+                            ctx.message= "请填写别名与密钥库密码"
                         } else {
                             SignatureBridge.pickAndImportJks(
-                                name = formName,
-                                alias = formAlias,
-                                storePassword = formStorePwd,
-                                keyPassword = formKeyPwd.ifBlank { formStorePwd },
+                                name = ctx.formName,
+                                alias = ctx.formAlias,
+                                storePassword = ctx.formStorePwd,
+                                keyPassword = ctx.formKeyPwd.ifBlank { ctx.formStorePwd },
                             ) { ok, msg ->
-                                message = msg
-                                if (ok) mode = "list"
+                                ctx.message= msg
+                                if (ok) ctx.mode= "list"
                             }
                         }
                     }
@@ -327,7 +329,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             }
             View {
                 attr { marginTop(10f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
-                event { click { mode = "list" } }
+                event { click { ctx.mode= "list" } }
                 Text {
                     attr { text("取消"); color(0xFF1F2329); fontSize(14f) }
                 }
@@ -335,8 +337,9 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
-    private fun ViewBuilder.buildDetail(rev: Int) {
-        val key = SignatureBridge.find(selectedId)
+    private fun buildDetail(rev: Int): ViewBuilder = {
+        val ctx = this@SignatureManagementPager
+        val key = SignatureBridge.find(ctx.selectedId)
         View {
             attr {
                 marginTop(14f)
@@ -352,7 +355,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     attr { marginTop(8f); text("名称：${key.name}"); color(0xFF4E5969); fontSize(13f) }
                 }
                 Text {
-                    attr { marginTop(6f); text("类型：${labelOf(key)}"); color(0xFF4E5969); fontSize(13f) }
+                    attr { marginTop(6f); text("类型：${ctx.labelOf(key)}"); color(0xFF4E5969); fontSize(13f) }
                 }
                 Text {
                     attr { marginTop(6f); text("别名：${key.alias}"); color(0xFF4E5969); fontSize(13f) }
@@ -380,7 +383,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             }
             View {
                 attr { marginTop(12f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
-                event { click { mode = "list" } }
+                event { click { ctx.mode= "list" } }
                 Text {
                     attr { text("返回列表"); color(0xFF1F2329); fontSize(14f) }
                 }
@@ -388,8 +391,9 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
-    private fun ViewBuilder.buildEditForm(rev: Int) {
-        val key = SignatureBridge.find(selectedId)
+    private fun buildEditForm(rev: Int): ViewBuilder = {
+        val ctx = this@SignatureManagementPager
+        val key = SignatureBridge.find(ctx.selectedId)
         View {
             attr {
                 marginTop(14f)
@@ -401,39 +405,39 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 attr { text(if (key?.locked == true) "解锁签名数据" else "编辑签名数据"); color(0xFF1F2329); fontSize(16f) }
             }
             Text {
-                attr { marginTop(8f); text("名称：$formName"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(8f); text("名称：$ctx.formName"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("别名：$formAlias"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("库密码：${if (formStorePwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("密钥密码：${if (formKeyPwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
             }
             View {
                 attr { marginTop(10f); backgroundColor(0xFF1664FF); borderRadius(8f); padding(10f) }
                 event {
                     click {
                         if (key == null) {
-                            message = "签名数据不存在"
+                            ctx.message= "签名数据不存在"
                         } else if (key.locked) {
-                            SignatureBridge.unlock(key.id, formStorePwd, formKeyPwd) { ok, msg ->
-                                message = msg
-                                if (ok) mode = "list"
+                            SignatureBridge.unlock(key.id, ctx.formStorePwd, ctx.formKeyPwd) { ok, msg ->
+                                ctx.message= msg
+                                if (ok) ctx.mode= "list"
                             }
                         } else {
                             SignatureBridge.update(key.id) {
                                 it.copy(
-                                    name = formName.ifBlank { it.name },
-                                    alias = formAlias.ifBlank { it.alias },
-                                    storePassword = formStorePwd.ifBlank { it.storePassword },
-                                    keyPassword = formKeyPwd.ifBlank { it.keyPassword },
+                                    name = ctx.formName.ifBlank { it.name },
+                                    alias = ctx.formAlias.ifBlank { it.alias },
+                                    storePassword = ctx.formStorePwd.ifBlank { it.storePassword },
+                                    keyPassword = ctx.formKeyPwd.ifBlank { it.keyPassword },
                                 )
                             }
-                            message = "已保存修改"
-                            mode = "list"
+                            ctx.message= "已保存修改"
+                            ctx.mode= "list"
                         }
                     }
                 }
@@ -443,7 +447,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             }
             View {
                 attr { marginTop(10f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
-                event { click { mode = "list" } }
+                event { click { ctx.mode= "list" } }
                 Text {
                     attr { text("取消"); color(0xFF1F2329); fontSize(14f) }
                 }
@@ -451,7 +455,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
-    private fun View.actionButton(title: String, onClick: () -> Unit) {
+    private fun actionButton(title: String, onClick: () -> Unit): ViewBuilder = {
         View {
             attr {
                 marginRight(8f)
@@ -478,3 +482,4 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         message = ""
     }
 }
+

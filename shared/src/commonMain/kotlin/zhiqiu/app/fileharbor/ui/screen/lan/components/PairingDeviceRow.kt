@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.lan.components
+import zhiqiu.app.fileharbor.currentTimeMillis
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme
 import androidx.compose.foundation.background
@@ -48,7 +49,7 @@ import fileharbor.shared.generated.resources.lan_last_seen_minutes_ago
 fun formatLastSeen(time: Long): String {
     val justNow = stringResource(Res.string.lan_last_seen_just_now)
     val minutesAgo = stringResource(Res.string.lan_last_seen_minutes_ago)
-    val diff = System.currentTimeMillis() - time
+    val diff = currentTimeMillis() - time
     return when {
         diff < 60_000 -> justNow
         diff < 3_600_000 -> minutesAgo.format(diff / 60_000)
@@ -70,7 +71,7 @@ fun PairingDeviceRow(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val isOnline = System.currentTimeMillis() - device.lastSeenTime < 30_000
+    val isOnline = currentTimeMillis() - device.lastSeenTime < 30_000
 
     Surface(
         shape = RoundedCornerShape(16.dp),

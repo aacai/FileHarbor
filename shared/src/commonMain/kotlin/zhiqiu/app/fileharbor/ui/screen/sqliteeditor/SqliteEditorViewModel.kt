@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.sqliteeditor
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,7 +55,7 @@ class SqliteEditorViewModel(
                     val source = File(path)
                     val target = File(
                         getTempDir(),
-                        "sqlite_editor_${System.currentTimeMillis()}_${UUID.randomUUID()}.db",
+                        "sqlite_editor_${currentTimeMillis()}_${UUID.randomUUID()}.db",
                     )
                     source.copyTo(target, overwrite = true)
                     workingFile = target
@@ -166,13 +167,13 @@ class SqliteEditorViewModel(
         val current = session ?: return
         val trimmed = sql.trim()
         if (trimmed.isEmpty()) return
-        val startedAt = System.currentTimeMillis()
+        val startedAt = currentTimeMillis()
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
             val result = runCatching {
                 withContext(Dispatchers.IO) { current.executeScript(trimmed) }
             }
-            val duration = System.currentTimeMillis() - startedAt
+            val duration = currentTimeMillis() - startedAt
             result.onFailure { throwable ->
                 val message = throwable.message ?: "SQL 执行失败"
                 _state.value = _state.value.copy(isLoading = false, error = message)

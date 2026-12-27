@@ -21,6 +21,8 @@ kotlin {
                 implementation(projects.cryptoCore)
                 // 纯 KMP 签名核心：密钥库统一管理与 HAP 签名识别
                 api(projects.signatureCore)
+                // 纯 KMP 下载核心：多线程分块 + m3u8/HLS 调度
+                api(projects.downloadCore)
             }
         }
     }

@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.data.room
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
@@ -13,5 +14,5 @@ data class LanDeviceEntity(
     @ColumnInfo(name = "ip_address") val ipAddress: String,
     @ColumnInfo(name = "port") val port: Int,
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean = false,
-    @ColumnInfo(name = "last_seen_time") val lastSeenTime: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "last_seen_time") val lastSeenTime: Long = currentTimeMillis()
 )

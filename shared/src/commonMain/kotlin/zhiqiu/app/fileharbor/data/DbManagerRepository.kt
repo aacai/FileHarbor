@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.data
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ data class DbConnectionEntity(
     val ssl: Boolean = false,
     val sshTunnel: Boolean = false,
     val options: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     val lastUsedAt: Long = 0L,
 )
 
@@ -45,7 +46,7 @@ data class DbQueryHistory(
     val durationMs: Long,
     val rowCount: Int,
     val error: String? = null,
-    val at: Long = System.currentTimeMillis(),
+    val at: Long = currentTimeMillis(),
 )
 
 /** DB 管理的连接、最近文件与查询历史；配置落在 SettingsPersistence，密码走统一加密。 */
@@ -86,7 +87,7 @@ class DbManagerRepository {
 
     suspend fun touchConnection(id: String) {
         persistConnections(_connections.value.map {
-            if (it.id == id) it.copy(lastUsedAt = System.currentTimeMillis()) else it
+            if (it.id == id) it.copy(lastUsedAt = currentTimeMillis()) else it
         })
     }
 
@@ -132,7 +133,7 @@ class DbManagerRepository {
     }
 
     suspend fun addRecentFile(path: String, name: String) {
-        val entry = DbRecentFile(path, name, System.currentTimeMillis())
+        val entry = DbRecentFile(path, name, currentTimeMillis())
         _recentFiles.value = (listOf(entry) + _recentFiles.value.filterNot { it.path == path }).take(20)
         SettingsPersistence.save(KEY_RECENT_FILES, json.encodeToString<List<DbRecentFile>>(_recentFiles.value))
     }

@@ -42,6 +42,9 @@ data object AiChatRoute
 data object AiSettingsRoute
 
 @Serializable
+data object DownloadRoute
+
+@Serializable
 data object ApkExtractorRoute
 
 @Serializable

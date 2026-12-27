@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.ui.screen.ai
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -403,7 +404,7 @@ class AiViewModel : ViewModel() {
         } catch (_: Exception) { }
     }
 
-    private fun todayDateString(): String = System.currentTimeMillis().formatDate()
+    private fun todayDateString(): String = currentTimeMillis().formatDate()
 
     private fun pickDisplaySuggestions(pool: List<String>): List<String> =
         pool.shuffled().take(DISPLAY_SUGGESTIONS_COUNT)
@@ -419,7 +420,7 @@ class AiViewModel : ViewModel() {
             try {
                 SettingsPersistence.save(KEY_SUGGESTIONS, Json.encodeToString(list))
                 SettingsPersistence.save(KEY_SUGGESTIONS_DATE, todayDateString())
-                SettingsPersistence.save(KEY_SUGGESTIONS_UPDATED_AT, System.currentTimeMillis().toString())
+                SettingsPersistence.save(KEY_SUGGESTIONS_UPDATED_AT, currentTimeMillis().toString())
             } catch (_: Exception) { }
         }
     }
@@ -756,7 +757,7 @@ $trendingContext$existingHint
                 if (conv.id != conversationId) conv
                 else conv.copy(
                     messages = conv.messages.filter { it.id !in idsToRemove },
-                    updatedAt = System.currentTimeMillis()
+                    updatedAt = currentTimeMillis()
                 )
             }
             state.copy(conversations = conversations)
@@ -923,7 +924,7 @@ $trendingContext$existingHint
                 if (conv.id == currentId) {
                     conv.copy(
                         messages = conv.messages + userMessage,
-                        updatedAt = System.currentTimeMillis()
+                        updatedAt = currentTimeMillis()
                     )
                 } else {
                     conv
@@ -1267,7 +1268,7 @@ $trendingContext$existingHint
                     val deferreds = configs.map { config ->
                         async {
                             val provider = providerFor(config.apiFormat)
-                            val start = System.currentTimeMillis()
+                            val start = currentTimeMillis()
                             val res = provider.chat(
                                 messages = testMsg,
                                 model = config.modelName,
@@ -1276,7 +1277,7 @@ $trendingContext$existingHint
                                 systemPrompt = null,
                                 config = aiConfig
                             )
-                            val elapsed = System.currentTimeMillis() - start
+                            val elapsed = currentTimeMillis() - start
                             AppLogger.logger.d(tag = "AiVM") {
                                 "detectFastestModel: ${config.modelName} done in ${elapsed}ms, success=${res.isSuccess}"
                             }
@@ -1423,7 +1424,7 @@ $trendingContext$existingHint
                 if (conv.id == conversationId) {
                     conv.copy(
                         messages = conv.messages + userMessage,
-                        updatedAt = System.currentTimeMillis()
+                        updatedAt = currentTimeMillis()
                     )
                 } else {
                     conv

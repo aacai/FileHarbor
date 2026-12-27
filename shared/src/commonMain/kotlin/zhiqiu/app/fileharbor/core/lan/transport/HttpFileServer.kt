@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.transport
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import io.ktor.server.engine.*
 import io.ktor.server.cio.*
@@ -163,7 +164,7 @@ class HttpFileServer(
             }
             val resp = local ?: LocalSendRegisterDto(
                 alias = "未命名设备",
-                deviceId = localDeviceIdFallback.ifBlank { "fh-${System.currentTimeMillis()}" },
+                deviceId = localDeviceIdFallback.ifBlank { "fh-${currentTimeMillis()}" },
                 port = port,
                 protocol = "http"
             )
@@ -399,7 +400,7 @@ class HttpFileServer(
             val channel = call.request.receiveChannel()
             val buffer = ByteArray(256 * 1024) // 256KB chunks
             var totalRead = 0L
-            var startTime = System.currentTimeMillis()
+            var startTime = currentTimeMillis()
             var lastProgressTime = startTime
             var chunkCount = 0
 
@@ -412,7 +413,7 @@ class HttpFileServer(
 
                     // 每4个chunk或每100ms更新一次进度
                     chunkCount++
-                    val now = System.currentTimeMillis()
+                    val now = currentTimeMillis()
                     if (chunkCount % 4 == 0 || now - lastProgressTime >= 100) {
                         val elapsedTime = now - startTime
                         val speed = if (elapsedTime > 0) totalRead * 1000 / elapsedTime else 0L
@@ -629,7 +630,7 @@ data class TransferRequest(
     val deviceName: String,
     val deviceType: String,
     val files: List<FileMetadata>,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = currentTimeMillis()
 )
 
 /**
@@ -721,6 +722,6 @@ private fun DeviceInfo.toLanDevice(): zhiqiu.app.fileharbor.domain.model.LanDevi
         ipAddress = this.ipAddress,
         port = this.port,
         protocolVersion = "1.0",
-        lastSeenTime = System.currentTimeMillis()
+        lastSeenTime = currentTimeMillis()
     )
 }

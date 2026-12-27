@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.archive
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -113,7 +114,7 @@ data class ArchiveEntryInfo(
     private fun makeProgressEmitter(onProgress: (Int) -> Unit, intervalMs: Long = 50): (Int) -> Unit {
         var lastEmit = 0L
         return { value ->
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             if (value >= 100 || value <= 0 || now - lastEmit >= intervalMs) {
                 lastEmit = now
                 onProgress(value)

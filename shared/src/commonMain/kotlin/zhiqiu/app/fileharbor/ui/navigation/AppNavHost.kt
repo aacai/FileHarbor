@@ -25,6 +25,7 @@ import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerViewModel
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscXmlEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.dbmanager.DbManagerScreenContent
+import zhiqiu.app.fileharbor.ui.screen.download.DownloadScreenContent
 import zhiqiu.app.fileharbor.ui.screen.dexviewer.DexViewerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.filelist.FileListRoute
 import zhiqiu.app.fileharbor.ui.screen.ftp.NetworkShareScreenContent
@@ -106,6 +107,9 @@ fun AppNavHost(
         }
         composable<AiSettingsRoute> {
             AiSettingsScreenContent(onBack = { navController.popBackStackIfPossible() })
+        }
+        composable<DownloadRoute> {
+            DownloadScreenContent(onBack = { navController.popBackStackIfPossible() })
         }
         composable<ApkExtractorRoute> {
             ApkExtractorScreenContent(

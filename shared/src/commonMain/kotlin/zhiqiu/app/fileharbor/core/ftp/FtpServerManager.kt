@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.ftp
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,7 @@ import zhiqiu.app.fileharbor.getDefaultStoragePath
 data class FtpClientInfo(
     val address: String,
     val username: String,
-    val loginTime: Long = System.currentTimeMillis()
+    val loginTime: Long = currentTimeMillis()
 )
 
 class FtpServerManager private constructor() {

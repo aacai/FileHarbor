@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.ftp
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import org.apache.commons.net.ftp.FTPClient
 import org.apache.commons.net.ftp.FTP
@@ -429,14 +430,14 @@ object FtpClientManager {
     ) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var bytesRead = 0L
-        var lastReportTime = System.currentTimeMillis()
+        var lastReportTime = currentTimeMillis()
         var lastReportBytes = 0L
         while (true) {
             val count = input.read(buffer)
             if (count <= 0) break
             output.write(buffer, 0, count)
             bytesRead += count
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             if (now - lastReportTime >= 500) {
                 val speed = (bytesRead - lastReportBytes) * 1000 / (now - lastReportTime)
                 onProgress?.invoke(bytesRead, totalBytes, speed)
@@ -453,7 +454,7 @@ object FtpClientManager {
         onProgress: FtpProgressCallback?
     ): InputStream = object : InputStream() {
         private var bytesRead = 0L
-        private var lastReportTime = System.currentTimeMillis()
+        private var lastReportTime = currentTimeMillis()
         private var lastReportBytes = 0L
 
         override fun read(): Int {
@@ -470,7 +471,7 @@ object FtpClientManager {
 
         private fun report(delta: Int) {
             bytesRead += delta
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             if (now - lastReportTime >= 500) {
                 val speed = (bytesRead - lastReportBytes) * 1000 / (now - lastReportTime)
                 onProgress?.invoke(bytesRead, totalBytes, speed)

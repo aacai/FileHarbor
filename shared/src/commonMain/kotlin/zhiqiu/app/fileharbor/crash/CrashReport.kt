@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.crash
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +48,7 @@ object CrashReport {
     fun record(thread: Thread, throwable: Throwable) {
         val text = buildString {
             appendLine("FileHarbor 崩溃报告")
-            appendLine("时间: ${System.currentTimeMillis()}")
+            appendLine("时间: ${currentTimeMillis()}")
             appendLine("平台: ${getPlatform().name}")
             appendLine("线程: ${thread.name}")
             appendLine("最近操作: $context")

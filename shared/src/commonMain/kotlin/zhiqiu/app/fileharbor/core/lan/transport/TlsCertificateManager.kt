@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.transport
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,11 +67,11 @@ class TlsCertificateManager {
         val subject = X500Name("CN=LAN Transfer Service, O=FileHarbor, L=Local, ST=Local, C=CN")
         
         // 创建证书序列号
-        val serialNumber = BigInteger.valueOf(System.currentTimeMillis())
+        val serialNumber = BigInteger.valueOf(currentTimeMillis())
         
         // 创建证书有效期（10年）
-        val startDate = Date(System.currentTimeMillis() - 24 * 60 * 60 * 1000L) // 昨天
-        val endDate = Date(System.currentTimeMillis() + 10L * 365 * 24 * 60 * 60 * 1000) // 10年后
+        val startDate = Date(currentTimeMillis() - 24 * 60 * 60 * 1000L) // 昨天
+        val endDate = Date(currentTimeMillis() + 10L * 365 * 24 * 60 * 60 * 1000) // 10年后
         
         // 构建证书
         val certBuilder = JcaX509v3CertificateBuilder(

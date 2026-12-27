@@ -93,7 +93,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                         Text {
                             attr {
                                 marginTop(4f)
-                                text(labelOf(key))
+                                text(this@SignaturePickerPager.labelOf(key))
                                 color(0xFF4E5969)
                                 fontSize(12f)
                             }

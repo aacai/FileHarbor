@@ -1,4 +1,5 @@
 package zhiqiu.app.fileharbor.core.lan.transport
+import zhiqiu.app.fileharbor.currentTimeMillis
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ class TransferSessionManager(
             targetDevice = targetDevice,
             files = files,
             status = TransferStatus.PENDING,
-            startTime = System.currentTimeMillis(),
+            startTime = currentTimeMillis(),
             transferredBytes = 0L,
             retryCount = 0
         )
@@ -79,7 +80,7 @@ class TransferSessionManager(
         cancelSignals[sessionId] = true
         sessions[sessionId] = session.copy(
             status = TransferStatus.CANCELLED,
-            endTime = System.currentTimeMillis()
+            endTime = currentTimeMillis()
         )
         updateActiveSessions()
 
@@ -108,7 +109,7 @@ class TransferSessionManager(
 
         sessions[sessionId] = session.copy(
             status = TransferStatus.FAILED,
-            endTime = System.currentTimeMillis(),
+            endTime = currentTimeMillis(),
             errorMessage = errorMessage
         )
         updateActiveSessions()
@@ -131,7 +132,7 @@ class TransferSessionManager(
 
         sessions[sessionId] = session.copy(
             status = TransferStatus.COMPLETED,
-            endTime = System.currentTimeMillis()
+            endTime = currentTimeMillis()
         )
         cancelSignals.remove(sessionId)
         updateActiveSessions()

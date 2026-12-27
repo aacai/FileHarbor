@@ -284,6 +284,10 @@ fun FileListScreenContent(
                                 scope.launch { drawerState.close() }
                                 navCallbacks.onNavigateToDbManager()
                             },
+                            onDownloadClick = {
+                                scope.launch { drawerState.close() }
+                                navCallbacks.onNavigateToDownload()
+                            },
                             ftpMounts = ftpMounts,
                             onFtpMountClick = { mount ->
                                 scope.launch {
