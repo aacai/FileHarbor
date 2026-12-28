@@ -85,6 +85,8 @@ class SoViewerViewModel : ViewModel() {
 
     private val patches = mutableMapOf<Long, Byte>()
     private var loadedFilePath: String = ""
+    /** 保存补丁后是否重算 .abc 头部的 Adler-32 校验和（data[8..12]，覆盖 data[12..]）。 */
+    var recalcAdler32: Boolean = false
 
     fun loadSoFile(path: String) {
         viewModelScope.launch {
@@ -391,6 +393,15 @@ class SoViewerViewModel : ViewModel() {
                             raf.seek(offset)
                             raf.write(byte.toInt())
                         }
+                        if (recalcAdler32 && raf.length() >= 16) {
+                            val checksum = computeAbcAdler32(loadedFilePath)
+                            raf.seek(8L)
+                            // .abc 头 Adler-32 为小端序，逐字节写入
+                            raf.writeByte(checksum and 0xFF)
+                            raf.writeByte((checksum shr 8) and 0xFF)
+                            raf.writeByte((checksum shr 16) and 0xFF)
+                            raf.writeByte((checksum shr 24) and 0xFF)
+                        }
                     }
                 }
             }
@@ -405,7 +416,11 @@ class SoViewerViewModel : ViewModel() {
                     patchCount = 0,
                     pendingNibble = null,
                 )
-                val message = if (uploaded) "已保存并上传到 FTP" else "Saved"
+                val message = when {
+                    uploaded -> "已保存并上传到 FTP"
+                    recalcAdler32 -> "已保存字节补丁（Adler-32 已重算）"
+                    else -> "Saved"
+                }
                 _events.tryEmit(SoEvent.SaveResult(message))
                 val currentStart = _state.value.hexRows.firstOrNull()?.address ?: 0L
                 loadHexPage(currentStart)
@@ -418,5 +433,27 @@ class SoViewerViewModel : ViewModel() {
 
     fun clearHexScrollTo() {
         _state.value = _state.value.copy(hexScrollTo = null)
+    }
+
+    /** 计算 .abc 头部 Adler-32：初值 1，逐字节 (a += b) mod 65521、(b += a) mod 65521，结果 (b<<16)|a。 */
+    private fun computeAbcAdler32(path: String): Int {
+        var a = 1L
+        var b = 0L
+        val mod = 65521L
+        RandomAccessFile(File(path), "r").use { raf ->
+            raf.seek(12L)
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = raf.read(buf)
+                if (n <= 0) break
+                var i = 0
+                while (i < n) {
+                    a = (a + (buf[i].toInt() and 0xff)) % mod
+                    b = (b + a) % mod
+                    i++
+                }
+            }
+        }
+        return ((b shl 16) or a).toInt()
     }
 }

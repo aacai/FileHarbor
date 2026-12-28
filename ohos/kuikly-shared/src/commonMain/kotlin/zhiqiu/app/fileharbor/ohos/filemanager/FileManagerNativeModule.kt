@@ -73,6 +73,19 @@ class FileManagerNativeModule : Module() {
         )
     }
 
+    /** 从指定偏移读取一段字节，返回 base64（用于大文件 Hex 分页浏览）。 */
+    fun readChunk(path: String, offset: Long, length: Int): String? =
+        syncToNativeMethod(
+            "syncFileOp",
+            JSONObject().apply {
+                put("op", "readChunk")
+                put("path", path)
+                put("offset", offset)
+                put("length", length)
+            },
+            null,
+        )?.let { JSONObject(it).optString("base64") }
+
     /** 同步文件操作，供 java.io.File 兼容层调用。 */
     fun syncFileOp(args: JSONObject): String? =
         syncToNativeMethod("syncFileOp", args, null)

@@ -74,10 +74,22 @@ typedef struct {
 } libshared_kref_kotlin_Array;
 typedef struct {
   libshared_KNativePtr pinned;
+} libshared_kref_kotlin_ByteArray;
+typedef struct {
+  libshared_KNativePtr pinned;
 } libshared_kref_java_io_File_Companion;
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_kotlin_Function0;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_java_security_MessageDigest;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_java_security_MessageDigest_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_java_security_NoSuchAlgorithmException;
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_app_fileharbor_download_DownloadEngine;
@@ -116,9 +128,6 @@ typedef struct {
 } libshared_kref_zhiqiu_app_fileharbor_download_DownloadStatus_Companion;
 typedef struct {
   libshared_KNativePtr pinned;
-} libshared_kref_kotlin_ByteArray;
-typedef struct {
-  libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_app_fileharbor_download_M3u8Parser;
 typedef struct {
   libshared_KNativePtr pinned;
@@ -138,6 +147,30 @@ typedef struct {
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_kotlin_Function1;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule_Companion;
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_app_fileharbor_ohos_download_DownloadTaskInfo;
@@ -167,6 +200,81 @@ typedef struct {
 } libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule_Companion;
 typedef struct {
   libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_com_tencent_kuikly_core_base_ViewContainer;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_com_tencent_kuikly_core_base_Color;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_com_tencent_kuikly_compose_ui_Modifier;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_Close;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge;
 typedef struct {
   libshared_KNativePtr pinned;
@@ -192,6 +300,18 @@ typedef struct {
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_kotlin_collections_Map;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_texteditor_TextEditorComposePager;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge;
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_app_fileharbor_signature_HapBlockIds;
@@ -292,15 +412,24 @@ typedef struct {
               libshared_KType* (*_type)(void);
               libshared_kref_java_io_File_Companion (*_instance)();
               const char* (*get_pathSeparator)(libshared_kref_java_io_File_Companion thiz);
-              void (*set_pathSeparator)(libshared_kref_java_io_File_Companion thiz, const char* set);
               const char* (*get_separator)(libshared_kref_java_io_File_Companion thiz);
-              void (*set_separator)(libshared_kref_java_io_File_Companion thiz, const char* set);
+              libshared_kref_java_io_File (*createTempFile)(libshared_kref_java_io_File_Companion thiz, const char* prefix, const char* suffix);
+              libshared_kref_kotlin_ByteArray (*decodeBase64)(libshared_kref_java_io_File_Companion thiz, const char* s);
+              const char* (*encodeBase64)(libshared_kref_java_io_File_Companion thiz, libshared_kref_kotlin_ByteArray data);
               void (*setModuleProvider)(libshared_kref_java_io_File_Companion thiz, libshared_kref_kotlin_Function0 provider);
             } Companion;
             libshared_KType* (*_type)(void);
             libshared_kref_java_io_File (*File)(const char* pathname);
             libshared_kref_java_io_File (*File_)(const char* parent, const char* child);
             libshared_kref_java_io_File (*File__)(libshared_kref_java_io_File parent, const char* child);
+            libshared_kref_java_io_File (*get_absoluteFile)(libshared_kref_java_io_File thiz);
+            const char* (*get_absolutePath)(libshared_kref_java_io_File thiz);
+            const char* (*get_extension)(libshared_kref_java_io_File thiz);
+            const char* (*get_name)(libshared_kref_java_io_File thiz);
+            const char* (*get_parent)(libshared_kref_java_io_File thiz);
+            libshared_kref_java_io_File (*get_parentFile)(libshared_kref_java_io_File thiz);
+            const char* (*get_path)(libshared_kref_java_io_File thiz);
+            libshared_kref_java_io_File (*copyTo)(libshared_kref_java_io_File thiz, libshared_kref_java_io_File target, libshared_KBoolean overwrite);
             libshared_KBoolean (*delete_)(libshared_kref_java_io_File thiz);
             void (*deleteOnExit)(libshared_kref_java_io_File thiz);
             libshared_KBoolean (*equals)(libshared_kref_java_io_File thiz, libshared_kref_kotlin_Any other);
@@ -321,11 +450,32 @@ typedef struct {
             libshared_kref_kotlin_Array (*listFiles)(libshared_kref_java_io_File thiz);
             libshared_KBoolean (*mkdir)(libshared_kref_java_io_File thiz);
             libshared_KBoolean (*mkdirs)(libshared_kref_java_io_File thiz);
+            libshared_kref_kotlin_ByteArray (*readBytes)(libshared_kref_java_io_File thiz);
             const char* (*readText)(libshared_kref_java_io_File thiz);
+            libshared_KBoolean (*renameTo)(libshared_kref_java_io_File thiz, libshared_kref_java_io_File dest);
             const char* (*toString)(libshared_kref_java_io_File thiz);
+            void (*writeBytes)(libshared_kref_java_io_File thiz, libshared_kref_kotlin_ByteArray data);
             void (*writeText)(libshared_kref_java_io_File thiz, const char* text);
           } File;
         } io;
+        struct {
+          struct {
+            struct {
+              libshared_KType* (*_type)(void);
+              libshared_kref_java_security_MessageDigest_Companion (*_instance)();
+              libshared_kref_java_security_MessageDigest (*getInstance)(libshared_kref_java_security_MessageDigest_Companion thiz, const char* algorithm);
+            } Companion;
+            libshared_KType* (*_type)(void);
+            libshared_kref_kotlin_ByteArray (*digest)(libshared_kref_java_security_MessageDigest thiz, libshared_kref_kotlin_ByteArray input);
+            libshared_kref_kotlin_ByteArray (*digest_)(libshared_kref_java_security_MessageDigest thiz);
+            void (*reset)(libshared_kref_java_security_MessageDigest thiz);
+            void (*update)(libshared_kref_java_security_MessageDigest thiz, libshared_kref_kotlin_ByteArray input);
+          } MessageDigest;
+          struct {
+            libshared_KType* (*_type)(void);
+            libshared_kref_java_security_NoSuchAlgorithmException (*NoSuchAlgorithmException)(const char* message);
+          } NoSuchAlgorithmException;
+        } security;
       } java;
       struct {
         struct {
@@ -488,6 +638,89 @@ typedef struct {
               } FileHarborHomePager;
               struct {
                 struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule (*ApkAnalyzerNativeModule)();
+                  void (*abcAssemble)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* paPath, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                  void (*abcDisasm)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* filter, libshared_kref_kotlin_Function1 callback);
+                  void (*abcExport)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                  void (*abcInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*abcMethods)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* filter, libshared_kref_kotlin_Function1 callback);
+                  void (*abcPatch)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* patches, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                  void (*apkInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*arscText)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*axmlText)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*dexDisasm)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* descriptor, libshared_kref_kotlin_Function1 callback);
+                  void (*dexDisasmSmali)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* descriptor, libshared_kref_kotlin_Function1 callback);
+                  void (*dexInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz);
+                  void (*smaliAssemble)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* smaliText, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                } ApkAnalyzerNativeModule;
+              } apkanalyzer;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule (*ArchiveNativeModule)();
+                  void (*compressFiles)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* pathsJson, const char* outZipPath, libshared_KInt level, libshared_kref_kotlin_Function1 callback);
+                  void (*compressStreamFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* srcPath, const char* outPath, const char* format, libshared_kref_kotlin_Function1 callback);
+                  void (*compressTar)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* pathsJson, const char* outTarPath, libshared_kref_kotlin_Function1 callback);
+                  void (*compressZip)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* srcPath, const char* outZipPath, libshared_KInt level, libshared_kref_kotlin_Function1 callback);
+                  void (*decompressStreamFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* srcPath, const char* outPath, const char* format, libshared_kref_kotlin_Function1 callback);
+                  void (*extractTar)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* tarPath, const char* outDir, libshared_kref_kotlin_Function1 callback);
+                  void (*extractZip)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* zipPath, const char* outDir, libshared_kref_kotlin_Function1 callback);
+                  void (*gunzipFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* gzPath, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                  void (*gzipFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* srcPath, const char* outGzPath, libshared_kref_kotlin_Function1 callback);
+                  void (*listEntries)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz, const char* zipPath, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule thiz);
+                } ArchiveNativeModule;
+              } archive;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule (*CryptoNativeModule)();
+                  void (*aesGcmDecrypt)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule thiz, const char* keyBase64, const char* ivBase64, const char* cipherBase64, libshared_kref_kotlin_Function1 callback);
+                  void (*aesGcmEncrypt)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule thiz, const char* keyBase64, const char* ivBase64, const char* plainBase64, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule thiz);
+                  void (*randomBytes)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule thiz, libshared_KInt size, libshared_kref_kotlin_Function1 callback);
+                  void (*sha256)(libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule thiz, const char* dataBase64, libshared_kref_kotlin_Function1 callback);
+                } CryptoNativeModule;
+              } crypto;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule (*DatabaseNativeModule)();
+                  void (*close)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, libshared_kref_kotlin_Function1 callback);
+                  void (*execute)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, const char* sql, const char* argsJson, libshared_kref_kotlin_Function1 callback);
+                  void (*executeBatch)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, const char* sqlsJson, libshared_kref_kotlin_Function1 callback);
+                  void (*exportFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, const char* destPath, libshared_kref_kotlin_Function1 callback);
+                  void (*importFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* sourcePath, const char* dbName, libshared_kref_kotlin_Function1 callback);
+                  void (*listTables)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz);
+                  void (*open)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, libshared_kref_kotlin_Function1 callback);
+                  void (*query)(libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule thiz, const char* dbName, const char* sql, const char* argsJson, libshared_kref_kotlin_Function1 callback);
+                } DatabaseNativeModule;
+              } database;
+              struct {
+                struct {
                   libshared_KType* (*_type)(void);
                   libshared_kref_zhiqiu_app_fileharbor_ohos_download_DownloadTaskInfo (*DownloadTaskInfo)(const char* taskId, const char* url, const char* fileName, const char* destPath, const char* status, libshared_KLong total, libshared_KLong downloaded, libshared_KInt percent, libshared_KInt threadCount, libshared_KBoolean isM3u8, const char* message);
                   const char* (*get_destPath)(libshared_kref_zhiqiu_app_fileharbor_ohos_download_DownloadTaskInfo thiz);
@@ -578,12 +811,250 @@ typedef struct {
                   void (*listDirectory)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, const char* path, libshared_kref_kotlin_Function1 callback);
                   const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz);
                   void (*pickDirectory)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  const char* (*readChunk)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, const char* path, libshared_KLong offset, libshared_KInt length);
                   void (*readText)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, const char* path, libshared_kref_kotlin_Function1 callback);
                   void (*rename)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, const char* path, const char* newName, libshared_kref_kotlin_Function1 callback);
                   const char* (*syncFileOp)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, libshared_kref_com_tencent_kuikly_core_nvi_serialization_json_JSONObject args);
                   void (*writeText)(libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule thiz, const char* path, const char* text, libshared_kref_kotlin_Function1 callback);
                 } FileManagerNativeModule;
               } filemanager;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule (*FtpClientNativeModule)();
+                  void (*close)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*connect)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* host, libshared_KInt port, const char* user, const char* password, libshared_KBoolean secure, libshared_kref_kotlin_Function1 callback);
+                  void (*downloadTo)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* localPath, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*list)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*mkdir)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz);
+                  void (*pwd)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*remove)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*removeEmptyDir)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*rename)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* sourcePath, const char* targetPath, libshared_kref_kotlin_Function1 callback);
+                  void (*uploadFrom)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule thiz, const char* localPath, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                } FtpClientNativeModule;
+              } ftpclient;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule (*FtpServerNativeModule)();
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule thiz);
+                  void (*start)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule thiz, libshared_KInt port, libshared_KInt pasvMin, libshared_KInt pasvMax, const char* rootDir, libshared_kref_kotlin_Function1 callback);
+                  void (*status)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*stop)(libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                } FtpServerNativeModule;
+              } ftpserver;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule (*HttpNativeModule)();
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule thiz);
+                  void (*request)(libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule thiz, const char* method, const char* url, const char* headersJson, const char* bodyBase64, libshared_KInt timeoutMs, libshared_kref_kotlin_Function1 callback);
+                } HttpNativeModule;
+              } http;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule (*HttpServerNativeModule)();
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule thiz);
+                  void (*start)(libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule thiz, libshared_KInt port, const char* rootDir, libshared_kref_kotlin_Function1 callback);
+                  void (*status)(libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*stop)(libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                } HttpServerNativeModule;
+              } httpserver;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo (*MoveTo)(libshared_KFloat x, libshared_KFloat y);
+                    libshared_KFloat (*get_x)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                    libshared_KFloat (*get_y)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                    libshared_KFloat (*component1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                    libshared_KFloat (*component2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo (*copy)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz, libshared_KFloat x, libshared_KFloat y);
+                    libshared_KBoolean (*equals)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz, libshared_kref_kotlin_Any other);
+                    libshared_KInt (*hashCode)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                    const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_MoveTo thiz);
+                  } MoveTo;
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo (*LineTo)(libshared_KFloat x, libshared_KFloat y);
+                    libshared_KFloat (*get_x)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                    libshared_KFloat (*get_y)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                    libshared_KFloat (*component1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                    libshared_KFloat (*component2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo (*copy)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz, libshared_KFloat x, libshared_KFloat y);
+                    libshared_KBoolean (*equals)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz, libshared_kref_kotlin_Any other);
+                    libshared_KInt (*hashCode)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                    const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_LineTo thiz);
+                  } LineTo;
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo (*QuadTo)(libshared_KFloat x1, libshared_KFloat y1, libshared_KFloat x2, libshared_KFloat y2);
+                    libshared_KFloat (*get_x1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*get_x2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*get_y1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*get_y2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*component1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*component2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*component3)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_KFloat (*component4)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo (*copy)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz, libshared_KFloat x1, libshared_KFloat y1, libshared_KFloat x2, libshared_KFloat y2);
+                    libshared_KBoolean (*equals)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz, libshared_kref_kotlin_Any other);
+                    libshared_KInt (*hashCode)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                    const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_QuadTo thiz);
+                  } QuadTo;
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo (*CubicTo)(libshared_KFloat x1, libshared_KFloat y1, libshared_KFloat x2, libshared_KFloat y2, libshared_KFloat x3, libshared_KFloat y3);
+                    libshared_KFloat (*get_x1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*get_x2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*get_x3)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*get_y1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*get_y2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*get_y3)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component3)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component4)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component5)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_KFloat (*component6)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo (*copy)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz, libshared_KFloat x1, libshared_KFloat y1, libshared_KFloat x2, libshared_KFloat y2, libshared_KFloat x3, libshared_KFloat y3);
+                    libshared_KBoolean (*equals)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz, libshared_kref_kotlin_Any other);
+                    libshared_KInt (*hashCode)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                    const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_CubicTo thiz);
+                  } CubicTo;
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp_Close (*_instance)();
+                  } Close;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_PathOp (*PathOp)();
+                } PathOp;
+                struct {
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs (*_instance)();
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Android)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Apps)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Archive)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Bookmark)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Check)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_ChevronLeft)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_ChevronRight)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Close)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Download)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Edit)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_File)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Folder)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Image)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Lock)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Menu)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_More)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_MusicNote)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Play)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Plus)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Search)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Settings)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Share)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*get_Trash)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*forFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyphs thiz, const char* name, libshared_KBoolean isDir);
+                } VectorGlyphs;
+                struct {
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*VectorGlyph)(libshared_kref_kotlin_collections_List paths, libshared_KFloat viewport, libshared_KBoolean fill, libshared_KFloat strokeWidth);
+                  libshared_KBoolean (*get_fill)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_kref_kotlin_collections_List (*get_paths)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_KFloat (*get_strokeWidth)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_KFloat (*get_viewport)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_kref_kotlin_collections_List (*component1)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_KFloat (*component2)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_KBoolean (*component3)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_KFloat (*component4)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph (*copy)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz, libshared_kref_kotlin_collections_List paths, libshared_KFloat viewport, libshared_KBoolean fill, libshared_KFloat strokeWidth);
+                  libshared_KBoolean (*equals)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz, libshared_kref_kotlin_Any other);
+                  libshared_KInt (*hashCode)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                  const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph thiz);
+                } VectorGlyph;
+                void (*dslVectorIcon)(libshared_kref_com_tencent_kuikly_core_base_ViewContainer thiz, libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph glyph, libshared_kref_com_tencent_kuikly_core_base_Color color, libshared_KFloat size);
+                libshared_kref_kotlin_collections_List (*parseSvgPath)(const char* d, libshared_KFloat scale);
+                void (*VectorIcon)(libshared_kref_zhiqiu_app_fileharbor_ohos_icons_VectorGlyph glyph, libshared_KULong tint, libshared_kref_com_tencent_kuikly_compose_ui_Modifier modifier);
+              } icons;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion thiz);
+                    const char* (*get_MULTICAST_ADDRESS)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion thiz);
+                    const char* (*get_PROTOCOL_VERSION)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion thiz);
+                    libshared_KInt (*get_UDP_PORT)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule (*LanDiscoveryNativeModule)();
+                  void (*getDevices)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz);
+                  void (*setLocalInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz, const char* deviceId, const char* alias, libshared_KInt port, const char* deviceType, const char* protocol, libshared_kref_kotlin_Function1 callback);
+                  void (*start)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*status)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*stop)(libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                } LanDiscoveryNativeModule;
+              } lan;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule (*MediaNativeModule)();
+                  void (*audioPause)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*audioPlay)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*audioRecordStart)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, const char* outPath, libshared_kref_kotlin_Function1 callback);
+                  void (*audioRecordStop)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*audioSeek)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, libshared_KInt positionMs, libshared_kref_kotlin_Function1 callback);
+                  void (*audioStatus)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*audioStop)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*imageInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*imageThumbnail)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz, const char* filePath, const char* outPath, libshared_KInt maxSide, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule thiz);
+                } MediaNativeModule;
+              } media;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule (*ScanNativeModule)();
+                  void (*generateBarcode)(libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule thiz, const char* content, const char* outPath, libshared_KInt width, libshared_KInt height, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule thiz);
+                  void (*startScan)(libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                } ScanNativeModule;
+              } scan;
               struct {
                 struct {
                   libshared_KType* (*_type)(void);
@@ -627,6 +1098,54 @@ typedef struct {
                   void (*created)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignaturePagerBase thiz);
                 } SignaturePagerBase;
               } signature;
+              struct {
+                struct {
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_texteditor_TextEditorComposePager (*TextEditorComposePager)();
+                  void (*willInit)(libshared_kref_zhiqiu_app_fileharbor_ohos_texteditor_TextEditorComposePager thiz);
+                } TextEditorComposePager;
+              } texteditor;
+              struct {
+                struct {
+                  struct {
+                    libshared_KType* (*_type)(void);
+                    libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule_Companion (*_instance)();
+                    const char* (*get_MODULE_NAME)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule_Companion thiz);
+                  } Companion;
+                  libshared_KType* (*_type)(void);
+                  libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule (*WebDavClientNativeModule)();
+                  void (*close)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, libshared_kref_kotlin_Function1 callback);
+                  void (*connect)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* url, const char* username, const char* password, libshared_KInt authType, libshared_kref_kotlin_Function1 callback);
+                  void (*cp)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* sourcePath, const char* targetPath, libshared_kref_kotlin_Function1 callback);
+                  void (*delete_)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*list)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  void (*mkdir)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* remotePath, libshared_kref_kotlin_Function1 callback);
+                  const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz);
+                  void (*mv)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* sourcePath, const char* targetPath, libshared_kref_kotlin_Function1 callback);
+                  void (*put)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* remotePath, const char* localPath, libshared_kref_kotlin_Function1 callback);
+                  void (*writeTo)(libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule thiz, const char* remotePath, const char* localPath, libshared_kref_kotlin_Function1 callback);
+                } WebDavClientNativeModule;
+              } webdav;
+              struct {
+                libshared_KType* (*_type)(void);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge (*_instance)();
+                libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule (*apkAnalyzer)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_archive_ArchiveNativeModule (*archive)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_crypto_CryptoNativeModule (*crypto)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_database_DatabaseNativeModule (*database)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_download_DownloadNativeModule (*download)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_filemanager_FileManagerNativeModule (*fileManager)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_ftpclient_FtpClientNativeModule (*ftpClient)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_ftpserver_FtpServerNativeModule (*ftpServer)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_http_HttpNativeModule (*http)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_httpserver_HttpServerNativeModule (*httpServer)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                void (*install)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz, libshared_kref_kotlin_Function1 moduleProvider);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_lan_LanDiscoveryNativeModule (*lanDiscovery)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_media_MediaNativeModule (*media)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_scan_ScanNativeModule (*scan)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule (*signature)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+                libshared_kref_zhiqiu_app_fileharbor_ohos_webdav_WebDavClientNativeModule (*webDavClient)(libshared_kref_zhiqiu_app_fileharbor_ohos_OhosBridge thiz);
+              } OhosBridge;
             } ohos;
             struct {
               struct {

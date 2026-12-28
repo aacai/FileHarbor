@@ -20,6 +20,7 @@ import zhiqiu.app.fileharbor.ui.navigation.AboutRoute
 import zhiqiu.app.fileharbor.ui.navigation.AiChatRoute
 import zhiqiu.app.fileharbor.ui.navigation.ApkExtractorRoute
 import zhiqiu.app.fileharbor.ui.navigation.ArscViewerRoute
+import zhiqiu.app.fileharbor.ui.navigation.AbcViewerRoute
 import zhiqiu.app.fileharbor.ui.navigation.DbManagerRoute
 import zhiqiu.app.fileharbor.ui.navigation.DownloadRoute
 import zhiqiu.app.fileharbor.ui.navigation.DexViewerRoute
@@ -126,6 +127,9 @@ fun FileListRoute(navController: NavHostController) {
                 },
                 onOpenArscFile = { arscPath ->
                     navController.navigate(ArscViewerRoute(arscPath))
+                },
+                onOpenAbcFile = { abcPath ->
+                    navController.navigate(AbcViewerRoute(abcPath))
                 },
                 onOpenSqliteFile = { dbPath ->
                     navController.navigate(SqliteEditorRoute(dbPath))

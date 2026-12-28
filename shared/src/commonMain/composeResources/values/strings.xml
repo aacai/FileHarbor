@@ -1036,4 +1036,26 @@
     <string name="update_retry">Retry</string>
     <string name="update_open_failed">Could not open the installer.</string>
     <string name="update_saved">Saved to: %1$s</string>
+
+    <!-- Download Center -->
+    <string name="download_center_title">Downloads</string>
+    <string name="download_center_hint">Supports direct multi-threaded downloads and m3u8/HLS segment merging</string>
+    <string name="download_center_url_label">Download link (direct / m3u8)</string>
+    <string name="download_center_url_placeholder">https://example.com/video.m3u8</string>
+    <string name="download_center_threads">Concurrent threads:</string>
+    <string name="download_center_start">Start download</string>
+    <string name="download_center_refresh">Refresh</string>
+    <string name="download_center_pause">Pause</string>
+    <string name="download_center_resume">Resume</string>
+    <string name="download_center_cancel">Cancel</string>
+    <string name="download_center_save_dir">Save to: %1$s</string>
+    <string name="download_center_not_ready">Save directory not ready</string>
+    <string name="download_center_empty_url">Please enter a download link</string>
+    <string name="download_center_bad_url">Link must start with http:// or https://</string>
+    <string name="download_center_created">Task created: %1$s</string>
+    <string name="download_center_badge_m3u8">m3u8</string>
+    <string name="download_center_badge_threads">%1$d threads</string>
+    <string name="download_center_saved">Saved: %1$s</string>
+    <string name="download_center_progress">%1$d%% · %2$s</string>
+    <string name="drawer_download">Downloads</string>
 </resources>

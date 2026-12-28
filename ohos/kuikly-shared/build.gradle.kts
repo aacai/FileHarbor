@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
     kotlin("multiplatform")
+    kotlin("plugin.serialization")
     id("com.google.devtools.ksp")
 }
 
@@ -31,6 +32,7 @@ kotlin {
                 implementation("com.tencent.kuikly-open:core:$kuiklyArtifact")
                 implementation("com.tencent.kuikly-open:core-annotations:$kuiklyArtifact")
                 implementation("com.tencent.kuikly-open:compose:$kuiklyArtifact")
+                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1-KBA-003")
             }
         }
     }
@@ -43,6 +45,7 @@ dependencies {
 ksp {
     arg("catchException", "false")
 }
+
 
 
 

@@ -1,11 +1,14 @@
 package zhiqiu.app.fileharbor.ohos.signature
 
 import com.tencent.kuikly.core.annotations.Page
+import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewBuilder
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.views.Scroller
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
+import zhiqiu.app.fileharbor.ohos.icons.VectorGlyphs
+import zhiqiu.app.fileharbor.ohos.icons.dslVectorIcon
 import zhiqiu.app.fileharbor.signature.SignatureKey
 import zhiqiu.app.fileharbor.signature.SignatureKeyType
 
@@ -48,11 +51,19 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     paddingRight(pad)
                 }
 
-                Text {
+                View {
                     attr {
-                        text("签名数据管理")
-                        color(0xFF1F2329)
-                        fontSize(22f)
+                        flexDirectionRow()
+                        alignItemsCenter()
+                    }
+                    ctx.dslVectorIcon(VectorGlyphs.Lock, Color(0xFF1664FFL), 22f)
+                    Text {
+                        attr {
+                            marginLeft(8f)
+                            text("签名数据管理")
+                            color(0xFF1F2329)
+                            fontSize(22f)
+                        }
                     }
                 }
                 Text {

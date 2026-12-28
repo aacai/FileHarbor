@@ -7,6 +7,13 @@
   "license": "",
   "dependencies": {
     "@kuikly-open/render": "2.34.0",
-    "libkuikly_entry.so": "file:./src/main/cpp/types/kuikly_entry"
-  }
+    "libkuikly_entry.so": "file:./src/main/cpp/types/kuikly_entry",
+    "@ohos/ftp-srv": "^1.0.5",
+    "@ohos/commons-compress": "^2.0.10",
+    "@ohos/polka": "^1.0.5",
+    "@ya520/webdav": "^1.1.0",
+    "@ohos/basic-ftp": "^1.0.3"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
 }

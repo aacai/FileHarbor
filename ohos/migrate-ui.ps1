@@ -18,6 +18,7 @@ $sources = @(
 )
 
 $uiPackages = @(
+    'zhiqiu/app/fileharbor/AppVersion.kt',
     'zhiqiu/app/fileharbor/core',
     'zhiqiu/app/fileharbor/data',
     'zhiqiu/app/fileharbor/domain',

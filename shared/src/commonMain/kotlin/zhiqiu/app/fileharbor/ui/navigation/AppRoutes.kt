@@ -108,6 +108,9 @@ data class SoViewerRoute(val soPath: String)
 data class ArscViewerRoute(val arscPath: String)
 
 @Serializable
+data class AbcViewerRoute(val abcPath: String)
+
+@Serializable
 data class ArscXmlEditorRoute(
     val arscPath: String,
     val typeId: Int,

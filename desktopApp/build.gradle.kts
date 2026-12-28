@@ -166,10 +166,14 @@ tasks.matching { it.name == "packageDmg" || it.name == "packageReleaseDmg" }.con
     dependsOn(if (name == "packageDmg") dmgMain else dmgRelease)
 }
 
+val rustPackageResources = layout.buildDirectory.dir("rustNative/resources")
+val stageRustNativeRelease = tasks.register("stageRustNativeRelease") {
+    group = "build"
+    description = "Stage Rust JNI libraries (transfer + abc) for desktop release packaging"
+}
 if (providers.gradleProperty("rustTransfer").map(String::toBoolean).getOrElse(true)) {
     val rustProject = rootProject.layout.projectDirectory.dir("native/transfer")
     val rustBuild = layout.buildDirectory.dir("rustTransfer/cargo")
-    val rustPackageResources = layout.buildDirectory.dir("rustTransfer/resources")
     val nativeLibraryName = System.mapLibraryName("fileharbor_transfer")
     val buildRustTransferRelease = tasks.register<Exec>("buildRustTransferRelease") {
         workingDir(rustProject)
@@ -178,17 +182,37 @@ if (providers.gradleProperty("rustTransfer").map(String::toBoolean).getOrElse(tr
         outputs.file(rustBuild.map { it.file("release/$nativeLibraryName") })
         commandLine("cargo", "build", "--release", "--locked", "--target-dir", rustBuild.get().asFile.absolutePath)
     }
-    val stageRustTransferRelease = tasks.register<Sync>("stageRustTransferRelease") {
+    val stageOne = tasks.register<Sync>("stageRustTransferRelease") {
         dependsOn(buildRustTransferRelease)
         from(rustBuild.map { it.file("release/$nativeLibraryName") })
         into(rustPackageResources)
     }
-    afterEvaluate {
-        tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-            if (name.contains("Release")) {
-                dependsOn(stageRustTransferRelease)
-                appResourcesDir.set(rustPackageResources)
-            }
+    stageRustNativeRelease.configure { dependsOn(stageOne) }
+}
+// 方舟字节码(.abc)反编译 JNI 库（erek-abc，与鸿蒙端共用核心）。
+if (providers.gradleProperty("rustAbc").map(String::toBoolean).getOrElse(true)) {
+    val rustProject = rootProject.layout.projectDirectory.dir("native/abc")
+    val rustBuild = layout.buildDirectory.dir("rustAbc/cargo")
+    val nativeLibraryName = System.mapLibraryName("fileharbor_abc")
+    val buildRustAbcRelease = tasks.register<Exec>("buildRustAbcRelease") {
+        workingDir(rustProject)
+        inputs.files(rustProject.file("Cargo.toml"), rustProject.file("src/lib.rs"))
+        inputs.dir(rustProject.dir("src"))
+        outputs.file(rustBuild.map { it.file("release/$nativeLibraryName") })
+        commandLine("cargo", "build", "--release", "--locked", "--target-dir", rustBuild.get().asFile.absolutePath)
+    }
+    val stageOne = tasks.register<Sync>("stageRustAbcRelease") {
+        dependsOn(buildRustAbcRelease)
+        from(rustBuild.map { it.file("release/$nativeLibraryName") })
+        into(rustPackageResources)
+    }
+    stageRustNativeRelease.configure { dependsOn(stageOne) }
+}
+afterEvaluate {
+    tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+        if (name.contains("Release")) {
+            dependsOn(stageRustNativeRelease)
+            appResourcesDir.set(rustPackageResources)
         }
     }
 }

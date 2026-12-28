@@ -1,0 +1,25 @@
+[package]
+name = "fh_apk_rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+apkscope = "0.3.0"
+dexlib-oxide = { git = "https://github.com/Alba-Xy/dexlib-oxide" }
+asc-smali = "0.2.1"
+asc-dex = "0.2.1"
+erek-abc = "0.1.0"
+
+# 只编译 release，不编译 debug。
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+debug = 0
+strip = "symbols"
+panic = "abort"
+overflow-checks = false
+incremental = false

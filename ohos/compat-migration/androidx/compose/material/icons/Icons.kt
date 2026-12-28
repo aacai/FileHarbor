@@ -195,6 +195,7 @@ object Icons {
         val ContentCopy = ImageVector("Outlined.ContentCopy")
         val DarkMode = ImageVector("Outlined.DarkMode")
         val DeleteOutline = ImageVector("Outlined.DeleteOutline")
+        val Download = ImageVector("Outlined.Download")
         val Edit = ImageVector("Outlined.Edit")
         val Folder = ImageVector("Outlined.Folder")
         val FolderOpen = ImageVector("Outlined.FolderOpen")

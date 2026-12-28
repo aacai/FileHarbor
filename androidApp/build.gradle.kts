@@ -145,3 +145,27 @@ if (providers.gradleProperty("rustTransfer").map(String::toBoolean).getOrElse(tr
         dependsOn(buildRustTransferRelease)
     }
 }
+// 方舟字节码(.abc)反编译 JNI 库（erek-abc，与鸿蒙端共用核心）。
+if (providers.gradleProperty("rustAbc").map(String::toBoolean).getOrElse(true)) {
+    val rustProject = rootProject.layout.projectDirectory.dir("native/abc")
+    val rustJniLibraries = layout.buildDirectory.dir("generated/rustAbc/releaseJniLibs")
+    val sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+    val minSdkVersion = libs.versions.android.minSdk.get()
+    val buildRustAbcRelease = tasks.register<Exec>("buildRustAbcRelease") {
+        workingDir(rustProject)
+        inputs.files(rustProject.file("Cargo.toml"), rustProject.file("src/lib.rs"))
+        inputs.dir(rustProject.dir("src"))
+        outputs.dir(rustJniLibraries)
+        doFirst { environment("ANDROID_HOME", sdkDirectory.get().asFile.absolutePath) }
+        commandLine(
+            "cargo", "ndk",
+            "-t", releaseAbi,
+            "-p", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
+            "build", "--release", "--locked",
+        )
+    }
+    android.sourceSets.getByName("release").jniLibs.srcDir(rustJniLibraries.get().asFile)
+    tasks.matching { it.name == "mergeReleaseJniLibFolders" }.configureEach {
+        dependsOn(buildRustAbcRelease)
+    }
+}

@@ -3,6 +3,7 @@ package zhiqiu.app.fileharbor.ui.util
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
@@ -46,6 +47,7 @@ object FileTypeIcons {
         IconRule(Icons.Default.Apps) { name, mime, _ ->
             FileTypeUtils.isHapFile(name) || mime == HAP_MIME
         },
+        IconRule(Icons.Default.Code) { name, _, _ -> FileTypeUtils.isAbcFile(name) },
         IconRule(Icons.Default.Image) { name, mime, _ -> isImageFile(mime, name) },
         IconRule(Icons.Default.Movie) { name, mime, _ -> isVideoFile(mime, name) },
         IconRule(Icons.Default.MusicNote) { name, mime, _ -> isAudioFile(mime, name) },

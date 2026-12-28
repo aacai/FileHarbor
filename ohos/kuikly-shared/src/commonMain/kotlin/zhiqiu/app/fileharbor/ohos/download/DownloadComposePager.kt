@@ -18,6 +18,7 @@ import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
 import com.tencent.kuikly.compose.foundation.layout.padding
+import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
 import com.tencent.kuikly.compose.foundation.lazy.items
@@ -36,6 +37,8 @@ import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.module.RouterModule
 import com.tencent.kuikly.core.nvi.serialization.json.JSONArray
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
+import zhiqiu.app.fileharbor.ohos.icons.VectorGlyphs
+import zhiqiu.app.fileharbor.ohos.icons.VectorIcon
 
 /** 下载任务进度模型（由 ArkTS 侧 listTasks/getProgress 返回）。 */
 data class DownloadTaskInfo(
@@ -208,6 +211,8 @@ class DownloadComposePager : ComposeContainer() {
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            VectorIcon(VectorGlyphs.Download, DLColors.Accent, Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
             Text("下载中心", color = DLColors.Text1, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Box(
@@ -228,7 +233,11 @@ class DownloadComposePager : ComposeContainer() {
                     }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
-                Text("文件", color = DLColors.OnAccent, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    VectorIcon(VectorGlyphs.Folder, DLColors.OnAccent, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("文件", color = DLColors.OnAccent, fontSize = 13.sp)
+                }
             }
         }
     }
@@ -292,6 +301,12 @@ class DownloadComposePager : ComposeContainer() {
                 .padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                VectorIcon(
+                    VectorGlyphs.forFile(task.fileName.ifEmpty { task.url }, false),
+                    DLColors.Accent,
+                    Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     task.fileName.ifEmpty { task.url },
                     color = DLColors.Text1,

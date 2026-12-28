@@ -203,6 +203,9 @@ object FileTypeUtils {
      */
     fun isArscFile(name: String): Boolean = name.lowercase().endsWith(".arsc")
 
+    /** 检查文件是否为鸿蒙方舟字节码（ArkCompiler Bytecode）文件。 */
+    fun isAbcFile(name: String): Boolean = name.lowercase().endsWith(".abc")
+
     /**
      * 检查文件是否为 JKS/Keystore 文件
      */
@@ -268,6 +271,7 @@ object FileTypeUtils {
             "html" -> "text/html"
             "apk" -> "application/vnd.android.package-archive"
             "hap", "hsp" -> "application/vnd.harmonyos.hap"
+            "abc" -> "application/vnd.harmonyos.abc"
             else -> "application/octet-stream"
         }
     }

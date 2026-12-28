@@ -2,6 +2,7 @@
   "string": [
     { "name": "module_desc", "value": "FileHarbor Kuikly entry module" },
     { "name": "EntryAbility_desc", "value": "FileHarbor" },
-    { "name": "EntryAbility_label", "value": "FileHarbor" }
+    { "name": "EntryAbility_label", "value": "FileHarbor" },
+    { "name": "mic_permission_reason", "value": "用于录音功能，录制音频文件" }
   ]
 }

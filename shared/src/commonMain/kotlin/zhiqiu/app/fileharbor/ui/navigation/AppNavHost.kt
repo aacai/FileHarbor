@@ -22,6 +22,7 @@ import zhiqiu.app.fileharbor.ui.screen.ai.AiSettingsScreenContent
 import zhiqiu.app.fileharbor.ui.screen.apkextractor.ApkExtractorBus
 import zhiqiu.app.fileharbor.ui.screen.apkextractor.ApkExtractorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerScreenContent
+import zhiqiu.app.fileharbor.ui.screen.abcviewer.AbcViewerScreenContent
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscViewerViewModel
 import zhiqiu.app.fileharbor.ui.screen.arscviewer.ArscXmlEditorScreenContent
 import zhiqiu.app.fileharbor.ui.screen.dbmanager.DbManagerScreenContent
@@ -218,6 +219,13 @@ fun AppNavHost(
                         ArscXmlEditorRoute(arscPath = route.arscPath, typeId = type.id, pkgId = pkgId),
                     )
                 },
+            )
+        }
+        composable<AbcViewerRoute> { entry ->
+            val route = entry.toRoute<AbcViewerRoute>()
+            AbcViewerScreenContent(
+                abcPath = route.abcPath,
+                onBack = { navController.popBackStackIfPossible() },
             )
         }
         composable<ArscXmlEditorRoute> { entry ->

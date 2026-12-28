@@ -1,6 +1,9 @@
 .gradle/
 .kotlin/
 build/
+ohosApp/entry/.preview/
+signing/
+ohosApp/entry/libs/
 ohosApp/.hvigor/
 ohosApp/oh_modules/
 ohosApp/entry/oh_modules/

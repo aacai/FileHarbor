@@ -121,6 +121,7 @@ fun FileListScreenContent(
                     ) = navCallbacks.onOpenDexViewer(dexFiles, archiveContext)
                     override fun openSoFile(path: String) = navCallbacks.onOpenSoFile(path)
                     override fun openArscFile(path: String) = navCallbacks.onOpenArscFile(path)
+                    override fun openAbcFile(path: String) = navCallbacks.onOpenAbcFile(path)
                     override fun openSqliteFile(path: String) = navCallbacks.onOpenSqliteFile(path)
                     override fun requestDexMerge(directory: String) {
                         viewModel.showDexMergeDialog(directory)

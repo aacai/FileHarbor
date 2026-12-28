@@ -205,6 +205,7 @@ class FileActionDispatcher(
             isAudioFile(file.mimeType, file.name) -> viewModel.showAudioPreview(file)
             isImageFile(file.mimeType, file.name) -> openImageFile(file, archiveEntry)
             isArscFile(file) -> navigator.openArscFile(file.path)
+            isAbcFile(file) -> navigator.openAbcFile(file.path)
             isXmlFile(file) -> {
                 val apkPath = viewModel.panels.value[panelIndex].archivePreview?.archivePath
                 viewModel.openAndroidResourceFile(file, apkPath, archiveEntry?.path)
@@ -296,6 +297,7 @@ class FileActionDispatcher(
 
     private fun isXmlFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".xml")
     private fun isArscFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".arsc")
+    private fun isAbcFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".abc")
     private fun isDexFile(file: FileInfo): Boolean = file.name.lowercase().endsWith(".dex")
     private fun isSqliteFile(file: FileInfo): Boolean {
         val lower = file.name.lowercase()

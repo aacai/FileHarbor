@@ -30,5 +30,6 @@ data class FileListNavCallbacks(
     val onOpenDexViewer: (List<String>, DexArchiveContext?) -> Unit,
     val onOpenSoFile: (String) -> Unit,
     val onOpenArscFile: (String) -> Unit,
+    val onOpenAbcFile: (String) -> Unit = {},
     val onOpenSqliteFile: (String) -> Unit = {},
 )

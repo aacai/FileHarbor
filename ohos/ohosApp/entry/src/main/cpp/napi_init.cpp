@@ -9,6 +9,8 @@ static std::string g_cache_dir;
 static std::string g_resfile_dir;
 static NativeResourceManager *g_resource_manager = nullptr;
 
+void RegisterFhApkNapi(napi_env env, napi_value exports);
+
 static std::string readNapiString(napi_env env, napi_value value) {
     size_t length = 0;
     if (napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok) {
@@ -80,6 +82,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"setResourceManager", nullptr, SetResourceManager, nullptr, nullptr, nullptr, napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+    RegisterFhApkNapi(env, exports);
     return exports;
 }
 EXTERN_C_END

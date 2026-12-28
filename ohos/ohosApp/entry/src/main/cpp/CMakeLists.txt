@@ -13,7 +13,12 @@ endif()
 
 set(SOURCE_SET
     napi_init.cpp
+    fh_apk_napi.cpp
 )
+
+add_library(fh_apk_rs STATIC IMPORTED)
+set_target_properties(fh_apk_rs PROPERTIES
+    IMPORTED_LOCATION ${KUIKLY_ENTRY_ROOT_PATH}/thirdparty/fh_apk_rs/libfh_apk_rs.a)
 
 add_library(kuikly_entry SHARED ${SOURCE_SET})
 include_directories(${KUIKLY_ENTRY_ROOT_PATH} ${KUIKLY_ENTRY_ROOT_PATH}/include)
@@ -36,4 +41,5 @@ target_link_libraries(kuikly_entry
     librawfile.z.so
     kuikly_render
     kuikly_shared
+    fh_apk_rs
 )

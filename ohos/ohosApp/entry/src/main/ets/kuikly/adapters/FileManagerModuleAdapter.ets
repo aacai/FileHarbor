@@ -52,6 +52,7 @@ interface SyncOpResult {
   lastModified?: number;
   names?: string[];
   text?: string;
+  base64?: string;
 }
 
 /**
@@ -299,6 +300,40 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
           const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
           fs.writeSync(file.fd, buffer.from(text, 'utf-8').buffer);
           fs.closeSync(file);
+          out.ok = true;
+          break;
+        }
+        case 'readBytes': {
+          const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+          const stat = fs.statSync(file.fd);
+          const data = new ArrayBuffer(Math.min(stat.size, 8 * 1024 * 1024));
+          const len = fs.readSync(file.fd, data, { offset: 0, length: data.byteLength });
+          fs.closeSync(file);
+          out.base64 = buffer.from(data, 0, len).toString('base64');
+          break;
+        }
+        case 'readChunk': {
+          const off = Math.max(0, Number(args['offset'] ?? 0));
+          const len = Math.min(Math.max(0, Number(args['length'] ?? 4096)), 256 * 1024);
+          const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+          const data = new ArrayBuffer(len);
+          const actual = fs.readSync(file.fd, data, { offset: off, length: len });
+          fs.closeSync(file);
+          out.base64 = buffer.from(data, 0, actual).toString('base64');
+          break;
+        }
+        case 'writeBytes': {
+          const b64 = String(args['base64'] ?? '');
+          const bytes = buffer.from(b64, 'base64');
+          const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
+          fs.writeSync(file.fd, bytes.buffer);
+          fs.closeSync(file);
+          out.ok = true;
+          break;
+        }
+        case 'rename': {
+          const newPath = String(args['newPath'] ?? '');
+          fs.renameSync(path, newPath);
           out.ok = true;
           break;
         }
