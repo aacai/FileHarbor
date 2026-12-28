@@ -138,7 +138,7 @@ jobs:
           PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
         run: |
           chmod +x gradlew
-          ./gradlew ":desktopApp:$PACKAGE_TASK" -PappVersion="$APP_VERSION" -PfhPackageVersion="$PACKAGE_VERSION" --stacktrace
+          ./gradlew ":desktopApp:$PACKAGE_TASK" -PappVersion="$APP_VERSION" -PfhPackageVersion="$PACKAGE_VERSION" --stacktrace --info
       - name: Collect installer
         env:
           PACKAGE_KIND: ${{ matrix.kind }}
