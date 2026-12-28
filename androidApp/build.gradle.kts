@@ -136,7 +136,7 @@ if (providers.gradleProperty("rustTransfer").map(String::toBoolean).getOrElse(tr
         commandLine(
             "cargo", "ndk",
             "-t", releaseAbi,
-            "-p", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
+            "--platform", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
             "build", "--release", "--locked",
         )
     }
@@ -160,7 +160,7 @@ if (providers.gradleProperty("rustAbc").map(String::toBoolean).getOrElse(true)) 
         commandLine(
             "cargo", "ndk",
             "-t", releaseAbi,
-            "-p", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
+            "--platform", minSdkVersion, "-o", rustJniLibraries.get().asFile.absolutePath,
             "build", "--release", "--locked",
         )
     }

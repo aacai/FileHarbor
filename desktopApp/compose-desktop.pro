@@ -1,5 +1,10 @@
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, Exceptions
 
+# 数据库/反向代理相关可选依赖（MySQL、PostgreSQL、R2DBC、Reactor、Netty、Jetty ALPN 等）
+# 引入大量可选运行时的 unresolved references，逐个 -dontwarn 难以穷尽且随升级增长；
+# 统一忽略警告，避免 ProGuard 以 "Please correct the above warnings first" 失败。
+-ignorewarnings
+
 # Room：KSP 生成的 AppDatabase_Impl / *DAO_Impl 只被反射拿到，不显式保留会被当死代码删掉
 -keep class * extends androidx.room.RoomDatabase {
     <init>();
