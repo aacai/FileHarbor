@@ -160,7 +160,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
+    # 个别平台 runner 偶发取消/失败时，仍发布已成功产出的安装包，避免整次发版被跳过
+    if: always() && startsWith(github.ref, 'refs/tags/') && (needs.android.result == 'success' || needs.desktop.result == 'success')
     needs: [android, desktop]
     runs-on: ubuntu-latest
     permissions:
@@ -170,6 +171,7 @@ jobs:
         with:
           path: release-packages
           merge-multiple: true
+          if-no-files-found: error
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
