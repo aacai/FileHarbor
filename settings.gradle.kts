@@ -3,12 +3,14 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     repositories {
+        // 官方源优先：阿里云 google 镜像偶发对 plugin marker 返回 502，
+        // Gradle 遇 5xx 不会回退后续仓库，会导致 KSP 等插件解析失败；阿里云仅作兜底。
+        gradlePluginPortal()
+        google()
+        mavenCentral()
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-        google()
-        mavenCentral()
-        gradlePluginPortal()
     }
 }
 
