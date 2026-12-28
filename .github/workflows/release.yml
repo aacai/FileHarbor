@@ -16,17 +16,40 @@ defaults:
 jobs:
   version:
     runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.resolve.outputs.app_version }}
+      package_version: ${{ steps.resolve.outputs.package_version }}
+      version_code: ${{ steps.resolve.outputs.version_code }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check release tag matches app version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Resolve version from tag
+        id: resolve
         run: |
           python3 - <<'PY'
-          import os, tomllib
-          with open("gradle/libs.versions.toml", "rb") as f:
-              version = tomllib.load(f)["versions"]["appVersion"]
-          if os.environ["GITHUB_REF_NAME"] != "v" + version:
-              raise SystemExit("Tag must match v" + version)
+          import os, re
+          with open("gradle/libs.versions.toml", encoding="utf-8") as f:
+              toml = f.read()
+          fallback = re.search(r'^appVersion\s*=\s*"([^"]+)"', toml, re.M).group(1)
+          ref = os.environ["GITHUB_REF"]
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          if ref.startswith("refs/tags/"):
+              m = re.fullmatch(r"v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)", tag)
+              if not m:
+                  raise SystemExit(f"Invalid release tag: {tag} (expected v<major>.<minor>.<patch>[-suffix])")
+              app_version = m.group(1)
+          else:
+              app_version = fallback
+          core = re.match(r"(\d+\.\d+\.\d+)", app_version).group(1)
+          major, minor, patch = (int(x) for x in core.split("."))
+          code = major * 1000000 + minor * 10000 + patch * 100
+          pre = re.search(r"-(?:alpha|beta|rc)[.-]?(\d+)", app_version)
+          if pre:
+              code += int(pre.group(1))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"app_version={app_version}\n")
+              out.write(f"package_version={core}\n")
+              out.write(f"version_code={code}\n")
+          print(f"app_version={app_version} package_version={core} version_code={code}")
           PY
 
   android:
@@ -64,9 +87,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          VERSION_CODE: ${{ needs.version.outputs.version_code }}
         run: |
           chmod +x gradlew
-          ./gradlew :androidApp:assembleRelease --stacktrace
+          ./gradlew :androidApp:assembleRelease -PappVersion="$APP_VERSION" -PappVersionCode="$VERSION_CODE" --stacktrace
           mkdir -p release-packages
           cp androidApp/build/outputs/apk/release/*.apk release-packages/FileHarbor-android-arm64.apk
       - uses: actions/upload-artifact@v7
@@ -107,9 +132,11 @@ jobs:
       - name: Build desktop release
         env:
           PACKAGE_TASK: ${{ matrix.task }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
         run: |
           chmod +x gradlew
-          ./gradlew ":desktopApp:$PACKAGE_TASK" --stacktrace
+          ./gradlew ":desktopApp:$PACKAGE_TASK" -PappVersion="$APP_VERSION" -PfhPackageVersion="$PACKAGE_VERSION" --stacktrace
       - name: Collect installer
         env:
           PACKAGE_KIND: ${{ matrix.kind }}

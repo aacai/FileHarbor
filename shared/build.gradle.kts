@@ -199,7 +199,7 @@ tasks.configureEach {
 
 // Keep the version shown by the update checker in sync with both app packages.
 val generateAppVersion by tasks.registering {
-    val version = libs.versions.appVersion.get()
+    val version = providers.gradleProperty("appVersion").getOrElse(libs.versions.appVersion.get())
     val output = layout.buildDirectory.dir("generated/appVersion/commonMain")
     inputs.property("version", version)
     outputs.dir(output)
