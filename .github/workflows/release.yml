@@ -93,7 +93,7 @@ jobs:
           VERSION_CODE: ${{ needs.version.outputs.version_code }}
         run: |
           chmod +x gradlew
-          ./gradlew :androidApp:assembleRelease -PappVersion="$APP_VERSION" -PappVersionCode="$VERSION_CODE" --stacktrace
+          ./gradlew :androidApp:assembleRelease -PappVersion="$APP_VERSION" -PappVersionCode="$VERSION_CODE" -PuseAliyunMirror=false --stacktrace
           mkdir -p release-packages
           cp androidApp/build/outputs/apk/release/*.apk release-packages/FileHarbor-android-arm64.apk
       - uses: actions/upload-artifact@v7
@@ -138,7 +138,7 @@ jobs:
           PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
         run: |
           chmod +x gradlew
-          ./gradlew ":desktopApp:$PACKAGE_TASK" -PappVersion="$APP_VERSION" -PfhPackageVersion="$PACKAGE_VERSION" --stacktrace
+          ./gradlew ":desktopApp:$PACKAGE_TASK" -PappVersion="$APP_VERSION" -PfhPackageVersion="$PACKAGE_VERSION" -PuseAliyunMirror=false --stacktrace
       - name: Collect installer
         env:
           PACKAGE_KIND: ${{ matrix.kind }}

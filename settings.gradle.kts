@@ -1,27 +1,31 @@
 rootProject.name = "FileHarbor"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
+// 阿里云镜像偶发对 plugin marker / 依赖返回 502，Gradle 遇 5xx 会禁用该仓库且不再回退，
+// 导致 CI 上 KSP 及大量依赖解析失败。本地默认启用镜像加速，CI 通过 -PuseAliyunMirror=false 关闭。
 pluginManagement {
     repositories {
-        // 官方源优先：阿里云 google 镜像偶发对 plugin marker 返回 502，
-        // Gradle 遇 5xx 不会回退后续仓库，会导致 KSP 等插件解析失败；阿里云仅作兜底。
         gradlePluginPortal()
         google()
         mavenCentral()
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        if (gradle.startParameter.projectProperties["useAliyunMirror"] != "false") {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        }
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
         google()
         mavenCentral()
         maven("https://jogamp.org/deployment/maven")
         maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+        if (gradle.startParameter.projectProperties["useAliyunMirror"] != "false") {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+        }
         // Tree-sitter 运行时与语法包走 Central 直连：阿里云镜像对这些带 .module 元数据的
         // KMP 产物间歇性服务失败，Gradle 会报 "Could not find xxx.aar"（同一文件直连始终 200）。
         exclusiveContent {
