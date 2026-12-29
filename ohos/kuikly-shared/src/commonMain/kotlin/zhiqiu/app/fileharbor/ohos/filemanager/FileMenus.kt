@@ -69,6 +69,7 @@ internal sealed interface FileMenu {
         val choose: (ConflictChoice, Boolean) -> Unit,
     ) : FileMenu
     data class Detail(val file: FileEntry) : FileMenu
+    data class RegularFile(val file: FileEntry) : FileMenu
     data class CompressOptions(
         val files: List<FileEntry>,
         val defaultName: String,

@@ -59,6 +59,8 @@ import zhiqiu.app.fileharbor.ohos.database.DatabaseNativeModule
 import zhiqiu.app.fileharbor.ohos.icons.VectorGlyphs
 import zhiqiu.app.fileharbor.ohos.icons.VectorIcon
 import zhiqiu.app.fileharbor.ohos.ftpserver.FtpServerNativeModule
+import zhiqiu.app.fileharbor.ohos.ftpclient.FtpClientNativeModule
+import zhiqiu.app.fileharbor.ohos.webdav.WebDavClientNativeModule
 import zhiqiu.app.fileharbor.ohos.httpserver.HttpServerNativeModule
 import zhiqiu.app.fileharbor.ohos.media.MediaNativeModule
 import zhiqiu.app.fileharbor.ohos.scan.ScanNativeModule
@@ -118,21 +120,32 @@ class FileManagerComposePager : ComposeContainer() {
         FtpServerNativeModule.MODULE_NAME to FtpServerNativeModule(),
         ScanNativeModule.MODULE_NAME to ScanNativeModule(),
         MediaNativeModule.MODULE_NAME to MediaNativeModule(),
+        FtpClientNativeModule.MODULE_NAME to FtpClientNativeModule(),
+        WebDavClientNativeModule.MODULE_NAME to WebDavClientNativeModule(),
         ApkAnalyzerNativeModule.MODULE_NAME to ApkAnalyzerNativeModule(),
         zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule.MODULE_NAME to
             zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule(),
     )
 
 
-    private class Pane {
+    private inner class Pane {
         val entries = mutableStateListOf<FileEntry>()
-        var order by mutableStateOf(SortConfig())
         var pathDraft by mutableStateOf<String?>(null)
         var filter by mutableStateOf<String?>(null)
+        var sortCaseSensitive by mutableStateOf(false)
+        var sortRegex by mutableStateOf(false)
         val visible by derivedStateOf {
             val query = filter.orEmpty().trim()
-            entries.filter { it.name.contains(query, ignoreCase = true) }
-                .sortedWith(fileOrdering(order, FileEntry::isDir, FileEntry::name, FileEntry::size, FileEntry::modified))
+            val regex = if (sortRegex && query.isNotEmpty()) runCatching { Regex(query) }.getOrNull() else null
+            entries.filter { entry ->
+                val match = when {
+                    regex != null -> regex.containsMatchIn(entry.name)
+                    query.isEmpty() -> true
+                    sortCaseSensitive -> entry.name.contains(query)
+                    else -> entry.name.contains(query, ignoreCase = true)
+                }
+                match && (showHiddenFiles || !entry.name.startsWith("."))
+            }.sortedWith(fileOrdering(sortConfig, FileEntry::isDir, FileEntry::name, FileEntry::size, FileEntry::modified))
         }
         var path by mutableStateOf("")
         var container: ContainerPath? by mutableStateOf(null)
@@ -159,6 +172,9 @@ class FileManagerComposePager : ComposeContainer() {
     private val panes = listOf(Pane(), Pane())
     private var active by mutableStateOf(0)
     private val currentPath get() = panes[active].path
+    private var sortConfig by mutableStateOf(SortConfig())
+    private var showHiddenFiles by mutableStateOf(true)
+    private var loadedPanelState = false
     private var menu by mutableStateOf<FileMenu?>(null)
     private var apkReturn by mutableStateOf<FileMenu.Apk?>(null)
     private var lastBack = 0L
@@ -222,6 +238,27 @@ class FileManagerComposePager : ComposeContainer() {
     )
     private var smaliOutName by mutableStateOf("classes_out.dex")
     private var smaliResult by mutableStateOf("")
+    private var hexFile by mutableStateOf<FileEntry?>(null)
+    private var hexOffset by mutableStateOf(0L)
+    private var hexStatus by mutableStateOf("")
+    private var hexPageRaw = ByteArray(0)
+    private var hexRows by mutableStateOf<List<Pair<Long, String>>>(emptyList())
+    private var remoteMounts by mutableStateOf<List<RemoteMount>>(emptyList())
+    private var showRemoteMountsDialog by mutableStateOf(false)
+    private var showAddRemoteDialog by mutableStateOf(false)
+    private var showCompareDialog by mutableStateOf(false)
+    private var compareContent by mutableStateOf<CompareContent?>(null)
+    private var compareLoading by mutableStateOf(false)
+    private var compareStatus by mutableStateOf("")
+    private var compareIgnoreWs by mutableStateOf(false)
+    private var compareLeft by mutableStateOf<FileEntry?>(null)
+    private var compareRight by mutableStateOf<FileEntry?>(null)
+    private var showFeatureSheet by mutableStateOf(false)
+    private var featureTitle by mutableStateOf("")
+    private var featureActions by mutableStateOf<List<FeatureAction>>(emptyList())
+    private var showDexSelection by mutableStateOf(false)
+    private var dexSelectionFiles by mutableStateOf<List<FileEntry>>(emptyList())
+    private var autoLoadAllDex by mutableStateOf(true)
 
     private fun module(): FileManagerNativeModule? =
         runCatching { acquireModule<FileManagerNativeModule>(FileManagerNativeModule.MODULE_NAME) }.getOrNull()
@@ -250,6 +287,140 @@ class FileManagerComposePager : ComposeContainer() {
     private fun cryptoModule(): zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule? =
         runCatching { acquireModule<zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule>(
             zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule.MODULE_NAME) }.getOrNull()
+
+    private fun ftpClientModule(): FtpClientNativeModule? =
+        runCatching { acquireModule<FtpClientNativeModule>(FtpClientNativeModule.MODULE_NAME) }.getOrNull()
+
+    private fun webDavModule(): WebDavClientNativeModule? =
+        runCatching { acquireModule<WebDavClientNativeModule>(WebDavClientNativeModule.MODULE_NAME) }.getOrNull()
+
+    /** 连接并浏览 FTP/FTPS/WebDAV 远端目录（虚拟路径 {protocol}://{id}/{remotePath}）。 */
+    private fun openRemotePath(mount: RemoteMount, remote: String, pane: Pane = panes[active]) {
+        val token = ++pane.request
+        val cleanRemote = remote.trim('/')
+        pane.status = "正在连接 ${mount.displayName}"
+        fun onList(raw: JSONObject?) {
+            if (token != pane.request) return
+            if (raw?.optBoolean("ok") != true) {
+                pane.status = raw?.optString("message") ?: "读取远端目录失败"
+                return
+            }
+            val arr = raw.optJSONArray("items")
+            val result = mutableListOf<FileEntry>()
+            if (arr != null) for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                if (name.isBlank()) continue
+                val childRemote = if (cleanRemote.isEmpty()) name else "$cleanRemote/$name"
+                val modified = o.optLong("modified").let { if (it > 0) it else o.optLong("lastModified") }
+                result.add(
+                    FileEntry(
+                        name = name,
+                        path = "${mount.protocol}://${mount.id}/$childRemote",
+                        isDir = o.optBoolean("isDir"),
+                        size = o.optLong("size"),
+                        modified = modified,
+                        modifiedLabel = formatModified(modified),
+                    )
+                )
+            }
+            pane.clear()
+            pane.container = null
+            pane.pathDraft = null
+            pane.filter = null
+            pane.entries.clear()
+            pane.path = "${mount.protocol}://${mount.id}/$cleanRemote".trimEnd('/')
+            pane.entries.addAll(result)
+            pane.status = "${result.size} 项"
+        }
+        fun onConnected(ok: Boolean) {
+            if (token != pane.request) return
+            if (!ok) {
+                pane.status = "远程连接失败：${mount.displayName}"
+                return
+            }
+            if (mount.protocol == "webdav") webDavModule()?.list(cleanRemote, ::onList) ?: onList(null)
+            else ftpClientModule()?.list(cleanRemote, ::onList) ?: onList(null)
+        }
+        if (mount.protocol == "webdav") {
+            webDavModule()?.connect(mount.host, mount.user, mount.password) { onConnected(it?.optBoolean("ok") == true) }
+                ?: onConnected(false)
+        } else {
+            ftpClientModule()?.connect(mount.host, mount.port, mount.user, mount.password, mount.protocol == "ftps") {
+                onConnected(it?.optBoolean("ok") == true)
+            } ?: onConnected(false)
+        }
+    }
+
+    private fun openMount(mount: RemoteMount, pane: Pane = panes[active]) {
+        active = panes.indexOf(pane).coerceAtLeast(0)
+        openRemotePath(mount, mount.rootPath, pane)
+    }
+
+    /** 远端真实路径 = 虚拟路径去掉 {protocol}://{id}/ 前缀。 */
+    private fun realRemotePath(virtualPath: String): String {
+        val slash = virtualPath.indexOf("://")
+        if (slash < 0) return virtualPath
+        val rest = virtualPath.substring(slash + 3)
+        val next = rest.indexOf('/')
+        return if (next < 0) "" else rest.substring(next + 1)
+    }
+
+    private fun transferLocalToRemote(files: List<FileEntry>, mount: RemoteMount, remoteDir: String) {
+        if (files.isEmpty()) return
+        val cursor = 0
+        fun step(index: Int) {
+            if (index >= files.size) {
+                dialogMessage = "已上传 ${files.size} 项到 ${mount.displayName}"
+                refreshPane(panes[1 - active])
+                return
+            }
+            val local = files[index]
+            val name = realRemotePath(local.path).substringAfterLast('/').ifEmpty { local.name }
+            val target = if (remoteDir.isBlank()) name else "${remoteDir.trim('/')}/$name"
+            val done: (JSONObject?) -> Unit = { raw ->
+                if (raw?.optBoolean("ok") == true) step(index + 1)
+                else {
+                    dialogMessage = "上传 ${local.name} 失败：${raw?.optString("message") ?: "未知错误"}"
+                    refreshPane(panes[1 - active])
+                }
+            }
+            if (mount.protocol == "webdav") webDavModule()?.put(target, local.path, done) ?: done(null)
+            else ftpClientModule()?.uploadFrom(local.path, target, done) ?: done(null)
+        }
+        dialogMessage = "正在上传 ${files.size} 项…"
+        step(cursor)
+    }
+
+    private fun transferRemoteToLocal(files: List<FileEntry>, mount: RemoteMount, localPane: Pane) {
+        if (files.isEmpty()) return
+        val localDir = localPane.path
+        if (localDir.isBlank() || localPane.container != null) {
+            dialogMessage = "请先在对侧选择一个本地目录"
+            return
+        }
+        fun step(index: Int) {
+            if (index >= files.size) {
+                dialogMessage = "已下载 ${files.size} 项到本地"
+                refreshPane(localPane)
+                return
+            }
+            val remote = files[index]
+            val remotePath = realRemotePath(remote.path)
+            val localTarget = "$localDir/${remote.name}"
+            val done: (JSONObject?) -> Unit = { raw ->
+                if (raw?.optBoolean("ok") == true) step(index + 1)
+                else {
+                    dialogMessage = "下载 ${remote.name} 失败：${raw?.optString("message") ?: "未知错误"}"
+                    refreshPane(localPane)
+                }
+            }
+            if (mount.protocol == "webdav") webDavModule()?.writeTo(remotePath, localTarget, done) ?: done(null)
+            else ftpClientModule()?.downloadTo(localTarget, remotePath, done) ?: done(null)
+        }
+        dialogMessage = "正在下载 ${files.size} 项…"
+        step(0)
+    }
 
     private fun openApk(entry: FileEntry) {
         val loading = FileMenu.Apk(entry)
@@ -787,9 +958,14 @@ class FileManagerComposePager : ComposeContainer() {
                         runCatching { acquireModule<com.tencent.kuikly.core.module.Module>(name) }.getOrNull()
                     }
                     OhosTheme.load(preferences())
+                    loadPanelState()
                     watchAppearance()
                     initialized = true
                     loadRoots()
+                    if (preferences()?.getString("fileharbor.welcomed") != "1") {
+                        dialogMessage = getString(Res.string.welcome_toast)
+                        preferences()?.setString("fileharbor.welcomed", "1")
+                    }
                 }
             }
             FileManagerScreen()
@@ -826,9 +1002,11 @@ class FileManagerComposePager : ComposeContainer() {
             roots = list
             val first = list.firstOrNull()?.second ?: ""
             if (first.isNotEmpty()) {
-                navigateTo(first, pane)
-                panes.filter { it !== pane && it.path.isEmpty() }.forEach { navigateTo(first, it) }
-            } else {
+                if (pane.path.isEmpty() && pane.container == null) navigateTo(first, pane)
+                panes.filter { it !== pane && it.path.isEmpty() && it.container == null }
+                    .forEach { navigateTo(first, it) }
+                if (panes.all { it.path.isEmpty() }) pane.status = "未找到可访问目录"
+            } else if (pane.path.isEmpty()) {
                 pane.status = "未找到可访问目录"
             }
         }
@@ -881,6 +1059,7 @@ class FileManagerComposePager : ComposeContainer() {
             pane.path = container.displayPath
             pane.entries.addAll(result)
             pane.status = "${pane.entries.size} 项"
+            savePanelState()
         }
     }
 
@@ -897,6 +1076,11 @@ class FileManagerComposePager : ComposeContainer() {
     }
 
     private fun navigateTo(path: String, pane: Pane = panes[active]) {
+        val resolvedRemote = resolveRemoteMount(path, remoteMounts)
+        if (resolvedRemote != null) {
+            openRemotePath(resolvedRemote.first, resolvedRemote.second, pane)
+            return
+        }
         val container = pane.container
         if (container != null) {
             val normalized = path.replace('\\', '/').trimEnd('/')
@@ -946,6 +1130,7 @@ class FileManagerComposePager : ComposeContainer() {
                 pane.path = path
                 pane.entries.addAll(result)
                 pane.status = "${pane.entries.size} 项"
+                savePanelState()
             } else {
                 pane.status = obj?.optString("message") ?: "读取失败"
             }
@@ -1031,6 +1216,21 @@ class FileManagerComposePager : ComposeContainer() {
             else openContainer(container.archivePath, inner.substringBeforeLast('/'), pane, container.originPath)
             return
         }
+        val remote = resolveRemoteMount(pane.path, remoteMounts)
+        if (remote != null) {
+            val (mount, current) = remote
+            val root = mount.rootPath.trim('/')
+            val clean = current.trim('/')
+            if (clean == root) {
+                pane.path = ""
+                pane.entries.clear()
+                loadRoots()
+            } else {
+                val parent = clean.substringBeforeLast('/')
+                openRemotePath(mount, if (parent.isEmpty() || parent == root) root else parent, pane)
+            }
+            return
+        }
         if (pane.path.isEmpty() || roots.any { it.second == pane.path }) return
         val normalized = pane.path.trimEnd('/')
         val idx = normalized.lastIndexOf('/')
@@ -1054,6 +1254,62 @@ class FileManagerComposePager : ComposeContainer() {
     }
 
     private fun preferences() = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
+
+    private fun loadPanelState() {
+        val prefs = preferences() ?: return
+        val savedSort = prefs.getString("fileharbor.sort") ?: ""
+        val parts = savedSort.split('|')
+        if (parts.size == 2) {
+            val field = SortField.entries.firstOrNull { it.name == parts[0] }
+            val order = SortOrder.entries.firstOrNull { it.name == parts[1] }
+            if (field != null && order != null) sortConfig = SortConfig(field, order)
+        }
+        showHiddenFiles = prefs.getString("fileharbor.hidden") != "0"
+        autoLoadAllDex = prefs.getString("fileharbor.autoLoadAllDex") != "0"
+        val historyRaw = prefs.getString("fileharbor.search_history") ?: ""
+        val historyArr = runCatching { JSONArray(historyRaw) }.getOrNull()
+        searchHistory = if (historyArr != null) {
+            (0 until historyArr.length()).mapNotNull { historyArr.optString(it)?.takeIf { s -> s.isNotBlank() } }.take(20)
+        } else emptyList()
+        remoteMounts = RemoteMountStore.load(prefs)
+        val savedPaths = prefs.getString("fileharbor.panes") ?: ""
+        val paths = savedPaths.split('\u001f')
+        panes.forEachIndexed { index, pane ->
+            val path = paths.getOrNull(index).orEmpty()
+            if (path.isNotEmpty() && isDirectory(path)) navigateTo(path, pane)
+        }
+        loadedPanelState = true
+    }
+
+    private fun savePanelState() {
+        val prefs = preferences() ?: return
+        prefs.setString("fileharbor.sort", "${sortConfig.field.name}|${sortConfig.order.name}")
+        prefs.setString("fileharbor.hidden", if (showHiddenFiles) "1" else "0")
+        prefs.setString("fileharbor.autoLoadAllDex", if (autoLoadAllDex) "1" else "0")
+        val paths = panes.map { pane ->
+            val container = pane.container
+            // 停在压缩包/APK 虚拟视图时只持久化该包所在目录，FTP 路径不持久化
+            when {
+                container != null -> container.originPath
+                isRemotePath(pane.path) -> ""
+                else -> pane.path
+            }
+        }
+        prefs.setString("fileharbor.panes", paths.joinToString("\u001f"))
+    }
+
+    private fun isDirectory(path: String): Boolean {
+        if (path.isBlank() || isRemotePath(path)) return false
+        val raw = module()?.syncFileOp(JSONObject().apply {
+            put("op", "isDirectory")
+            put("path", path)
+        }) ?: return false
+        return runCatching { JSONObject(raw).optBoolean("isDirectory") }.getOrDefault(false)
+    }
+
+    private fun isRemotePath(path: String): Boolean =
+        path.startsWith("ftp://") || path.startsWith("ftps://") ||
+            path.startsWith("webdav://") || path.startsWith("http://") || path.startsWith("https://")
 
     private fun showActions(pane: Pane, entry: FileEntry? = null) {
         val batch = pane.selected.isNotEmpty()
@@ -1138,6 +1394,7 @@ class FileManagerComposePager : ComposeContainer() {
         }
     }
 
+    /** 与规格 openResolvedFile 一致的顺序敏感分发链，勿调整分支顺序。 */
     private fun openEntry(entry: FileEntry) {
         val pane = panes[active]
         val container = pane.container
@@ -1148,18 +1405,171 @@ class FileManagerComposePager : ComposeContainer() {
         }
         if (entry.isDir) {
             navigateTo(entry.path, pane)
-        } else if (entry.name.endsWith(".apk", ignoreCase = true)) {
-            openApk(entry)
-        } else if (entry.name.substringAfterLast('.', "").lowercase() == "zip") {
-            openContainer(entry.path, "", pane, pane.path)
-        } else {
-            openTextEditor(entry.path)
+            return
+        }
+        val ext = entry.name.substringAfterLast('.', "").lowercase()
+        when {
+            // 1. APK → 详情对话框
+            ext == "apk" || ext == "hap" -> openApk(entry)
+            // 2. 可预览压缩包 → 包内预览（zip 在面板内逐层浏览；其它容器走解压选项）
+            ext in archivePreviewExtensions -> {
+                if (ext == "zip") openContainer(entry.path, "", pane, pane.path)
+                else menu = FileMenu.ExtractPassword(entry) { password -> extractEntry(entry, password) }
+            }
+            // 3. JKS/Keystore/BKS → 密钥库导入（签名管理）
+            ext in keystoreExtensions -> {
+                dialogMessage = "密钥库文件，请在签名管理中导入：${entry.name}"
+                acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                    .openPage("fileharbor_signature_manager", JSONObject().apply { put("importPath", entry.path) })
+            }
+            // 4. 音频 → 播放器
+            ext in audioExtensions -> openAudioPlayer(entry)
+            // 5. 视频 → 平台视频播放
+            ext in videoExtensions -> dialogMessage = "视频文件：${entry.name}（请使用系统播放器打开）"
+            // 6. 图片 → 图片预览/信息
+            ext in imageExtensions -> imageInfo(entry)
+            // 7. ARSC → 资源表查看
+            ext == "arsc" || ext == "axml" || ext == "abc" -> openApkAnalyzer(entry)
+            // 8. XML → 二进制 XML 解码后当文本打开
+            ext == "xml" || ext == "htm" || ext == "html" -> openTextEditor(entry.path)
+            // 9. DEX → DEX 动作
+            ext == "dex" -> showDexActions(entry)
+            // 10. SO / 二进制 → 十六进制或文本/音频三选
+            ext == "so" || ext == "bin" || ext == "class" || ext == "dex" -> menu = FileMenu.RegularFile(entry)
+            // 11. 可编辑文本 → 文本编辑器
+            ext in editableTextExtensions -> openTextEditor(entry.path)
+            // 12. 其它 → 文本/十六进制/音频
+            else -> menu = FileMenu.RegularFile(entry)
         }
     }
+
+    private val archivePreviewExtensions = setOf("zip", "jar", "war", "ear", "apk")
+    private val keystoreExtensions = setOf("jks", "keystore", "bks", "p12", "pfx", "pk8")
+    private val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "flac", "ogg")
+    private val videoExtensions = setOf("mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "3gp", "m4v")
+    private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "heic")
+    private val editableTextExtensions = setOf(
+        "txt", "xml", "json", "md", "csv", "log", "ini", "conf", "yaml", "yml", "toml", "gradle",
+        "properties", "html", "htm", "css", "js", "ts", "kt", "java", "smali", "py", "c", "cpp",
+        "h", "sh", "bat", "ps1", "sql",
+    )
 
     private fun openTextEditor(path: String) {
         acquireModule<RouterModule>(RouterModule.MODULE_NAME)
             .openPage("fileharbor_text_editor", JSONObject().apply { put("path", path) })
+    }
+
+    private fun startCompare(left: FileEntry, right: FileEntry) {
+        compareLeft = left
+        compareRight = right
+        compareLoading = true
+        compareStatus = "正在读取 ${left.name} 与 ${right.name} …"
+        compareContent = null
+        showCompareDialog = true
+        val native = module()
+        if (native == null) {
+            compareLoading = false
+            compareStatus = "文件模块未就绪"
+            return
+        }
+        native.readText(left.path) { l ->
+            native.readText(right.path) { r ->
+                compareLoading = false
+                val lt = l?.optString("text")
+                val rt = r?.optString("text")
+                if (l?.optBoolean("ok") == true && r?.optBoolean("ok") == true && lt != null && rt != null) {
+                    compareContent = buildCompareRows(left.name, right.name, lt, rt, compareIgnoreWs)
+                } else {
+                    compareStatus = "读取失败：${l?.optString("message") ?: r?.optString("message") ?: "未知错误"}"
+                }
+            }
+        }
+    }
+
+    private fun reloadCompare() {
+        val l = compareLeft ?: return
+        val r = compareRight ?: return
+        startCompare(l, r)
+    }
+
+    private fun openFeatureSheet(title: String, actions: List<FeatureAction>) {
+        featureTitle = title
+        featureActions = actions
+        showFeatureSheet = true
+    }
+
+    /** APK 特性四项，与桌面 ApkFeaturesDialog 的入口判定对齐。 */
+    private fun showApkFeatures(entry: FileEntry) {
+        openFeatureSheet("APK 功能 · ${entry.name}", listOf(
+            FeatureAction("DEX 合并", "查看包内全部 DEX 与类清单；回写合并请使用桌面端", VectorGlyphs.Android) {
+                dexMergeFromApk(entry)
+            },
+            FeatureAction("整包控制流混淆", "依赖 JVM 逆向工具链，需桌面端完成", VectorGlyphs.Settings) {
+                dialogMessage = "控制流混淆依赖 JVM 工具链（smali/dexlib2），请使用桌面端"
+            },
+            FeatureAction("软件签名", "使用密钥库对 APK 签名输出 _sign.apk", VectorGlyphs.Lock) {
+                acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                    .openPage("fileharbor_signature_manager", JSONObject().apply { put("signApkPath", entry.path) })
+            },
+            FeatureAction("反编译", "提取清单/资源表/DEX 并反汇编；Java 反编译请使用桌面端", VectorGlyphs.File) {
+                openApkAnalyzer(entry)
+            },
+        ))
+    }
+
+    /** DEX 动作四项，与桌面 DexActionDialog 对齐；查看行为受 autoLoadAllDex 控制。 */
+    private fun showDexActions(entry: FileEntry) {
+        openFeatureSheet("DEX 操作 · ${entry.name}", listOf(
+            FeatureAction("查看", if (autoLoadAllDex) "自动聚合同目录全部 DEX" else "手动选择 DEX 文件", VectorGlyphs.File) {
+                viewDexAction(entry)
+            },
+            FeatureAction("转 JAR", "dex2jar 依赖 JVM 工具链，需桌面端完成", VectorGlyphs.Android) {
+                dialogMessage = "DEX 转 JAR 依赖 dex2jar（JVM），请使用桌面端"
+            },
+            FeatureAction("合并", "合并同目录 DEX；回写合并请使用桌面端", VectorGlyphs.Archive) {
+                dexMergeFromApk(entry)
+            },
+            FeatureAction("控制流混淆", "依赖 JVM 逆向工具链，需桌面端完成", VectorGlyphs.Settings) {
+                dialogMessage = "控制流混淆依赖 JVM 工具链，请使用桌面端"
+            },
+        ))
+    }
+
+    private fun viewDexAction(entry: FileEntry) {
+        val dir = entry.path.substringBeforeLast('/')
+        val siblings = panes[active].entries.filter {
+            !it.isDir && it.path.substringBeforeLast('/') == dir &&
+                it.name.substringAfterLast('.', "").lowercase() == "dex"
+        }
+        if (!autoLoadAllDex) {
+            dexSelectionFiles = siblings.ifEmpty { listOf(entry) }
+            showDexSelection = true
+            return
+        }
+        openApkAnalyzer(entry)
+        if (siblings.size > 1) {
+            dialogMessage = "已自动聚合同目录 ${siblings.size} 个 DEX，当前查看 ${entry.name}"
+        }
+    }
+
+    private fun dexMergeFromApk(entry: FileEntry) {
+        val analyzer = apkModule()
+        if (analyzer == null) { dialogMessage = "APK 分析模块未就绪"; return }
+        fun reportInfo() {
+            analyzer.dexInfo(entry.path) { info ->
+                dialogMessage = if (info?.optBoolean("ok") == true) {
+                    "${entry.name} · ${info.optInt("classes")} 个类 / ${info.optInt("methods")} 个方法；DEX 合并回写请使用桌面端"
+                } else "DEX 分析失败：${info?.optString("message") ?: "未知错误"}"
+            }
+        }
+        if (entry.name.endsWith(".apk", true) || entry.name.endsWith(".hap", true)) {
+            analyzer.apkInfo(entry.path) { raw ->
+                val count = raw?.optJSONArray("dex")?.length() ?: 1
+                analyzer.dexInfo(entry.path) { info ->
+                    dialogMessage = "包内 $count 个 DEX · ${info?.optInt("classes") ?: 0} 个类；DEX 合并回写请使用桌面端"
+                }
+            }
+        } else reportInfo()
     }
 
     private val previewableExtensions = setOf(
@@ -1345,7 +1755,9 @@ class FileManagerComposePager : ComposeContainer() {
             else if (searchCaseSensitive) Regex(query)
             else Regex(query, RegexOption.IGNORE_CASE)
         }.getOrElse { searchError = getString(Res.string.editor_regex_invalid); return }
-        searchHistory = (listOf(query) + searchHistory.filter { it != query }).take(10)
+        searchHistory = (listOf(query) + searchHistory.filter { it != query }).take(20)
+        preferences()?.setString("fileharbor.search_history",
+            JSONArray().apply { searchHistory.forEach { put(it) } }.toString())
         searchResults = emptyList()
         searchScanned = 0
         searchError = ""
@@ -1353,6 +1765,48 @@ class FileManagerComposePager : ComposeContainer() {
         val root = searchScope.ifBlank { currentPath }
         val matcher: (String) -> Boolean = { name ->
             regex?.containsMatchIn(name) ?: name.contains(query, ignoreCase = !searchCaseSensitive)
+        }
+        val container = panes[active].container
+        if (container != null && (root == container.archivePath || root.startsWith(container.archivePath + "/"))) {
+            val pendingArchive = ArrayDeque<String>()
+            pendingArchive.add(root.removePrefix(container.archivePath).trim('/'))
+            var batchesArchive = 0
+            fun pumpArchive() {
+                if (!searchRunning || pendingArchive.isEmpty() || batchesArchive >= 400) {
+                    searchRunning = false
+                    return
+                }
+                val inner = pendingArchive.removeFirst()
+                batchesArchive++
+                archiveModule()?.listArchiveChildren(container.archivePath, inner) { raw ->
+                    if (!searchRunning) return@listArchiveChildren
+                    val arr = raw?.optJSONArray("entries")
+                    val items = mutableListOf<FileEntry>()
+                    if (arr != null) for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        val modified = item.optLong("modified")
+                        items.add(
+                            FileEntry(
+                                name = item.optString("name"),
+                                path = item.optString("path"),
+                                isDir = item.optBoolean("isDir"),
+                                size = item.optLong("size"),
+                                modified = modified,
+                                modifiedLabel = formatModified(modified),
+                            )
+                        )
+                    }
+                    searchScanned += items.size
+                    val found = items.filter { matcher(it.name) }
+                    if (found.isNotEmpty()) searchResults = (searchResults + found).take(500)
+                    items.filter { it.isDir }.forEach {
+                        pendingArchive.addLast(it.path.removePrefix(container.archivePath).trim('/'))
+                    }
+                    if (pendingArchive.isNotEmpty()) pumpArchive() else searchRunning = false
+                }
+            }
+            pumpArchive()
+            return
         }
         val pending = ArrayDeque<String>()
         pending.add(root)
@@ -1406,6 +1860,12 @@ class FileManagerComposePager : ComposeContainer() {
         val paneInset = 8.dp
         BackHandler {
             when {
+                showDexSelection -> showDexSelection = false
+                showFeatureSheet -> showFeatureSheet = false
+                showCompareDialog -> showCompareDialog = false
+                showAddRemoteDialog -> showAddRemoteDialog = false
+                showRemoteMountsDialog -> showRemoteMountsDialog = false
+                hexFile != null -> hexFile = null
                 audioFile != null -> audioFile = null
                 showSearchDialog -> showSearchDialog = false
                 showSmaliDialog -> showSmaliDialog = false
@@ -1524,6 +1984,65 @@ class FileManagerComposePager : ComposeContainer() {
         if (showSmaliDialog) {
             SmaliAssembleDialog()
         }
+        if (hexFile != null) {
+            HexViewerDialog()
+        }
+        if (showRemoteMountsDialog) {
+            RemoteMountsDialog(
+                mounts = remoteMounts,
+                onOpen = { mount ->
+                    showRemoteMountsDialog = false
+                    openMount(mount)
+                },
+                onRemove = { mount ->
+                    remoteMounts = remoteMounts.filter { it.id != mount.id }
+                    RemoteMountStore.save(preferences(), remoteMounts)
+                    dialogMessage = "已移除挂载 ${mount.displayName}"
+                },
+                onAdd = { showAddRemoteDialog = true },
+                onDismiss = { showRemoteMountsDialog = false },
+            )
+        }
+        if (showAddRemoteDialog) {
+            AddRemoteMountDialog(
+                onConfirm = { mount ->
+                    remoteMounts = remoteMounts + mount
+                    RemoteMountStore.save(preferences(), remoteMounts)
+                    showAddRemoteDialog = false
+                    showRemoteMountsDialog = false
+                    openMount(mount)
+                },
+                onDismiss = { showAddRemoteDialog = false },
+            )
+        }
+        if (showCompareDialog) {
+            TextCompareDialog(
+                content = compareContent,
+                loading = compareLoading,
+                status = compareStatus,
+                ignoreWhitespace = compareIgnoreWs,
+                onIgnoreWhitespace = { compareIgnoreWs = it; reloadCompare() },
+                onDismiss = { showCompareDialog = false },
+            )
+        }
+        if (showFeatureSheet) {
+            FeatureActionSheet(
+                title = featureTitle,
+                actions = featureActions,
+                onDismiss = { showFeatureSheet = false },
+            )
+        }
+        if (showDexSelection) {
+            DexSelectionSheet(
+                files = dexSelectionFiles,
+                onConfirm = { picked ->
+                    showDexSelection = false
+                    if (picked.isEmpty()) dialogMessage = "未选择 DEX 文件"
+                    else openApkAnalyzer(picked.first())
+                },
+                onDismiss = { showDexSelection = false },
+            )
+        }
     }
 
     @Composable
@@ -1544,6 +2063,11 @@ class FileManagerComposePager : ComposeContainer() {
             } else {
                 Text(stringResource(Res.string.selected_count, pane.selected.size), modifier = Modifier.weight(1f).padding(12.dp),
                     color = filePalette.text2)
+                val action = FileMenu.Actions(pane.visible.filter { it.path in pane.selected }, batch = true)
+                ToolIcon(copyGlyph) { prepareOperation(action, Operation.Copy) }
+                ToolIcon(VectorGlyphs.Folder) { prepareOperation(action, Operation.Move) }
+                ToolIcon(VectorGlyphs.Edit) { prepareOperation(action, Operation.Rename) }
+                ToolIcon(VectorGlyphs.Trash) { prepareOperation(action, Operation.Delete) }
                 ToolIcon(VectorGlyphs.More) { showActions(pane) }
                 ToolIcon(VectorGlyphs.Close) { pane.clear() }
             }
@@ -1568,6 +2092,7 @@ class FileManagerComposePager : ComposeContainer() {
                 return@Row
             }
             ToolIcon(VectorGlyphs.Menu) { menu = FileMenu.Drawer }
+            ToolIcon(VectorGlyphs.ChevronLeft) { goUp() }
             Box(Modifier.weight(1f)) {
                 val filter = pane.filter
                 if (filter == null) PathBar() else MenuInput(filter, {
@@ -1609,6 +2134,7 @@ class FileManagerComposePager : ComposeContainer() {
             is FileMenu.Running -> "${state.title}  ${state.index}/${state.total}"
             is FileMenu.Conflict -> stringResource(labels.transfer_conflict_title)
             is FileMenu.Detail -> state.file.name
+            is FileMenu.RegularFile -> state.file.name
             is FileMenu.CompressOptions -> stringResource(labels.archive_compress)
             is FileMenu.ExtractPassword -> stringResource(labels.archive_extract)
             is FileMenu.SearchScope -> stringResource(labels.search_scope_picker_title)
@@ -1620,6 +2146,7 @@ class FileManagerComposePager : ComposeContainer() {
             } + listOf(
                 MenuOption(stringResource(labels.storage_access_choose_folder), VectorGlyphs.Folder) { pickDirectory() },
                 MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
+                MenuOption(stringResource(labels.drawer_ftp_mounts), VectorGlyphs.Share) { showRemoteMountsDialog = true },
                 MenuOption(stringResource(labels.drawer_download), VectorGlyphs.Download) {
                     acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_download")
                 },
@@ -1628,8 +2155,14 @@ class FileManagerComposePager : ComposeContainer() {
                     acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_signature_manager")
                 },
                 MenuOption(stringResource(labels.settings_dark_mode), VectorGlyphs.Settings) { menu = FileMenu.Theme },
+                MenuOption(stringResource(labels.quick_text_editor_title), VectorGlyphs.Edit) {
+                    acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_text_editor")
+                },
                 MenuOption(stringResource(MenuLabels.scan), VectorGlyphs.Search) { startScan() },
                 MenuOption(stringResource(MenuLabels.smali), VectorGlyphs.File) { showSmaliDialog = true; smaliResult = "" },
+                MenuOption(stringResource(labels.about_title), VectorGlyphs.File) {
+                    dialogMessage = "FileHarbor OHOS · ${getString(labels.about_app)}"
+                },
             )
             FileMenu.Theme -> Appearance.entries.map { mode ->
                 MenuOption(stringResource(mode.label), if (OhosTheme.appearance == mode) VectorGlyphs.Check else VectorGlyphs.Settings, selected = OhosTheme.appearance == mode) {
@@ -1650,6 +2183,24 @@ class FileManagerComposePager : ComposeContainer() {
                     else dialogMessage = getString(Res.string.copy_current_path) + ": " + pane.path
                 },
                 MenuOption(stringResource(labels.sort), sortGlyph) { menu = FileMenu.Sort },
+                MenuOption(stringResource(labels.settings_show_hidden_files), VectorGlyphs.File,
+                    selected = showHiddenFiles) {
+                    showHiddenFiles = !showHiddenFiles
+                    savePanelState()
+                },
+                MenuOption(stringResource(labels.settings_auto_load_all_dex), VectorGlyphs.Android,
+                    selected = autoLoadAllDex) {
+                    autoLoadAllDex = !autoLoadAllDex
+                    savePanelState()
+                },
+                MenuOption(stringResource(labels.dex_search_case_sensitive), VectorGlyphs.Search,
+                    selected = pane.sortCaseSensitive) {
+                    pane.sortCaseSensitive = !pane.sortCaseSensitive
+                },
+                MenuOption(stringResource(labels.dex_search_regex), VectorGlyphs.Search,
+                    selected = pane.sortRegex) {
+                    pane.sortRegex = !pane.sortRegex
+                },
                 MenuOption(stringResource(labels.download_center_refresh), syncGlyph) { refreshPane(pane) },
                 MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(pane.path) },
                 MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
@@ -1659,16 +2210,19 @@ class FileManagerComposePager : ComposeContainer() {
                 SortField.NAME to labels.sort_by_name, SortField.SIZE to labels.sort_by_size,
                 SortField.LAST_MODIFIED to labels.sort_by_time,
             ).map { (field, resource) ->
-                val selected = pane.order.field == field
-                val descending = pane.order.order == SortOrder.DESCENDING
+                val selected = sortConfig.field == field
+                val descending = sortConfig.order == SortOrder.DESCENDING
                 val arrow = if (!selected) "" else if (descending) " ↓" else " ↑"
                 MenuOption(stringResource(resource) + arrow, if (selected) VectorGlyphs.Check else sortGlyph,
                     selected = selected) {
-                    pane.order = SortConfig(field, if (selected && !descending) SortOrder.DESCENDING else SortOrder.ASCENDING)
-                    pane.anchor = null
+                    // 全局排序流：同字段切换升降序，重排两个面板
+                    sortConfig = SortConfig(field, if (selected && !descending) SortOrder.DESCENDING else SortOrder.ASCENDING)
+                    panes.forEach { it.anchor = null }
+                    savePanelState()
                 }
             }
             is FileMenu.Actions -> fileOptions(state)
+            is FileMenu.RegularFile -> regularFileOptions(state.file)
             else -> emptyList()
         }
         val summary = when (state) {
@@ -1681,7 +2235,7 @@ class FileManagerComposePager : ComposeContainer() {
             else -> null
         }
         FileMenuSurface(state, title, summary, options, ::dismissMenu, ::executeOperation, ::confirmCreateDir,
-            ::browseApk, ::openApkAnalyzer, ::copyField, ::openSignature, ::closeSignature,
+            ::browseApk, ::showApkFeatures, ::copyField, ::openSignature, ::closeSignature,
             ::hashFile, ::listDirForPicker)
     }
 
@@ -1691,6 +2245,19 @@ class FileManagerComposePager : ComposeContainer() {
         val container = pane.container
         val entry = action.files.first()
         val labels = Res.string
+        val currentRemote = resolveRemoteMount(pane.path, remoteMounts)
+        if (currentRemote != null) {
+            val (mount, _) = currentRemote
+            return buildList {
+                add(MenuOption(if (action.batch) "批量下载到本地" else "下载到本地", VectorGlyphs.Download) {
+                    transferRemoteToLocal(action.files, mount, panes[1 - active])
+                })
+                if (!action.batch) {
+                    add(MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(entry.path) })
+                }
+                add(MenuOption(stringResource(labels.download_center_refresh), syncGlyph) { refreshPane(pane) })
+            }
+        }
         if (container != null) {
             val unsupported = stringResource(labels.unsupported_archive_operation)
             return buildList {
@@ -1730,6 +2297,33 @@ class FileManagerComposePager : ComposeContainer() {
                 prepareOperation(action, Operation.Delete)
             },
         )
+        val otherPane = panes[1 - active]
+        if (otherPane.path.isNotEmpty() && otherPane.container == null && !isRemotePath(otherPane.path)) {
+            options += MenuOption("复制到另一窗格", copyGlyph) { prepareOperation(action, Operation.Copy) }
+            options += MenuOption("移动到另一窗格", VectorGlyphs.Folder) { prepareOperation(action, Operation.Move) }
+        }
+        val otherRemote = resolveRemoteMount(panes[1 - active].path, remoteMounts)
+        if (otherRemote != null) {
+            options += MenuOption("上传到 ${otherRemote.first.displayName}", VectorGlyphs.Share) {
+                transferLocalToRemote(action.files, otherRemote.first, realRemotePath(panes[1 - active].path))
+            }
+        }
+        if (!entry.isDir && entry.name.substringAfterLast('.', "").lowercase() in editableTextExtensions) {
+            val pair = when {
+                action.batch && action.files.size == 2 && action.files.all { !it.isDir } ->
+                    action.files[0] to action.files[1]
+                else -> {
+                    val otherPane = panes[1 - active]
+                    val otherSelected = otherPane.selected
+                        .mapNotNull { p -> otherPane.entries.firstOrNull { it.path == p } }
+                        .firstOrNull { !it.isDir }
+                    if (otherSelected != null) entry to otherSelected else null
+                }
+            }
+            if (pair != null) {
+                options.add(0, MenuOption("文本对比", VectorGlyphs.File) { startCompare(pair.first, pair.second) })
+            }
+        }
         if (action.batch) return options
         options += MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(entry.path) }
         options += MenuOption(stringResource(if (!entry.isDir && entry.name.endsWith(".apk", true)) labels.apk_details_title else labels.sqlite_open), VectorGlyphs.forFile(entry.name, entry.isDir)) { openEntry(entry) }
@@ -1753,11 +2347,90 @@ class FileManagerComposePager : ComposeContainer() {
                     }
                 "db", "sqlite", "sqlite3", "db3" ->
                     options += MenuOption(stringResource(MenuLabels.sqlite), VectorGlyphs.Apps) { openSqliteEditor(entry) }
-                "dex", "axml", "arsc", "abc" ->
+                "dex" ->
+                    options += MenuOption(stringResource(MenuLabels.apk), VectorGlyphs.Android) { showDexActions(entry) }
+                "axml", "arsc", "abc" ->
                     options += MenuOption(stringResource(MenuLabels.apk), VectorGlyphs.Android) { openApkAnalyzer(entry) }
             }
         }
         return options
+    }
+
+    @Composable
+    private fun regularFileOptions(entry: FileEntry): List<MenuOption> {
+        val ext = entry.name.substringAfterLast('.', "").lowercase()
+        return buildList {
+            add(MenuOption("文本方式打开", VectorGlyphs.File) { openTextEditor(entry.path) })
+            add(MenuOption("十六进制查看", VectorGlyphs.File) { openHexViewer(entry) })
+            if (ext in audioExtensions) {
+                add(MenuOption(stringResource(if (audioPlaying) MenuLabels.stop else MenuLabels.play), VectorGlyphs.Play) {
+                    if (audioPlaying) toggleAudio(entry) else openAudioPlayer(entry)
+                })
+            }
+        }
+    }
+
+    private fun openHexViewer(entry: FileEntry) {
+        hexFile = entry
+        hexOffset = 0L
+        loadHexPage(0L)
+    }
+
+    private fun loadHexPage(offset: Long) {
+        val path = hexFile?.path.orEmpty()
+        val b64 = module()?.readChunk(path, offset.coerceAtLeast(0L), HEX_PAGE_SIZE)
+        if (b64 == null) {
+            hexStatus = "读取字节失败"
+            return
+        }
+        hexOffset = offset.coerceAtLeast(0L)
+        hexPageRaw = runCatching { java.io.File.decodeBase64(b64) }.getOrDefault(ByteArray(0))
+        hexRows = hexPageRaw.toList().chunked(16).mapIndexed { index, row ->
+            (hexOffset + index * 16L) to row.joinToString(" ") { hex2(it.toInt() and 0xFF) }
+        }
+        hexStatus = "偏移 0x${hexOffset.toString(16).uppercase()} · ${hexPageRaw.size} 字节"
+    }
+
+    @Composable
+    private fun HexViewerDialog() {
+        val entry = hexFile ?: return
+        Box(
+            Modifier.fillMaxSize().background(filePalette.scrim).clickable { hexFile = null },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.padding(20.dp).fillMaxWidth()
+                    .background(filePalette.card, RoundedCornerShape(14.dp)).padding(18.dp)
+                    .clickable(enabled = false) {},
+            ) {
+                Text("十六进制 · ${entry.name}", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(hexStatus, color = filePalette.text3, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.height(240.dp).fillMaxWidth()) {
+                    items(hexRows, key = { it.first }) { (addr, line) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+                            Text(addr.toString(16).uppercase().padStart(8, '0'), color = filePalette.text3,
+                                fontSize = 10.sp, modifier = Modifier.width(62.dp))
+                            Text(line, color = filePalette.text, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    DialogButton("上一页", filePalette.well, filePalette.text) {
+                        loadHexPage((hexOffset - HEX_PAGE_SIZE).coerceAtLeast(0L))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    DialogButton("下一页", filePalette.accentSoft, filePalette.accentText) {
+                        if (hexPageRaw.size >= HEX_PAGE_SIZE) loadHexPage(hexOffset + HEX_PAGE_SIZE)
+                        else dialogMessage = "已到文件末尾"
+                    }
+                    Spacer(Modifier.weight(1f))
+                    DialogButton("关闭", filePalette.well, filePalette.text) { hexFile = null }
+                }
+            }
+        }
     }
 
     @Composable
@@ -2327,6 +3000,7 @@ class FileManagerComposePager : ComposeContainer() {
 }
 
 private const val ABC_HEX_COLS = 8
+private const val HEX_PAGE_SIZE = 4096
 
 private data class AbcMethodEntry(
     val name: String,
