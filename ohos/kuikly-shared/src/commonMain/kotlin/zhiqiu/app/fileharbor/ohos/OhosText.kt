@@ -38,8 +38,8 @@ internal fun Text(
 }
 
 @Composable
-internal fun Text(text: AnnotatedString, color: Color, fontSize: TextUnit) {
-    BasicText(text, style = TextStyle(color = color, fontSize = fontSize))
+internal fun Text(text: AnnotatedString, color: Color, fontSize: TextUnit = bodySize, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style = TextStyle(color = color, fontSize = fontSize))
 }
 
 @Composable

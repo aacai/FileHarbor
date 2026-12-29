@@ -12,7 +12,7 @@ class SignatureNativeModule : Module() {
 
     override fun moduleName(): String = MODULE_NAME
 
-    /** 打开系统文件选择器挑选 .jks / .keystore / .bks，回调 result["path"]。 */
+    /** 打开系统文件选择器挑选 .jks / .keystore / .p12 / .pfx，回调 result["path"]。 */
     fun pickJksFile(callback: CallbackFn) {
         asyncToNativeMethod("pickJksFile", JSONObject(), callback)
     }
@@ -43,22 +43,14 @@ class SignatureNativeModule : Module() {
         JSONObject(raw).optString("base64").takeIf { it.isNotEmpty() }
     }.getOrNull()
 
-    /** 使用已导入签名数据给 HAP 写入签名块，回调 result["ok"] / result["message"]。 */
-    fun signHap(
-        inputPath: String,
-        outputPath: String,
-        keyJson: String,
-        callback: CallbackFn,
-    ) {
-        asyncToNativeMethod(
-            "signHap",
-            JSONObject().apply {
-                put("inputPath", inputPath)
-                put("outputPath", outputPath)
-                put("key", keyJson)
-            },
-            callback,
-        )
+    fun packageJob(method: String, input: String, key: String = "", member: String = "",
+                   replacement: String = "", callback: CallbackFn) {
+        asyncToNativeMethod(method, JSONObject().apply {
+            put("inputPath", input)
+            put("key", key)
+            put("member", member)
+            put("replacement", replacement)
+        }, callback)
     }
 
     companion object {

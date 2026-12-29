@@ -7,7 +7,17 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
+smali = { version = "=0.7.0", optional = true }
+hapsigner = { version = "=0.2.0", default-features = false }
+apksig-rs = "=1.0.2"
+rsa = "0.9"
+p256 = "0.13"
+p384 = "0.13"
+zip = {version = "4", default-features = false, features = ["deflate"]}
+serde_json = "1"
+tempfile = "3"
 apkscope = "0.3.0"
+droidsaw-dex = "=2.0.0"
 dexlib-oxide = { git = "https://github.com/Alba-Xy/dexlib-oxide" }
 asc-smali = "0.2.1"
 asc-dex = "0.2.1"

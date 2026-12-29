@@ -93,7 +93,7 @@ object SignatureBridge {
             }
             module.verifyJks(path, alias, storePassword, keyPassword) { verified ->
                 if (verified?.optBoolean("ok") == true) {
-                    upsert(
+                    val imported = upsert(
                         SignatureKey(
                             id = "ohos_${path.hashCode()}_${list().size}",
                             name = name.ifBlank { path.substringAfterLast('/').substringBeforeLast('.') },
@@ -105,6 +105,8 @@ object SignatureBridge {
                                    else SignatureKeyType.JKS,
                         )
                     )
+                    manager.unlock(imported.id, storePassword, keyPassword)
+                    persist()
                     onResult(true, "已导入签名数据")
                 } else {
                     onResult(false, "密码或别名错误")
@@ -138,32 +140,14 @@ object SignatureBridge {
         return runCatching { HapSignatureInspector.inspect(base64.fromBase64()) }.getOrNull()
     }
 
-    /** 使用已导入签名数据给 HAP 写入签名块（NAPI 桥接）。 */
-    fun signHap(inputPath: String, outputPath: String, key: SignatureKey?, onResult: (Boolean, String) -> Unit) {
-        val module = native
-        if (module == null) {
-            onResult(false, "签名原生模块未就绪")
-            return
-        }
-        val keyJson = key?.let {
-            SignatureJson.encode(
-                mapOf(
-                    "id" to it.id,
-                    "name" to it.name,
-                    "filePath" to it.filePath,
-                    "alias" to it.alias,
-                    "storePassword" to it.storePassword,
-                    "keyPassword" to it.keyPassword,
-                    "type" to it.type.name,
-                )
-            )
-        }.orEmpty()
-        module.signHap(inputPath, outputPath, keyJson) { result ->
-            onResult(
-                result?.optBoolean("ok") == true,
-                result?.optString("message").orEmpty(),
-            )
-        }
+    fun keyJson(key: SignatureKey): String {
+        require(!key.locked)
+        return SignatureJson.encode(mapOf(
+            "filePath" to key.filePath,
+            "alias" to key.alias,
+            "storePassword" to key.storePassword,
+            "keyPassword" to key.keyPassword,
+        ))
     }
 
     fun exportMetadataJson(): String = manager.exportMetadataJson()

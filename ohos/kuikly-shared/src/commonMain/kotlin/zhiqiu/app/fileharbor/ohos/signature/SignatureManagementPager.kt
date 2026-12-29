@@ -7,6 +7,7 @@ import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewBuilder
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.views.Scroller
+import com.tencent.kuikly.core.views.Input
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
 import zhiqiu.app.fileharbor.ohos.icons.VectorGlyphs
@@ -14,7 +15,7 @@ import zhiqiu.app.fileharbor.ohos.icons.dslVectorIcon
 import zhiqiu.app.fileharbor.signature.SignatureKey
 import zhiqiu.app.fileharbor.signature.SignatureKeyType
 
-/** 鸿蒙端签名数据管理页：导入 key.jks、查看/编辑/删除、选择用于签名的密钥、识别 HAP 签名。 */
+/** 鸿蒙端签名数据管理页：导入 JKS / PKCS#12、查看/编辑/删除、选择用于签名的密钥、识别 HAP 签名。 */
 @Page("fileharbor_signature_manager", supportInLocal = true)
 internal class SignatureManagementPager : SignaturePagerBase() {
 
@@ -29,9 +30,17 @@ internal class SignatureManagementPager : SignaturePagerBase() {
     private var hapPath by observable("")
     private var hapDetails by observable("")
 
+    private val onKeysChanged: () -> Unit = { revision++ }
+
+    override fun pageWillDestroy() {
+        SignatureBridge.removeListener(onKeysChanged)
+        ctxResetForm()
+        super.pageWillDestroy()
+    }
+
     override fun created() {
         super.created()
-        SignatureBridge.addListener { revision++ }
+        SignatureBridge.addListener(onKeysChanged)
         revision++
     }
 
@@ -98,19 +107,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                             fontSize(15f)
                         }
                     }
-                    Text {
-                        attr {
-                            marginTop(8f)
-                            text(ctx.hapPath)
-                            color(OhosTheme.colors.text2.dslArgb)
-                            fontSize(13f)
-                        }
-                        event {
-                            click {
-                                ctx.message = "请在原生侧输入或选择 HAP 文件路径"
-                            }
-                        }
-                    }
+                    ctx.inputField("HAP / HSP", ctx.hapPath) { ctx.hapPath = it }.invoke(this)
                     View {
                         attr {
                             marginTop(10f)
@@ -213,7 +210,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     }
                 }
                 Text {
-                    attr { text("导入 key.jks"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
+                    attr { text("导入 JKS / PKCS#12"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
                 }
             }
             for (key in SignatureBridge.list()) {
@@ -243,7 +240,10 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         attr { marginTop(8f) }
                         ctx.actionButton("选择") {
                             if (key.locked) {
+                                ctx.ctxResetForm()
                                 ctx.selectedId= key.id
+                                ctx.formAlias = key.alias
+                                ctx.formName = key.name
                                 ctx.mode= "edit"
                                 ctx.message= "请重新输入密码以解锁"
                             } else {
@@ -280,11 +280,11 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 event {
                     click {
                         SignatureBridge.select(null)
-                        ctx.message= "已切换为调试（默认）签名"
+                        ctx.message= "已取消选择密钥"
                     }
                 }
                 Text {
-                    attr { text("使用调试（默认）签名"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
+                    attr { text("取消选择密钥"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
         }
@@ -300,23 +300,12 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 padding(16f)
             }
             Text {
-                attr { text("导入 key.jks"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
+                attr { text("导入 JKS / PKCS#12"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
             }
-            Text {
-                attr { marginTop(8f); text("名称：$ctx.formName"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "未填写" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "未填写" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("提示：点击导入后请在系统文件选择器中选中 key.jks"); color(OhosTheme.colors.text3.dslArgb); fontSize(12f) }
-            }
+            ctx.inputField("名称", ctx.formName) { ctx.formName = it }.invoke(this)
+            ctx.inputField("别名", ctx.formAlias) { ctx.formAlias = it }.invoke(this)
+            ctx.inputField("密钥库密码", ctx.formStorePwd, true) { ctx.formStorePwd = it }.invoke(this)
+            ctx.inputField("密钥密码（默认同库密码）", ctx.formKeyPwd, true) { ctx.formKeyPwd = it }.invoke(this)
             View {
                 attr { marginTop(10f); backgroundColor(OhosTheme.colors.accent.dslArgb); borderRadius(8f); padding(10f) }
                 event {
@@ -331,18 +320,18 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                                 keyPassword = ctx.formKeyPwd.ifBlank { ctx.formStorePwd },
                             ) { ok, msg ->
                                 ctx.message= msg
-                                if (ok) ctx.mode= "list"
+                                if (ok) { ctx.formStorePwd = ""; ctx.formKeyPwd = ""; ctx.mode = "list" }
                             }
                         }
                     }
                 }
                 Text {
-                    attr { text("选择 key.jks 并导入"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
+                    attr { text("选择密钥库并导入"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
                 }
             }
             View {
                 attr { marginTop(10f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
-                event { click { ctx.mode= "list" } }
+                event { click { ctx.ctxResetForm(); ctx.mode= "list" } }
                 Text {
                     attr { text("取消"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
@@ -396,7 +385,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             }
             View {
                 attr { marginTop(12f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
-                event { click { ctx.mode= "list" } }
+                event { click { ctx.ctxResetForm(); ctx.mode= "list" } }
                 Text {
                     attr { text("返回列表"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
@@ -417,18 +406,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             Text {
                 attr { text(if (key?.locked == true) "解锁签名数据" else "编辑签名数据"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
             }
-            Text {
-                attr { marginTop(8f); text("名称：$ctx.formName"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
+            if (key?.locked == true) {
+                Text { attr { text(key.alias); color(OhosTheme.colors.text.dslArgb) } }
+            } else {
+                ctx.inputField("名称", ctx.formName) { ctx.formName = it }.invoke(this)
+                ctx.inputField("别名", ctx.formAlias) { ctx.formAlias = it }.invoke(this)
             }
-            Text {
-                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "留空不修改" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
-            Text {
-                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "留空不修改" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
-            }
+            ctx.inputField("密钥库密码", ctx.formStorePwd, true) { ctx.formStorePwd = it }.invoke(this)
+            ctx.inputField("密钥密码（默认同库密码）", ctx.formKeyPwd, true) { ctx.formKeyPwd = it }.invoke(this)
             View {
                 attr { marginTop(10f); backgroundColor(OhosTheme.colors.accent.dslArgb); borderRadius(8f); padding(10f) }
                 event {
@@ -438,7 +423,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         } else if (key.locked) {
                             SignatureBridge.unlock(key.id, ctx.formStorePwd, ctx.formKeyPwd) { ok, msg ->
                                 ctx.message= msg
-                                if (ok) ctx.mode= "list"
+                                if (ok) { ctx.formStorePwd = ""; ctx.formKeyPwd = ""; ctx.mode = "list" }
                             }
                         } else {
                             SignatureBridge.update(key.id) {
@@ -449,6 +434,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                                     keyPassword = ctx.formKeyPwd.ifBlank { it.keyPassword },
                                 )
                             }
+                            ctx.ctxResetForm()
                             ctx.message= "已保存修改"
                             ctx.mode= "list"
                         }
@@ -460,11 +446,27 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             }
             View {
                 attr { marginTop(10f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
-                event { click { ctx.mode= "list" } }
+                event { click { ctx.ctxResetForm(); ctx.mode= "list" } }
                 Text {
                     attr { text("取消"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
+        }
+    }
+
+    private fun inputField(label: String, initial: String, secret: Boolean = false, update: (String) -> Unit): ViewBuilder = {
+        Input {
+            attr {
+                height(44f)
+                marginTop(8f)
+                backgroundColor(OhosTheme.colors.well.dslArgb)
+                color(Color(OhosTheme.colors.text.dslArgb))
+                placeholderColor(Color(OhosTheme.colors.text2.dslArgb))
+                placeholder(label)
+                if (secret) keyboardTypePassword()
+                text(initial)
+            }
+            event { textDidChange { update(it.text) } }
         }
     }
 

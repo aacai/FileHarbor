@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ohos.filemanager
 
+import zhiqiu.app.fileharbor.ui.screen.filelist.isChildName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,7 +136,7 @@ internal fun ColumnScope.DetailContent(
     }
 }
 
-/** 压缩选项：名称、格式（仅鸿蒙已支持的 ZIP/TAR）、压缩级别。密码与分卷因原生不支持而标注。 */
+/** 压缩级别与鸿蒙 zlib.CompressLevel 对应。 */
 @Composable
 internal fun ColumnScope.CompressOptionsContent(
     state: FileMenu.CompressOptions,
@@ -145,8 +146,8 @@ internal fun ColumnScope.CompressOptionsContent(
     var name by remember(state) { mutableStateOf(state.defaultName) }
     var level by remember(state) { mutableStateOf(6) }
     val levels = listOf(
+        stringResource(labels.archive_zip_store) to 0,
         stringResource(labels.archive_level_fastest) to 1,
-        stringResource(labels.archive_level_fast) to 3,
         stringResource(labels.archive_level_normal) to 6,
         stringResource(labels.archive_level_maximum) to 9,
     )
@@ -160,9 +161,9 @@ internal fun ColumnScope.CompressOptionsContent(
                     Spacer(Modifier.height(inset))
                     MenuInput(name, { name = it }, stringResource(labels.archive_compress))
                     Spacer(Modifier.height(inset))
-                    BasicText(stringResource(labels.archive_level_normal), style = muted)
+                    BasicText(stringResource(MenuLabels.compressionLevel), style = muted)
                     levels.forEach { (label, value) ->
-                        OptionRow(MenuOption(label, VectorGlyphs.Check, selected = level == value) {
+                        OptionRow(MenuOption(label, if (level == value) VectorGlyphs.Check else VectorGlyphs.Archive, selected = level == value) {
                             level = value
                         }, Modifier.fillMaxWidth(), {})
                     }
@@ -173,7 +174,7 @@ internal fun ColumnScope.CompressOptionsContent(
         Row(Modifier.fillMaxWidth()) {
             OptionRow(MenuOption(stringResource(labels.cancel), VectorGlyphs.Close) {},
                 Modifier.weight(1f), close, centered = true)
-            if (name.isNotBlank()) {
+            if (isChildName(name.trim())) {
                 OptionRow(MenuOption(stringResource(labels.confirm), VectorGlyphs.Check) {
                     state.confirm(name.trim(), level)
                 }, Modifier.weight(1f), close, centered = true)

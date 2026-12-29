@@ -5,6 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.java_decompile_failed_detail
+import fileharbor.shared.generated.resources.archive_add_failed
+import fileharbor.shared.generated.resources.dex_decompiling
+import fileharbor.shared.generated.resources.transfer_conflict_replace
+import zhiqiu.app.fileharbor.core.util.PackageWorkflow
+import zhiqiu.app.fileharbor.getTempDir
 import org.jetbrains.compose.resources.getString
 import fileharbor.shared.generated.resources.copy
 import fileharbor.shared.generated.resources.transfer_downloading
@@ -54,6 +60,38 @@ class FileActionDispatcher(
     internal val settingsRepository: SettingsRepository,
     internal val toastState: CustomToastState,
 ) {
+    internal fun openSmaliJava(file: FileInfo) {
+        viewModel.scope.launch {
+            viewModel.showFileLoading(title = file.name, message = getString(Res.string.dex_decompiling))
+            try {
+                val result = withContext(Dispatchers.IO) { PackageWorkflow.javaPreview(File(file.path), File(getTempDir())) }
+                navigator.openTextFile(result.path)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                toastState.show(getString(Res.string.java_decompile_failed_detail, e.message.orEmpty()))
+            } finally {
+                viewModel.hideFileLoading()
+            }
+        }
+    }
+
+    internal fun replaceHap(archive: String, file: FileInfo, replacement: String) {
+        viewModel.scope.launch {
+            viewModel.showFileLoading(title = file.name, message = getString(Res.string.transfer_conflict_replace))
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    PackageWorkflow.replaceHapEntry(File(archive), file.path, File(replacement))
+                }
+                toastState.show(result.absolutePath)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                toastState.show(getString(Res.string.archive_add_failed, e.message.orEmpty()))
+            } finally {
+                viewModel.hideFileLoading()
+            }
+        }
+    }
+
     val isSplitZipSelection: Boolean
         get() = viewModel.isSplitZipSelection(panelIndex)
 

@@ -19,6 +19,13 @@ class ApkAnalyzerNativeModule : Module() {
         asyncToNativeMethod("dexInfo", JSONObject().apply { put("filePath", filePath) }, callback)
     }
 
+    fun dexJava(filePath: String, descriptor: String, callback: CallbackFn) {
+        asyncToNativeMethod("dexJava", JSONObject().apply {
+            put("filePath", filePath)
+            put("descriptor", descriptor)
+        }, callback)
+    }
+
     /** 反汇编指定类的所有方法为 dexdump 格式文本，descriptor 形如 "Lcom/example/Main;"。 */
     fun dexDisasm(filePath: String, descriptor: String, callback: CallbackFn) {
         asyncToNativeMethod(

@@ -1,6 +1,8 @@
 //! FileHarbor HarmonyOS APK/DEX reader backed by apkscope (Apache-2.0, pure Rust).
 //! C ABI returns JSON strings allocated by Rust; caller frees with fh_free_string.
 mod overview;
+mod java;
+mod packages;
 use apkscope::res::value::{StringStyle, write_aapt2};
 use apkscope::{Apk, Arsc, Axml, Dex, Limits, Manifest, Platform, Signing};
 use std::ffi::{CStr, CString, c_char};
@@ -49,6 +51,16 @@ fn type_str(dex: &Dex<'_>, idx: apkscope::dex::ids::TypeIdx) -> String {
 /// DEX summary + full class/member tree as JSON.
 #[no_mangle]
 pub extern "C" fn fh_dex_info(path: *const c_char) -> *mut c_char {
+    dex_info(path, true)
+}
+
+// The browser only needs descriptors. Decode members on class selection.
+#[no_mangle]
+pub extern "C" fn fh_dex_index(path: *const c_char) -> *mut c_char {
+    dex_info(path, false)
+}
+
+fn dex_info(path: *const c_char, include_members: bool) -> *mut c_char {
     let bytes = match read_file(path) {
         Some(b) => b,
         None => return err("read file failed"),
@@ -74,6 +86,10 @@ pub extern "C" fn fh_dex_info(path: *const c_char) -> *mut c_char {
         }
         let def = cls.def();
         let name = type_str(&dex, cls.type_idx());
+        if !include_members {
+            let _ = write!(out, "{{\"name\":\"{}\"}}", jesc(&name));
+            continue;
+        }
         let sup = def
             .superclass_idx()
             .map(|t| type_str(&dex, t))
@@ -248,6 +264,9 @@ pub extern "C" fn fh_apk_info(path: *const c_char) -> *mut c_char {
         Ok(a) => a,
         Err(e) => return err(&format!("apk parse: {}", e)),
     };
+    if apk.manifest_entry().is_none() {
+        return err("AndroidManifest.xml missing");
+    }
     let mut out = String::from("{\"ok\":true,\"dex\":[");
     for (i, e) in apk.dex_entries().enumerate() {
         if i > 0 {
@@ -260,14 +279,17 @@ pub extern "C" fn fh_apk_info(path: *const c_char) -> *mut c_char {
         if i > 0 {
             out.push(',');
         }
-        let _ = write!(out, "\"{}\"", jesc(&String::from_utf8_lossy(e.name)));
+        let _ = write!(out, "\"{}\"", jesc(&e.entry.name_str()));
     }
     out.push(']');
+    let _ = write!(out, ",\"hasResources\":{}", apk.resources_entry().is_some());
+    let mut valid_manifest = false;
     if let Some(me) = apk.manifest_entry() {
         let mut scratch = Vec::new();
         if let Ok(read) = apk.read(&me, &mut scratch, &limits) {
             if let Ok(axml) = Axml::parse(&read.data, &limits) {
                 if let Ok(manifest) = Manifest::new(&axml) {
+                    valid_manifest = true;
                     overview::metadata(&mut out, &apk, &manifest, &limits);
                     let pkg = manifest
                         .package()
@@ -291,6 +313,9 @@ pub extern "C" fn fh_apk_info(path: *const c_char) -> *mut c_char {
                 }
             }
         }
+    }
+    if !valid_manifest {
+        return err("Invalid AndroidManifest.xml");
     }
     if let Ok(sign) = Signing::find(&bytes) {
         if let Ok(schemes) = sign.schemes() {

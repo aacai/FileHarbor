@@ -3,6 +3,7 @@ export const setFontPath: (path: string) => void;
 export const setCacheDir: (path: string) => void;
 export const setResfileDir: (path: string) => void;
 export const setResourceManager: (resmgr: resourceManager.ResourceManager) => void;
+export const fhDexJava: (path: string, descriptor: string, output: string) => Promise<string>;
 export const fhDexInfo: (path: string) => string;
 export const fhDexDisasm: (path: string, descriptor: string) => string;
 export const fhDexDisasmSmali: (path: string, descriptor: string) => string;
@@ -17,3 +18,5 @@ export const fhAbcAssemble: (paPath: string, outPath: string) => string;
 export const fhAbcMethods: (path: string, filter: string) => string;
 export const fhAbcPatch: (path: string, patches: string, outPath: string) => string;
 export const fhExtractMember: (path: string, member: string, output: string) => string;
+
+export const fhPackageJob: (args: string) => Promise<string>;

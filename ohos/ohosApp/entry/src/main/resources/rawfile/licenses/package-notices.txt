@@ -1,0 +1,4 @@
+apksig-rs 1.0.2 (Rodroid Mods) — Apache-2.0
+https://github.com/rodroidmods/apksigner-rs
+smali 0.7.0 — GPL-3.0-only
+https://github.com/azw413/smali

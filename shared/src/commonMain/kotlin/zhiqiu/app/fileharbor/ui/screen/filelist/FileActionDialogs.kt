@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import fileharbor.shared.generated.resources.Res
+import fileharbor.shared.generated.resources.editor_java_decompile
+import fileharbor.shared.generated.resources.transfer_conflict_replace
 import fileharbor.shared.generated.resources.image_set_wallpaper
 import fileharbor.shared.generated.resources.image_wallpaper_unavailable
 import fileharbor.shared.generated.resources.apk_install
@@ -185,6 +187,22 @@ fun FileActionDialog(
             !FtpPathUtils.isFtpPath(file.path) && FileTypeUtils.isImageFile(file.mimeType, file.name) &&
             supportsImageWallpaper()
         val actions = buildList {
+            if (!isSelectionMode && !file.isDirectory && file.name.endsWith(".smali", true) && !isArchivePreview && File(file.path).isFile) {
+                add(ActionItem(Icons.Default.Code, stringResource(Res.string.editor_java_decompile)) {
+                    dispatcher.actionFile = null
+                    dispatcher.openSmaliJava(file)
+                })
+            }
+            val archive = panelState.archivePreview?.archivePath
+            val other = panelsForTransfer.getOrNull(otherIndex)
+            val replacement = other?.selectedFiles?.singleOrNull()
+            if (!isSelectionMode && !file.isDirectory && archive != null &&
+                FileTypeUtils.isHapFile(archive) && other?.archivePreview == null && replacement != null && File(replacement).isFile) {
+                add(ActionItem(Icons.Default.Archive, stringResource(Res.string.transfer_conflict_replace) + " · " + File(replacement).name) {
+                    dispatcher.actionFile = null
+                    dispatcher.replaceHap(archive, file, replacement)
+                })
+            }
             compareAction?.let { action ->
                 add(ActionItem(Icons.Default.SwapHoriz, stringResource(Res.string.diff_compare), testTag = action.tag) {
                     dispatcher.actionFile = null

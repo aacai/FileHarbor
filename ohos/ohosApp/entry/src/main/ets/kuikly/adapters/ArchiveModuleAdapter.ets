@@ -117,14 +117,19 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
   }
 
   private levelOf(args: Record<string, Object>): zlib.Options {
-    const level = Math.max(0, Math.min(9, Number(args['level'] ?? 6)));
-    const options: zlib.Options = { level: level as zlib.CompressLevel };
+    // The HarmonyOS API accepts enum values only. Level 6 is zlib's default preset.
+    const requested = Number(args['level'] ?? 6);
+    const level = requested === 0 ? zlib.CompressLevel.COMPRESS_LEVEL_NO_COMPRESSION :
+      requested === 1 ? zlib.CompressLevel.COMPRESS_LEVEL_BEST_SPEED :
+      requested === 9 ? zlib.CompressLevel.COMPRESS_LEVEL_BEST_COMPRESSION :
+      zlib.CompressLevel.COMPRESS_LEVEL_DEFAULT_COMPRESSION;
+    const options: zlib.Options = { level };
     return options;
   }
 
   private ensureParent(outPath: string): void {
     const parent = outPath.substring(0, outPath.lastIndexOf('/'));
-    if (parent) fs.mkdirSync(parent, true);
+    if (parent && !fs.accessSync(parent)) fs.mkdirSync(parent, true);
   }
 
   private async compressZip(args: Record<string, Object>, callback: KuiklyRenderCallback | null): Promise<void> {
@@ -169,9 +174,12 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
       return;
     }
     try {
-      fs.mkdirSync(outDir, true);
-      await zlib.decompressFile(zipPath, outDir);
       const entries = this.readZipEntries(zipPath);
+      if (entries.some((entry: ZipEntryInfo) => !this.safeMember(entry.name))) {
+        throw new Error('Invalid archive entry path');
+      }
+      if (!fs.accessSync(outDir)) fs.mkdirSync(outDir, true);
+      await zlib.decompressFile(zipPath, outDir);
       callback?.({ ok: true, entries });
     } catch (err) {
       hilog.error(0x30, TAG, 'extractZip failed: %{public}s', JSON.stringify(err));
@@ -203,8 +211,8 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
       const prefix = normalized ? normalized + '/' : '';
       const children = new Map<string, ZipChildInfo>();
       for (const entry of this.readZipEntries(zipPath)) {
-        const name = entry.name.replace(/\\/g, '/').replace(/^\/+/, '');
-        if (!name || name.split('/').includes('..')) continue;
+        const name = entry.name;
+        if (!this.safeMember(name)) continue;
         if (prefix && !name.startsWith(prefix)) continue;
         const remainder = name.substring(prefix.length);
         const childName = remainder.split('/')[0];
@@ -230,28 +238,44 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
   }
 
   /** 解析 zip 中央目录（EOCD 0x06054b50 -> CEN 0x02014b50），列出条目元数据。 */
+  private safeMember(name: string): boolean {
+    if (!name || name.startsWith('/') || name.includes('\\') || name.includes('\u0000') ||
+        name.includes('//') || /^[A-Za-z]:/.test(name)) return false;
+    const parts = name.split('/');
+    return !parts.includes('..') && !parts.includes('.');
+  }
+
   private readZipEntries(zipPath: string): ZipEntryInfo[] {
     const file = fs.openSync(zipPath, fs.OpenMode.READ_ONLY);
     try {
-      const stat = fs.statSync(file.fd);
-      const size = stat.size;
+      // Only read the EOCD and central directory, even for a large APK.
+      const length = fs.statSync(file.fd).size;
+      const tailSize = Math.min(length, 65557);
+      const tail = new ArrayBuffer(tailSize);
+      if (fs.readSync(file.fd, tail, { offset: length - tailSize, length: tailSize }) !== tailSize) {
+        throw new Error('Truncated ZIP');
+      }
+      const end = new DataView(tail);
+      let eocd = tailSize - 22;
+      while (eocd >= 0 && (end.getUint32(eocd, true) !== 0x06054b50 ||
+          eocd + 22 + end.getUint16(eocd + 20, true) !== tailSize)) eocd--;
+      if (eocd < 0) throw new Error('Invalid ZIP archive');
+      const count = end.getUint16(eocd + 10, true);
+      const size = end.getUint32(eocd + 12, true);
+      const start = end.getUint32(eocd + 16, true);
+      if (start + size > length - tailSize + eocd || size > 64 * 1024 * 1024 || count === 65535) {
+        throw new Error('Invalid or unsupported ZIP directory');
+      }
+      if (!count) return [];
       const buf = new ArrayBuffer(size);
-      fs.readSync(file.fd, buf, { offset: 0, length: size });
+      if (fs.readSync(file.fd, buf, { offset: start, length: size }) !== size) throw new Error('Truncated ZIP directory');
       const u8 = new Uint8Array(buf);
       const dv = new DataView(buf);
-      let eocd = -1;
-      for (let i = size - 22; i >= Math.max(0, size - 65557); i--) {
-        if (dv.getUint32(i, true) === 0x06054b50) {
-          eocd = i;
-          break;
-        }
-      }
-      if (eocd < 0) throw new Error('Invalid zip archive');
-      const count = dv.getUint16(eocd + 10, true);
-      let off = dv.getUint32(eocd + 16, true);
+      let off = 0;
       const entries: ZipEntryInfo[] = [];
       for (let n = 0; n < count; n++) {
-        if (off + 46 > size || dv.getUint32(off, true) !== 0x02014b50) break;
+        if (off + 46 > size || dv.getUint32(off, true) !== 0x02014b50 ||
+            (dv.getUint16(off + 40, true) & 0xf000) === 0xa000) throw new Error('Invalid or symbolic ZIP entry');
         const dosTime = dv.getUint16(off + 12, true);
         const dosDate = dv.getUint16(off + 14, true);
         const compressedSize = dv.getUint32(off + 20, true);
@@ -259,6 +283,7 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
         const nameLen = dv.getUint16(off + 28, true);
         const extraLen = dv.getUint16(off + 30, true);
         const commentLen = dv.getUint16(off + 32, true);
+        if (off + 46 + nameLen + extraLen + commentLen > size) throw new Error('Truncated ZIP entry');
         const name = buffer.from(u8.subarray(off + 46, off + 46 + nameLen)).toString('utf-8');
         const modified = Date.UTC(
           1980 + ((dosDate >> 9) & 0x7f), ((dosDate >> 5) & 0x0f) - 1, dosDate & 0x1f,

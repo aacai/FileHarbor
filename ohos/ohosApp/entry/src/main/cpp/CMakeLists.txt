@@ -42,4 +42,5 @@ target_link_libraries(kuikly_entry
     kuikly_render
     kuikly_shared
     fh_apk_rs
+    libz.so
 )

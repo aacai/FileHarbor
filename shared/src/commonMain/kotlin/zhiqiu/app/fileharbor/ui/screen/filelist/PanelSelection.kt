@@ -8,7 +8,7 @@ import zhiqiu.app.fileharbor.domain.model.FileListState
  */
 internal fun toggleSelection(panel: PanelState, path: String): PanelState {
     val current = panel.selectedFiles
-    val selectedFiles = if (path in current) current - path else current + path
+    val selectedFiles = togglePath(current, path)
     return panel.copy(
         selectedFiles = selectedFiles,
         isMultiSelectMode = selectedFiles.isNotEmpty(),

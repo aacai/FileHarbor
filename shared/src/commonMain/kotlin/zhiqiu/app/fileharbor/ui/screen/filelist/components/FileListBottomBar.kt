@@ -1,7 +1,7 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
+import zhiqiu.app.fileharbor.ui.screen.filelist.FileSelectionBar
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -44,7 +43,8 @@ fun FileListBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = OinkTabBarDefaults.colors()
-    Row(
+    FileSelectionBar(
+        selectedCount = selectedCount,
         modifier = modifier
             .fillMaxWidth()
             .height(OinkTabBarDefaults.Height)
@@ -59,15 +59,14 @@ fun FileListBottomBar(
                 )
             }
             .padding(horizontal = OinkMetrics.Space3),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (selectedCount > 0) {
+        count = { count ->
             OinkText(
-                text = stringResource(Res.string.selected_count, selectedCount),
+                text = stringResource(Res.string.selected_count, count),
                 style = OinkTheme.textStyles.caption,
                 color = OinkTheme.colors.text2,
             )
-            Spacer(modifier = Modifier.weight(1f))
+        },
+        cancel = {
             OinkIconButton(
                 icon = Icons.Default.Close,
                 onClick = onCancelSelection,
@@ -75,7 +74,8 @@ fun FileListBottomBar(
                 size = OinkButtonSize.Sm,
                 variant = OinkButtonVariant.Ghost,
             )
-        } else {
+        },
+        sync = {
             OinkButton(
                 onClick = onSync,
                 variant = OinkButtonVariant.Ghost,
@@ -88,6 +88,6 @@ fun FileListBottomBar(
                     style = OinkTheme.textStyles.caption,
                 )
             }
-        }
-    }
+        },
+    )
 }

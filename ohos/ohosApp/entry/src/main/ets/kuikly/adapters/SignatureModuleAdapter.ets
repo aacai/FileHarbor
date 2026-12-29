@@ -4,14 +4,8 @@ import { buffer } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
 
-/**
- * Kuikly 自定义 Module：KRSignatureModule 的鸿蒙 ArkTS 实现。
- * 与 ohos/kuikly-shared/.../SignatureNativeModule.kt 的 moduleName() 严格一致。
- *
- * 文件选择、文件读取与 HAP 签名识别（纯 KMP 核心）在此完整可用；
- * JKS 密码深度校验与 HAP CMS 签名需要鸿蒙侧加密库（CryptoArchitectureKit / OpenSSL NAPI），
- * 已预留 verifyJks / signHap 入口，可按项目安全要求接入。
- */
+import Napi from 'libkuikly_entry.so';
+
 export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
   static readonly MODULE_NAME = 'KRSignatureModule';
 
@@ -26,12 +20,16 @@ export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
         this.pickJksFile(callback);
         return null;
       case 'verifyJks':
-        this.verifyJks(args, callback);
+        this.runJob('verify', args, callback);
         return null;
       case 'readFileBase64':
         return this.readFileBase64(args);
       case 'signHap':
-        this.signHap(args, callback);
+        this.runJob('sign', args, callback);
+        return null;
+      case 'replace':
+      case 'smali':
+        this.runJob(method, args, callback);
         return null;
       default:
         return null;
@@ -55,7 +53,7 @@ export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
       const documentPicker = new picker.DocumentViewPicker(context);
       const result = await documentPicker.select({
         maxSelectNumber: 1,
-        fileSuffixFilters: ['.jks', '.keystore', '.bks'],
+        fileSuffixFilters: ['.jks', '.keystore', '.p12', '.pfx'],
       });
       const path = result && result.length > 0 ? result[0] : '';
       callback?.({ path });
@@ -63,30 +61,6 @@ export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
       hilog.error(0x30, 'FileHarbor', 'pickJksFile failed: %{public}s', JSON.stringify(err));
       callback?.({ path: '' });
     }
-  }
-
-  private verifyJks(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
-    const path = String(args['filePath'] ?? '');
-    const storePwd = String(args['storePassword'] ?? '');
-    const keyPwd = String(args['keyPassword'] ?? '');
-    const alias = String(args['alias'] ?? '');
-    let ok = false;
-    try {
-      if (path.length > 0 && storePwd.length > 0 && alias.length > 0) {
-        const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
-        const stat = fs.statSync(file.fd);
-        const head = new ArrayBuffer(4);
-        fs.readSync(file.fd, head, { offset: 0, length: 4 });
-        fs.closeSync(file);
-        const bytes = new Uint8Array(head);
-        const magic = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
-        // JKS: 0xFEEDFEED, PKCS#12: 0x3082xxxx
-        ok = stat.size > 64 && (magic === 0xFEEDFEED || (bytes[0] === 0x30 && bytes[1] === 0x82));
-      }
-    } catch (err) {
-      hilog.error(0x30, 'FileHarbor', 'verifyJks failed: %{public}s', JSON.stringify(err));
-    }
-    callback?.({ ok });
   }
 
   private readFileBase64(args: Record<string, Object>): string {
@@ -104,13 +78,32 @@ export class SignatureModuleAdapter extends KuiklyRenderBaseModule {
     }
   }
 
-  private signHap(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
-    const inputPath = String(args['inputPath'] ?? '');
-    const outputPath = String(args['outputPath'] ?? '');
-    hilog.info(0x30, 'FileHarbor', 'signHap requested: %{public}s -> %{public}s', inputPath, outputPath);
-    callback?.({
-      ok: false,
-      message: 'HAP signing on OHOS requires CryptoArchitectureKit / OpenSSL NAPI integration',
-    });
+  private async runJob(operation: string, args: Record<string, Object>, callback: KuiklyRenderCallback | null): Promise<void> {
+    let keyFile: fs.File | undefined = undefined;
+    try {
+      const key = operation === 'verify' ? args : this.parseObject(String(args['key'] ?? '{}'));
+      const uri = String(key['filePath'] ?? '');
+      if (uri.startsWith('file://')) {
+        keyFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+        key['filePath'] = '/proc/self/fd/' + keyFile.fd;
+      }
+      let output = '';
+      if (operation === 'smali') {
+        const ctx = AppStorage.get<common.UIAbilityContext>('abilityContext');
+        if (!ctx) throw new Error('Missing application context');
+        const dir = ctx.cacheDir + '/fh_extract';
+        if (!fs.accessSync(dir)) fs.mkdirSync(dir, true);
+        output = dir + '/' + Date.now() + '_' + Math.floor(Math.random() * 100000) + '_smali.java';
+      }
+      const raw = await Napi.fhPackageJob(JSON.stringify({
+        operation: operation, key: key, input: String(args['inputPath'] ?? ''), output: output,
+        member: String(args['member'] ?? ''), replacement: String(args['replacement'] ?? '')
+      }));
+      callback?.(JSON.parse(raw) as Record<string, Object>);
+    } catch (_) {
+      callback?.({ ok: false, message: '操作失败，请检查文件访问权限' });
+    } finally {
+      if (keyFile) fs.closeSync(keyFile);
+    }
   }
 }

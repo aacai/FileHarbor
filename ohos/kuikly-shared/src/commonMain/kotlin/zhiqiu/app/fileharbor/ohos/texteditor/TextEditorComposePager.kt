@@ -51,6 +51,7 @@ class TextEditorComposePager : ComposeContainer() {
     )
 
 
+    private var previewName = ""
     private var filePath by mutableStateOf("")
     private var content by mutableStateOf("")
     private var status by mutableStateOf("")
@@ -69,6 +70,7 @@ class TextEditorComposePager : ComposeContainer() {
     override fun willInit() {
         super.willInit()
         // 从路由参数取文件路径
+        previewName = pagerData.params?.optString("previewName").orEmpty()
         filePath = runCatching {
             pagerData.params?.optString("path").orEmpty()
         }.getOrDefault("")
@@ -225,7 +227,7 @@ class TextEditorComposePager : ComposeContainer() {
                 VectorIcon(VectorGlyphs.File, OhosTheme.colors.text2, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = filePath.substringAfterLast('/').ifEmpty { "文本编辑" },
+                    text = previewName.ifEmpty { filePath.substringAfterLast('/').ifEmpty { "文本编辑" } },
                     color = OhosTheme.colors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -233,40 +235,45 @@ class TextEditorComposePager : ComposeContainer() {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
-                        .clickable { passphrase = ""; showCryptoDialog = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        VectorIcon(VectorGlyphs.Lock, OhosTheme.colors.text2, Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("加密", color = OhosTheme.colors.text2, fontSize = 13.sp)
+                if (previewName.isEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
+                            .clickable { passphrase = ""; showCryptoDialog = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            VectorIcon(VectorGlyphs.Lock, OhosTheme.colors.text2, Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("加密", color = OhosTheme.colors.text2, fontSize = 13.sp)
+                        }
                     }
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
-                        .clickable { highlightMode = !highlightMode }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text(if (highlightMode) "编辑" else "高亮", color = OhosTheme.colors.text2, fontSize = 13.sp)
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .background(OhosTheme.colors.accent, RoundedCornerShape(8.dp))
-                        .clickable { save() }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        VectorIcon(VectorGlyphs.Check, OhosTheme.colors.onAccent, Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("保存", color = OhosTheme.colors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
+                            .clickable { highlightMode = !highlightMode }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(if (highlightMode) "编辑" else "高亮", color = OhosTheme.colors.text2, fontSize = 13.sp)
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(OhosTheme.colors.accent, RoundedCornerShape(8.dp))
+                            .clickable { save() }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            VectorIcon(VectorGlyphs.Check, OhosTheme.colors.onAccent, Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("保存", color = OhosTheme.colors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    Text(org.jetbrains.compose.resources.stringResource(fileharbor.shared.generated.resources.Res.string.archive_preview),
+                        color = OhosTheme.colors.text2)
                 }
             }
             // 状态栏
@@ -286,7 +293,9 @@ class TextEditorComposePager : ComposeContainer() {
             }
             // 编辑区：高亮查看 / 原文编辑
             val rules = SimpleSyntaxHighlighter.rulesFor(filePath)
-            if (highlightMode && rules != null) {
+            if (previewName.endsWith(".java", ignoreCase = true)) {
+                JavaSourceView(content, Modifier.weight(1f).fillMaxWidth())
+            } else if (previewName.isNotEmpty() || (highlightMode && rules != null)) {
                 val lines = content.split('\n')
                 LazyColumn(
                     modifier = Modifier
@@ -295,7 +304,8 @@ class TextEditorComposePager : ComposeContainer() {
                         .padding(12.dp),
                 ) {
                     items(lines) { line ->
-                        Text(
+                        if (rules == null) Text(line, color = OhosTheme.colors.text, fontSize = 14.sp)
+                        else Text(
                             text = highlightLine(line, rules, OhosTheme.colors.text),
                             color = OhosTheme.colors.text,
                             fontSize = 14.sp,

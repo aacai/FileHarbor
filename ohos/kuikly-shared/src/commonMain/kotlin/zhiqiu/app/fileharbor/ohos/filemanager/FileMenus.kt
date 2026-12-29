@@ -49,6 +49,7 @@ internal val syncGlyph = VectorGlyph(listOf("M3 7h14l-4-4M17 13H3l4 4"))
 internal val copyGlyph = VectorGlyph(listOf("M7 7h10v10H7zM3 13V3h10"))
 
 internal sealed interface FileMenu {
+    data class PreviewLoading(val name: String) : FileMenu
     data class Apk(
         val file: FileEntry,
         val info: ApkOverview? = null,
@@ -60,7 +61,7 @@ internal sealed interface FileMenu {
     data object Sort : FileMenu
     data class CreateFolder(val parent: String) : FileMenu
     data object Theme : FileMenu
-    data class Actions(val files: List<FileEntry>, val batch: Boolean) : FileMenu
+    data class Actions(val files: List<FileEntry>, val batch: Boolean, val pressed: FileEntry) : FileMenu
     data class Confirm(val request: FileRequest) : FileMenu
     data class Running(val title: String, val name: String, val index: Int, val total: Int, val stop: () -> Unit) : FileMenu
     data class Conflict(
@@ -111,6 +112,7 @@ internal object MenuLabels {
     val customFolder = StringResource("Custom folder", "自定义目录")
     val conflictPolicy = StringResource("Conflict policy", "冲突策略")
     val operation = StringResource("Operation", "操作")
+    val compressionLevel = StringResource("Compression level", "压缩级别")
     val batchProcess = StringResource("Batch process", "批量处理")
 }
 
@@ -159,7 +161,7 @@ internal fun OptionRow(option: MenuOption, modifier: Modifier, close: () -> Unit
     }
     Box(
         modifier.background(if (option.selected) filePalette.accentSoft else filePalette.card, corner)
-            .clickable { close(); option.invoke() }.heightIn(min = target).padding(inset),
+            .clickable(enabled = option.disabledReason == null) { close(); option.invoke() }.heightIn(min = target).padding(inset),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +183,7 @@ internal fun FileMenuSurface(
     execute: (FileRequest, String) -> Unit,
     createFolder: (String, String) -> Unit,
     browseApk: (FileMenu.Apk) -> Unit,
-    analyzeApk: (FileEntry) -> Unit = {},
+    analyzeApk: (FileMenu.Apk) -> Unit = {},
     copyField: (String) -> Unit = {},
     openSignature: (FileMenu.SignatureDetails) -> Unit = {},
     dismissSignature: () -> Unit = {},
@@ -221,6 +223,7 @@ internal fun FileMenuSurface(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(filePalette.line))
             when (menu) {
+                is FileMenu.PreviewLoading -> BasicText(stringResource(Res.string.archive_extracting), style = body)
                 is FileMenu.Apk -> ApkContent(menu, browseApk, analyzeApk, copyField, openSignature)
                 is FileMenu.SignatureDetails -> SignatureDetailsContent(menu, copyField, dismissSignature)
                 is FileMenu.CreateFolder -> {
@@ -255,7 +258,7 @@ internal fun FileMenuSurface(
                         item {
                             Column(Modifier.fillMaxWidth().padding(top = inset)) {
                                 FileActionGrid(options, columns, inset, MenuOption::destructive) { action, cell ->
-                                    OptionRow(action, cell, close, centered = true)
+                                    OptionRow(action, cell, close)
                                 }
                             }
                         }
@@ -294,8 +297,14 @@ private fun ConfirmOperation(request: FileRequest, close: () -> Unit, execute: (
                                 if (files.size > 5) BasicText(stringResource(labels.batch_rename_more, files.size - 5), style = muted)
                             }
                         }
-                        deleting -> BasicText(if (request.batch) stringResource(labels.delete_selected_confirm, files.size)
-                            else stringResource(labels.delete_confirm, first.name), style = body)
+                        deleting -> {
+                            BasicText(if (request.batch) stringResource(labels.delete_selected_confirm, files.size)
+                                else stringResource(labels.delete_confirm, first.name), style = body)
+                            if (request.batch && files.none { it.isDir }) {
+                                BasicText(stringResource(labels.delete_selected_size, formatSize(files.sumOf { it.size })),
+                                    style = muted)
+                            }
+                        }
                         else -> {
                             BasicText(stringResource(MenuLabels.destination), style = muted)
                             BasicText(request.destination, style = body)
@@ -360,6 +369,7 @@ internal data class ApkOverview(
     val schemes: List<String>,
     val dexCount: Int,
     val libraryCount: Int,
+    val hasResources: Boolean = false,
     val architectures: String = "",
     val appName: String = "",
     val minSdk: Int = -1,
@@ -394,7 +404,7 @@ private fun CopyableItem(label: String, value: String, copy: (String) -> Unit) {
 private fun ColumnScope.ApkContent(
     state: FileMenu.Apk,
     browse: (FileMenu.Apk) -> Unit,
-    analyze: (FileEntry) -> Unit,
+    analyze: (FileMenu.Apk) -> Unit,
     copy: (String) -> Unit,
     openSignature: (FileMenu.SignatureDetails) -> Unit,
 ) {
@@ -477,7 +487,7 @@ private fun ColumnScope.ApkContent(
                     Box(Modifier.size(8.dp).background(if (signed) signedGreen else signedRed, RoundedCornerShape(50)))
                     Spacer(Modifier.width(6.dp))
                     BasicText(
-                        if (signed) stringResource(labels.apk_signature_signed) else stringResource(labels.apk_signature_unsigned),
+                        if (signed) info.schemes.joinToString(" / ") else stringResource(labels.apk_signature_unsigned),
                         style = body.copy(color = if (signed) signedGreen else signedRed),
                     )
                 }
@@ -487,7 +497,7 @@ private fun ColumnScope.ApkContent(
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth()) {
         OptionRow(MenuOption(stringResource(labels.apk_features), VectorGlyphs.Android) {
-            analyze(state.file)
+            analyze(state)
         }, Modifier.weight(1f), {}, centered = true)
         Spacer(Modifier.width(8.dp))
         OptionRow(MenuOption(stringResource(labels.apk_view), VectorGlyphs.Archive, selected = true) {

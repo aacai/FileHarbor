@@ -17,6 +17,16 @@ val coreDirs = providers.gradleProperty("fileharbor.coreDirs").get()
 val sharedFileList = rootDir.parentFile.resolve("shared/src/commonMain/kotlin/zhiqiu/app/fileharbor/ui/screen/filelist")
 val adaptFileLayout by tasks.registering(Sync::class) {
     from(sharedFileList.resolve("layout"))
+    // Share ComposeCodeEditor's pure Kotlin lexer without its Android/JVM rendering layer.
+    from(rootDir.parentFile.resolve("libs/ComposeCodeEditor/src/commonMain/kotlin/zhiqiu/codeeditor")) {
+        include("EditorLanguage.kt", "highlight/HighlightRules.kt", "highlight/RegexSyntaxHighlighter.kt",
+            "highlight/SyntaxHighlighter.kt", "highlight/Token.kt", "render/EditorTheme.kt")
+        filter { line: String ->
+            line.replace("import zhiqiu.applewidgets.kmp.oink.theme.OinkTheme",
+                "import zhiqiu.app.fileharbor.ohos.OhosTheme as OinkTheme")
+                .replace("fun isDarkTheme(): Boolean", "internal fun isDarkTheme(): Boolean")
+        }
+    }
     from(rootDir.parentFile.resolve("okui/oink/src/commonMain/kotlin/zhiqiu/applewidgets/kmp/oink/theme/OinkColors.kt")) {
         filter { line: String -> line.takeUnless { it.startsWith("import zhiqiu.applewidgets.") } }
     }

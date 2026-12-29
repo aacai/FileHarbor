@@ -1,13 +1,25 @@
 #!/bin/bash
-# 在 WSL 中把 fh_apk_rs 只编译 release 并交叉编译为鸿蒙 aarch64 静态库，尽量缩小产物。
-# 前置：Rust >= 1.88（国内源安装）、aarch64-unknown-linux-ohos target、OHOS NDK。
+# 在 macOS 或 WSL 中把 fh_apk_rs 只编译 release 并交叉编译为鸿蒙 aarch64 静态库，尽量缩小产物。
+# 前置：Rust >= 1.95、aarch64-unknown-linux-ohos target、OHOS NDK。
 set -e
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$(dirname "$0")"
 ROOT=$(pwd)
 
-cargo build --target aarch64-unknown-linux-ohos --release
-SRC="$ROOT/target/aarch64-unknown-linux-ohos/release/libfh_apk_rs.a"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/../../../../../build/rust}"
+if [ -n "${OHOS_SDK_HOME:-}" ]; then
+    export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$OHOS_SDK_HOME/native/llvm/bin/aarch64-unknown-linux-ohos-clang"
+    export CC_aarch64_unknown_linux_ohos="$CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER"
+    export AR_aarch64_unknown_linux_ohos="$OHOS_SDK_HOME/native/llvm/bin/llvm-ar"
+fi
+# Pass --features smali for standalone Smali conversion (GPL-3.0-only).
+cargo build --locked --target aarch64-unknown-linux-ohos --release "$@"
+SRC="$CARGO_TARGET_DIR/aarch64-unknown-linux-ohos/release/libfh_apk_rs.a"
+if [ "$(uname -s)" = Darwin ]; then
+    mkdir -p "$ROOT/../thirdparty/fh_apk_rs"
+    cp "$SRC" "$ROOT/../thirdparty/fh_apk_rs/"
+    exit 0
+fi
 
 # 交付路径：在 Windows 侧 cpp/fh_apk_rs 下运行时取 ../thirdparty；否则落到工程 thirdparty。
 if [ -d "$ROOT/../thirdparty/fh_apk_rs" ]; then

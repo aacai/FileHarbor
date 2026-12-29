@@ -20,6 +20,9 @@ export class ApkAnalyzerModuleAdapter extends KuiklyRenderBaseModule {
     const args = typeof params === 'string' ? this.parseObject(params) : (params as Record<string, Object>);
     let json: string;
     switch (method) {
+      case 'dexJava':
+        this.javaPreview(String(args['filePath'] ?? ''), String(args['descriptor'] ?? ''), callback);
+        return null;
       case 'dexInfo':
         json = Napi.fhDexInfo(String(args['filePath'] ?? ''));
         break;
@@ -73,17 +76,54 @@ export class ApkAnalyzerModuleAdapter extends KuiklyRenderBaseModule {
     return null;
   }
 
+  private previewDirectory(): string {
+    const ctx = AppStorage.get<common.UIAbilityContext>('abilityContext');
+    const base = ctx ? ctx.cacheDir : '/data/storage/el2/base/cache';
+    const dir = base + '/fh_extract';
+    if (!fs.accessSync(dir)) fs.mkdirSync(dir, true);
+    this.expirePreviews(dir);
+    return dir;
+  }
+
+  private async javaPreview(path: string, descriptor: string, callback: KuiklyRenderCallback | null): Promise<void> {
+    let result: Record<string, Object>;
+    try {
+      const out = this.previewDirectory() + '/' + Date.now() + '_' + Math.floor(Math.random() * 100000) + '_class.java';
+      const raw = await Napi.fhDexJava(path, descriptor, out);
+      result = JSON.parse(raw) as Record<string, Object>;
+      if (result['ok'] === true) result['path'] = out;
+    } catch (e) {
+      callback?.({ ok: false, message: String(e) });
+      return;
+    }
+    callback?.(result);
+  }
+
+  private lastSweep: number = 0;
+
+  private expirePreviews(dir: string): void {
+    const now = Date.now();
+    const hour = 3600000;
+    if (now - this.lastSweep < hour) return;
+    this.lastSweep = now;
+    for (const name of fs.listFileSync(dir)) {
+      if (!/^[0-9]{13}_[0-9]+_/.test(name) || now - Number(name.substring(0, 13)) < 24 * hour) continue;
+      try {
+        fs.unlinkSync(dir + '/' + name);
+      } catch (_) {
+        // A concurrent cache eviction may already have removed it.
+      }
+    }
+  }
+
   /** 将包内条目解压到应用缓存目录下的专用临时目录，返回 { ok, path } 或 { ok: false, message }。 */
   private extractMember(filePath: string, member: string): string {
     if (!filePath || !member || member.startsWith('/') || member.includes('\u0000') ||
-        member.split('/').includes('..')) {
+        member.includes('\\') || member.includes('//') || member.split('/').includes('.') || member.split('/').includes('..')) {
       return JSON.stringify({ ok: false, message: 'Invalid archive entry' });
     }
     try {
-      const ctx = AppStorage.get<common.UIAbilityContext>('abilityContext');
-      const base = ctx ? ctx.cacheDir : '/data/storage/el2/base/cache';
-      const dir = base + '/fh_extract';
-      fs.mkdirSync(dir, true);
+      const dir = this.previewDirectory();
       const leaf = member.substring(member.lastIndexOf('/') + 1).replace(/[^A-Za-z0-9._-]/g, '_').substring(0, 64);
       const out = dir + '/' + Date.now() + '_' + Math.floor(Math.random() * 100000) + '_' + (leaf || 'entry');
       const result = JSON.parse(Napi.fhExtractMember(filePath, member, out)) as Record<string, Object>;

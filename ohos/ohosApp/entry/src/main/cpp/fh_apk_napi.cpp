@@ -2,7 +2,9 @@
 #include <string>
 
 extern "C" {
-char *fh_dex_info(const char *path);
+char *fh_package_job(const char *args);
+char *fh_dex_java(const char *path, const char *descriptor, const char *output);
+char *fh_dex_index(const char *path);
 char *fh_dex_disasm(const char *path, const char *descriptor);
 char *fh_dex_disasm_smali(const char *path, const char *descriptor);
 char *fh_apk_info(const char *path);
@@ -44,13 +46,67 @@ static napi_value jsonResult(napi_env env, char *raw) {
     return result;
 }
 
+struct PackageWork {
+    bool packageJob = false;
+    std::string path, descriptor, output;
+    napi_async_work work = nullptr;
+    napi_deferred promise = nullptr;
+    char *result = nullptr;
+};
+
+static void RunPackageWork(napi_env, void *data) {
+    auto *job = static_cast<PackageWork *>(data);
+    job->result = job->packageJob ? fh_package_job(job->path.c_str()) : fh_dex_java(job->path.c_str(), job->descriptor.c_str(), job->output.c_str());
+}
+
+static void FinishPackageWork(napi_env env, napi_status, void *data) {
+    auto *job = static_cast<PackageWork *>(data);
+    napi_resolve_deferred(env, job->promise, jsonResult(env, job->result));
+    if (job->work) napi_delete_async_work(env, job->work);
+    delete job;
+}
+
+static napi_value QueuePackageWork(napi_env env, napi_callback_info info, bool packageJob) {
+    size_t argc = 3;
+    napi_value args[3], promise, name;
+    if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc != (packageJob ? 1 : 3)) {
+        napi_throw_type_error(env, nullptr, "Invalid native request");
+        return nullptr;
+    }
+    auto *job = new PackageWork();
+    job->path = readNapiString(env, args[0]);
+    job->packageJob = packageJob;
+    if (!packageJob) {
+        job->descriptor = readNapiString(env, args[1]);
+        job->output = readNapiString(env, args[2]);
+    }
+    if (napi_create_promise(env, &job->promise, &promise) != napi_ok) {
+        delete job;
+        return nullptr;
+    }
+    if (napi_create_string_utf8(env, "PackageWork", NAPI_AUTO_LENGTH, &name) != napi_ok ||
+        napi_create_async_work(env, nullptr, name, RunPackageWork, FinishPackageWork, job, &job->work) != napi_ok ||
+        napi_queue_async_work(env, job->work) != napi_ok) {
+        FinishPackageWork(env, napi_generic_failure, job);
+    }
+    return promise;
+}
+
+static napi_value FhPackageJob(napi_env env, napi_callback_info info) {
+    return QueuePackageWork(env, info, true);
+}
+
+static napi_value FhDexJava(napi_env env, napi_callback_info info) {
+    return QueuePackageWork(env, info, false);
+}
+
 static napi_value FhDexInfo(napi_env env, napi_callback_info info) {
     size_t argc = 1;
     napi_value args[1] = {nullptr};
     if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc < 1) {
         return jsonResult(env, nullptr);
     }
-    return jsonResult(env, fh_dex_info(readNapiString(env, args[0]).c_str()));
+    return jsonResult(env, fh_dex_index(readNapiString(env, args[0]).c_str()));
 }
 
 static napi_value FhDexDisasm(napi_env env, napi_callback_info info) {
@@ -192,6 +248,8 @@ static napi_value FhSmaliAssemble(napi_env env, napi_callback_info info) {
 
 void RegisterFhApkNapi(napi_env env, napi_value exports) {
     napi_property_descriptor desc[] = {
+        {"fhPackageJob", nullptr, FhPackageJob, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"fhDexJava", nullptr, FhDexJava, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"fhDexInfo", nullptr, FhDexInfo, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"fhDexDisasm", nullptr, FhDexDisasm, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"fhDexDisasmSmali", nullptr, FhDexDisasmSmali, nullptr, nullptr, nullptr, napi_default, nullptr},

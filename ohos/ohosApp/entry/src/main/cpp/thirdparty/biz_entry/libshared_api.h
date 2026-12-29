@@ -416,7 +416,157 @@ typedef struct {
 } libshared_kref_zhiqiu_applewidgets_kmp_oink_theme_OinkAccent_Violet;
 typedef struct {
   libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Kotlin;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Java;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Python;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_JavaScript;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_TypeScript;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_ArkTS;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_JSON;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_XML;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_HTML;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_CSS;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_C;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_CPlus;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Go;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Rust;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Swift;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Shell;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Batch;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_PowerShell;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_SQL;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Markdown;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Log;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Ini;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Toml;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Yaml;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Smali;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_PlainText;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_EditorLanguage_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_kotlin_collections_Set;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_kotlin_text_Regex;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules_Companion;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_HighlightState;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_SyntaxHighlighter;
+typedef struct {
+  libshared_KNativePtr pinned;
 } libshared_kref_kotlin_Pair;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_Token;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Keyword;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_String;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Comment;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Number;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Type;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Function;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Parameter;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Operator;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Punctuation;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Plain;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Annotation;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_highlight_TokenType_Error;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_render_EditorTheme;
+typedef struct {
+  libshared_KNativePtr pinned;
+} libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion;
 typedef struct {
   libshared_KNativePtr pinned;
 } libshared_kref_zhiqiu_crypto_OtpHash;
@@ -2722,6 +2872,7 @@ typedef struct {
                   void (*dexDisasm)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* descriptor, libshared_kref_kotlin_Function1 callback);
                   void (*dexDisasmSmali)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* descriptor, libshared_kref_kotlin_Function1 callback);
                   void (*dexInfo)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, libshared_kref_kotlin_Function1 callback);
+                  void (*dexJava)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* descriptor, libshared_kref_kotlin_Function1 callback);
                   void (*extractMember)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* filePath, const char* member, libshared_kref_kotlin_Function1 callback);
                   const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz);
                   void (*smaliAssemble)(libshared_kref_zhiqiu_app_fileharbor_ohos_apkanalyzer_ApkAnalyzerNativeModule thiz, const char* smaliText, const char* outPath, libshared_kref_kotlin_Function1 callback);
@@ -2920,6 +3071,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter)();
@@ -2954,6 +3106,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter_)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter_)();
@@ -2988,6 +3141,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter__)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter__)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter__)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter__)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter__)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter__)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter__)();
@@ -3022,6 +3176,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter___)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter___)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter___)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter___)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter___)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter___)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter___)();
@@ -3056,6 +3211,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter____)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter____)();
@@ -3090,6 +3246,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter_____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter_____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter_____)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter_____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter_____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter_____)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter_____)();
@@ -3124,6 +3281,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter______)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter______)();
@@ -3158,6 +3316,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter_______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter_______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter_______)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter_______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter_______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter_______)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter_______)();
@@ -3192,6 +3351,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter________)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter________)();
@@ -3226,6 +3386,7 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Drawer$stableprop_getter_________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_ExtractPassword$stableprop_getter_________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_More$stableprop_getter_________)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_PreviewLoading$stableprop_getter_________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_RegularFile$stableprop_getter_________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_Running$stableprop_getter_________)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_filemanager_FileMenu_SearchScope$stableprop_getter_________)();
@@ -3526,13 +3687,13 @@ typedef struct {
                   const char* (*exportMetadataJson)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz);
                   libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey (*find)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* id);
                   libshared_kref_zhiqiu_app_fileharbor_signature_SignatureDetails (*inspectHap)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* path);
+                  const char* (*keyJson)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey key);
                   libshared_kref_kotlin_collections_List (*list)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz);
                   void (*load)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz);
                   void (*pickAndImportJks)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* name, const char* alias, const char* storePassword, const char* keyPassword, libshared_kref_kotlin_Function2 onResult);
                   libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey (*remove)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* id);
                   void (*removeListener)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, libshared_kref_kotlin_Function0 listener);
                   void (*select)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* id);
-                  void (*signHap)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* inputPath, const char* outputPath, libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey key, libshared_kref_kotlin_Function2 onResult);
                   void (*unlock)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* id, const char* storePassword, const char* keyPassword, libshared_kref_kotlin_Function2 onResult);
                   libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey (*update)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, const char* id, libshared_kref_kotlin_Function1 transform);
                   libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey (*upsert)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureBridge thiz, libshared_kref_zhiqiu_app_fileharbor_signature_SignatureKey key);
@@ -3546,9 +3707,9 @@ typedef struct {
                   libshared_KType* (*_type)(void);
                   libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule (*SignatureNativeModule)();
                   const char* (*moduleName)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz);
+                  void (*packageJob)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz, const char* method, const char* input, const char* key, const char* member, const char* replacement, libshared_kref_kotlin_Function1 callback);
                   void (*pickJksFile)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz, libshared_kref_kotlin_Function1 callback);
                   const char* (*readFileBase64)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz, const char* path);
-                  void (*signHap)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz, const char* inputPath, const char* outputPath, const char* keyJson, libshared_kref_kotlin_Function1 callback);
                   void (*verifyJks)(libshared_kref_zhiqiu_app_fileharbor_ohos_signature_SignatureNativeModule thiz, const char* filePath, const char* alias, const char* storePassword, const char* keyPassword, libshared_kref_kotlin_Function1 callback);
                 } SignatureNativeModule;
                 struct {
@@ -3597,6 +3758,9 @@ typedef struct {
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_SimpleSyntaxHighlighter$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_SimpleSyntaxHighlighter_Rules$stableprop_getter_)();
                 libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_TextEditorComposePager$stableprop_getter_)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_SimpleSyntaxHighlighter$stableprop_getter__)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_SimpleSyntaxHighlighter_Rules$stableprop_getter__)();
+                libshared_KInt (*zhiqiu_app_fileharbor_ohos_texteditor_TextEditorComposePager$stableprop_getter__)();
               } texteditor;
               struct {
                 struct {
@@ -3924,14 +4088,30 @@ typedef struct {
                     const char* (*toString)(libshared_kref_zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment thiz);
                   } BreadcrumbSegment;
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter_)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter_)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter__)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter__)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter___)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter___)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter____)();
-                  libshared_kref_kotlin_collections_List (*splitPathForBreadcrumb)(const char* path);
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter____)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter_____)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter_____)();
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter______)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter______)();
+                  libshared_kref_kotlin_collections_List (*splitPathForBreadcrumb)(const char* path);
                   libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter_______)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter_______)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter_________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter_________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter__________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter__________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_BreadcrumbSegment$stableprop_getter___________)();
+                  libshared_KInt (*zhiqiu_app_fileharbor_ui_screen_filelist_CompareAction$stableprop_getter___________)();
                 } filelist;
               } screen;
             } ui;
@@ -4074,6 +4254,285 @@ typedef struct {
             } oink;
           } kmp;
         } applewidgets;
+        struct {
+          struct {
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Kotlin. */
+            } Kotlin;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Java. */
+            } Java;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Python. */
+            } Python;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for JavaScript. */
+            } JavaScript;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for TypeScript. */
+            } TypeScript;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for ArkTS. */
+            } ArkTS;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for JSON. */
+            } JSON;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for XML. */
+            } XML;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for HTML. */
+            } HTML;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for CSS. */
+            } CSS;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for C. */
+            } C;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for CPlus. */
+            } CPlus;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Go. */
+            } Go;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Rust. */
+            } Rust;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Swift. */
+            } Swift;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Shell. */
+            } Shell;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Batch. */
+            } Batch;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for PowerShell. */
+            } PowerShell;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for SQL. */
+            } SQL;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Markdown. */
+            } Markdown;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Log. */
+            } Log;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Ini. */
+            } Ini;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Toml. */
+            } Toml;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Yaml. */
+            } Yaml;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for Smali. */
+            } Smali;
+            struct {
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*get)(); /* enum entry for PlainText. */
+            } PlainText;
+            struct {
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage_Companion (*_instance)();
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*fromExtension)(libshared_kref_zhiqiu_codeeditor_EditorLanguage_Companion thiz, const char* ext);
+              libshared_kref_zhiqiu_codeeditor_EditorLanguage (*fromFileName)(libshared_kref_zhiqiu_codeeditor_EditorLanguage_Companion thiz, const char* fileName);
+            } Companion;
+            libshared_KType* (*_type)(void);
+            libshared_kref_kotlin_collections_List (*get_extensions)(libshared_kref_zhiqiu_codeeditor_EditorLanguage thiz);
+          } EditorLanguage;
+          struct {
+            struct {
+              struct {
+                libshared_KType* (*_type)(void);
+                libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules_Companion (*_instance)();
+                libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules (*forLanguage)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules_Companion thiz, libshared_kref_zhiqiu_codeeditor_EditorLanguage language);
+              } Companion;
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules (*HighlightRules)(libshared_kref_kotlin_collections_Set keywords, libshared_kref_kotlin_collections_Set types, const char* lineComment, const char* blockCommentStart, const char* blockCommentEnd, libshared_kref_kotlin_collections_List stringDelimiters, libshared_kref_kotlin_text_Regex numberPattern, libshared_KBoolean nestedBlockComments, libshared_kref_kotlin_collections_Set multiLineStringDelimiters, libshared_KBoolean stringsMaySpanLines);
+              const char* (*get_blockCommentEnd)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*get_blockCommentStart)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*get_keywords)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*get_lineComment)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*get_multiLineStringDelimiters)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_KBoolean (*get_nestedBlockComments)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_text_Regex (*get_numberPattern)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_List (*get_stringDelimiters)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_KBoolean (*get_stringsMaySpanLines)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*get_types)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*component1)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_KBoolean (*component10)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*component2)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*component3)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*component4)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*component5)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_List (*component6)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_text_Regex (*component7)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_KBoolean (*component8)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_kotlin_collections_Set (*component9)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules (*copy)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz, libshared_kref_kotlin_collections_Set keywords, libshared_kref_kotlin_collections_Set types, const char* lineComment, const char* blockCommentStart, const char* blockCommentEnd, libshared_kref_kotlin_collections_List stringDelimiters, libshared_kref_kotlin_text_Regex numberPattern, libshared_KBoolean nestedBlockComments, libshared_kref_kotlin_collections_Set multiLineStringDelimiters, libshared_KBoolean stringsMaySpanLines);
+              libshared_KBoolean (*equals)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz, libshared_kref_kotlin_Any other);
+              libshared_KInt (*hashCode)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+              const char* (*toString)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightRules thiz);
+            } HighlightRules;
+            struct {
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_highlight_HighlightState (*HighlightState)(libshared_KInt commentDepth, const char* openString);
+              libshared_KInt (*get_commentDepth)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              libshared_KBoolean (*get_inBlockComment)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              libshared_KBoolean (*get_isPlain)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              const char* (*get_openString)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              libshared_KInt (*component1)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              const char* (*component2)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              libshared_kref_zhiqiu_codeeditor_highlight_HighlightState (*copy)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz, libshared_KInt commentDepth, const char* openString);
+              libshared_KBoolean (*equals)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz, libshared_kref_kotlin_Any other);
+              libshared_KInt (*hashCode)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+              const char* (*toString)(libshared_kref_zhiqiu_codeeditor_highlight_HighlightState thiz);
+            } HighlightState;
+            struct {
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_highlight_HighlightState (*initial)(libshared_kref_zhiqiu_codeeditor_highlight_SyntaxHighlighter thiz);
+              libshared_kref_kotlin_Pair (*tokenize)(libshared_kref_zhiqiu_codeeditor_highlight_SyntaxHighlighter thiz, const char* line, libshared_kref_zhiqiu_codeeditor_highlight_HighlightState prevState);
+            } SyntaxHighlighter;
+            struct {
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_highlight_Token (*Token)(libshared_KInt start, libshared_KInt end, libshared_kref_zhiqiu_codeeditor_highlight_TokenType type);
+              libshared_KInt (*get_end)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_KInt (*get_start)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get_type)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_KInt (*component1)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_KInt (*component2)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*component3)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              libshared_kref_zhiqiu_codeeditor_highlight_Token (*copy)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz, libshared_KInt start, libshared_KInt end, libshared_kref_zhiqiu_codeeditor_highlight_TokenType type);
+              libshared_KBoolean (*equals)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz, libshared_kref_kotlin_Any other);
+              libshared_KInt (*hashCode)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+              const char* (*toString)(libshared_kref_zhiqiu_codeeditor_highlight_Token thiz);
+            } Token;
+            struct {
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Keyword. */
+              } Keyword;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for String. */
+              } String;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Comment. */
+              } Comment;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Number. */
+              } Number;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Type. */
+              } Type;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Function. */
+              } Function;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Parameter. */
+              } Parameter;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Operator. */
+              } Operator;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Punctuation. */
+              } Punctuation;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Plain. */
+              } Plain;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Annotation. */
+              } Annotation;
+              struct {
+                libshared_kref_zhiqiu_codeeditor_highlight_TokenType (*get)(); /* enum entry for Error. */
+              } Error;
+              libshared_KType* (*_type)(void);
+            } TokenType;
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightRules$stableprop_getter)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightState$stableprop_getter)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_RegexSyntaxHighlighter$stableprop_getter)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_Token$stableprop_getter)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightRules$stableprop_getter_)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightState$stableprop_getter_)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_RegexSyntaxHighlighter$stableprop_getter_)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_Token$stableprop_getter_)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightRules$stableprop_getter__)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightState$stableprop_getter__)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_RegexSyntaxHighlighter$stableprop_getter__)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_Token$stableprop_getter__)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightRules$stableprop_getter___)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_HighlightState$stableprop_getter___)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_RegexSyntaxHighlighter$stableprop_getter___)();
+            libshared_KInt (*zhiqiu_codeeditor_highlight_Token$stableprop_getter___)();
+          } highlight;
+          struct {
+            struct {
+              struct {
+                libshared_KType* (*_type)(void);
+                libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion (*_instance)();
+                libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*get_Dark)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion thiz);
+                libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*get_Light)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion thiz);
+                libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*dark)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion thiz);
+                libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*light)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme_Companion thiz);
+              } Companion;
+              libshared_KType* (*_type)(void);
+              libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*EditorTheme)(libshared_KULong background, libshared_KULong foreground, libshared_KULong lineNumber, libshared_KULong lineNumberActive, libshared_KULong currentLineBackground, libshared_KULong selectionBackground, libshared_KULong findBackground, libshared_KULong findCurrentBackground, libshared_KULong keyword, libshared_KULong string, libshared_KULong comment, libshared_KULong number, libshared_KULong type, libshared_KULong function, libshared_KULong operator_, libshared_KULong punctuation, libshared_KULong annotation, libshared_KULong bracketGuide, libshared_KULong bracketGuideActive, libshared_KULong bracketMatchBackground, libshared_KULong bracketMatchBorder, libshared_KULong error, libshared_KULong parameter);
+              libshared_KULong (*get_annotation)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_background)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_bracketGuide)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_bracketGuideActive)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_bracketMatchBackground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_bracketMatchBorder)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_comment)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_currentLineBackground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_error)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_findBackground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_findCurrentBackground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_foreground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_function)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_keyword)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_lineNumber)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_lineNumberActive)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_number)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_operator)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_parameter)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_punctuation)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_selectionBackground)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_string)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*get_type)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component1)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component10)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component11)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component12)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component13)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component14)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component15)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component16)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component17)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component18)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component19)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component2)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component20)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component21)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component22)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component23)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component3)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component4)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component5)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component6)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component7)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component8)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_KULong (*component9)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              libshared_kref_zhiqiu_codeeditor_render_EditorTheme (*copy)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz, libshared_KULong background, libshared_KULong foreground, libshared_KULong lineNumber, libshared_KULong lineNumberActive, libshared_KULong currentLineBackground, libshared_KULong selectionBackground, libshared_KULong findBackground, libshared_KULong findCurrentBackground, libshared_KULong keyword, libshared_KULong string, libshared_KULong comment, libshared_KULong number, libshared_KULong type, libshared_KULong function, libshared_KULong operator_, libshared_KULong punctuation, libshared_KULong annotation, libshared_KULong bracketGuide, libshared_KULong bracketGuideActive, libshared_KULong bracketMatchBackground, libshared_KULong bracketMatchBorder, libshared_KULong error, libshared_KULong parameter);
+              libshared_KBoolean (*equals)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz, libshared_kref_kotlin_Any other);
+              libshared_KInt (*hashCode)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+              const char* (*toString)(libshared_kref_zhiqiu_codeeditor_render_EditorTheme thiz);
+            } EditorTheme;
+            libshared_KInt (*zhiqiu_codeeditor_render_EditorTheme$stableprop_getter)();
+          } render;
+          const char* (*get_displayName)(libshared_kref_zhiqiu_codeeditor_EditorLanguage thiz);
+        } codeeditor;
         struct {
           struct {
             struct {

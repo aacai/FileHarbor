@@ -1,4 +1,6 @@
 package zhiqiu.app.fileharbor.ui.screen.filelist.components
+import zhiqiu.app.fileharbor.ui.screen.filelist.FileTap
+import zhiqiu.app.fileharbor.ui.screen.filelist.fileTap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import zhiqiu.app.fileharbor.ui.util.ResponsiveLayout
@@ -614,10 +616,14 @@ internal fun FilePanel(
                                             ) {
                                                 {
                                                     onActivate()
-                                                    when {
-                                                        isDesktop && isCtrlOrMetaPressed ->
-                                                            dispatcher.onSelectionToggle(file.path)
-                                                        isDesktop && isShiftPressed -> {
+                                                    when (fileTap(
+                                                        selecting = !isDesktop && isSelectionMode,
+                                                        clickToSelect = isDesktop && desktopClickToSelect == SettingsRepository.VALUE_TRUE,
+                                                        toggleModifier = isDesktop && isCtrlOrMetaPressed,
+                                                        rangeModifier = isDesktop && isShiftPressed,
+                                                    )) {
+                                                        FileTap.Toggle -> dispatcher.onSelectionToggle(file.path)
+                                                        FileTap.Range -> {
                                                             val anchor = panelState.swipeAnchorPath
                                                                 ?: selectedFiles.firstOrNull()
                                                             if (anchor != null) {
@@ -626,12 +632,8 @@ internal fun FilePanel(
                                                                 dispatcher.onFocusFile(file.path)
                                                             }
                                                         }
-                                                        isDesktop && desktopClickToSelect ==
-                                                            SettingsRepository.VALUE_TRUE ->
-                                                            dispatcher.onFocusFile(file.path)
-                                                        isDesktop -> dispatcher.onFileClick(file)
-                                                        isSelectionMode -> dispatcher.onSelectionToggle(file.path)
-                                                        else -> dispatcher.onFileClick(file)
+                                                        FileTap.Focus -> dispatcher.onFocusFile(file.path)
+                                                        FileTap.Open -> dispatcher.onFileClick(file)
                                                     }
                                                 }
                                             }
