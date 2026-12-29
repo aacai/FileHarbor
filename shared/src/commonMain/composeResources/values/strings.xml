@@ -176,6 +176,7 @@
     <!-- File action messages -->
     <string name="ftp_download_failed">FTP file download failed</string>
     <string name="unsupported_preview_type">Preview not supported for this file type</string>
+    <string name="unsupported_archive_operation">Modifying entries inside an archive is not supported</string>
     <string name="speed_mb">MB/s</string>
     <string name="speed_kb">KB/s</string>
     <string name="speed_b">B/s</string>
@@ -362,6 +363,10 @@
     <string name="apk_size">Size</string>
     <string name="apk_target_sdk">Target SDK</string>
     <string name="apk_min_sdk">Min SDK</string>
+    <string name="apk_permissions">Permissions</string>
+    <string name="native_libraries">Native libraries</string>
+    <string name="architectures">Architectures</string>
+    <string name="view_contents">View contents</string>
     <string name="apk_package">Package</string>
     <string name="apk_install_path">Install</string>
     <string name="apk_data_path">Data</string>

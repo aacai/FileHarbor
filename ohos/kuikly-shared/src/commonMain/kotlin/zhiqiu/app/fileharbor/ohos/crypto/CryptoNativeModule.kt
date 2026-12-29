@@ -24,6 +24,11 @@ class CryptoNativeModule : Module() {
         asyncToNativeMethod("sha256", JSONObject().apply { put("base64", dataBase64) }, callback)
     }
 
+    /** 一次遍历文件计算 MD5 / SHA-256 / SHA-1，回调 result["ok"] / result["md5"] / result["sha256"] / result["sha1"] / result["message"]。 */
+    fun hashFile(path: String, callback: CallbackFn) {
+        asyncToNativeMethod("hashFile", JSONObject().apply { put("path", path) }, callback)
+    }
+
     /** AES-256-GCM 加密，key/iv/plain 均为 base64；回调 result["ok"] / result["base64"] / result["message"]
      * （输出为 ciphertext||tag）。 */
     fun aesGcmEncrypt(keyBase64: String, ivBase64: String, plainBase64: String, callback: CallbackFn) {

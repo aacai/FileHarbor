@@ -19,6 +19,7 @@ pluginManagement {
                 "org.jetbrains.kotlin.multiplatform",
                 "org.jetbrains.kotlin.android",
                 "org.jetbrains.kotlin.jvm",
+                "org.jetbrains.kotlin.plugin.compose",
                 "org.jetbrains.kotlin.plugin.serialization" -> useVersion(kotlinVersion)
 
                 "com.google.devtools.ksp" -> useVersion(kspVersion)

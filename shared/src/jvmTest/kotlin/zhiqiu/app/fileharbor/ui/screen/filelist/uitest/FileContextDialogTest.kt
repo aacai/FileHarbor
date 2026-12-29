@@ -36,6 +36,7 @@ import zhiqiu.app.fileharbor.ui.component.ActionItem
 import zhiqiu.app.fileharbor.ui.component.AppDialogSurface
 import zhiqiu.app.fileharbor.ui.component.DialogTextButton
 import zhiqiu.app.fileharbor.ui.component.DialogTitle
+import zhiqiu.app.fileharbor.ui.component.DialogButtonRow
 import zhiqiu.applewidgets.kmp.oink.basic.OinkText
 import zhiqiu.app.fileharbor.ui.component.ActionMenuDialogContent
 import zhiqiu.applewidgets.kmp.oink.theme.OinkAccent
@@ -115,12 +116,16 @@ class FileContextDialogTest {
         }
         renderPreview(output.resolve("delete-confirm-dark.png"), width = 360, height = 380) {
             AppDialogSurface(
-                title = { DialogTitle("删除文件") },
+                header = {
+                    DialogTitle("删除文件")
+                    OinkText(text = "AndroidManifest.xml", color = OinkTheme.colors.text2)
+                },
                 modifier = Modifier.width(338.dp),
-                contextLine = "AndroidManifest.xml",
                 actions = {
-                    DialogTextButton(label = "取消", onClick = {})
-                    DialogTextButton(label = "删除", onClick = {}, isDestructive = true)
+                    DialogButtonRow {
+                        DialogTextButton(label = "取消", onClick = {})
+                        DialogTextButton(label = "删除", onClick = {}, isDestructive = true)
+                    }
                 },
             ) {
                 OinkText(text = "确定删除这个文件吗？", color = OinkTheme.colors.text2)

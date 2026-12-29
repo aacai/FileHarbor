@@ -15,6 +15,7 @@ char *fh_abc_export(const char *path, const char *out_path);
 char *fh_abc_assemble(const char *pa_path, const char *out_path);
 char *fh_abc_methods(const char *path, const char *filter);
 char *fh_abc_patch(const char *path, const char *patches, const char *out_path);
+char *fh_extract_member(const char *path, const char *member, const char *output);
 void fh_free_string(char *ptr);
 }
 
@@ -166,6 +167,18 @@ static napi_value FhAbcPatch(napi_env env, napi_callback_info info) {
     return jsonResult(env, fh_abc_patch(path.c_str(), patches.c_str(), out.c_str()));
 }
 
+static napi_value FhExtractMember(napi_env env, napi_callback_info info) {
+    size_t argc = 3;
+    napi_value args[3] = {nullptr, nullptr, nullptr};
+    if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc < 3) {
+        return jsonResult(env, nullptr);
+    }
+    std::string path = readNapiString(env, args[0]);
+    std::string member = readNapiString(env, args[1]);
+    std::string out = readNapiString(env, args[2]);
+    return jsonResult(env, fh_extract_member(path.c_str(), member.c_str(), out.c_str()));
+}
+
 static napi_value FhSmaliAssemble(napi_env env, napi_callback_info info) {
     size_t argc = 2;
     napi_value args[2] = {nullptr, nullptr};
@@ -192,6 +205,7 @@ void RegisterFhApkNapi(napi_env env, napi_value exports) {
         {"fhAbcMethods", nullptr, FhAbcMethods, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"fhAbcPatch", nullptr, FhAbcPatch, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"fhAbcAssemble", nullptr, FhAbcAssemble, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"fhExtractMember", nullptr, FhExtractMember, nullptr, nullptr, nullptr, napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
 }

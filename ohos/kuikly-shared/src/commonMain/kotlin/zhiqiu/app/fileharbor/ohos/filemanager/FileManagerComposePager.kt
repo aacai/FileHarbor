@@ -1,6 +1,19 @@
 package zhiqiu.app.fileharbor.ohos.filemanager
 
+import zhiqiu.app.fileharbor.ui.screen.filelist.*
+import com.tencent.kuikly.compose.BackHandler
+import com.tencent.kuikly.compose.foundation.combinedClickable
+import com.tencent.kuikly.compose.foundation.gestures.detectHorizontalDragGestures
+import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
+import com.tencent.kuikly.core.module.SharedPreferencesModule
+import zhiqiu.app.fileharbor.ohos.Appearance
+import zhiqiu.app.fileharbor.ohos.OhosTheme
+import androidx.compose.runtime.derivedStateOf
+import fileharbor.shared.generated.resources.Res
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import zhiqiu.app.fileharbor.core.util.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,9 +33,13 @@ import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
+import com.tencent.kuikly.compose.foundation.lazy.LazyRow
+import com.tencent.kuikly.compose.foundation.lazy.rememberLazyListState
+import com.tencent.kuikly.compose.ui.text.TextStyle
 import com.tencent.kuikly.compose.foundation.lazy.items
 import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
-import com.tencent.kuikly.compose.material3.Text
+import zhiqiu.app.fileharbor.ohos.Text
+import zhiqiu.app.fileharbor.ohos.TextField
 import com.tencent.kuikly.compose.setContent
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
@@ -46,31 +63,117 @@ import zhiqiu.app.fileharbor.ohos.httpserver.HttpServerNativeModule
 import zhiqiu.app.fileharbor.ohos.media.MediaNativeModule
 import zhiqiu.app.fileharbor.ohos.scan.ScanNativeModule
 
-/** 文件列表项（由 ArkTS 侧 listDirectory 返回）。 */
+/** 文件列表项（普通目录由 listDirectory 返回，容器目录由 listArchiveChildren 返回）。 */
 data class FileEntry(
     val name: String,
     val path: String,
     val isDir: Boolean,
     val size: Long,
     val modified: Long,
+    val modifiedLabel: String = "",
 )
+
+/** 文件窗格的容器上下文：外部包路径 + 包内当前目录。 */
+internal data class ContainerPath(
+    val archivePath: String,
+    val innerPath: String = "",
+    val originPath: String = "",
+) {
+    val displayPath: String get() = if (innerPath.isEmpty()) archivePath else "$archivePath/$innerPath"
+}
+
+private fun formatModified(millis: Long): String {
+    if (millis <= 0) return ""
+    val days = millis / 86_400_000L
+    var year = 1970
+    var remaining = days
+    while (true) {
+        val leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        val length = if (leap) 366L else 365L
+        if (remaining < length) break
+        remaining -= length
+        year++
+    }
+    val monthDays = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    var month = 0
+    while (month < 12) {
+        var length = monthDays[month].toLong()
+        if (month == 1 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) length = 29
+        if (remaining < length) break
+        remaining -= length
+        month++
+    }
+    val seconds = (millis % 86_400_000L) / 1000
+    fun pad(v: Long): String = if (v < 10) "0$v" else v.toString()
+    return "$year-${pad(month + 1L)}-${pad(remaining + 1)} ${pad(seconds / 3600)}:${pad((seconds % 3600) / 60)}"
+}
 
 @Page("fileharbor_filemanager", supportInLocal = true)
 class FileManagerComposePager : ComposeContainer() {
+    override fun createExternalModules() = super.createExternalModules().orEmpty() + mapOf(
+        FileManagerNativeModule.MODULE_NAME to FileManagerNativeModule(),
+        ArchiveNativeModule.MODULE_NAME to ArchiveNativeModule(),
+        DatabaseNativeModule.MODULE_NAME to DatabaseNativeModule(),
+        HttpServerNativeModule.MODULE_NAME to HttpServerNativeModule(),
+        FtpServerNativeModule.MODULE_NAME to FtpServerNativeModule(),
+        ScanNativeModule.MODULE_NAME to ScanNativeModule(),
+        MediaNativeModule.MODULE_NAME to MediaNativeModule(),
+        ApkAnalyzerNativeModule.MODULE_NAME to ApkAnalyzerNativeModule(),
+        zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule.MODULE_NAME to
+            zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule(),
+    )
 
-    private val entries = mutableStateListOf<FileEntry>()
-    private var currentPath by mutableStateOf("")
-    private var statusText by mutableStateOf("正在加载…")
-    private var loading by mutableStateOf(true)
-    private var showActionDialog by mutableStateOf(false)
-    private var selectedEntry by mutableStateOf<FileEntry?>(null)
-    private var renameText by mutableStateOf("")
-    private var newDirText by mutableStateOf("")
-    private var showNewDirDialog by mutableStateOf(false)
+
+    private class Pane {
+        val entries = mutableStateListOf<FileEntry>()
+        var order by mutableStateOf(SortConfig())
+        var pathDraft by mutableStateOf<String?>(null)
+        var filter by mutableStateOf<String?>(null)
+        val visible by derivedStateOf {
+            val query = filter.orEmpty().trim()
+            entries.filter { it.name.contains(query, ignoreCase = true) }
+                .sortedWith(fileOrdering(order, FileEntry::isDir, FileEntry::name, FileEntry::size, FileEntry::modified))
+        }
+        var path by mutableStateOf("")
+        var container: ContainerPath? by mutableStateOf(null)
+        var status by mutableStateOf("")
+        var selected by mutableStateOf(emptySet<String>())
+        var anchor: String? = null
+        var request = 0
+
+        fun select(path: String, range: Boolean) {
+            selected = when {
+                range -> toggleRange(visible, selected, anchor, path) { it.path }
+                path in selected -> selected - path
+                else -> selected + path
+            }
+            anchor = path.takeIf { selected.isNotEmpty() }
+        }
+
+        fun clear() {
+            selected = emptySet()
+            anchor = null
+        }
+    }
+
+    private val panes = listOf(Pane(), Pane())
+    private var active by mutableStateOf(0)
+    private val currentPath get() = panes[active].path
+    private var menu by mutableStateOf<FileMenu?>(null)
+    private var apkReturn by mutableStateOf<FileMenu.Apk?>(null)
+    private var lastBack = 0L
     private var dialogMessage by mutableStateOf("")
     private var roots by mutableStateOf<List<Pair<String, String>>>(emptyList())
-    private var showArchiveEntriesDialog by mutableStateOf(false)
-    private var archiveEntries by mutableStateOf<List<Triple<String, Long, Long>>>(emptyList())
+    private var showSearchDialog by mutableStateOf(false)
+    private var searchQuery by mutableStateOf("")
+    private var searchCaseSensitive by mutableStateOf(false)
+    private var searchRegex by mutableStateOf(false)
+    private var searchResults by mutableStateOf<List<FileEntry>>(emptyList())
+    private var searchScanned by mutableStateOf(0)
+    private var searchRunning by mutableStateOf(false)
+    private var searchScope by mutableStateOf("")
+    private var searchError by mutableStateOf("")
+    private var searchHistory by mutableStateOf<List<String>>(emptyList())
     private var showBookmarksDialog by mutableStateOf(false)
     private val bookmarks = mutableStateListOf<Pair<String, String>>()
     private var showHttpServerDialog by mutableStateOf(false)
@@ -89,6 +192,7 @@ class FileManagerComposePager : ComposeContainer() {
     private var sqliteDbName by mutableStateOf("")
     private var sqliteSourcePath by mutableStateOf("")
     private var audioPlaying by mutableStateOf(false)
+    private var audioFile by mutableStateOf<FileEntry?>(null)
     private var showApkDialog by mutableStateOf(false)
     private var apkSummary by mutableStateOf("")
     private var apkClasses by mutableStateOf<List<String>>(emptyList())
@@ -143,6 +247,83 @@ class FileManagerComposePager : ComposeContainer() {
     private fun apkModule(): ApkAnalyzerNativeModule? =
         runCatching { acquireModule<ApkAnalyzerNativeModule>(ApkAnalyzerNativeModule.MODULE_NAME) }.getOrNull()
 
+    private fun cryptoModule(): zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule? =
+        runCatching { acquireModule<zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule>(
+            zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule.MODULE_NAME) }.getOrNull()
+
+    private fun openApk(entry: FileEntry) {
+        val loading = FileMenu.Apk(entry)
+        menu = loading
+        val analyzer = apkModule()
+        if (analyzer == null) {
+            menu = loading.copy(error = getString(Res.string.toast_apk_info_failed_detail, getString(Res.string.type_unknown)))
+            return
+        }
+        analyzer.apkInfo(entry.path) { raw ->
+            if (menu !== loading) return@apkInfo
+            if (raw?.optBoolean("ok") != true || raw.optString("package").isBlank()) {
+                val reason = raw?.optString("message").orEmpty().ifBlank { getString(Res.string.type_unknown) }
+                menu = loading.copy(error = getString(Res.string.toast_apk_info_failed_detail, reason))
+                return@apkInfo
+            }
+            val libs = raw.optJSONArray("libs")
+            val version = raw.optString("versionName")
+            val code = raw.optString("versionCode")
+            // apkscope Signing::schemes 返回 APK 签名块的 bit set，不含 JAR 签名。
+            val bits = raw.optInt("signSchemes")
+            val schemes = listOf("V2", "V3", "V3.1", "V3.2").filterIndexed { i, _ -> bits and (1 shl i) != 0 }
+            val abis = (0 until (libs?.length() ?: 0))
+                .mapNotNull { libs?.optString(it) }
+                .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                .map { it.removePrefix("lib/").substringBefore('/', "") }
+                .filter { it.isNotEmpty() }.distinct().sorted().joinToString()
+            val dexArr = raw.optJSONArray("dex")
+            val dexFiles = List(dexArr?.length() ?: 0) { dexArr?.optString(it).orEmpty() }.filter { it.isNotBlank() }
+            val versionCode = code.toLongOrNull() ?: 0L
+            val info = ApkOverview(
+                packageName = raw.optString("package"),
+                versionName = version,
+                versionCode = versionCode,
+                schemes = schemes,
+                dexCount = dexFiles.size,
+                dexFiles = dexFiles,
+                libraryCount = libs?.length() ?: 0,
+                architectures = abis,
+                appName = raw.optString("appName"),
+                minSdk = raw.optInt("minSdk", -1),
+                targetSdk = raw.optInt("targetSdk", -1),
+                permissions = raw.optInt("permissions", -1),
+                apkSize = entry.size,
+            )
+            menu = loading.copy(info = info)
+            val iconEntry = raw.optString("iconEntry")
+            if (iconEntry.isNotBlank()) loadApkIcon(entry.path, iconEntry, loading, info)
+        }
+    }
+
+    private fun loadApkIcon(apkPath: String, iconEntry: String, loading: FileMenu.Apk, info: ApkOverview) {
+        val analyzer = apkModule() ?: return
+        val fm = module() ?: return
+        analyzer.extractMember(apkPath, iconEntry) { extracted ->
+            if (menu !== loading || extracted?.optBoolean("ok") != true) return@extractMember
+            val tempPath = extracted.optString("path")
+            val base64 = runCatching { fm.readChunk(tempPath, 0, 2 * 1024 * 1024) }.getOrNull()
+            val current = menu as? FileMenu.Apk ?: return@extractMember
+            if (current.info !== info || base64.isNullOrBlank()) return@extractMember
+            val mime = when (iconEntry.substringAfterLast('.', "").lowercase()) {
+                "webp" -> "webp"
+                "jpg", "jpeg" -> "jpeg"
+                else -> "png"
+            }
+            menu = current.copy(info = info.copy(iconDataUri = "data:image/$mime;base64,$base64"))
+        }
+    }
+
+    private fun browseApk(state: FileMenu.Apk) {
+        menu = null
+        openContainer(state.file.path)
+    }
+
     private fun openApkAnalyzer(entry: FileEntry) {
         val m = apkModule()
         if (m == null) { dialogMessage = "APK 分析模块未就绪"; return }
@@ -185,16 +366,6 @@ class FileManagerComposePager : ComposeContainer() {
                 }
                 queryAbc("")
                 queryAbcMethods("")
-            }
-            "apk" -> m.apkInfo(path) { raw ->
-                if (raw?.optBoolean("ok") == true) {
-                    apkSummary = "包名=${raw.optString("package")} 版本=${raw.optString("versionName")}(${raw.optString("versionCode")}) " +
-                        "签名方案=${raw.optInt("signSchemes")} DEX=${raw.optJSONArray("dex")?.length() ?: 0} 库=${raw.optJSONArray("libs")?.length() ?: 0}"
-                    apkOutput = apkSummary
-                } else {
-                    apkSummary = "APK 分析失败"
-                    apkOutput = raw?.optString("message") ?: "未知错误"
-                }
             }
             else -> m.dexInfo(path) { raw ->
                 if (raw?.optBoolean("ok") == true) {
@@ -451,6 +622,12 @@ class FileManagerComposePager : ComposeContainer() {
         }
     }
 
+    private fun openAudioPlayer(entry: FileEntry) {
+        if (mediaModule() == null) { dialogMessage = "媒体模块未就绪"; return }
+        menu = null
+        audioFile = entry
+    }
+
     private fun openHttpServerDialog() {
         showHttpServerDialog = true
         httpServerModule()?.status { raw ->
@@ -609,6 +786,8 @@ class FileManagerComposePager : ComposeContainer() {
                     zhiqiu.app.fileharbor.ohos.OhosBridge.install { name: String ->
                         runCatching { acquireModule<com.tencent.kuikly.core.module.Module>(name) }.getOrNull()
                     }
+                    OhosTheme.load(preferences())
+                    watchAppearance()
                     initialized = true
                     loadRoots()
                 }
@@ -617,14 +796,24 @@ class FileManagerComposePager : ComposeContainer() {
         }
     }
 
+    private fun watchAppearance() {
+        module()?.watchAppearance { result ->
+            if (result != null) {
+                OhosTheme.systemDark = result.optBoolean("dark")
+                watchAppearance()
+            }
+        }
+    }
+
     private fun loadRoots() {
+        val pane = panes[active]
         val m = module()
         if (m == null) {
-            statusText = "文件模块未就绪"
-            loading = false
+            pane.status = "文件模块未就绪"
             return
         }
         m.getRoots { raw ->
+            OhosTheme.systemDark = raw?.optBoolean("dark") == true
             val obj = raw
             val arr = obj?.optJSONArray("roots")
             val list = mutableListOf<Pair<String, String>>()
@@ -637,19 +826,99 @@ class FileManagerComposePager : ComposeContainer() {
             roots = list
             val first = list.firstOrNull()?.second ?: ""
             if (first.isNotEmpty()) {
-                navigateTo(first)
+                navigateTo(first, pane)
+                panes.filter { it !== pane && it.path.isEmpty() }.forEach { navigateTo(first, it) }
             } else {
-                statusText = "未找到可访问目录"
-                loading = false
+                pane.status = "未找到可访问目录"
             }
         }
     }
 
-    private fun navigateTo(path: String) {
+    /** 在文件窗格中打开 zip/apk 容器的某一层目录，复用普通文件列表与导航。 */
+    private fun openContainer(
+        archivePath: String,
+        innerPath: String = "",
+        pane: Pane = panes[active],
+        originPath: String = if (pane.container != null) pane.container!!.originPath else pane.path,
+    ) {
+        val archive = archiveModule()
+        if (archive == null) {
+            pane.status = "压缩模块未就绪"
+            return
+        }
+        val container = ContainerPath(archivePath, innerPath.trim('/'), originPath)
+        val token = ++pane.request
+        pane.status = "正在读取 ${container.displayPath}"
+        archive.listArchiveChildren(archivePath, container.innerPath) { raw ->
+            if (token != pane.request) return@listArchiveChildren
+            if (raw?.optBoolean("ok") != true) {
+                pane.status = raw?.optString("message") ?: "读取包内目录失败"
+                return@listArchiveChildren
+            }
+            val arr = raw.optJSONArray("entries")
+            val result = mutableListOf<FileEntry>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val modified = item.optLong("modified")
+                    result.add(
+                        FileEntry(
+                            name = item.optString("name"),
+                            path = item.optString("path"),
+                            isDir = item.optBoolean("isDir"),
+                            size = item.optLong("size"),
+                            modified = modified,
+                            modifiedLabel = formatModified(modified),
+                        )
+                    )
+                }
+            }
+            pane.clear()
+            pane.container = container
+            pane.pathDraft = null
+            if (pane.path != container.displayPath) pane.filter = null
+            pane.entries.clear()
+            pane.path = container.displayPath
+            pane.entries.addAll(result)
+            pane.status = "${pane.entries.size} 项"
+        }
+    }
+
+    private fun exitContainer(pane: Pane) {
+        val origin = pane.container?.originPath.orEmpty()
+        pane.container = null
+        if (origin.isEmpty()) loadRoots() else navigateTo(origin, pane)
+    }
+
+    private fun refreshPane(pane: Pane) {
+        val container = pane.container
+        if (container != null) openContainer(container.archivePath, container.innerPath, pane, container.originPath)
+        else navigateTo(pane.path, pane)
+    }
+
+    private fun navigateTo(path: String, pane: Pane = panes[active]) {
+        val container = pane.container
+        if (container != null) {
+            val normalized = path.replace('\\', '/').trimEnd('/')
+            val archive = container.archivePath.trimEnd('/')
+            when {
+                normalized == archive -> openContainer(archive, "", pane, container.originPath)
+                normalized.startsWith("$archive/") ->
+                    openContainer(archive, normalized.removePrefix("$archive/").trim('/'), pane, container.originPath)
+                normalized == container.originPath -> exitContainer(pane)
+                normalized == pane.path -> openContainer(archive, container.innerPath, pane, container.originPath)
+                else -> {
+                    pane.container = null
+                    navigateTo(normalized, pane)
+                }
+            }
+            return
+        }
         val m = module() ?: return
-        loading = true
-        statusText = "正在读取 $path"
+        pane.status = "正在读取 $path"
+        val token = ++pane.request
         m.listDirectory(path) { raw ->
+            if (token != pane.request) return@listDirectory
             val obj = raw
             val ok = obj?.optBoolean("ok") ?: false
             val arr: JSONArray? = obj?.optJSONArray("items")
@@ -664,25 +933,106 @@ class FileManagerComposePager : ComposeContainer() {
                             isDir = item.optBoolean("isDir"),
                             size = item.optLong("size"),
                             modified = item.optLong("modified"),
+                            modifiedLabel = item.optString("modifiedLabel"),
                         )
                     )
                 }
             }
-            entries.clear()
             if (ok) {
-                currentPath = path
-                entries.addAll(result.sortedWith(compareBy<FileEntry> { !it.isDir }.thenBy { it.name.lowercase() }))
-                statusText = "${entries.size} 项"
+                pane.clear()
+                pane.pathDraft = null
+                if (pane.path != path) pane.filter = null
+                pane.entries.clear()
+                pane.path = path
+                pane.entries.addAll(result)
+                pane.status = "${pane.entries.size} 项"
             } else {
-                statusText = obj?.optString("message") ?: "读取失败"
+                pane.status = obj?.optString("message") ?: "读取失败"
             }
-            loading = false
         }
     }
 
+    private fun copyPath(path: String) {
+        module()?.copyPath(path) { result ->
+            dialogMessage = if (result?.optBoolean("ok") == true) {
+                Res.string.copied_path_to_clipboard.resolve()
+            } else {
+                Res.string.transfer_copy_failed.resolve()
+            }
+        }
+    }
+
+    private fun copyField(value: String) {
+        module()?.copyPath(value) { result ->
+            dialogMessage = if (result?.optBoolean("ok") == true) {
+                Res.string.copied_to_clipboard.resolve()
+            } else {
+                Res.string.transfer_copy_failed.resolve()
+            }
+        }
+    }
+
+    private fun hashFile(path: String, onResult: (String?, String?, String?) -> Unit) {
+        val crypto = cryptoModule()
+        if (crypto == null) {
+            dialogMessage = getString(Res.string.file_detail_permission_failed)
+            onResult(null, null, null)
+            return
+        }
+        crypto.hashFile(path) { result ->
+            if (result?.optBoolean("ok") == true) {
+                onResult(result.optString("md5"), result.optString("sha256"), result.optString("sha1"))
+            } else {
+                dialogMessage = result?.optString("message") ?: getString(Res.string.file_detail_permission_failed)
+                onResult(null, null, null)
+            }
+        }
+    }
+
+    private fun listDirForPicker(path: String, onResult: (List<FileEntry>) -> Unit) {
+        module()?.listDirectory(path) { result ->
+            if (result?.optBoolean("ok") == true) {
+                val arr = result.optJSONArray("items")
+                val items = List(arr?.length() ?: 0) { i ->
+                    val obj = arr?.optJSONObject(i)
+                    FileEntry(
+                        name = obj?.optString("name").orEmpty(),
+                        path = obj?.optString("path").orEmpty(),
+                        isDir = obj?.optBoolean("isDir") == true,
+                        size = obj?.optLong("size") ?: 0L,
+                        modified = obj?.optLong("modified") ?: 0L,
+                        modifiedLabel = obj?.optString("modifiedLabel").orEmpty(),
+                    )
+                }
+                onResult(items)
+            } else {
+                dialogMessage = result?.optString("message").orEmpty()
+                onResult(emptyList())
+            }
+        }
+    }
+
+    private fun openSignature(details: FileMenu.SignatureDetails) {
+        apkReturn = menu as? FileMenu.Apk
+        menu = details
+    }
+
+    private fun closeSignature() {
+        menu = apkReturn
+        apkReturn = null
+    }
+
     private fun goUp() {
-        if (currentPath.isEmpty()) return
-        val normalized = currentPath.trimEnd('/')
+        val pane = panes[active]
+        val container = pane.container
+        if (container != null) {
+            val inner = container.innerPath
+            if (inner.isEmpty()) exitContainer(pane)
+            else openContainer(container.archivePath, inner.substringBeforeLast('/'), pane, container.originPath)
+            return
+        }
+        if (pane.path.isEmpty() || roots.any { it.second == pane.path }) return
+        val normalized = pane.path.trimEnd('/')
         val idx = normalized.lastIndexOf('/')
         val parent = if (idx <= 0) "" else normalized.substring(0, idx)
         if (parent.isEmpty()) {
@@ -693,101 +1043,207 @@ class FileManagerComposePager : ComposeContainer() {
     }
 
     private fun pickDirectory() {
+        val pane = panes[active]
         module()?.pickDirectory { raw ->
             val path = raw?.optString("path").orEmpty()
-            if (path.isNotEmpty()) navigateTo(path)
-        }
-    }
-
-    private fun confirmDelete() {
-        val entry = selectedEntry ?: return
-        module()?.delete(entry.path) { raw ->
-            val obj = raw
-            dialogMessage = if (obj?.optBoolean("ok") == true) {
-                "已删除 ${entry.name}"
-            } else {
-                obj?.optString("message") ?: "删除失败"
+            if (path.isNotEmpty()) {
+                if (roots.none { it.second == path }) roots = roots + (path.substringAfterLast('/') to path)
+                navigateTo(path, pane)
             }
-            showActionDialog = false
-            navigateTo(currentPath)
         }
     }
 
-    private fun confirmRename() {
-        val entry = selectedEntry ?: return
-        val name = renameText.trim()
-        if (name.isEmpty()) return
-        module()?.rename(entry.path, name) { raw ->
-            val obj = raw
-            dialogMessage = if (obj?.optBoolean("ok") == true) {
-                "已重命名为 $name"
-            } else {
-                obj?.optString("message") ?: "重命名失败"
+    private fun preferences() = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
+
+    private fun showActions(pane: Pane, entry: FileEntry? = null) {
+        val batch = pane.selected.isNotEmpty()
+        val targets = if (batch) pane.visible.filter { it.path in pane.selected } else listOfNotNull(entry)
+        if (targets.isNotEmpty()) menu = FileMenu.Actions(targets, batch)
+    }
+
+    private fun dismissMenu() {
+        when (val state = menu) {
+            is FileMenu.SignatureDetails -> closeSignature()
+            is FileMenu.Apk -> menu = null
+            is FileMenu.Running -> Unit
+            is FileMenu.Conflict -> state.choose(ConflictChoice.Cancel, false)
+            else -> menu = null
+        }
+    }
+
+    private fun prepareOperation(action: FileMenu.Actions, operation: Operation) {
+        val crossPane = operation == Operation.Move || operation == Operation.Copy
+        val parent = if (crossPane) panes[1 - active].path else action.files.first().path.substringBeforeLast('/')
+        fun prepare(destination: String) {
+            menu = FileMenu.Confirm(FileRequest(operation, action.files, destination, action.batch))
+        }
+        if (crossPane && parent.isBlank()) {
+            module()?.pickDirectory { result ->
+                result?.optString("path")?.takeIf { it.isNotEmpty() }?.let(::prepare)
             }
-            showActionDialog = false
-            navigateTo(currentPath)
-        }
+        } else prepare(parent)
     }
 
-    private fun confirmCreateDir() {
-        val name = newDirText.trim()
-        if (name.isEmpty()) return
-        module()?.createDirectory(currentPath, name) { raw ->
+    private fun executeOperation(request: FileRequest, template: String, initialPolicy: ConflictChoice? = null) {
+        val native = module() ?: return
+        if (!request.valid(template)) return
+        dialogMessage = ""
+        FileOperationQueue(
+            native, request, template, { menu = it }, initialPolicy = initialPolicy,
+            complete = { changes, message ->
+                menu = null
+                dialogMessage = message
+                panes.forEach { pane ->
+                    val change = changes.firstOrNull { isSameOrDescendant(pane.path, it.old) }
+                    when {
+                        change != null -> {
+                            val redirected = change.new?.plus(pane.path.removePrefix(change.old)) ?: request.source
+                            navigateTo(redirected, pane)
+                        }
+                        pane.path == request.source || pane.path == request.destination -> navigateTo(pane.path, pane)
+                    }
+                }
+            },
+        ).next()
+    }
+
+    private fun openBatchProcess() {
+        val pane = panes[active]
+        menu = FileMenu.BatchProcess(active, panes[1 - active].path, pane.path, ::startBatchProcess)
+    }
+
+    private fun startBatchProcess(target: String, conflict: String, useMove: Boolean, replace: Boolean) {
+        val pane = panes[active]
+        val files = pane.entries.filter { it.path in pane.selected }
+        if (files.isEmpty()) return
+        val operation = if (useMove) Operation.Move else Operation.Copy
+        val policy = when (conflict) {
+            "skip" -> ConflictChoice.Skip
+            "replace" -> ConflictChoice.Replace
+            else -> ConflictChoice.KeepBoth
+        }
+        executeOperation(FileRequest(operation, files, target, batch = true), "", initialPolicy = policy)
+    }
+
+    private fun confirmCreateDir(parent: String, name: String) {
+        if (!isChildName(name)) return
+        module()?.createDirectory(parent, name) { raw ->
             val obj = raw
             dialogMessage = if (obj?.optBoolean("ok") == true) {
                 "已创建目录 $name"
             } else {
                 obj?.optString("message") ?: "创建失败"
             }
-            showNewDirDialog = false
-            navigateTo(currentPath)
+            panes.filter { it.path == parent }.forEach { navigateTo(parent, it) }
         }
     }
 
     private fun openEntry(entry: FileEntry) {
+        val pane = panes[active]
+        val container = pane.container
+        if (container != null) {
+            if (entry.isDir) openContainer(container.archivePath, entry.path, pane, container.originPath)
+            else previewContainerFile(container, entry)
+            return
+        }
         if (entry.isDir) {
-            navigateTo(entry.path)
+            navigateTo(entry.path, pane)
+        } else if (entry.name.endsWith(".apk", ignoreCase = true)) {
+            openApk(entry)
         } else if (entry.name.substringAfterLast('.', "").lowercase() == "zip") {
-            viewArchiveEntries(entry)
+            openContainer(entry.path, "", pane, pane.path)
         } else {
-            showActionDialog = false
-            acquireModule<RouterModule>(RouterModule.MODULE_NAME)
-                .openPage("fileharbor_text_editor", JSONObject().apply { put("path", entry.path) })
+            openTextEditor(entry.path)
         }
     }
 
-    /** 用原生 @ohos.zlib 压缩选中的文件或目录为 zip（输出到当前目录）。 */
-    private fun compressEntry(entry: FileEntry) {
+    private fun openTextEditor(path: String) {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+            .openPage("fileharbor_text_editor", JSONObject().apply { put("path", path) })
+    }
+
+    private val previewableExtensions = setOf(
+        "txt", "xml", "json", "md", "properties", "ini", "yaml", "yml", "html", "htm",
+        "css", "js", "ts", "kt", "java", "smali", "log", "csv", "gradle", "toml", "conf",
+        "axml", "arsc", "dex", "abc",
+    )
+
+    /** 包内文件按需提取到应用临时目录再预览，不把全部文件内容一次性加载进 UI。 */
+    private fun previewContainerFile(container: ContainerPath, entry: FileEntry) {
+        val analyzer = apkModule()
+        if (analyzer == null) {
+            dialogMessage = "APK 分析模块未就绪"
+            return
+        }
+        val ext = entry.name.substringAfterLast('.', "").lowercase()
+        if (ext !in previewableExtensions) {
+            dialogMessage = getString(Res.string.unsupported_preview_type)
+            return
+        }
+        analyzer.extractMember(container.archivePath, entry.path) { raw ->
+            val path = raw?.optString("path").orEmpty()
+            if (raw?.optBoolean("ok") != true || path.isEmpty()) {
+                dialogMessage = raw?.optString("message") ?: getString(Res.string.archive_extract_file_failed, entry.name)
+                return@extractMember
+            }
+            if (ext == "dex" || ext == "axml" || ext == "arsc" || ext == "abc") {
+                openApkAnalyzer(FileEntry(name = entry.name, path = path, isDir = false, size = entry.size, modified = entry.modified))
+            } else {
+                openTextEditor(path)
+            }
+        }
+    }
+
+    private fun extractContainerEntry(container: ContainerPath, entry: FileEntry) {
+        val analyzer = apkModule()
+        if (analyzer == null) {
+            dialogMessage = "APK 分析模块未就绪"
+            return
+        }
+        analyzer.extractMember(container.archivePath, entry.path) { raw ->
+            val path = raw?.optString("path").orEmpty()
+            dialogMessage = if (raw?.optBoolean("ok") == true && path.isNotEmpty()) {
+                getString(Res.string.archive_extract_done) + ": " + path.substringAfterLast('/')
+            } else {
+                raw?.optString("message") ?: getString(Res.string.archive_extract_file_failed, entry.name)
+            }
+        }
+    }
+
+    /** 用原生 @ohos.zlib 压缩选中的文件或目录（输出到当前目录）。 */
+    private fun compressEntry(entry: FileEntry, name: String? = null, level: Int = 6) {
         val archive = archiveModule()
         if (archive == null) {
             dialogMessage = "压缩模块未就绪"
-            showActionDialog = false
             return
         }
-        val outZip = "$currentPath/${entry.name.substringBeforeLast('.', entry.name)}.zip"
+        val targetName = name ?: "${entry.name.substringBeforeLast('.', entry.name)}.zip"
+        val outZip = "$currentPath/$targetName"
         val callback: (JSONObject?) -> Unit = { raw ->
             dialogMessage = if (raw?.optBoolean("ok") == true) {
                 "已压缩到 ${outZip.substringAfterLast('/')}"
             } else {
                 raw?.optString("message") ?: "压缩失败"
             }
-            showActionDialog = false
             navigateTo(currentPath)
         }
         if (entry.isDir) {
-            archive.compressZip(entry.path, outZip, 6, callback)
+            archive.compressZip(entry.path, outZip, level, callback)
         } else {
             val paths = JSONArray().apply { put(entry.path) }.toString()
-            archive.compressFiles(paths, outZip, 6, callback)
+            archive.compressFiles(paths, outZip, level, callback)
         }
     }
 
     /** 用原生 @ohos.zlib 解压 zip 到当前目录下的同名文件夹。 */
-    private fun extractEntry(entry: FileEntry) {
+    private fun extractEntry(entry: FileEntry, password: String? = null) {
         val archive = archiveModule()
         if (archive == null) {
             dialogMessage = "压缩模块未就绪"
-            showActionDialog = false
+            return
+        }
+        if (password != null) {
+            dialogMessage = getString(Res.string.archive_password_required)
             return
         }
         val outDir = "$currentPath/${entry.name.substringBeforeLast('.', entry.name)}"
@@ -797,37 +1253,7 @@ class FileManagerComposePager : ComposeContainer() {
             } else {
                 raw?.optString("message") ?: "解压失败"
             }
-            showActionDialog = false
             navigateTo(currentPath)
-        }
-    }
-
-    /** 列出 zip 内条目并显示结果。 */
-    private fun viewArchiveEntries(entry: FileEntry) {
-        val archive = archiveModule()
-        if (archive == null) {
-            dialogMessage = "压缩模块未就绪"
-            showActionDialog = false
-            return
-        }
-        archive.listEntries(entry.path) { raw ->
-            showActionDialog = false
-            val arr = raw?.optJSONArray("entries")
-            val list = mutableListOf<Triple<String, Long, Long>>()
-            if (arr != null) {
-                for (i in 0 until arr.length()) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    list.add(
-                        Triple(
-                            item.optString("name"),
-                            item.optLong("size"),
-                            item.optLong("compressedSize"),
-                        )
-                    )
-                }
-            }
-            archiveEntries = list
-            showArchiveEntriesDialog = true
         }
     }
 
@@ -895,26 +1321,120 @@ class FileManagerComposePager : ComposeContainer() {
         }
     }
 
+    private fun openSearch() {
+        showSearchDialog = true
+        if (searchScope.isBlank()) searchScope = currentPath
+        searchError = ""
+    }
+
+    private fun showScopeMenu() {
+        val initial = searchScope.ifBlank { currentPath }
+        menu = FileMenu.SearchScope(initial) { path ->
+            searchScope = path
+            searchError = ""
+            showSearchDialog = true
+        }
+        showSearchDialog = false
+    }
+
+    private fun startSearch(rawQuery: String) {
+        val query = rawQuery.trim()
+        if (query.isEmpty()) return
+        val regex = runCatching {
+            if (!searchRegex) null
+            else if (searchCaseSensitive) Regex(query)
+            else Regex(query, RegexOption.IGNORE_CASE)
+        }.getOrElse { searchError = getString(Res.string.editor_regex_invalid); return }
+        searchHistory = (listOf(query) + searchHistory.filter { it != query }).take(10)
+        searchResults = emptyList()
+        searchScanned = 0
+        searchError = ""
+        searchRunning = true
+        val root = searchScope.ifBlank { currentPath }
+        val matcher: (String) -> Boolean = { name ->
+            regex?.containsMatchIn(name) ?: name.contains(query, ignoreCase = !searchCaseSensitive)
+        }
+        val pending = ArrayDeque<String>()
+        pending.add(root)
+        var batches = 0
+        fun pump() {
+            if (!searchRunning || pending.isEmpty() || batches >= 400) {
+                searchRunning = false
+                return
+            }
+            val dir = pending.removeFirst()
+            batches++
+            listDirForPicker(dir) { items ->
+                searchScanned += items.size
+                val found = items.filterNot { it.name.startsWith(".") }.filter { matcher(it.name) }
+                if (found.isNotEmpty()) searchResults = (searchResults + found).take(500)
+                items.filter { it.isDir && !it.name.startsWith(".") }.forEach { pending.addLast(it.path) }
+                if (pending.isNotEmpty()) pump() else searchRunning = false
+            }
+        }
+        pump()
+    }
+
+    private fun onSearchResult(entry: FileEntry) {
+        showSearchDialog = false
+        val targetPane = panes[active]
+        val parent = entry.path.substringBeforeLast('/')
+        if (targetPane.container == null && parent.isNotEmpty()) {
+            navigateTo(parent, targetPane)
+        } else {
+            dialogMessage = entry.path
+        }
+    }
+
+    private fun handlePanelBack() {
+        val pane = panes[active]
+        val now = kotlin.system.getTimeMillis()
+        val decision = decideBackAction(false, pane.selected.isNotEmpty(),
+            currentPath.isNotEmpty() && roots.none { it.second == currentPath }, lastBack, now)
+        lastBack = if (decision == BackDecision.ShowExitToast) now else 0L
+        when (decision) {
+            BackDecision.ClearSelection -> pane.clear()
+            BackDecision.NavigateUp -> goUp()
+            BackDecision.ShowExitToast -> dialogMessage = "再按一次返回退出"
+            BackDecision.FinishApp -> acquireModule<RouterModule>(RouterModule.MODULE_NAME).closePage()
+            else -> Unit
+        }
+    }
+
     @Composable
     private fun FileManagerScreen() {
+        val paneInset = 8.dp
+        BackHandler {
+            when {
+                audioFile != null -> audioFile = null
+                showSearchDialog -> showSearchDialog = false
+                showSmaliDialog -> showSmaliDialog = false
+                showApkDialog -> showApkDialog = false
+                showSqliteDialog -> showSqliteDialog = false
+                showHttpServerDialog -> showHttpServerDialog = false
+                showBookmarksDialog -> showBookmarksDialog = false
+                menu != null -> dismissMenu()
+                panes[active].pathDraft != null -> panes[active].pathDraft = null
+                panes[active].filter != null -> panes[active].filter = null
+                else -> handlePanelBack()
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(FileHarborColors.Bg),
+                .background(filePalette.bg),
         ) {
-            TopBar()
-            PathBar()
-            Spacer(Modifier.height(6.dp))
+            FileToolbar()
             if (dialogMessage.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(FileHarborColors.InfoSoft)
+                        .background(filePalette.infoSoft)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Text(
                         dialogMessage,
-                        color = FileHarborColors.InfoText,
+                        color = filePalette.infoText,
                         fontSize = 12.sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -922,73 +1442,72 @@ class FileManagerComposePager : ComposeContainer() {
                     )
                 }
             }
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (roots.isNotEmpty()) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                roots.forEach { (label, path) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .background(
-                                                if (currentPath.startsWith(path)) FileHarborColors.AccentSoft
-                                                else FileHarborColors.Surface,
-                                                RoundedCornerShape(8.dp),
-                                            )
-                                            .clickable { navigateTo(path) }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    ) {
-                                        Text(label, color = FileHarborColors.Text1, fontSize = 12.sp)
-                                    }
+            FilePaneLayout(
+                count = panes.size,
+                divider = filePalette.line,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                bottomBar = { SelectionBar() },
+            ) { index, panelModifier ->
+                val pane = panes[index]
+                Column(panelModifier) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .background(if (active == index) filePalette.accentSoft else filePalette.card)
+                            .clickable { active = index }.padding(paneInset),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val label = roots.firstOrNull { it.second == pane.path }?.first
+                            ?: pane.path.substringAfterLast('/').ifEmpty { pane.path }
+                        Text("$label · ${pane.status}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    val visible = pane.visible
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        if (pane.path.isNotEmpty() && roots.none { it.second == pane.path }) {
+                            item {
+                                FileRow(FileEntry("..", "", true, 0, 0), false, {}, { active = index; goUp() }, {})
+                            }
+                        }
+                        if (visible.isEmpty() && pane.status.endsWith("项")) {
+                            item {
+                                Box(Modifier.fillMaxWidth().padding(paneInset), contentAlignment = Alignment.Center) {
+                                    Text(stringResource(if (pane.filter.isNullOrBlank()) Res.string.empty_dir else Res.string.search_no_results),
+                                        color = filePalette.text3)
                                 }
                             }
                         }
-                    }
-                    if (currentPath.isNotEmpty()) {
-                        item {
+                        items(visible, key = { it.path }) { entry ->
                             FileRow(
-                                entry = FileEntry(".. 返回上级", "", true, 0, 0),
-                                onClick = { goUp() },
-                                onLongClick = {},
+                                entry = entry,
+                                selected = entry.path in pane.selected,
+                                onClick = {
+                                    active = index
+                                    if (pane.selected.isEmpty()) openEntry(entry) else pane.select(entry.path, false)
+                                },
+                                onSwipe = { active = index; pane.select(entry.path, true) },
+                                onLongClick = {
+                                    active = index
+                                    showActions(pane, entry)
+                                },
                             )
                         }
                     }
-                    items(entries, key = { it.path }) { entry ->
-                        FileRow(
-                            entry = entry,
-                            onClick = { openEntry(entry) },
-                            onLongClick = {
-                                selectedEntry = entry
-                                renameText = entry.name
-                                showActionDialog = true
-                            },
-                        )
-                    }
-                    item {
-                        Text(
-                            if (loading) statusText else "$statusText · ${currentPath}",
-                            color = FileHarborColors.Text3,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
                 }
             }
-            BottomBar()
         }
-        if (showActionDialog) {
-            ActionDialog()
-        }
-        if (showNewDirDialog) {
-            NewDirDialog()
-        }
-        if (showArchiveEntriesDialog) {
-            ArchiveEntriesDialog()
+        menu?.let { FileOverlay(it) }
+        audioFile?.let { file -> mediaModule()?.let { m -> AudioPlayerDialog(file, m) { audioFile = null } } }
+        if (showSearchDialog) {
+            FileSearchDialog(
+                query = searchQuery, onQuery = { searchQuery = it },
+                caseSensitive = searchCaseSensitive, onCaseSensitive = { searchCaseSensitive = it },
+                regex = searchRegex, onRegex = { searchRegex = it },
+                scope = searchScope, onScope = { showScopeMenu() },
+                running = searchRunning, scanned = searchScanned,
+                results = searchResults, error = searchError, history = searchHistory,
+                onStart = { startSearch(it) }, onStop = { searchRunning = false },
+                onResult = { entry -> onSearchResult(entry) },
+                onHistory = { searchQuery = it }, onDismiss = { showSearchDialog = false },
+            )
         }
         if (showBookmarksDialog) {
             BookmarksDialog()
@@ -1008,340 +1527,311 @@ class FileManagerComposePager : ComposeContainer() {
     }
 
     @Composable
-    private fun TopBar() {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(FileHarborColors.Surface)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "FileHarbor",
-                color = FileHarborColors.Text1,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Well, RoundedCornerShape(8.dp))
-                    .clickable { startScan() }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Text("扫码", color = FileHarborColors.Text1, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.AccentSoft, RoundedCornerShape(8.dp))
-                    .clickable { openBookmarks() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("书签", color = FileHarborColors.Accent, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.AccentSoft, RoundedCornerShape(8.dp))
-                    .clickable { showNewDirDialog = true; newDirText = "" }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("新建目录", color = FileHarborColors.Accent, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Well, RoundedCornerShape(8.dp))
-                    .clickable { showSmaliDialog = true; smaliResult = "" }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Text("smali", color = FileHarborColors.Text1, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Well, RoundedCornerShape(8.dp))
-                    .clickable { pickDirectory() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("打开", color = FileHarborColors.Text1, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Well, RoundedCornerShape(8.dp))
-                    .clickable { navigateTo(currentPath) }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("刷新", color = FileHarborColors.Text1, fontSize = 13.sp)
+    private fun SelectionBar() {
+        val pane = panes[active]
+        Box(Modifier.fillMaxWidth().height(1.dp).background(filePalette.line))
+        Row(Modifier.fillMaxWidth().background(filePalette.card),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (pane.selected.isEmpty()) {
+                Text(stringResource(Res.string.sync_directory), color = filePalette.text2, modifier = Modifier.clickable {
+                    val container = pane.container
+                    if (container != null) {
+                        openContainer(container.archivePath, container.innerPath, panes[1 - active], container.originPath)
+                    } else if (currentPath.isNotEmpty()) {
+                        navigateTo(currentPath, panes[1 - active])
+                    }
+                }.padding(12.dp))
+            } else {
+                Text(stringResource(Res.string.selected_count, pane.selected.size), modifier = Modifier.weight(1f).padding(12.dp),
+                    color = filePalette.text2)
+                ToolIcon(VectorGlyphs.More) { showActions(pane) }
+                ToolIcon(VectorGlyphs.Close) { pane.clear() }
             }
         }
     }
 
     @Composable
+    private fun FileToolbar() {
+        val pane = panes[active]
+        Row(Modifier.fillMaxWidth().background(filePalette.card), verticalAlignment = Alignment.CenterVertically) {
+            val draft = pane.pathDraft
+            if (draft != null) {
+                ToolIcon(VectorGlyphs.Close) { pane.pathDraft = null }
+                Box(Modifier.weight(1f)) {
+                    MenuInput(draft, { pane.pathDraft = it }, stringResource(Res.string.file_path_input))
+                }
+                ToolIcon(VectorGlyphs.Check) {
+                    val path = pane.pathDraft.orEmpty().trim()
+                    pane.pathDraft = null
+                    if (path.isNotBlank()) navigateTo(path, pane)
+                }
+                return@Row
+            }
+            ToolIcon(VectorGlyphs.Menu) { menu = FileMenu.Drawer }
+            Box(Modifier.weight(1f)) {
+                val filter = pane.filter
+                if (filter == null) PathBar() else MenuInput(filter, {
+                    pane.clear()
+                    pane.filter = it
+                }, stringResource(MenuLabels.filter))
+            }
+            if (pane.filter != null) {
+                ToolIcon(VectorGlyphs.Close) { pane.filter = null }
+            } else {
+                if (pagerData.pageViewWidth >= 600f && pane.container == null) {
+                    ToolIcon(VectorGlyphs.Edit) { pane.pathDraft = pane.path }
+                }
+                ToolIcon(VectorGlyphs.Search) { openSearch() }
+                if (pagerData.pageViewWidth >= 600f) ToolIcon(sortGlyph) { menu = FileMenu.Sort }
+                ToolIcon(VectorGlyphs.Plus) {
+                    if (pane.container == null && pane.path.isNotEmpty()) menu = FileMenu.CreateFolder(pane.path)
+                }
+                ToolIcon(VectorGlyphs.More) { menu = FileMenu.More }
+            }
+        }
+    }
+
+    @Composable
+    private fun FileOverlay(state: FileMenu) {
+        val pane = panes[active]
+        val labels = Res.string
+        val title = when (state) {
+            is FileMenu.Apk -> stringResource(labels.apk_details_title)
+            is FileMenu.SignatureDetails -> stringResource(labels.apk_signature_details_title)
+            FileMenu.Drawer -> "FileHarbor"
+            FileMenu.More -> stringResource(labels.more)
+            FileMenu.Sort -> stringResource(labels.sort)
+            is FileMenu.CreateFolder -> stringResource(MenuLabels.create)
+            FileMenu.Theme -> stringResource(labels.settings_dark_mode)
+            is FileMenu.Actions -> if (state.batch) stringResource(labels.selected_count, state.files.size) else state.files.first().name
+            is FileMenu.Confirm -> if (state.request.batch && state.request.operation == Operation.Rename)
+                stringResource(labels.batch_rename) else stringResource(state.request.operation.label)
+            is FileMenu.Running -> "${state.title}  ${state.index}/${state.total}"
+            is FileMenu.Conflict -> stringResource(labels.transfer_conflict_title)
+            is FileMenu.Detail -> state.file.name
+            is FileMenu.CompressOptions -> stringResource(labels.archive_compress)
+            is FileMenu.ExtractPassword -> stringResource(labels.archive_extract)
+            is FileMenu.SearchScope -> stringResource(labels.search_scope_picker_title)
+            is FileMenu.BatchProcess -> stringResource(labels.batch_rename)
+        }
+        val options = when (state) {
+            FileMenu.Drawer -> roots.map { (label, path) ->
+                MenuOption(label, VectorGlyphs.Folder, selected = pane.path == path) { navigateTo(path) }
+            } + listOf(
+                MenuOption(stringResource(labels.storage_access_choose_folder), VectorGlyphs.Folder) { pickDirectory() },
+                MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
+                MenuOption(stringResource(labels.drawer_download), VectorGlyphs.Download) {
+                    acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_download")
+                },
+                MenuOption(stringResource(labels.network_share_title), VectorGlyphs.Share) { openHttpServerDialog() },
+                MenuOption(stringResource(MenuLabels.signature), VectorGlyphs.Lock) {
+                    acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_signature_manager")
+                },
+                MenuOption(stringResource(labels.settings_dark_mode), VectorGlyphs.Settings) { menu = FileMenu.Theme },
+                MenuOption(stringResource(MenuLabels.scan), VectorGlyphs.Search) { startScan() },
+                MenuOption(stringResource(MenuLabels.smali), VectorGlyphs.File) { showSmaliDialog = true; smaliResult = "" },
+            )
+            FileMenu.Theme -> Appearance.entries.map { mode ->
+                MenuOption(stringResource(mode.label), if (OhosTheme.appearance == mode) VectorGlyphs.Check else VectorGlyphs.Settings, selected = OhosTheme.appearance == mode) {
+                    OhosTheme.choose(mode, preferences())
+                }
+            }
+            FileMenu.More -> listOf(
+                MenuOption(stringResource(labels.select_all), VectorGlyphs.Check) {
+                    pane.selected = pane.visible.map { it.path }.toSet()
+                    pane.anchor = null
+                },
+                MenuOption(stringResource(MenuLabels.invert), VectorGlyphs.Check) {
+                    pane.selected = pane.visible.map { it.path }.toSet() - pane.selected
+                    pane.anchor = null
+                },
+                MenuOption(stringResource(labels.file_path_input), VectorGlyphs.Edit) {
+                    if (pane.container == null) pane.pathDraft = pane.path
+                    else dialogMessage = getString(Res.string.copy_current_path) + ": " + pane.path
+                },
+                MenuOption(stringResource(labels.sort), sortGlyph) { menu = FileMenu.Sort },
+                MenuOption(stringResource(labels.download_center_refresh), syncGlyph) { refreshPane(pane) },
+                MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(pane.path) },
+                MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
+                MenuOption(stringResource(MenuLabels.batchProcess), syncGlyph) { openBatchProcess() },
+            )
+            FileMenu.Sort -> listOf(
+                SortField.NAME to labels.sort_by_name, SortField.SIZE to labels.sort_by_size,
+                SortField.LAST_MODIFIED to labels.sort_by_time,
+            ).map { (field, resource) ->
+                val selected = pane.order.field == field
+                val descending = pane.order.order == SortOrder.DESCENDING
+                val arrow = if (!selected) "" else if (descending) " ↓" else " ↑"
+                MenuOption(stringResource(resource) + arrow, if (selected) VectorGlyphs.Check else sortGlyph,
+                    selected = selected) {
+                    pane.order = SortConfig(field, if (selected && !descending) SortOrder.DESCENDING else SortOrder.ASCENDING)
+                    pane.anchor = null
+                }
+            }
+            is FileMenu.Actions -> fileOptions(state)
+            else -> emptyList()
+        }
+        val summary = when (state) {
+            is FileMenu.Actions -> if (state.batch) null else state.files.first().let {
+                if (it.isDir) stringResource(labels.type_folder) else formatSize(it.size)
+            }
+            is FileMenu.Confirm -> if (state.request.batch) stringResource(labels.selected_count, state.request.files.size)
+                else state.request.files.first().name
+            is FileMenu.Conflict -> stringResource(labels.transfer_conflict_message)
+            else -> null
+        }
+        FileMenuSurface(state, title, summary, options, ::dismissMenu, ::executeOperation, ::confirmCreateDir,
+            ::browseApk, ::openApkAnalyzer, ::copyField, ::openSignature, ::closeSignature,
+            ::hashFile, ::listDirForPicker)
+    }
+
+    @Composable
+    private fun fileOptions(action: FileMenu.Actions): List<MenuOption> {
+        val pane = panes[active]
+        val container = pane.container
+        val entry = action.files.first()
+        val labels = Res.string
+        if (container != null) {
+            val unsupported = stringResource(labels.unsupported_archive_operation)
+            return buildList {
+                if (!action.batch) {
+                    add(MenuOption(stringResource(labels.archive_preview), VectorGlyphs.File) {
+                        if (entry.isDir) openContainer(container.archivePath, entry.path, pane, container.originPath)
+                        else previewContainerFile(container, entry)
+                    })
+                    if (!entry.isDir) {
+                        add(MenuOption(stringResource(labels.archive_extract), VectorGlyphs.Archive) {
+                            extractContainerEntry(container, entry)
+                        })
+                    }
+                    add(MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) {
+                        copyPath("${container.displayPath}/${entry.path}".trimEnd('/'))
+                    })
+                }
+                add(MenuOption(stringResource(labels.rename), VectorGlyphs.Edit, disabledReason = unsupported) {
+                    dialogMessage = unsupported
+                })
+                add(MenuOption(stringResource(labels.move), VectorGlyphs.Folder, disabledReason = unsupported) {
+                    dialogMessage = unsupported
+                })
+                add(MenuOption(stringResource(labels.delete), VectorGlyphs.Trash,
+                    destructive = true, disabledReason = unsupported) {
+                    dialogMessage = unsupported
+                })
+            }
+        }
+        val options = mutableListOf(
+            MenuOption(stringResource(if (action.batch) labels.batch_rename else labels.rename), VectorGlyphs.Edit) {
+                prepareOperation(action, Operation.Rename)
+            },
+            MenuOption(stringResource(labels.copy), copyGlyph) { prepareOperation(action, Operation.Copy) },
+            MenuOption(stringResource(labels.move), VectorGlyphs.Folder) { prepareOperation(action, Operation.Move) },
+            MenuOption(stringResource(labels.delete), VectorGlyphs.Trash, destructive = true) {
+                prepareOperation(action, Operation.Delete)
+            },
+        )
+        if (action.batch) return options
+        options += MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(entry.path) }
+        options += MenuOption(stringResource(if (!entry.isDir && entry.name.endsWith(".apk", true)) labels.apk_details_title else labels.sqlite_open), VectorGlyphs.forFile(entry.name, entry.isDir)) { openEntry(entry) }
+        options += MenuOption(stringResource(labels.details), VectorGlyphs.File) { menu = FileMenu.Detail(entry) }
+        if (entry.isDir) {
+            options += MenuOption(stringResource(labels.archive_compress), VectorGlyphs.Archive) {
+                menu = FileMenu.CompressOptions(listOf(entry), "${entry.name}.zip") { name, level ->
+                    compressEntry(entry, name, level)
+                }
+            }
+        } else {
+            when (entry.name.substringAfterLast('.', "").lowercase()) {
+                "zip" -> options += MenuOption(stringResource(labels.archive_extract), VectorGlyphs.Archive) {
+                    menu = FileMenu.ExtractPassword(entry) { password -> extractEntry(entry, password) }
+                }
+                "png", "jpg", "jpeg", "gif", "webp", "bmp" ->
+                    options += MenuOption(stringResource(MenuLabels.photo), VectorGlyphs.Image) { imageInfo(entry) }
+                "mp3", "m4a", "wav", "aac", "flac", "ogg" ->
+                    options += MenuOption(stringResource(if (audioPlaying) MenuLabels.stop else MenuLabels.play), VectorGlyphs.Play) {
+                        if (audioPlaying) toggleAudio(entry) else openAudioPlayer(entry)
+                    }
+                "db", "sqlite", "sqlite3", "db3" ->
+                    options += MenuOption(stringResource(MenuLabels.sqlite), VectorGlyphs.Apps) { openSqliteEditor(entry) }
+                "dex", "axml", "arsc", "abc" ->
+                    options += MenuOption(stringResource(MenuLabels.apk), VectorGlyphs.Android) { openApkAnalyzer(entry) }
+            }
+        }
+        return options
+    }
+
+    @Composable
+    @OptIn(com.tencent.kuikly.compose.foundation.ExperimentalFoundationApi::class)
     private fun PathBar() {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(FileHarborColors.Surface)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                currentPath.ifEmpty { "/" },
-                color = FileHarborColors.Text2,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        val pane = panes[active]
+        val path = pane.path
+        val compact = pagerData.pageViewWidth < 600f
+        val segments = androidx.compose.runtime.remember(path) { splitPathForBreadcrumb(path) }
+        val state = rememberLazyListState()
+        androidx.compose.runtime.LaunchedEffect(active, path, pagerData.pageViewWidth) {
+            if (segments.isNotEmpty()) state.scrollToItem(segments.lastIndex)
+        }
+        LazyRow(Modifier.fillMaxWidth(), state = state, verticalAlignment = Alignment.CenterVertically) {
+            items(segments, key = { it.path }) { segment ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (segment != segments.first()) {
+                        Box(Modifier.padding(horizontal = 2.dp)) {
+                            VectorIcon(VectorGlyphs.ChevronRight, filePalette.text2.copy(alpha = 0.55f),
+                                Modifier.size(if (compact) 14.dp else 16.dp))
+                        }
+                    }
+                    BreadcrumbChip(
+                        segment, segment == segments.last(), compact, filePalette, TextStyle(),
+                        onSegmentClick = { navigateTo(it, pane) },
+                        onSegmentLongPress = { copyPath(it) },
+                    )
+                }
+            }
         }
     }
 
     @Composable
+    @OptIn(com.tencent.kuikly.compose.foundation.ExperimentalFoundationApi::class)
     private fun FileRow(
         entry: FileEntry,
+        selected: Boolean,
+        onSwipe: () -> Unit,
         onClick: () -> Unit,
         onLongClick: () -> Unit,
     ) {
-        Row(
+        FileRowLayout(
+            name = entry.name,
+            metadata = if (entry.isDir) entry.modifiedLabel else
+                listOf(entry.modifiedLabel, formatSize(entry.size)).filter { it.isNotEmpty() }.joinToString("  "),
+            nameStyle = TextStyle(color = filePalette.text, fontSize = 15.sp),
+            metadataStyle = TextStyle(color = filePalette.text3, fontSize = 11.sp),
+            dense = false,
+            gap = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(FileHarborColors.Surface)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(
-                        if (entry.isDir) FileHarborColors.AccentSoft else FileHarborColors.Well,
-                        RoundedCornerShape(8.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                VectorIcon(
-                    glyph = VectorGlyphs.forFile(entry.name, entry.isDir),
-                    tint = if (entry.isDir) FileHarborColors.Accent else FileHarborColors.Text2,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    entry.name,
-                    color = FileHarborColors.Text1,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (entry.isDir) "文件夹" else formatSize(entry.size),
-                    color = FileHarborColors.Text3,
-                    fontSize = 11.sp,
-                )
-            }
-            if (entry.path.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .background(FileHarborColors.Well, RoundedCornerShape(6.dp))
-                        .clickable(onClick = onLongClick)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text("操作", color = FileHarborColors.Text2, fontSize = 11.sp)
+                .background(if (selected) filePalette.accentSoft else filePalette.card)
+                .pointerInput(entry.path) {
+                    var distance = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onDragEnd = { if (kotlin.math.abs(distance) >= 24.dp.toPx()) onSwipe() },
+                    ) { _, delta -> distance += delta }
                 }
-            }
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(8.dp),
+        ) { iconModifier ->
+            VectorIcon(
+                glyph = VectorGlyphs.forFile(entry.name, entry.isDir),
+                tint = if (entry.isDir) filePalette.accent else filePalette.text2,
+                modifier = iconModifier,
+            )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.5.dp)
-                .background(FileHarborColors.Divider),
+                .background(filePalette.line),
         )
-    }
-
-    @Composable
-    private fun BottomBar() {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(FileHarborColors.Surface)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Well, RoundedCornerShape(8.dp))
-                    .clickable { loadRoots() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("根目录", color = FileHarborColors.Text1, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.AccentSoft, RoundedCornerShape(8.dp))
-                    .clickable {
-                        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
-                            .openPage("fileharbor_download")
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("下载", color = FileHarborColors.Accent, fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.AccentSoft, RoundedCornerShape(8.dp))
-                    .clickable { openHttpServerDialog() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    VectorIcon(VectorGlyphs.Share, FileHarborColors.Accent, Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("共享", color = FileHarborColors.Accent, fontSize = 13.sp)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .background(FileHarborColors.Accent, RoundedCornerShape(8.dp))
-                    .clickable {
-                        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
-                            .openPage("fileharbor_signature_manager")
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("签名管理", color = FileHarborColors.OnAccent, fontSize = 13.sp)
-            }
-        }
-    }
-
-    @Composable
-    private fun ActionDialog() {
-        val entry = selectedEntry ?: return
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x66000000))
-                .clickable { showActionDialog = false },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
-                    .padding(20.dp)
-                    .clickable(enabled = false) {},
-            ) {
-                Text(entry.name, color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                if (!entry.isDir) {
-                    Text("重命名", color = FileHarborColors.Text2, fontSize = 12.sp)
-                    Spacer(Modifier.height(4.dp))
-                    com.tencent.kuikly.compose.material3.TextField(
-                        value = renameText,
-                        onValueChange = { renameText = it },
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        DialogButton("确定重命名", FileHarborColors.Accent, FileHarborColors.OnAccent) { confirmRename() }
-                        Spacer(Modifier.width(8.dp))
-                        DialogButton("读取文本", FileHarborColors.Well, FileHarborColors.Text1) {
-                            showActionDialog = false
-                            openEntry(entry)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                val ext = entry.name.substringAfterLast('.', "").lowercase()
-                if (!entry.isDir && (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "gif" || ext == "webp" || ext == "bmp")) {
-                    DialogButton("图片信息", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                        showActionDialog = false
-                        imageInfo(entry)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (!entry.isDir && (ext == "mp3" || ext == "m4a" || ext == "wav" || ext == "aac" || ext == "flac" || ext == "ogg")) {
-                    DialogButton(if (audioPlaying) "停止播放" else "播放音频", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                        showActionDialog = false
-                        toggleAudio(entry)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (!entry.isDir && (ext == "db" || ext == "sqlite" || ext == "sqlite3" || ext == "db3")) {
-                    DialogButton("SQLite 编辑", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                        showActionDialog = false
-                        openSqliteEditor(entry)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (!entry.isDir && (ext == "apk" || ext == "dex" || ext == "axml" || ext == "arsc" || ext == "abc")) {
-                    DialogButton("APK/DEX 分析", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                        showActionDialog = false
-                        openApkAnalyzer(entry)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (entry.isDir || ext == "zip") {
-                    Row {
-                        if (entry.isDir) {
-                            DialogButton("压缩为 ZIP", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                                compressEntry(entry)
-                            }
-                        } else {
-                            DialogButton("解压 ZIP", FileHarborColors.AccentSoft, FileHarborColors.Accent) {
-                                extractEntry(entry)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            DialogButton("查看条目", FileHarborColors.Well, FileHarborColors.Text1) {
-                                viewArchiveEntries(entry)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                DialogButton("删除", FileHarborColors.DangerSoft, FileHarborColors.Danger) { confirmDelete() }
-                Spacer(Modifier.height(8.dp))
-                DialogButton("取消", FileHarborColors.Well, FileHarborColors.Text1) { showActionDialog = false }
-            }
-        }
-    }
-
-    @Composable
-    private fun ArchiveEntriesDialog() {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x66000000))
-                .clickable { showArchiveEntriesDialog = false },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
-                    .padding(20.dp)
-                    .clickable(enabled = false) {},
-            ) {
-                Text("压缩包条目 (${archiveEntries.size})", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                LazyColumn(modifier = Modifier.height(260.dp)) {
-                    items(archiveEntries, key = { it.first }) { (name, size, compressed) ->
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(name, color = FileHarborColors.Text1, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${formatSize(size)} · 压缩后 ${formatSize(compressed)}", color = FileHarborColors.Text3, fontSize = 11.sp)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1) { showArchiveEntriesDialog = false }
-            }
-        }
     }
 
     @Composable
@@ -1357,44 +1847,44 @@ class FileManagerComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 28.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
+                    .background(filePalette.card, RoundedCornerShape(14.dp))
                     .padding(20.dp)
                     .clickable(enabled = false) {},
             ) {
-                Text("HTTP 文件共享", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("HTTP 文件共享", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text("在同网段浏览器访问，支持 GET 浏览/下载、PUT 上传", color = FileHarborColors.Text3, fontSize = 11.sp)
+                Text("在同网段浏览器访问，支持 GET 浏览/下载、PUT 上传", color = filePalette.text3, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 if (httpServerRunning) {
-                    Text("访问地址：$httpServerUrl", color = FileHarborColors.Accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("访问地址：$httpServerUrl", color = filePalette.accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 } else {
-                    Text("端口：$httpServerPort", color = FileHarborColors.Text2, fontSize = 13.sp)
+                    Text("端口：$httpServerPort", color = filePalette.text2, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row {
                     DialogButton(
                         if (httpServerRunning) "停止 HTTP" else "启动 HTTP",
-                        if (httpServerRunning) FileHarborColors.DangerSoft else FileHarborColors.Accent,
-                        if (httpServerRunning) FileHarborColors.Danger else FileHarborColors.OnAccent,
+                        if (httpServerRunning) filePalette.dangerSoft else filePalette.accent,
+                        if (httpServerRunning) filePalette.dangerText else filePalette.onAccent,
                     ) { toggleHttpServer() }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1) { showHttpServerDialog = false }
+                    DialogButton("关闭", filePalette.well, filePalette.text) { showHttpServerDialog = false }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("FTP 文件共享", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("FTP 文件共享", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text("基于 @ohos/ftp-srv，匿名登录，支持上传/下载/目录管理", color = FileHarborColors.Text3, fontSize = 11.sp)
+                Text("基于 @ohos/ftp-srv，匿名登录，支持上传/下载/目录管理", color = filePalette.text3, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 if (ftpServerRunning) {
-                    Text("访问地址：$ftpServerUrl", color = FileHarborColors.Accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("访问地址：$ftpServerUrl", color = filePalette.accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 } else {
-                    Text("端口：$ftpServerPort（被动模式 $ftpServerPort+1 ~ $ftpServerPort+9）", color = FileHarborColors.Text2, fontSize = 13.sp)
+                    Text("端口：$ftpServerPort（被动模式 $ftpServerPort+1 ~ $ftpServerPort+9）", color = filePalette.text2, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 DialogButton(
                     if (ftpServerRunning) "停止 FTP" else "启动 FTP",
-                    if (ftpServerRunning) FileHarborColors.DangerSoft else FileHarborColors.Accent,
-                    if (ftpServerRunning) FileHarborColors.Danger else FileHarborColors.OnAccent,
+                    if (ftpServerRunning) filePalette.dangerSoft else filePalette.accent,
+                    if (ftpServerRunning) filePalette.dangerText else filePalette.onAccent,
                 ) { toggleFtpServer() }
             }
         }
@@ -1413,14 +1903,14 @@ class FileManagerComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
+                    .background(filePalette.card, RoundedCornerShape(14.dp))
                     .padding(20.dp)
                     .clickable(enabled = false) {},
             ) {
-                Text("书签 (${bookmarks.size})", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("书签 (${bookmarks.size})", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 if (bookmarks.isEmpty()) {
-                    Text("暂无书签，点击下方按钮收藏当前目录", color = FileHarborColors.Text3, fontSize = 12.sp)
+                    Text("暂无书签，点击下方按钮收藏当前目录", color = filePalette.text3, fontSize = 12.sp)
                 }
                 LazyColumn(modifier = Modifier.height(240.dp)) {
                     items(bookmarks, key = { it.first }) { (path, name) ->
@@ -1438,65 +1928,30 @@ class FileManagerComposePager : ComposeContainer() {
                                         navigateTo(path)
                                     },
                             ) {
-                                Text(name, color = FileHarborColors.Text1, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(path, color = FileHarborColors.Text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(name, color = filePalette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(path, color = filePalette.text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Spacer(Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
-                                    .background(FileHarborColors.DangerSoft, RoundedCornerShape(6.dp))
+                                    .background(filePalette.dangerSoft, RoundedCornerShape(6.dp))
                                     .clickable { removeBookmark(path) }
                                     .padding(horizontal = 8.dp, vertical = 5.dp),
                             ) {
-                                Text("删除", color = FileHarborColors.Danger, fontSize = 11.sp)
+                                Text("删除", color = filePalette.dangerText, fontSize = 11.sp)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row {
-                    DialogButton("收藏当前目录", FileHarborColors.Accent, FileHarborColors.OnAccent) {
+                    DialogButton("收藏当前目录", filePalette.accent, filePalette.onAccent) {
                         if (currentPath.isNotEmpty()) {
                             addBookmark(currentPath, currentPath.substringAfterLast('/').ifEmpty { currentPath })
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1) { showBookmarksDialog = false }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun NewDirDialog() {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x66000000))
-                .clickable { showNewDirDialog = false },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
-                    .padding(20.dp)
-                    .clickable(enabled = false) {},
-            ) {
-                Text("新建目录", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                com.tencent.kuikly.compose.material3.TextField(
-                    value = newDirText,
-                    onValueChange = { newDirText = it },
-                    singleLine = true,
-                    placeholder = { Text("目录名") },
-                )
-                Spacer(Modifier.height(12.dp))
-                Row {
-                    DialogButton("创建", FileHarborColors.Accent, FileHarborColors.OnAccent) { confirmCreateDir() }
-                    Spacer(Modifier.width(8.dp))
-                    DialogButton("取消", FileHarborColors.Well, FileHarborColors.Text1) { showNewDirDialog = false }
+                    DialogButton("关闭", filePalette.well, filePalette.text) { showBookmarksDialog = false }
                 }
             }
         }
@@ -1515,19 +1970,19 @@ class FileManagerComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
+                    .background(filePalette.card, RoundedCornerShape(14.dp))
                     .padding(18.dp)
                     .clickable(enabled = false) {},
             ) {
-                Text("SQLite 编辑", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("SQLite 编辑", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text(sqliteResultMessage, color = FileHarborColors.Text3, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(sqliteResultMessage, color = filePalette.text3, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
                 if (sqliteTables.isNotEmpty()) {
-                    Text("表：${sqliteTables.joinToString(", ")}", color = FileHarborColors.Text2, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text("表：${sqliteTables.joinToString(", ")}", color = filePalette.text2, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
                 }
-                com.tencent.kuikly.compose.material3.TextField(
+                TextField(
                     value = sqliteSql,
                     onValueChange = { sqliteSql = it },
                     placeholder = { Text("SELECT * FROM 表名 / CREATE / INSERT / UPDATE …") },
@@ -1539,7 +1994,7 @@ class FileManagerComposePager : ComposeContainer() {
                         items(sqliteResultRows) { row ->
                             Text(
                                 row.joinToString(" | "),
-                                color = FileHarborColors.Text1,
+                                color = filePalette.text,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1550,11 +2005,11 @@ class FileManagerComposePager : ComposeContainer() {
                     Spacer(Modifier.height(8.dp))
                 }
                 Row {
-                    DialogButton("执行 SQL", FileHarborColors.Accent, FileHarborColors.OnAccent) { runSqliteSql() }
+                    DialogButton("执行 SQL", filePalette.accent, filePalette.onAccent) { runSqliteSql() }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("导出保存", FileHarborColors.AccentSoft, FileHarborColors.Accent) { exportSqlite() }
+                    DialogButton("导出保存", filePalette.accentSoft, filePalette.accent) { exportSqlite() }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1) { showSqliteDialog = false }
+                    DialogButton("关闭", filePalette.well, filePalette.text) { showSqliteDialog = false }
                 }
             }
         }
@@ -1573,28 +2028,28 @@ class FileManagerComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
+                    .background(filePalette.card, RoundedCornerShape(14.dp))
                     .padding(18.dp)
                     .clickable(enabled = false) {},
             ) {
                 val isAbc = apkFilePath.endsWith(".abc", ignoreCase = true)
                 Text(
                     if (isAbc) "ABC 方舟字节码（Rust · erek-abc）" else "APK / DEX 分析（Rust · apkscope + asc-smali）",
-                    color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(apkSummary, color = FileHarborColors.Accent, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(apkSummary, color = filePalette.accent, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
                 if (isAbc) {
                     if (abcStatus.isNotEmpty()) {
-                        Text(abcStatus, color = FileHarborColors.Text2, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(abcStatus, color = filePalette.text2, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(6.dp))
                     }
                     Row {
                         DialogButton(
                             if (abcHexMode) "反汇编" else "Hex 补丁",
-                            if (abcHexMode) FileHarborColors.AccentSoft else FileHarborColors.Well,
-                            if (abcHexMode) FileHarborColors.Accent else FileHarborColors.Text1,
+                            if (abcHexMode) filePalette.accentSoft else filePalette.well,
+                            if (abcHexMode) filePalette.accent else filePalette.text,
                             modifier = Modifier.weight(1f),
                         ) {
                             abcHexMode = !abcHexMode
@@ -1604,7 +2059,7 @@ class FileManagerComposePager : ComposeContainer() {
                             }
                         }
                         Spacer(Modifier.width(6.dp))
-                        DialogButton("导出 .pa", FileHarborColors.AccentSoft, FileHarborColors.Accent, modifier = Modifier.weight(1f)) {
+                        DialogButton("导出 .pa", filePalette.accentSoft, filePalette.accent, modifier = Modifier.weight(1f)) {
                             exportAbcPa()
                         }
                     }
@@ -1613,7 +2068,7 @@ class FileManagerComposePager : ComposeContainer() {
                         AbcHexPatchView()
                         Spacer(Modifier.height(8.dp))
                     } else {
-                        com.tencent.kuikly.compose.material3.TextField(
+                        TextField(
                             value = abcFilter,
                             onValueChange = { abcFilter = it },
                             modifier = Modifier.fillMaxWidth(),
@@ -1622,11 +2077,11 @@ class FileManagerComposePager : ComposeContainer() {
                         )
                         Spacer(Modifier.height(8.dp))
                         Row {
-                            DialogButton("过滤", FileHarborColors.Accent, FileHarborColors.OnAccent, modifier = Modifier.weight(1f)) {
+                            DialogButton("过滤", filePalette.accent, filePalette.onAccent, modifier = Modifier.weight(1f)) {
                                 queryAbc(abcFilter)
                             }
                             Spacer(Modifier.width(6.dp))
-                            DialogButton("方法偏移", FileHarborColors.AccentSoft, FileHarborColors.Accent, modifier = Modifier.weight(1f)) {
+                            DialogButton("方法偏移", filePalette.accentSoft, filePalette.accent, modifier = Modifier.weight(1f)) {
                                 abcHexMode = true
                                 if (abcHexRows.isEmpty()) loadAbcHexPage(0L)
                                 queryAbcMethods(abcFilter)
@@ -1638,11 +2093,11 @@ class FileManagerComposePager : ComposeContainer() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (apkSmaliMode) "反汇编：smali 文本" else "反汇编：dexdump",
-                        color = FileHarborColors.Text2,
+                        color = filePalette.text2,
                         fontSize = 11.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    DialogButton(if (apkSmaliMode) "切 dexdump" else "切 smali", FileHarborColors.Well, FileHarborColors.Text1) {
+                    DialogButton(if (apkSmaliMode) "切 dexdump" else "切 smali", filePalette.well, filePalette.text) {
                         apkSmaliMode = !apkSmaliMode
                         if (apkLastDescriptor.isNotEmpty()) disasmClass(apkLastDescriptor)
                     }
@@ -1654,7 +2109,7 @@ class FileManagerComposePager : ComposeContainer() {
                         items(apkClasses) { cls ->
                             Text(
                                 cls,
-                                color = FileHarborColors.Text1,
+                                color = filePalette.text,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1669,20 +2124,20 @@ class FileManagerComposePager : ComposeContainer() {
                 }
                 LazyColumn(modifier = Modifier.height(200.dp).fillMaxWidth()) {
                     items(apkOutput.split("\n")) { line ->
-                        Text(line, color = FileHarborColors.Text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(line, color = filePalette.text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row {
                     DialogButton(
                         if (isAbc) "方法清单" else "资源表",
-                        FileHarborColors.AccentSoft, FileHarborColors.Accent,
+                        filePalette.accentSoft, filePalette.accent,
                         modifier = Modifier.weight(1f),
                     ) {
                         if (isAbc) { abcFilter = ""; queryAbc("") } else showArscTable()
                     }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1, modifier = Modifier.weight(1f)) {
+                    DialogButton("关闭", filePalette.well, filePalette.text, modifier = Modifier.weight(1f)) {
                         showApkDialog = false
                     }
                 }
@@ -1694,11 +2149,11 @@ class FileManagerComposePager : ComposeContainer() {
     private fun AbcHexPatchView() {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (abcHexStatus.isNotEmpty()) {
-                Text(abcHexStatus, color = FileHarborColors.InfoText, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(abcHexStatus, color = filePalette.infoText, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.tencent.kuikly.compose.material3.TextField(
+                TextField(
                     value = abcHexJump,
                     onValueChange = { abcHexJump = it },
                     modifier = Modifier.weight(1f),
@@ -1706,18 +2161,18 @@ class FileManagerComposePager : ComposeContainer() {
                     placeholder = { Text("跳转地址(hex)") },
                 )
                 Spacer(Modifier.width(6.dp))
-                DialogButton("跳转", FileHarborColors.Well, FileHarborColors.Text1) {
+                DialogButton("跳转", filePalette.well, filePalette.text) {
                     abcHexJump.trim().toLongOrNull(16)?.let { jumpAbcHex(it) }
                 }
                 Spacer(Modifier.width(6.dp))
-                DialogButton("保存(${abcHexPatchCount})", FileHarborColors.Accent, FileHarborColors.OnAccent) {
+                DialogButton("保存(${abcHexPatchCount})", filePalette.accent, filePalette.onAccent) {
                     saveAbcHexPatches()
                 }
             }
             Spacer(Modifier.height(6.dp))
             if (abcMethods.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.tencent.kuikly.compose.material3.TextField(
+                    TextField(
                         value = abcMethodFilter,
                         onValueChange = { abcMethodFilter = it },
                         modifier = Modifier.weight(1f),
@@ -1725,9 +2180,9 @@ class FileManagerComposePager : ComposeContainer() {
                         placeholder = { Text("过滤方法名/包名") },
                     )
                     Spacer(Modifier.width(6.dp))
-                    DialogButton("过滤", FileHarborColors.Well, FileHarborColors.Text1) { queryAbcMethods(abcMethodFilter) }
+                    DialogButton("过滤", filePalette.well, filePalette.text) { queryAbcMethods(abcMethodFilter) }
                 }
-                Text(abcMethodStatus, color = FileHarborColors.Text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(abcMethodStatus, color = filePalette.text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 LazyColumn(modifier = Modifier.height(100.dp).fillMaxWidth()) {
                     items(abcMethods, key = { "${it.descriptor}:${it.name}:${it.codeOff}" }) { m ->
                         Column(
@@ -1736,10 +2191,10 @@ class FileManagerComposePager : ComposeContainer() {
                                 .padding(vertical = 3.dp)
                                 .clickable(enabled = m.codeOff > 0L) { jumpAbcHex(m.codeOff) },
                         ) {
-                            Text("${m.name} @${m.descriptor}", color = FileHarborColors.Text1, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${m.name} @${m.descriptor}", color = filePalette.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 if (m.codeOff > 0L) "codeOff=0x${hexAddr(m.codeOff)} len=${m.codeLen} insns=${m.insns}" else "无字节码",
-                                color = FileHarborColors.Text3, fontSize = 10.sp, maxLines = 1,
+                                color = filePalette.text3, fontSize = 10.sp, maxLines = 1,
                             )
                         }
                     }
@@ -1749,7 +2204,7 @@ class FileManagerComposePager : ComposeContainer() {
             LazyColumn(modifier = Modifier.height(160.dp).fillMaxWidth()) {
                 items(abcHexRows, key = { it.first }) { (rowAddr, bytes) ->
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                        Text(hexAddr(rowAddr), color = FileHarborColors.Text3, fontSize = 10.sp, modifier = Modifier.width(56.dp))
+                        Text(hexAddr(rowAddr), color = filePalette.text3, fontSize = 10.sp, modifier = Modifier.width(56.dp))
                         for (j in bytes.indices) {
                             val addr = rowAddr + j.toLong()
                             val isSel = addr == abcHexSelected
@@ -1759,16 +2214,16 @@ class FileManagerComposePager : ComposeContainer() {
                                 modifier = Modifier
                                     .width(26.dp)
                                     .background(
-                                        if (isSel) FileHarborColors.AccentSoft
-                                        else if (isMod) FileHarborColors.DangerSoft
-                                        else FileHarborColors.Surface,
+                                        if (isSel) filePalette.accentSoft
+                                        else if (isMod) filePalette.dangerSoft
+                                        else filePalette.card,
                                     )
                                     .clickable { abcHexSelected = addr; abcHexPending = null },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     label,
-                                    color = if (isSel) FileHarborColors.Accent else if (isMod) FileHarborColors.Danger else FileHarborColors.Text1,
+                                    color = if (isSel) filePalette.accent else if (isMod) filePalette.dangerText else filePalette.text,
                                     fontSize = 10.sp,
                                     maxLines = 1,
                                 )
@@ -1785,8 +2240,8 @@ class FileManagerComposePager : ComposeContainer() {
                         row.forEach { k ->
                             DialogButton(
                                 k,
-                                FileHarborColors.Well,
-                                FileHarborColors.Text1,
+                                filePalette.well,
+                                filePalette.text,
                                 modifier = Modifier.weight(1f).padding(vertical = 1.dp),
                             ) {
                                 when (k) {
@@ -1821,31 +2276,31 @@ class FileManagerComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .background(FileHarborColors.Surface, RoundedCornerShape(14.dp))
+                    .background(filePalette.card, RoundedCornerShape(14.dp))
                     .padding(18.dp)
                     .clickable(enabled = false) {},
             ) {
-                Text("smali 汇编 → DEX（dexlib-oxide）", color = FileHarborColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("smali 汇编 → DEX（dexlib-oxide）", color = filePalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                com.tencent.kuikly.compose.material3.TextField(
+                TextField(
                     value = smaliText,
                     onValueChange = { smaliText = it },
                     maxLines = 8,
                 )
                 Spacer(Modifier.height(8.dp))
-                com.tencent.kuikly.compose.material3.TextField(
+                TextField(
                     value = smaliOutName,
                     onValueChange = { smaliOutName = it },
                     singleLine = true,
                     placeholder = { Text("输出 DEX 文件名") },
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(smaliResult, color = FileHarborColors.Accent, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(smaliResult, color = filePalette.accent, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 Row {
-                    DialogButton("汇编生成", FileHarborColors.Accent, FileHarborColors.OnAccent) { assembleSmali() }
+                    DialogButton("汇编生成", filePalette.accent, filePalette.onAccent) { assembleSmali() }
                     Spacer(Modifier.width(8.dp))
-                    DialogButton("关闭", FileHarborColors.Well, FileHarborColors.Text1) { showSmaliDialog = false }
+                    DialogButton("关闭", filePalette.well, filePalette.text) { showSmaliDialog = false }
                 }
             }
         }
@@ -1869,12 +2324,6 @@ class FileManagerComposePager : ComposeContainer() {
         }
     }
 
-    private fun formatSize(size: Long): String = when {
-        size < 1024 -> "$size B"
-        size < 1024 * 1024 -> "${size / 1024} KB"
-        size < 1024L * 1024 * 1024 -> "${size / (1024 * 1024)} MB"
-        else -> "${size / (1024L * 1024 * 1024)} GB"
-    }
 }
 
 private const val ABC_HEX_COLS = 8
@@ -1886,21 +2335,3 @@ private data class AbcMethodEntry(
     val codeLen: Long,
     val insns: Int,
 )
-
-private object FileHarborColors {
-    val Bg = Color(0xFFF9F9FB)
-    val Surface = Color(0xFFFFFFFF)
-    val Well = Color(0xFFECECEF)
-    val Divider = Color(0xFFE5E5EA)
-    val Text1 = Color(0xFF1B1C22)
-    val Text2 = Color(0xFF5F606A)
-    val Text3 = Color(0xFF989AA4)
-    val Accent = Color(0xFF2E7BFF)
-    val OnAccent = Color(0xFFFFFFFF)
-    val AccentSoft = Color(0xFFE8F1FF)
-    val Danger = Color(0xFFC7283A)
-    val DangerSoft = Color(0xFFFFE9EC)
-    val InfoSoft = Color(0xFFE8F1FF)
-    val InfoText = Color(0xFF1D5FD1)
-}
-

@@ -1,5 +1,6 @@
 //! FileHarbor HarmonyOS APK/DEX reader backed by apkscope (Apache-2.0, pure Rust).
 //! C ABI returns JSON strings allocated by Rust; caller frees with fh_free_string.
+mod overview;
 use apkscope::res::value::{StringStyle, write_aapt2};
 use apkscope::{Apk, Arsc, Axml, Dex, Limits, Manifest, Platform, Signing};
 use std::ffi::{CStr, CString, c_char};
@@ -242,7 +243,7 @@ pub extern "C" fn fh_apk_info(path: *const c_char) -> *mut c_char {
         Some(b) => b,
         None => return err("read file failed"),
     };
-    let limits = Limits::NONE;
+    let limits = Limits::NONE.with_inflate_bytes(128 << 20);
     let apk = match Apk::parse(&bytes, &limits) {
         Ok(a) => a,
         Err(e) => return err(&format!("apk parse: {}", e)),
@@ -267,13 +268,14 @@ pub extern "C" fn fh_apk_info(path: *const c_char) -> *mut c_char {
         if let Ok(read) = apk.read(&me, &mut scratch, &limits) {
             if let Ok(axml) = Axml::parse(&read.data, &limits) {
                 if let Ok(manifest) = Manifest::new(&axml) {
+                    overview::metadata(&mut out, &apk, &manifest, &limits);
                     let pkg = manifest
                         .package()
                         .and_then(|a| a.raw_value().map(|s| s.to_string()))
                         .unwrap_or_default();
                     let vc = manifest
                         .version_code()
-                        .and_then(|a| a.raw_value().map(|s| s.to_string()))
+                        .map(|a| a.typed().data().to_string())
                         .unwrap_or_default();
                     let vn = manifest
                         .version_name()

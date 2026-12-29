@@ -56,6 +56,18 @@ class ArchiveNativeModule : Module() {
         asyncToNativeMethod("listEntries", JSONObject().apply { put("zipPath", zipPath) }, callback)
     }
 
+    /** 列出 zip/apk 容器内当前目录的直接子项，回调 result["ok"] / result["entries"] / result["message"]。 */
+    fun listArchiveChildren(zipPath: String, innerPath: String = "", callback: CallbackFn) {
+        asyncToNativeMethod(
+            "listArchiveChildren",
+            JSONObject().apply {
+                put("zipPath", zipPath)
+                put("innerPath", innerPath)
+            },
+            callback,
+        )
+    }
+
     /** gzip 压缩单个文件到 outGzPath，回调 result["ok"] / result["message"]。 */
     fun gzipFile(srcPath: String, outGzPath: String, callback: CallbackFn) {
         asyncToNativeMethod(

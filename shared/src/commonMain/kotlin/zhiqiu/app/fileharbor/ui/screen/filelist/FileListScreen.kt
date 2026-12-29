@@ -381,35 +381,31 @@ fun FileListScreenContent(
                                         )
                                     }
             ) {
-                // 中间只保留细分隔线，两个面板平分内容区。
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        panels.indices.forEach { panelIndex ->
-                            val panelState = panels[panelIndex]
-                            val dispatcher = dispatchers[panelIndex]
+                FilePaneLayout(
+                    count = panels.size,
+                    divider = OinkTheme.colors.line,
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = {
+                        FileListBottomBar(
+                            selectedCount = selectedCount,
+                            onSync = { viewModel.syncOtherPanelToActive() },
+                            onCancelSelection = { viewModel.clearSelection(activePanel) },
+                        )
+                    },
+                ) { panelIndex, panelModifier ->
+                    val panelState = panels[panelIndex]
+                    val dispatcher = dispatchers[panelIndex]
 
-                            FilePanel(
-                                panelIndex = panelIndex,
-                                panelState = panelState,
-                                isActive = activePanel == panelIndex,
-                                isMultiSelectMode = panelState.isMultiSelectMode,
-                                dispatcher = dispatcher,
-                                isCtrlOrMetaPressed = keys.isCtrlOrMetaPressed,
-                                isShiftPressed = keys.isShiftPressed,
-                                onActivate = { viewModel.setActivePanel(panelIndex) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (panelIndex == 0) {
-                                Box(
-                                    Modifier.fillMaxHeight().width(1.dp).background(OinkTheme.colors.line)
-                                )
-                            }
-                        }
-                    }
-                    FileListBottomBar(
-                        selectedCount = selectedCount,
-                        onSync = { viewModel.syncOtherPanelToActive() },
-                        onCancelSelection = { viewModel.clearSelection(activePanel) },
+                    FilePanel(
+                        panelIndex = panelIndex,
+                        panelState = panelState,
+                        isActive = activePanel == panelIndex,
+                        isMultiSelectMode = panelState.isMultiSelectMode,
+                        dispatcher = dispatcher,
+                        isCtrlOrMetaPressed = keys.isCtrlOrMetaPressed,
+                        isShiftPressed = keys.isShiftPressed,
+                        onActivate = { viewModel.setActivePanel(panelIndex) },
+                        modifier = panelModifier,
                     )
                 }
             }

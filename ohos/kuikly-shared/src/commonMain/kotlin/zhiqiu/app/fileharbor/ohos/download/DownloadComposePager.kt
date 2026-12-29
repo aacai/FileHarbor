@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ohos.download
 
+import zhiqiu.app.fileharbor.ohos.OhosTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,8 +24,8 @@ import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
 import com.tencent.kuikly.compose.foundation.lazy.items
 import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
-import com.tencent.kuikly.compose.material3.Text
-import com.tencent.kuikly.compose.material3.TextField
+import zhiqiu.app.fileharbor.ohos.Text
+import zhiqiu.app.fileharbor.ohos.TextField
 import com.tencent.kuikly.compose.setContent
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
@@ -57,6 +58,10 @@ data class DownloadTaskInfo(
 
 @Page("fileharbor_download", supportInLocal = true)
 class DownloadComposePager : ComposeContainer() {
+    override fun createExternalModules() = super.createExternalModules().orEmpty() + mapOf(
+        DownloadNativeModule.MODULE_NAME to DownloadNativeModule(),
+    )
+
 
     private val tasks = mutableStateListOf<DownloadTaskInfo>()
     private var urlText by mutableStateOf("")
@@ -175,16 +180,16 @@ class DownloadComposePager : ComposeContainer() {
             }
         }
         Column(
-            modifier = Modifier.fillMaxSize().background(DLColors.Bg),
+            modifier = Modifier.fillMaxSize().background(OhosTheme.colors.bg),
         ) {
             TopBar()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DLColors.InfoSoft)
+                    .background(OhosTheme.colors.infoSoft)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Text(hint, color = DLColors.InfoText, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(hint, color = OhosTheme.colors.infoText, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(6.dp))
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -193,7 +198,7 @@ class DownloadComposePager : ComposeContainer() {
                 item {
                     Text(
                         "保存目录：${saveDir.ifEmpty { "未就绪" }}",
-                        color = DLColors.Text3,
+                        color = OhosTheme.colors.text3,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
@@ -207,26 +212,26 @@ class DownloadComposePager : ComposeContainer() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DLColors.Surface)
+                .background(OhosTheme.colors.card)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            VectorIcon(VectorGlyphs.Download, DLColors.Accent, Modifier.size(22.dp))
+            VectorIcon(VectorGlyphs.Download, OhosTheme.colors.accent, Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
-            Text("下载中心", color = DLColors.Text1, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("下载中心", color = OhosTheme.colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
-                    .background(DLColors.Well, RoundedCornerShape(8.dp))
+                    .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
                     .clickable { refreshTasks() }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
-                Text("刷新", color = DLColors.Text1, fontSize = 13.sp)
+                Text("刷新", color = OhosTheme.colors.text, fontSize = 13.sp)
             }
             Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .background(DLColors.Accent, RoundedCornerShape(8.dp))
+                    .background(OhosTheme.colors.accent, RoundedCornerShape(8.dp))
                     .clickable {
                         acquireModule<RouterModule>(RouterModule.MODULE_NAME)
                             .openPage("fileharbor_filemanager")
@@ -234,9 +239,9 @@ class DownloadComposePager : ComposeContainer() {
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    VectorIcon(VectorGlyphs.Folder, DLColors.OnAccent, Modifier.size(16.dp))
+                    VectorIcon(VectorGlyphs.Folder, OhosTheme.colors.onAccent, Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("文件", color = DLColors.OnAccent, fontSize = 13.sp)
+                    Text("文件", color = OhosTheme.colors.onAccent, fontSize = 13.sp)
                 }
             }
         }
@@ -247,10 +252,10 @@ class DownloadComposePager : ComposeContainer() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DLColors.Surface)
+                .background(OhosTheme.colors.card)
                 .padding(16.dp),
         ) {
-            Text("下载链接（支持直链 / m3u8）", color = DLColors.Text2, fontSize = 12.sp)
+            Text("下载链接（支持直链 / m3u8）", color = OhosTheme.colors.text2, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             TextField(
                 value = urlText,
@@ -261,19 +266,19 @@ class DownloadComposePager : ComposeContainer() {
             )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("并发线程：", color = DLColors.Text2, fontSize = 13.sp)
+                Text("并发线程：", color = OhosTheme.colors.text2, fontSize = 13.sp)
                 for (n in listOf(1, 4, 8, 16)) {
                     Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
                             .background(
-                                if (threads == n) DLColors.Accent else DLColors.Well,
+                                if (threads == n) OhosTheme.colors.accent else OhosTheme.colors.well,
                                 RoundedCornerShape(8.dp),
                             )
                             .clickable { threads = n }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Text("$n", color = if (threads == n) DLColors.OnAccent else DLColors.Text1, fontSize = 13.sp)
+                        Text("$n", color = if (threads == n) OhosTheme.colors.onAccent else OhosTheme.colors.text, fontSize = 13.sp)
                     }
                 }
             }
@@ -281,12 +286,12 @@ class DownloadComposePager : ComposeContainer() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DLColors.Accent, RoundedCornerShape(10.dp))
+                    .background(OhosTheme.colors.accent, RoundedCornerShape(10.dp))
                     .clickable { startDownload() }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("开始下载", color = DLColors.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("开始下载", color = OhosTheme.colors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -297,19 +302,19 @@ class DownloadComposePager : ComposeContainer() {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 5.dp)
-                .background(DLColors.Surface, RoundedCornerShape(10.dp))
+                .background(OhosTheme.colors.card, RoundedCornerShape(10.dp))
                 .padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VectorIcon(
                     VectorGlyphs.forFile(task.fileName.ifEmpty { task.url }, false),
-                    DLColors.Accent,
+                    OhosTheme.colors.accent,
                     Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     task.fileName.ifEmpty { task.url },
-                    color = DLColors.Text1,
+                    color = OhosTheme.colors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -319,10 +324,10 @@ class DownloadComposePager : ComposeContainer() {
                 Spacer(Modifier.width(8.dp))
                 val badge = if (task.isM3u8) "m3u8" else "${task.threadCount}线程"
                 Box(
-                    modifier = Modifier.background(DLColors.AccentSoft, RoundedCornerShape(6.dp))
+                    modifier = Modifier.background(OhosTheme.colors.accentSoft, RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
-                    Text(badge, color = DLColors.Accent, fontSize = 10.sp)
+                    Text(badge, color = OhosTheme.colors.accent, fontSize = 10.sp)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -330,7 +335,7 @@ class DownloadComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .background(DLColors.Well, RoundedCornerShape(3.dp)),
+                    .background(OhosTheme.colors.well, RoundedCornerShape(3.dp)),
             ) {
                 Box(
                     modifier = Modifier
@@ -343,7 +348,7 @@ class DownloadComposePager : ComposeContainer() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${task.percent}% · ${task.message}",
-                    color = DLColors.Text2,
+                    color = OhosTheme.colors.text2,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -354,24 +359,24 @@ class DownloadComposePager : ComposeContainer() {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (task.status == "running") {
-                        SmallButton("暂停", DLColors.Well, DLColors.Text1) {
+                        SmallButton("暂停", OhosTheme.colors.well, OhosTheme.colors.text) {
                             dlModule()?.pause(task.taskId)
                             pollProgress()
                         }
                     } else {
-                        SmallButton("继续", DLColors.AccentSoft, DLColors.Accent) {
+                        SmallButton("继续", OhosTheme.colors.accentSoft, OhosTheme.colors.accent) {
                             dlModule()?.resume(task.taskId)
                             pollProgress()
                         }
                     }
-                    SmallButton("取消", DLColors.DangerSoft, DLColors.Danger) {
+                    SmallButton("取消", OhosTheme.colors.dangerSoft, OhosTheme.colors.dangerText) {
                         dlModule()?.cancel(task.taskId)
                         pollProgress()
                     }
                 }
             }
             if (task.destPath.isNotEmpty() && task.status == "done") {
-                Text("已保存：${task.destPath}", color = DLColors.Text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("已保存：${task.destPath}", color = OhosTheme.colors.text3, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -389,28 +394,10 @@ class DownloadComposePager : ComposeContainer() {
     }
 
     private fun statusColor(status: String): Color = when (status) {
-        "done" -> DLColors.Success
-        "error" -> DLColors.Danger
-        "paused" -> DLColors.Warning
-        "canceled" -> DLColors.Text3
-        else -> DLColors.Accent
+        "done" -> OhosTheme.colors.success
+        "error" -> OhosTheme.colors.dangerText
+        "paused" -> OhosTheme.colors.warning
+        "canceled" -> OhosTheme.colors.text3
+        else -> OhosTheme.colors.accent
     }
-}
-
-private object DLColors {
-    val Bg = Color(0xFFF9F9FB)
-    val Surface = Color(0xFFFFFFFF)
-    val Well = Color(0xFFECECEF)
-    val Text1 = Color(0xFF1B1C22)
-    val Text2 = Color(0xFF5F606A)
-    val Text3 = Color(0xFF989AA4)
-    val Accent = Color(0xFF2E7BFF)
-    val OnAccent = Color(0xFFFFFFFF)
-    val AccentSoft = Color(0xFFE8F1FF)
-    val Danger = Color(0xFFC7283A)
-    val DangerSoft = Color(0xFFFFE9EC)
-    val Success = Color(0xFF2FBF71)
-    val Warning = Color(0xFFFFBE3B)
-    val InfoSoft = Color(0xFFE8F1FF)
-    val InfoText = Color(0xFF1D5FD1)
 }

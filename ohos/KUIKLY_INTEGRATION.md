@@ -108,7 +108,7 @@ ohos/
 ├── migrate-ui.ps1                # 机械迁移主应用 UI 源码到 build/migrated-src/kotlin
 ├── gen-compat.ps1                # 从主应用生成资源/图标 compat
 ├── gradle.properties             # kuikly.artifact / coreDirs（纯 KMP core 源码目录）
-├── compat-migration/             # 全量迁移专用兼容层（-FullUI 才启用）
+├── compat-migration/             # 稳定构建只启用字符串资源与解析器，其余用于全量迁移
 ├── kuikly-shared/                # KMP 模块，产出 libshared.so
 │   ├── build.gradle.kts          # 依赖 core/core-annotations/compose + serialization KBA
 │   └── src/commonMain/kotlin/
@@ -163,7 +163,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ohos\build-hap.ps1 -BuildMode debu
 pwsh -NoProfile -ExecutionPolicy Bypass -File ohos\sync-from-main.ps1 -FullUI
 ```
 
-`compat-migration` 与 `build/migrated-src/kotlin` 默认在 `build.gradle.kts` 注释掉，仅 `-FullUI` 验证时启用；稳定构建不要启用。
+稳定构建只引入 `compat-migration` 的字符串资源及解析器。其余兼容层与 `build/migrated-src/kotlin` 仅用于全量迁移验证。
 
 ---
 
@@ -220,13 +220,23 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ohos\sync-from-main.ps1 -FullUI
 |---|---|---|---|
 | 1. 配置 Configured | 版本一致、@Page 注册、executeMode、签名 | 页面在 `KuiklyCoreEntry.kt` 注册、so 含页面名、`verify: Verify success` | ✅ |
 | 2. 编译 Compilation | so 编译、核心单测、全量源码 | 稳定构建 0 错误；全量迁移 0 错误 | ⚠️ 稳定构建 ✅，全量迁移未达标（纯 JVM 库） |
-| 3. UI 运行时证据 Runtime | 真机/模拟器加载、交互、无异常弹窗 | 页面加载成功回调 + 截图 + 操作记录 + hilog 无 `Kuikly exception` | ❌ 未采集 |
+| 3. UI 运行时证据 Runtime | 真机/模拟器加载、交互、无异常弹窗 | 页面加载成功回调 + 截图 + 操作记录 + hilog 无 `Kuikly exception` | 部分通过，实测范围见下方记录 |
 
 **禁止用空 stub 把错误数刷到 0 冒充完成；禁止越过运行时证据层宣布「全部搞定」。**
 
 真机验收步骤：
 1. DevEco 打开 `ohos/ohosApp`，`Build → Clean Project`；
-2. 卸载设备上旧包（签名 HAP 用 OpenHarmony 公共测试签名，与 DevEco 自动签名不同，旧包可能未覆盖）；
+2. 使用相同的开发签名覆盖安装并保留数据。签名不同先检查签名配置，避免卸载造成数据丢失；
 3. Run，hilog 过滤 `FileHarbor`，确认 `Kuikly load pageName: fileharbor_filemanager`；
 4. 逐页点开文件管理器 / 文本编辑 / 下载 / 签名，核对布局、交互、无「未捕获异常」弹窗；
 5. 记录版本、工具链、设备/系统、步骤、截图，回传异常堆栈。
+
+## 文件管理共享代码和真机回归记录（2026-12-28）
+
+- `shared/.../ui/screen/filelist/layout` 提供双窗格、文件行和操作网格。鸿蒙 Gradle 任务 `adaptFileLayout` 只转换渲染相关 import，保留 Compose Runtime，同时从 okui 读取 OinkColors。不要直接编辑生成目录。
+- `filelist/interaction` 和 `core/util/ordering` 共享返回、路径、范围选择、重命名和排序规则。桌面端与鸿蒙端的 IO 和状态持有者仍然独立。
+- Kuikly Compose 需要同版本 Kotlin Compose 编译插件。链接日志出现 `No function found for symbol` 时要检查插件与制品版本，即使 Gradle 显示成功。自定义模块同时需要 Kotlin 页面的 `createExternalModules()` 与 ArkTS 的 `KuiklyViewDelegate` 注册。
+- 本次使用 SDK API 26、Kuikly 2.34.0、HAD-W32（系统报告 OpenHarmony-7.0.0.130）。调试包通过 SDK 验签。冷启动记录到 `fileharbor_filemanager` 与 `Kuikly onFirstFramePaint`。
+- 沙箱测试中，左右窗格分别进入两个临时目录，批量复制 2 个文本文件与 1 个嵌套目录。同名时选择保留两者，核对原件、副本和子文件内容。随后按模板重命名并移动，核对源目录为空和目标内容，确认删除 7 个测试项。另验证无扩展名目录重命名不会多出尾点。
+- 文本编辑器完成打开、编辑、保存及文件回读。下载中心和签名管理验证进入与显示。浅色模式冷启动后保留，验证后恢复跟随系统。
+- 同名冲突提供跳过、保留两者和取消，停止操作在当前项结束后生效。尚未覆盖外部文档提供方、跨卷移动、网络下载、实际签名业务或所有窗口尺寸。桌面端 48 项针对性测试包含 320 dp 放大字体的菜单滚动测试。

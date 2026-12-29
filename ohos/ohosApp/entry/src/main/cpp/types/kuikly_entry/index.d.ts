@@ -16,3 +16,4 @@ export const fhAbcExport: (path: string, outPath: string) => string;
 export const fhAbcAssemble: (paPath: string, outPath: string) => string;
 export const fhAbcMethods: (path: string, filter: string) => string;
 export const fhAbcPatch: (path: string, patches: string, outPath: string) => string;
+export const fhExtractMember: (path: string, member: string, output: string) => string;

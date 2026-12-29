@@ -1,5 +1,7 @@
 package zhiqiu.app.fileharbor.ohos.signature
 
+import zhiqiu.app.fileharbor.ohos.OhosTheme
+import zhiqiu.app.fileharbor.ohos.dslArgb
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewBuilder
@@ -44,7 +46,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             Scroller {
                 attr {
                     flex(1f)
-                    backgroundColor(0xFFF5F6F8)
+                    backgroundColor(OhosTheme.colors.bg.dslArgb)
                     paddingTop(safeTop + pad)
                     paddingBottom(safeBottom + pad)
                     paddingLeft(pad)
@@ -56,12 +58,12 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         flexDirectionRow()
                         alignItemsCenter()
                     }
-                    ctx.dslVectorIcon(VectorGlyphs.Lock, Color(0xFF1664FFL), 22f)
+                    ctx.dslVectorIcon(VectorGlyphs.Lock, Color(OhosTheme.colors.accent.dslArgb), 22f)
                     Text {
                         attr {
                             marginLeft(8f)
                             text("签名数据管理")
-                            color(0xFF1F2329)
+                            color(OhosTheme.colors.text.dslArgb)
                             fontSize(22f)
                         }
                     }
@@ -70,7 +72,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     attr {
                         marginTop(6f)
                         text(ctx.message)
-                        color(0xFF1664FF)
+                        color(OhosTheme.colors.accent.dslArgb)
                         fontSize(13f)
                     }
                 }
@@ -85,14 +87,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 View {
                     attr {
                         marginTop(20f)
-                        backgroundColor(0xFFFFFFFF)
+                        backgroundColor(OhosTheme.colors.card.dslArgb)
                         borderRadius(14f)
                         padding(16f)
                     }
                     Text {
                         attr {
                             text("HAP 签名识别（输入 HAP 文件路径）")
-                            color(0xFF1F2329)
+                            color(OhosTheme.colors.text.dslArgb)
                             fontSize(15f)
                         }
                     }
@@ -100,7 +102,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         attr {
                             marginTop(8f)
                             text(ctx.hapPath)
-                            color(0xFF4E5969)
+                            color(OhosTheme.colors.text2.dslArgb)
                             fontSize(13f)
                         }
                         event {
@@ -112,7 +114,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     View {
                         attr {
                             marginTop(10f)
-                            backgroundColor(0xFF1664FF)
+                            backgroundColor(OhosTheme.colors.accent.dslArgb)
                             borderRadius(8f)
                             padding(10f)
                         }
@@ -138,7 +140,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         Text {
                             attr {
                                 text("识别 HAP 签名")
-                                color(0xFFFFFFFF)
+                                color(OhosTheme.colors.onAccent.dslArgb)
                                 fontSize(14f)
                             }
                         }
@@ -147,7 +149,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         attr {
                             marginTop(10f)
                             text(ctx.hapDetails)
-                            color(0xFF4E5969)
+                            color(OhosTheme.colors.text2.dslArgb)
                             fontSize(12f)
                         }
                     }
@@ -156,7 +158,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 View {
                     attr {
                         marginTop(20f)
-                        backgroundColor(0xFF1664FF)
+                        backgroundColor(OhosTheme.colors.accent.dslArgb)
                         borderRadius(8f)
                         padding(10f)
                     }
@@ -164,7 +166,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     Text {
                         attr {
                             text("返回")
-                            color(0xFFFFFFFF)
+                            color(OhosTheme.colors.onAccent.dslArgb)
                             fontSize(14f)
                         }
                     }
@@ -178,14 +180,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         View {
             attr {
                 marginTop(14f)
-                backgroundColor(0xFFFFFFFF)
+                backgroundColor(OhosTheme.colors.card.dslArgb)
                 borderRadius(14f)
                 padding(16f)
             }
             Text {
                 attr {
                     text("已导入签名（${SignatureBridge.list().size}）")
-                    color(0xFF1F2329)
+                    color(OhosTheme.colors.text.dslArgb)
                     fontSize(16f)
                 }
             }
@@ -193,14 +195,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                 attr {
                     marginTop(6f)
                     text("当前使用：${SignatureBridge.active()?.name ?: "调试（默认）"} · rev=$rev")
-                    color(0xFF4E5969)
+                    color(OhosTheme.colors.text2.dslArgb)
                     fontSize(12f)
                 }
             }
             View {
                 attr {
                     marginTop(10f)
-                    backgroundColor(0xFF1664FF)
+                    backgroundColor(OhosTheme.colors.accent.dslArgb)
                     borderRadius(8f)
                     padding(10f)
                 }
@@ -211,7 +213,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     }
                 }
                 Text {
-                    attr { text("导入 key.jks"); color(0xFFFFFFFF); fontSize(14f) }
+                    attr { text("导入 key.jks"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
                 }
             }
             for (key in SignatureBridge.list()) {
@@ -219,13 +221,13 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     attr {
                         marginTop(12f)
                         padding(12f)
-                        backgroundColor(0xFFF7F8FA)
+                        backgroundColor(OhosTheme.colors.wellHi.dslArgb)
                         borderRadius(10f)
                     }
                     Text {
                         attr {
                             text(key.name)
-                            color(0xFF1F2329)
+                            color(OhosTheme.colors.text.dslArgb)
                             fontSize(15f)
                         }
                     }
@@ -233,7 +235,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                         attr {
                             marginTop(4f)
                             text(ctx.labelOf(key))
-                            color(0xFF4E5969)
+                            color(OhosTheme.colors.text2.dslArgb)
                             fontSize(12f)
                         }
                     }
@@ -271,7 +273,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             View {
                 attr {
                     marginTop(12f)
-                    backgroundColor(0xFFE5E6EB)
+                    backgroundColor(OhosTheme.colors.well.dslArgb)
                     borderRadius(8f)
                     padding(10f)
                 }
@@ -282,7 +284,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     }
                 }
                 Text {
-                    attr { text("使用调试（默认）签名"); color(0xFF1F2329); fontSize(14f) }
+                    attr { text("使用调试（默认）签名"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
         }
@@ -293,30 +295,30 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         View {
             attr {
                 marginTop(14f)
-                backgroundColor(0xFFFFFFFF)
+                backgroundColor(OhosTheme.colors.card.dslArgb)
                 borderRadius(14f)
                 padding(16f)
             }
             Text {
-                attr { text("导入 key.jks"); color(0xFF1F2329); fontSize(16f) }
+                attr { text("导入 key.jks"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
             }
             Text {
-                attr { marginTop(8f); text("名称：$ctx.formName"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(8f); text("名称：$ctx.formName"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "未填写" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "未填写" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "未填写" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("提示：点击导入后请在系统文件选择器中选中 key.jks"); color(0xFF86909C); fontSize(12f) }
+                attr { marginTop(6f); text("提示：点击导入后请在系统文件选择器中选中 key.jks"); color(OhosTheme.colors.text3.dslArgb); fontSize(12f) }
             }
             View {
-                attr { marginTop(10f); backgroundColor(0xFF1664FF); borderRadius(8f); padding(10f) }
+                attr { marginTop(10f); backgroundColor(OhosTheme.colors.accent.dslArgb); borderRadius(8f); padding(10f) }
                 event {
                     click {
                         if (ctx.formAlias.isBlank() || ctx.formStorePwd.isBlank()) {
@@ -335,14 +337,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     }
                 }
                 Text {
-                    attr { text("选择 key.jks 并导入"); color(0xFFFFFFFF); fontSize(14f) }
+                    attr { text("选择 key.jks 并导入"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
                 }
             }
             View {
-                attr { marginTop(10f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
+                attr { marginTop(10f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
                 event { click { ctx.mode= "list" } }
                 Text {
-                    attr { text("取消"); color(0xFF1F2329); fontSize(14f) }
+                    attr { text("取消"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
         }
@@ -354,49 +356,49 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         View {
             attr {
                 marginTop(14f)
-                backgroundColor(0xFFFFFFFF)
+                backgroundColor(OhosTheme.colors.card.dslArgb)
                 borderRadius(14f)
                 padding(16f)
             }
             Text {
-                attr { text("签名详情"); color(0xFF1F2329); fontSize(16f) }
+                attr { text("签名详情"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
             }
             if (key != null) {
                 Text {
-                    attr { marginTop(8f); text("名称：${key.name}"); color(0xFF4E5969); fontSize(13f) }
+                    attr { marginTop(8f); text("名称：${key.name}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
                 }
                 Text {
-                    attr { marginTop(6f); text("类型：${ctx.labelOf(key)}"); color(0xFF4E5969); fontSize(13f) }
+                    attr { marginTop(6f); text("类型：${ctx.labelOf(key)}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
                 }
                 Text {
-                    attr { marginTop(6f); text("别名：${key.alias}"); color(0xFF4E5969); fontSize(13f) }
+                    attr { marginTop(6f); text("别名：${key.alias}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
                 }
                 Text {
-                    attr { marginTop(6f); text("密钥文件：${key.filePath}"); color(0xFF4E5969); fontSize(12f) }
+                    attr { marginTop(6f); text("密钥文件：${key.filePath}"); color(OhosTheme.colors.text2.dslArgb); fontSize(12f) }
                 }
                 key.certificatePath?.let {
                     Text {
-                        attr { marginTop(6f); text("证书文件：$it"); color(0xFF4E5969); fontSize(12f) }
+                        attr { marginTop(6f); text("证书文件：$it"); color(OhosTheme.colors.text2.dslArgb); fontSize(12f) }
                     }
                 }
                 Text {
                     attr {
                         marginTop(6f)
                         text("状态：${if (key.locked) "已锁定" else "已解锁"}${if (SignatureBridge.active()?.id == key.id) " · 已选中" else ""}")
-                        color(0xFF4E5969)
+                        color(OhosTheme.colors.text2.dslArgb)
                         fontSize(13f)
                     }
                 }
             } else {
                 Text {
-                    attr { marginTop(8f); text("签名数据不存在"); color(0xFFF44336); fontSize(13f) }
+                    attr { marginTop(8f); text("签名数据不存在"); color(OhosTheme.colors.dangerText.dslArgb); fontSize(13f) }
                 }
             }
             View {
-                attr { marginTop(12f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
+                attr { marginTop(12f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
                 event { click { ctx.mode= "list" } }
                 Text {
-                    attr { text("返回列表"); color(0xFF1F2329); fontSize(14f) }
+                    attr { text("返回列表"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
         }
@@ -408,27 +410,27 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         View {
             attr {
                 marginTop(14f)
-                backgroundColor(0xFFFFFFFF)
+                backgroundColor(OhosTheme.colors.card.dslArgb)
                 borderRadius(14f)
                 padding(16f)
             }
             Text {
-                attr { text(if (key?.locked == true) "解锁签名数据" else "编辑签名数据"); color(0xFF1F2329); fontSize(16f) }
+                attr { text(if (key?.locked == true) "解锁签名数据" else "编辑签名数据"); color(OhosTheme.colors.text.dslArgb); fontSize(16f) }
             }
             Text {
-                attr { marginTop(8f); text("名称：$ctx.formName"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(8f); text("名称：$ctx.formName"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("别名：$ctx.formAlias"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("库密码：${if (ctx.formStorePwd.isEmpty()) "留空不修改" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             Text {
-                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "留空不修改" else "已填写"}"); color(0xFF4E5969); fontSize(13f) }
+                attr { marginTop(6f); text("密钥密码：${if (ctx.formKeyPwd.isEmpty()) "留空不修改" else "已填写"}"); color(OhosTheme.colors.text2.dslArgb); fontSize(13f) }
             }
             View {
-                attr { marginTop(10f); backgroundColor(0xFF1664FF); borderRadius(8f); padding(10f) }
+                attr { marginTop(10f); backgroundColor(OhosTheme.colors.accent.dslArgb); borderRadius(8f); padding(10f) }
                 event {
                     click {
                         if (key == null) {
@@ -453,14 +455,14 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     }
                 }
                 Text {
-                    attr { text(if (key?.locked == true) "解锁" else "保存"); color(0xFFFFFFFF); fontSize(14f) }
+                    attr { text(if (key?.locked == true) "解锁" else "保存"); color(OhosTheme.colors.onAccent.dslArgb); fontSize(14f) }
                 }
             }
             View {
-                attr { marginTop(10f); backgroundColor(0xFFE5E6EB); borderRadius(8f); padding(10f) }
+                attr { marginTop(10f); backgroundColor(OhosTheme.colors.well.dslArgb); borderRadius(8f); padding(10f) }
                 event { click { ctx.mode= "list" } }
                 Text {
-                    attr { text("取消"); color(0xFF1F2329); fontSize(14f) }
+                    attr { text("取消"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                 }
             }
         }
@@ -470,13 +472,13 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         View {
             attr {
                 marginRight(8f)
-                backgroundColor(0xFFE8F3FF)
+                backgroundColor(OhosTheme.colors.accentSoft.dslArgb)
                 borderRadius(6f)
                 padding(8f)
             }
             event { click { onClick() } }
             Text {
-                attr { text(title); color(0xFF1664FF); fontSize(12f) }
+                attr { text(title); color(OhosTheme.colors.accent.dslArgb); fontSize(12f) }
             }
         }
     }

@@ -12,6 +12,20 @@ class FileManagerNativeModule : Module() {
 
     override fun moduleName(): String = MODULE_NAME
 
+    fun operate(op: String, source: String, parent: String, name: String, callback: CallbackFn, overwrite: Boolean = false) {
+        asyncToNativeMethod("operate", JSONObject().apply {
+            put("op", op)
+            put("source", source)
+            put("parent", parent)
+            put("name", name)
+            put("overwrite", overwrite)
+        }, callback)
+    }
+
+    fun copyPath(path: String, callback: CallbackFn) {
+        asyncToNativeMethod("copyPath", JSONObject().apply { put("path", path) }, callback)
+    }
+
     /** 返回应用可访问的根目录（沙箱 filesDir），以及外部存储目录候选。 */
     fun getRoots(callback: CallbackFn) {
         asyncToNativeMethod("getRoots", JSONObject(), callback)
@@ -39,21 +53,8 @@ class FileManagerNativeModule : Module() {
         )
     }
 
-    /** 删除文件或目录，回调 result["ok"] / result["message"]。 */
-    fun delete(path: String, callback: CallbackFn) {
-        asyncToNativeMethod("delete", JSONObject().apply { put("path", path) }, callback)
-    }
-
-    /** 重命名，回调 result["ok"] / result["message"]。 */
-    fun rename(path: String, newName: String, callback: CallbackFn) {
-        asyncToNativeMethod(
-            "rename",
-            JSONObject().apply {
-                put("path", path)
-                put("newName", newName)
-            },
-            callback,
-        )
+    fun watchAppearance(callback: CallbackFn) {
+        asyncToNativeMethod("watchAppearance", JSONObject(), callback)
     }
 
     /** 读取文本文件，回调 result["text"] / result["message"]。 */

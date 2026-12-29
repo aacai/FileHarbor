@@ -43,9 +43,21 @@ class ApkAnalyzerNativeModule : Module() {
         )
     }
 
-    /** 解析 APK：包名/版本、dex 列表、native 库、签名方案位数。 */
+    /** 解析 APK：包名/版本、dex 列表、native 库、签名方案位数，以及清单/图标等扩展字段。 */
     fun apkInfo(filePath: String, callback: CallbackFn) {
         asyncToNativeMethod("apkInfo", JSONObject().apply { put("filePath", filePath) }, callback)
+    }
+
+    /** 将包内条目安全解压到应用缓存临时目录，回调 result["ok"] / result["path"] / result["message"]。 */
+    fun extractMember(filePath: String, member: String, callback: CallbackFn) {
+        asyncToNativeMethod(
+            "extractMember",
+            JSONObject().apply {
+                put("filePath", filePath)
+                put("member", member)
+            },
+            callback,
+        )
     }
 
     /** 解码二进制 AndroidManifest.xml（AXML）为 xmltree 文本。 */

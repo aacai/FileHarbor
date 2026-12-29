@@ -2,6 +2,7 @@ import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-ope
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { buffer } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
 
 const TAG = 'FileHarborCrypto';
 const EMPTY_AAD = new Uint8Array(0);
@@ -26,6 +27,9 @@ export class CryptoModuleAdapter extends KuiklyRenderBaseModule {
         return null;
       case 'sha256':
         this.sha256(args, callback);
+        return null;
+      case 'hashFile':
+        this.hashFile(args, callback);
         return null;
       case 'aesGcmEncrypt':
         this.aesGcm('aesGcmEncrypt', args, callback);
@@ -69,6 +73,52 @@ export class CryptoModuleAdapter extends KuiklyRenderBaseModule {
     } catch (err) {
       hilog.error(0x30, TAG, 'sha256 failed: %{public}s', JSON.stringify(err));
       callback?.({ ok: false, message: String(err) });
+    }
+  }
+
+  private static toHex(data: Uint8Array): string {
+    const digits = '0123456789abcdef';
+    let out = '';
+    data.forEach((byte: number): void => {
+      out += digits.charAt((byte >> 4) & 0x0f) + digits.charAt(byte & 0x0f);
+    });
+    return out;
+  }
+
+  private async hashFile(args: Record<string, Object>, callback: KuiklyRenderCallback | null): Promise<void> {
+    const path = String(args['path'] ?? '');
+    let file: fs.File | undefined;
+    try {
+      file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+      const md5 = cryptoFramework.createMd('MD5');
+      const sha256 = cryptoFramework.createMd('SHA256');
+      const sha1 = cryptoFramework.createMd('SHA1');
+      const chunkSize = 256 * 1024;
+      const buf = new ArrayBuffer(chunkSize);
+      let offset = 0;
+      while (true) {
+        const len = fs.readSync(file.fd, buf, { offset: offset, length: chunkSize });
+        if (len <= 0) break;
+        offset += len;
+        const slice = new Uint8Array(buf.slice(0, len));
+        await md5.update({ data: slice });
+        await sha256.update({ data: slice });
+        await sha1.update({ data: slice });
+      }
+      const d5 = await md5.digest();
+      const d256 = await sha256.digest();
+      const d1 = await sha1.digest();
+      callback?.({
+        ok: true,
+        md5: CryptoModuleAdapter.toHex(d5.data),
+        sha256: CryptoModuleAdapter.toHex(d256.data),
+        sha1: CryptoModuleAdapter.toHex(d1.data),
+      });
+    } catch (err) {
+      hilog.error(0x30, TAG, 'hashFile failed: %{public}s', JSON.stringify(err));
+      callback?.({ ok: false, message: String(err) });
+    } finally {
+      if (file) fs.closeSync(file);
     }
   }
 

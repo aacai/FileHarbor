@@ -1,8 +1,15 @@
+import { runLocalOperation } from './LocalFileOperation';
+import { Configuration, ConfigurationConstant } from '@kit.AbilityKit';
 import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-open/render';
-import { fileIo as fs, picker } from '@kit.CoreFileKit';
+import { fileIo as fs, picker, fileUri } from '@kit.CoreFileKit';
+import pasteboard from '@ohos.pasteboard';
 import { buffer } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
+
+interface AppearanceResult {
+  dark: boolean;
+}
 
 interface RootItem {
   label: string;
@@ -15,9 +22,11 @@ interface FileItem {
   isDir: boolean;
   size: number;
   modified: number;
+  modifiedLabel: string;
 }
 
 interface RootListResult {
+  dark: boolean;
   ok: boolean;
   roots: RootItem[];
 }
@@ -62,6 +71,35 @@ interface SyncOpResult {
 export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
   static readonly MODULE_NAME = 'KRFileManagerModule';
 
+  private environmentId: number = -1;
+  private appearanceCallback: KuiklyRenderCallback | null = null;
+
+  private watchAppearance(callback: KuiklyRenderCallback | null): void {
+    const app = this.getContext()?.getApplicationContext();
+    if (!app || !callback) return;
+    this.appearanceCallback = callback;
+    if (this.environmentId >= 0) return;
+    this.environmentId = app.on('environment', {
+      onConfigurationUpdated: (config: Configuration): void => {
+        if (config.colorMode === undefined) return;
+        const listener = this.appearanceCallback;
+        this.appearanceCallback = null;
+        const result: AppearanceResult = { dark: config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK };
+        listener?.(result);
+      },
+      onMemoryLevel: (): void => {}
+    });
+  }
+
+  onDestroy(): void {
+    this.appearanceCallback = null;
+    if (this.environmentId >= 0) {
+      this.getContext()?.getApplicationContext().off('environment', this.environmentId);
+      this.environmentId = -1;
+    }
+    super.onDestroy();
+  }
+
   syncMode(): boolean {
     return true;
   }
@@ -69,6 +107,18 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
   call(method: string, params: KRAny, callback: KuiklyRenderCallback | null): KRAny {
     const args = typeof params === 'string' ? this.parseObject(params) : (params as Record<string, Object>);
     switch (method) {
+      case 'watchAppearance':
+        this.watchAppearance(callback);
+        return null;
+      case 'operate':
+        runLocalOperation(args).then(result => callback?.(result));
+        return null;
+      case 'copyPath':
+        pasteboard.getSystemPasteboard().setData(
+          pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, String(args['path'] ?? ''))
+        ).then(() => callback?.({ ok: true } as SimpleResult))
+          .catch(() => callback?.({ ok: false } as SimpleResult));
+        return null;
       case 'getRoots':
         this.getRoots(callback);
         return null;
@@ -80,12 +130,6 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
         return null;
       case 'createDirectory':
         this.createDirectory(args, callback);
-        return null;
-      case 'delete':
-        this.delete(args, callback);
-        return null;
-      case 'rename':
-        this.rename(args, callback);
         return null;
       case 'readText':
         this.readText(args, callback);
@@ -119,8 +163,16 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
       roots.push({ label: '应用文件', path: ctx.filesDir });
       roots.push({ label: '应用缓存', path: ctx.cacheDir });
     }
-    const result: RootListResult = { ok: true, roots };
+    const dark = ctx?.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    const result: RootListResult = { ok: true, roots, dark };
     callback?.(result);
+  }
+
+  private formatModified(seconds: number): string {
+    if (seconds <= 0) return '';
+    const date = new Date(seconds * 1000);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   private listDirectory(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
@@ -138,10 +190,11 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
             isDir: stat.isDirectory(),
             size: stat.isDirectory() ? 0 : stat.size,
             modified: stat.mtime,
+            modifiedLabel: this.formatModified(stat.mtime),
           };
           items.push(item);
         } catch (err) {
-          const item: FileItem = { name, path: full, isDir: false, size: 0, modified: 0 };
+          const item: FileItem = { name, path: full, isDir: false, size: 0, modified: 0, modifiedLabel: '' };
           items.push(item);
         }
       }
@@ -163,9 +216,9 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
         return;
       }
       const documentPicker = new picker.DocumentViewPicker(ctx);
-      const result = await documentPicker.select({ maxSelectNumber: 1 });
+      const result = await documentPicker.select({ maxSelectNumber: 1, selectMode: picker.DocumentSelectMode.FOLDER });
       const uri = result && result.length > 0 ? result[0] : '';
-      const out: PathResult = { path: uri };
+      const out: PathResult = { path: uri ? new fileUri.FileUri(uri).path : '' };
       callback?.(out);
     } catch (err) {
       hilog.error(0x30, 'FileHarbor', 'pickDirectory failed: %{public}s', JSON.stringify(err));
@@ -179,55 +232,12 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
     const name = String(args['name'] ?? '');
     try {
       const target = parent.endsWith('/') ? `${parent}${name}` : `${parent}/${name}`;
-      fs.mkdirSync(target, true);
+      if (!name || name.includes('/') || name === '.' || name === '..') throw new Error('Invalid directory name');
+      fs.mkdirSync(target);
       const result: SimpleResult = { ok: true };
       callback?.(result);
     } catch (err) {
       hilog.error(0x30, 'FileHarbor', 'createDirectory failed: %{public}s', JSON.stringify(err));
-      const result: SimpleResult = { ok: false, message: String(err) };
-      callback?.(result);
-    }
-  }
-
-  private removeRecursive(path: string): void {
-    const stat = fs.statSync(path);
-    if (stat.isDirectory()) {
-      const names = fs.listFileSync(path);
-      for (const name of names) {
-        const full = path.endsWith('/') ? `${path}${name}` : `${path}/${name}`;
-        this.removeRecursive(full);
-      }
-      fs.rmdirSync(path);
-    } else {
-      fs.unlinkSync(path);
-    }
-  }
-
-  private delete(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
-    const path = String(args['path'] ?? '');
-    try {
-      this.removeRecursive(path);
-      const result: SimpleResult = { ok: true };
-      callback?.(result);
-    } catch (err) {
-      hilog.error(0x30, 'FileHarbor', 'delete failed: %{public}s', JSON.stringify(err));
-      const result: SimpleResult = { ok: false, message: String(err) };
-      callback?.(result);
-    }
-  }
-
-  private rename(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
-    const path = String(args['path'] ?? '');
-    const newName = String(args['newName'] ?? '');
-    try {
-      const idx = path.lastIndexOf('/');
-      const parent = idx > 0 ? path.substring(0, idx) : '';
-      const target = parent ? `${parent}/${newName}` : newName;
-      fs.renameSync(path, target);
-      const result: SimpleResult = { ok: true };
-      callback?.(result);
-    } catch (err) {
-      hilog.error(0x30, 'FileHarbor', 'rename failed: %{public}s', JSON.stringify(err));
       const result: SimpleResult = { ok: false, message: String(err) };
       callback?.(result);
     }
@@ -283,7 +293,8 @@ export class FileManagerModuleAdapter extends KuiklyRenderBaseModule {
           out.ok = true;
           break;
         case 'delete':
-          this.removeRecursive(path);
+          if (fs.lstatSync(path).isDirectory()) fs.rmdirSync(path);
+          else fs.unlinkSync(path);
           out.ok = true;
           break;
         case 'readText': {

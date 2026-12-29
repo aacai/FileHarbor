@@ -1,5 +1,6 @@
 package zhiqiu.app.fileharbor.ohos.texteditor
 
+import zhiqiu.app.fileharbor.ohos.OhosTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,8 +23,8 @@ import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
 import com.tencent.kuikly.compose.foundation.lazy.items
-import com.tencent.kuikly.compose.material3.Text
-import com.tencent.kuikly.compose.material3.TextField
+import zhiqiu.app.fileharbor.ohos.Text
+import zhiqiu.app.fileharbor.ohos.TextField
 import com.tencent.kuikly.compose.setContent
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
@@ -44,6 +45,11 @@ import zhiqiu.app.fileharbor.ohos.icons.VectorIcon
 /** 鸿蒙端文本查看/编辑页：复用 KRFileManagerModule 的 readText / writeText 真读写。 */
 @Page("fileharbor_text_editor", supportInLocal = true)
 class TextEditorComposePager : ComposeContainer() {
+    override fun createExternalModules() = super.createExternalModules().orEmpty() + mapOf(
+        FileManagerNativeModule.MODULE_NAME to FileManagerNativeModule(),
+        CryptoNativeModule.MODULE_NAME to CryptoNativeModule(),
+    )
+
 
     private var filePath by mutableStateOf("")
     private var content by mutableStateOf("")
@@ -195,13 +201,13 @@ class TextEditorComposePager : ComposeContainer() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(EditorColors.Bg),
+                .background(OhosTheme.colors.bg),
         ) {
             // 顶栏：返回 + 文件名 + 保存
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(EditorColors.Card)
+                    .background(OhosTheme.colors.card)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -211,16 +217,16 @@ class TextEditorComposePager : ComposeContainer() {
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        VectorIcon(VectorGlyphs.ChevronLeft, EditorColors.Accent, Modifier.size(16.dp))
-                        Text("返回", color = EditorColors.Accent, fontSize = 14.sp)
+                        VectorIcon(VectorGlyphs.ChevronLeft, OhosTheme.colors.accent, Modifier.size(16.dp))
+                        Text("返回", color = OhosTheme.colors.accent, fontSize = 14.sp)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                VectorIcon(VectorGlyphs.File, EditorColors.Text2, Modifier.size(18.dp))
+                VectorIcon(VectorGlyphs.File, OhosTheme.colors.text2, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = filePath.substringAfterLast('/').ifEmpty { "文本编辑" },
-                    color = EditorColors.Text1,
+                    color = OhosTheme.colors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -230,36 +236,36 @@ class TextEditorComposePager : ComposeContainer() {
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .background(EditorColors.Well, RoundedCornerShape(8.dp))
+                        .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
                         .clickable { passphrase = ""; showCryptoDialog = true }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        VectorIcon(VectorGlyphs.Lock, EditorColors.Text2, Modifier.size(15.dp))
+                        VectorIcon(VectorGlyphs.Lock, OhosTheme.colors.text2, Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("加密", color = EditorColors.Text2, fontSize = 13.sp)
+                        Text("加密", color = OhosTheme.colors.text2, fontSize = 13.sp)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .background(EditorColors.Well, RoundedCornerShape(8.dp))
+                        .background(OhosTheme.colors.well, RoundedCornerShape(8.dp))
                         .clickable { highlightMode = !highlightMode }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Text(if (highlightMode) "编辑" else "高亮", color = EditorColors.Text2, fontSize = 13.sp)
+                    Text(if (highlightMode) "编辑" else "高亮", color = OhosTheme.colors.text2, fontSize = 13.sp)
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .background(EditorColors.Accent, RoundedCornerShape(8.dp))
+                        .background(OhosTheme.colors.accent, RoundedCornerShape(8.dp))
                         .clickable { save() }
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        VectorIcon(VectorGlyphs.Check, EditorColors.OnAccent, Modifier.size(15.dp))
+                        VectorIcon(VectorGlyphs.Check, OhosTheme.colors.onAccent, Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("保存", color = EditorColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("保存", color = OhosTheme.colors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -267,12 +273,12 @@ class TextEditorComposePager : ComposeContainer() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(EditorColors.Well)
+                    .background(OhosTheme.colors.well)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = if (loading) "读取中…" else status,
-                    color = EditorColors.Text2,
+                    color = OhosTheme.colors.text2,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -290,8 +296,8 @@ class TextEditorComposePager : ComposeContainer() {
                 ) {
                     items(lines) { line ->
                         Text(
-                            text = highlightLine(line, rules, EditorColors.Text1),
-                            color = EditorColors.Text1,
+                            text = highlightLine(line, rules, OhosTheme.colors.text),
+                            color = OhosTheme.colors.text,
                             fontSize = 14.sp,
                         )
                     }
@@ -305,7 +311,7 @@ class TextEditorComposePager : ComposeContainer() {
                         .weight(1f)
                         .padding(12.dp),
                     textStyle = TextStyle(
-                        color = EditorColors.Text1,
+                        color = OhosTheme.colors.text,
                         fontSize = 14.sp,
                     ),
                 )
@@ -329,29 +335,29 @@ class TextEditorComposePager : ComposeContainer() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 28.dp)
-                    .background(EditorColors.Card, RoundedCornerShape(14.dp))
+                    .background(OhosTheme.colors.card, RoundedCornerShape(14.dp))
                     .padding(20.dp)
                     .clickable(enabled = false) {},
             ) {
-                Text("笔记加密 / 解密", color = EditorColors.Text1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("笔记加密 / 解密", color = OhosTheme.colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text("AES-256-GCM，密钥由口令 SHA-256 派生，随机 12 字节 IV", color = EditorColors.Text2, fontSize = 11.sp)
+                Text("AES-256-GCM，密钥由口令 SHA-256 派生，随机 12 字节 IV", color = OhosTheme.colors.text2, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 TextField(
                     value = passphrase,
                     onValueChange = { passphrase = it },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = TextStyle(color = EditorColors.Text1, fontSize = 14.sp),
+                    textStyle = TextStyle(color = OhosTheme.colors.text, fontSize = 14.sp),
                 )
                 Spacer(Modifier.height(12.dp))
                 Row {
-                    CryptoButton("加密笔记", EditorColors.Accent, EditorColors.OnAccent) { encryptNote() }
+                    CryptoButton("加密笔记", OhosTheme.colors.accent, OhosTheme.colors.onAccent) { encryptNote() }
                     Spacer(Modifier.width(8.dp))
-                    CryptoButton("解密笔记", EditorColors.Well, EditorColors.Text1) { decryptNote() }
+                    CryptoButton("解密笔记", OhosTheme.colors.well, OhosTheme.colors.text) { decryptNote() }
                 }
                 Spacer(Modifier.height(8.dp))
-                CryptoButton("取消", EditorColors.Well, EditorColors.Text2) { showCryptoDialog = false }
+                CryptoButton("取消", OhosTheme.colors.well, OhosTheme.colors.text2) { showCryptoDialog = false }
             }
         }
     }
@@ -366,15 +372,5 @@ class TextEditorComposePager : ComposeContainer() {
         ) {
             Text(label, color = fg, fontSize = 13.sp)
         }
-    }
-
-    private object EditorColors {
-        val Bg = Color(0xFFF9F9FB)
-        val Card = Color(0xFFFFFFFF)
-        val Well = Color(0xFFECECEF)
-        val Text1 = Color(0xFF1B1C22)
-        val Text2 = Color(0xFF5F606A)
-        val Accent = Color(0xFF2E7BFF)
-        val OnAccent = Color(0xFFFFFFFF)
     }
 }

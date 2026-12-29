@@ -1,4 +1,6 @@
 package zhiqiu.app.fileharbor.ui.component
+import zhiqiu.app.fileharbor.ui.screen.filelist.DefaultRenameTemplate
+import zhiqiu.app.fileharbor.ui.screen.filelist.batchFileName
 import zhiqiu.applewidgets.kmp.theme.LocalContentColor
 
 import fileharbor.shared.generated.resources.Res
@@ -355,17 +357,11 @@ fun BatchRenameDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var template by remember { mutableStateOf("{S}_{Index}.{P}") }
+    var template by remember { mutableStateOf(DefaultRenameTemplate) }
 
     val preview = remember(template, fileNames) {
         fileNames.take(5).mapIndexed { index, name ->
-            val dotIndex = name.lastIndexOf('.')
-            val stem = if (dotIndex > 0) name.substring(0, dotIndex) else name
-            val ext = if (dotIndex > 0) name.substring(dotIndex + 1) else ""
-            val newName = template
-                .replace("{S}", stem)
-                .replace("{Index}", (index + 1).toString())
-                .replace("{P}", ext)
+            val newName = batchFileName(name, index, template)
             "$name → $newName"
         }
     }

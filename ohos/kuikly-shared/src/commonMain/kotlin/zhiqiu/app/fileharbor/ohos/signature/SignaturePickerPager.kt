@@ -1,5 +1,7 @@
 package zhiqiu.app.fileharbor.ohos.signature
 
+import zhiqiu.app.fileharbor.ohos.OhosTheme
+import zhiqiu.app.fileharbor.ohos.dslArgb
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewBuilder
@@ -35,7 +37,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
             Scroller {
                 attr {
                     flex(1f)
-                    backgroundColor(0xFFF5F6F8)
+                    backgroundColor(OhosTheme.colors.bg.dslArgb)
                     paddingTop(safeTop + pad)
                     paddingBottom(safeBottom + pad)
                     paddingLeft(pad)
@@ -46,19 +48,19 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                         flexDirectionRow()
                         alignItemsCenter()
                     }
-                    ctx.dslVectorIcon(VectorGlyphs.Lock, Color(0xFF1664FFL), 21f)
+                    ctx.dslVectorIcon(VectorGlyphs.Lock, Color(OhosTheme.colors.accent.dslArgb), 21f)
                     Text {
-                        attr { marginLeft(8f); text("选择用于签名的密钥"); color(0xFF1F2329); fontSize(21f) }
+                        attr { marginLeft(8f); text("选择用于签名的密钥"); color(OhosTheme.colors.text.dslArgb); fontSize(21f) }
                     }
                 }
                 Text {
-                    attr { marginTop(6f); text(ctx.message.ifBlank { "共 ${SignatureBridge.list().size} 条已导入签名 · rev=$rev" }); color(0xFF1664FF); fontSize(13f) }
+                    attr { marginTop(6f); text(ctx.message.ifBlank { "共 ${SignatureBridge.list().size} 条已导入签名 · rev=$rev" }); color(OhosTheme.colors.accent.dslArgb); fontSize(13f) }
                 }
                 View {
                     attr {
                         marginTop(14f)
                         padding(14f)
-                        backgroundColor(0xFFFFFFFF)
+                        backgroundColor(OhosTheme.colors.card.dslArgb)
                         borderRadius(12f)
                     }
                     event {
@@ -70,7 +72,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                     Text {
                         attr {
                             text("调试（默认）${if (SignatureBridge.active() == null) "  ✓" else ""}")
-                            color(0xFF1F2329)
+                            color(OhosTheme.colors.text.dslArgb)
                             fontSize(15f)
                         }
                     }
@@ -80,7 +82,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                         attr {
                             marginTop(10f)
                             padding(14f)
-                            backgroundColor(if (SignatureBridge.active()?.id == key.id) 0xFFE8F3FF else 0xFFFFFFFF)
+                            backgroundColor(if (SignatureBridge.active()?.id == key.id) OhosTheme.colors.accentSoft.dslArgb else OhosTheme.colors.card.dslArgb)
                             borderRadius(12f)
                         }
                         event {
@@ -96,7 +98,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                         Text {
                             attr {
                                 text(key.name + if (SignatureBridge.active()?.id == key.id) "  ✓" else "")
-                                color(0xFF1F2329)
+                                color(OhosTheme.colors.text.dslArgb)
                                 fontSize(15f)
                             }
                         }
@@ -104,7 +106,7 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                             attr {
                                 marginTop(4f)
                                 text(this@SignaturePickerPager.labelOf(key))
-                                color(0xFF4E5969)
+                                color(OhosTheme.colors.text2.dslArgb)
                                 fontSize(12f)
                             }
                         }
@@ -113,13 +115,13 @@ internal class SignaturePickerPager : SignaturePagerBase() {
                 View {
                     attr {
                         marginTop(18f)
-                        backgroundColor(0xFFE5E6EB)
+                        backgroundColor(OhosTheme.colors.well.dslArgb)
                         borderRadius(8f)
                         padding(10f)
                     }
                     event { click { ctx.closePager() } }
                     Text {
-                        attr { text("取消"); color(0xFF1F2329); fontSize(14f) }
+                        attr { text("取消"); color(OhosTheme.colors.text.dslArgb); fontSize(14f) }
                     }
                 }
             }

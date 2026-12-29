@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import zhiqiu.app.fileharbor.ui.screen.filelist.FileActionGrid
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,7 +92,6 @@ internal fun ActionMenuDialogContent(
     maxColumns: Int = 2,
 ) {
     val colors = OinkTheme.colors
-    val orderedActions = actions.sortedBy(ActionItem::destructive)
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val padding = ResponsiveLayout.dialogPadding(maxWidth, maxHeight)
         val availableWidth = (maxWidth - padding * 2) / LocalDensity.current.fontScale
@@ -137,18 +137,13 @@ internal fun ActionMenuDialogContent(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(OinkMetrics.Space1),
             ) {
-                orderedActions.chunked(columns).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(OinkMetrics.Space2)) {
-                        row.forEach { action ->
-                            ActionMenuItem(
-                                action = action,
-                                interactionEnabled = interactionEnabled,
-                                modifier = Modifier.weight(1f),
-                                featured = featuredTag != null && action.testTag == featuredTag,
-                            )
-                        }
-                        if (row.size < columns) Spacer(Modifier.weight(1f))
-                    }
+                FileActionGrid(actions, columns, OinkMetrics.Space2, ActionItem::destructive) { action, cell ->
+                    ActionMenuItem(
+                        action = action,
+                        interactionEnabled = interactionEnabled,
+                        modifier = cell,
+                        featured = featuredTag != null && action.testTag == featuredTag,
+                    )
                 }
             }
         }

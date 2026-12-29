@@ -110,14 +110,9 @@ object FileUtils {
     }
 
     fun sortFiles(files: List<FileInfo>, field: SortField, order: SortOrder): List<FileInfo> {
-        val fieldComparator = when (field) {
-            SortField.NAME -> compareBy<FileInfo> { it.name.lowercase() }.thenBy { it.name }
-            SortField.SIZE -> compareBy { it.size }
-            SortField.LAST_MODIFIED -> compareBy { it.lastModified }
-        }
-        val comparator = compareBy<FileInfo> { !it.isDirectory }
-            .then(fieldComparator.let { if (order == SortOrder.DESCENDING) it.reversed() else it })
-        return files.sortedWith(comparator)
+        return files.sortedWith(fileOrdering(
+            SortConfig(field, order), FileInfo::isDirectory, FileInfo::name, FileInfo::size, FileInfo::lastModified,
+        ))
     }
 
     fun getExternalStoragePath(): String = getDefaultStoragePath()
@@ -431,16 +426,3 @@ object FileUtils {
         "arsc" to "application/x-arsc"
     )
 }
-
-enum class SortField {
-    NAME, SIZE, LAST_MODIFIED
-}
-
-enum class SortOrder {
-    ASCENDING, DESCENDING
-}
-
-data class SortConfig(
-    val field: SortField = SortField.NAME,
-    val order: SortOrder = SortOrder.ASCENDING
-)

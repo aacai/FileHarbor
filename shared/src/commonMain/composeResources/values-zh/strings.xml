@@ -176,6 +176,7 @@
     <!-- File action messages -->
     <string name="ftp_download_failed">FTP 文件下载失败</string>
     <string name="unsupported_preview_type">不支持预览此类型文件</string>
+    <string name="unsupported_archive_operation">暂不支持修改压缩包内条目</string>
     <string name="speed_mb">MB/s</string>
     <string name="speed_kb">KB/s</string>
     <string name="speed_b">B/s</string>
@@ -360,6 +361,10 @@
     <string name="apk_size">大小</string>
     <string name="apk_target_sdk">目标 SDK</string>
     <string name="apk_min_sdk">最低 SDK</string>
+    <string name="apk_permissions">权限数量</string>
+    <string name="native_libraries">原生库</string>
+    <string name="architectures">支持架构</string>
+    <string name="view_contents">查看包内容</string>
     <string name="apk_package">包名</string>
     <string name="apk_install_path">安装路径</string>
     <string name="apk_data_path">数据路径</string>

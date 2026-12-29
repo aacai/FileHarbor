@@ -1,4 +1,6 @@
 import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-open/render';
+import { common } from '@kit.AbilityKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import Napi from 'libkuikly_entry.so';
 
 /**
@@ -57,6 +59,9 @@ export class ApkAnalyzerModuleAdapter extends KuiklyRenderBaseModule {
       case 'abcPatch':
         json = Napi.fhAbcPatch(String(args['filePath'] ?? ''), String(args['patches'] ?? ''), String(args['outPath'] ?? ''));
         break;
+      case 'extractMember':
+        json = this.extractMember(String(args['filePath'] ?? ''), String(args['member'] ?? ''));
+        break;
       default:
         return null;
     }
@@ -66,6 +71,29 @@ export class ApkAnalyzerModuleAdapter extends KuiklyRenderBaseModule {
       callback?.({ ok: false, message: '解析原生结果失败: ' + String(e) });
     }
     return null;
+  }
+
+  /** 将包内条目解压到应用缓存目录下的专用临时目录，返回 { ok, path } 或 { ok: false, message }。 */
+  private extractMember(filePath: string, member: string): string {
+    if (!filePath || !member || member.startsWith('/') || member.includes('\u0000') ||
+        member.split('/').includes('..')) {
+      return JSON.stringify({ ok: false, message: 'Invalid archive entry' });
+    }
+    try {
+      const ctx = AppStorage.get<common.UIAbilityContext>('abilityContext');
+      const base = ctx ? ctx.cacheDir : '/data/storage/el2/base/cache';
+      const dir = base + '/fh_extract';
+      fs.mkdirSync(dir, true);
+      const leaf = member.substring(member.lastIndexOf('/') + 1).replace(/[^A-Za-z0-9._-]/g, '_').substring(0, 64);
+      const out = dir + '/' + Date.now() + '_' + Math.floor(Math.random() * 100000) + '_' + (leaf || 'entry');
+      const result = JSON.parse(Napi.fhExtractMember(filePath, member, out)) as Record<string, Object>;
+      if (result['ok'] === true) {
+        result['path'] = out;
+      }
+      return JSON.stringify(result);
+    } catch (e) {
+      return JSON.stringify({ ok: false, message: String(e) });
+    }
   }
 
   private parseObject(raw: string): Record<string, Object> {

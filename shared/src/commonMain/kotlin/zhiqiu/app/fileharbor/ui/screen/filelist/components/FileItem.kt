@@ -15,7 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicText
+import zhiqiu.app.fileharbor.ui.screen.filelist.FileRowLayout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -252,7 +252,7 @@ private fun FileItemContent(
             if (showSelectionGutter) {
                 Spacer(Modifier.width(SelectionGutterWidth))
             }
-            Row(
+            FileRowLayout(
                 modifier = Modifier
                     .fillMaxWidth()
                         .then(
@@ -366,65 +366,51 @@ private fun FileItemContent(
                 )
                 .then(if (dense) Modifier.heightIn(min = ResponsiveLayout.PhoneFileRowHeight) else Modifier)
                 .padding(horizontal = OinkMetrics.Space2, vertical = if (dense) OinkMetrics.Space1 else OinkMetrics.Space2),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FileThumbnail(
-                fileInfo = fileInfo,
-                thumbnail = thumbnail,
-                appBadgeIcon = appBadgeIcon,
-                modifier = Modifier.size(if (dense) 20.dp else 24.dp).alpha(if (isHidden) 0.65f else 1f),
-            )
-
-            Spacer(modifier = Modifier.width(if (dense) OinkMetrics.Space2 else OinkMetrics.Space3))
-
-            if (isPendingCompare) {
-                Icon(
-                    imageVector = Icons.Default.SwapHoriz,
-                    contentDescription = null,
-                    tint = OinkTheme.colors.accentText,
-                    modifier = Modifier.size(16.dp),
+                name = fileInfo.name,
+                metadata = if (fileInfo.name == "..") "" else buildString {
+                    val total = fileInfo.totalSpace
+                    val free = fileInfo.freeSpace
+                    if (total != null && free != null && total > 0) {
+                        // 盘符：显示 已用/总容量 + 空闲，替代无意义的时间戳
+                        append(
+                            stringResource(
+                                Res.string.drive_usage,
+                                (total - free).formatFileSize(),
+                                total.formatFileSize(),
+                                free.formatFileSize(),
+                            )
+                        )
+                    } else {
+                        append(fileInfo.lastModified.formatDateTime())
+                        if (!fileInfo.isDirectory) {
+                            append("  ")
+                            append(fileInfo.size.formatFileSize())
+                        }
+                    }
+                },
+                nameStyle = nameStyle.copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
+                metadataStyle = metadataStyle.copy(color = metaColor),
+                dense = dense,
+                gap = if (dense) OinkMetrics.Space2 else OinkMetrics.Space3,
+                leading = {
+                    if (isPendingCompare) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = null,
+                            tint = OinkTheme.colors.accentText,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(OinkMetrics.Space1))
+                    }
+                },
+            ) { iconModifier ->
+                FileThumbnail(
+                    fileInfo = fileInfo,
+                    thumbnail = thumbnail,
+                    appBadgeIcon = appBadgeIcon,
+                    modifier = iconModifier.alpha(if (isHidden) 0.65f else 1f),
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
-
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = fileInfo.name,
-                    style = nameStyle.copy(color = if (isLastOpened) OinkTheme.colors.accent else contentColor),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // 「..」只显示文件夹名，不伪造时间/大小副标题
-                if (fileInfo.name != "..") {
-                    BasicText(
-                        text = buildString {
-                            val total = fileInfo.totalSpace
-                            val free = fileInfo.freeSpace
-                            if (total != null && free != null && total > 0) {
-                                // 盘符：显示 已用/总容量 + 空闲，替代无意义的时间戳
-                                append(
-                                    stringResource(
-                                        Res.string.drive_usage,
-                                        (total - free).formatFileSize(),
-                                        total.formatFileSize(),
-                                        free.formatFileSize(),
-                                    )
-                                )
-                            } else {
-                                append(fileInfo.lastModified.formatDateTime())
-                                if (!fileInfo.isDirectory) {
-                                    append("  ")
-                                    append(fileInfo.size.formatFileSize())
-                                }
-                            }
-                        },
-                        style = metadataStyle.copy(color = metaColor),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
         }
     }
 }

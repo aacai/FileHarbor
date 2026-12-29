@@ -561,12 +561,8 @@ internal class FileOperationManager(
             val selectedFiles = files.filter { it.path in panel.selectedFiles }
             val failures = selectedFiles.mapIndexedNotNull { index, fileInfo ->
                 val file = File(fileInfo.path)
-                val stem = file.nameWithoutExtension
-                val ext = file.extension
-                val newName = template
-                    .replace("{S}", stem)
-                    .replace("{Index}", (index + 1).toString())
-                    .replace("{P}", ext)
+                val newName = batchFileName(file.name, index, template)
+                if (!isChildName(newName) || '\\' in newName) return@mapIndexedNotNull file.name
                 if (newName == file.name) return@mapIndexedNotNull null
                 val target = File(file.parentFile, newName)
                 when {

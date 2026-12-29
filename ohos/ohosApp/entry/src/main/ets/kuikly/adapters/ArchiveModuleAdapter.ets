@@ -28,6 +28,15 @@ interface ZipEntryInfo {
   name: string;
   size: number;
   compressedSize: number;
+  modified: number;
+}
+
+interface ZipChildInfo {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  modified: number;
 }
 
 const TAG = 'FileHarborArchive';
@@ -59,6 +68,9 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
         return null;
       case 'listEntries':
         this.listEntries(args, callback);
+        return null;
+      case 'listArchiveChildren':
+        this.listArchiveChildren(args, callback);
         return null;
       case 'gzipFile':
         this.gzipFile(args, callback);
@@ -178,6 +190,45 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
     }
   }
 
+  /** 列出 zip/apk 内当前目录的直接子项，仅折叠一层，不把全部条目塞进 UI。 */
+  private listArchiveChildren(args: Record<string, Object>, callback: KuiklyRenderCallback | null): void {
+    const zipPath = String(args['zipPath'] ?? '');
+    const innerPath = String(args['innerPath'] ?? '');
+    try {
+      const normalized = innerPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (normalized.split('/').includes('..')) {
+        callback?.({ ok: false, entries: [], message: 'Invalid inner path' });
+        return;
+      }
+      const prefix = normalized ? normalized + '/' : '';
+      const children = new Map<string, ZipChildInfo>();
+      for (const entry of this.readZipEntries(zipPath)) {
+        const name = entry.name.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!name || name.split('/').includes('..')) continue;
+        if (prefix && !name.startsWith(prefix)) continue;
+        const remainder = name.substring(prefix.length);
+        const childName = remainder.split('/')[0];
+        if (!childName) continue;
+        const path = prefix + childName;
+        const isDir = remainder.includes('/') || name.endsWith('/');
+        const current = children.get(path);
+        if (!current || (isDir && !current.isDir)) {
+          children.set(path, {
+            name: childName,
+            path: path,
+            isDir: isDir,
+            size: isDir ? 0 : entry.size,
+            modified: entry.modified,
+          });
+        }
+      }
+      callback?.({ ok: true, entries: Array.from(children.values()) });
+    } catch (err) {
+      hilog.error(0x30, TAG, 'listArchiveChildren failed: %{public}s', JSON.stringify(err));
+      callback?.({ ok: false, entries: [], message: String(err) });
+    }
+  }
+
   /** 解析 zip 中央目录（EOCD 0x06054b50 -> CEN 0x02014b50），列出条目元数据。 */
   private readZipEntries(zipPath: string): ZipEntryInfo[] {
     const file = fs.openSync(zipPath, fs.OpenMode.READ_ONLY);
@@ -195,19 +246,25 @@ export class ArchiveModuleAdapter extends KuiklyRenderBaseModule {
           break;
         }
       }
-      if (eocd < 0) return [];
+      if (eocd < 0) throw new Error('Invalid zip archive');
       const count = dv.getUint16(eocd + 10, true);
       let off = dv.getUint32(eocd + 16, true);
       const entries: ZipEntryInfo[] = [];
       for (let n = 0; n < count; n++) {
         if (off + 46 > size || dv.getUint32(off, true) !== 0x02014b50) break;
+        const dosTime = dv.getUint16(off + 12, true);
+        const dosDate = dv.getUint16(off + 14, true);
         const compressedSize = dv.getUint32(off + 20, true);
         const uncompressedSize = dv.getUint32(off + 24, true);
         const nameLen = dv.getUint16(off + 28, true);
         const extraLen = dv.getUint16(off + 30, true);
         const commentLen = dv.getUint16(off + 32, true);
         const name = buffer.from(u8.subarray(off + 46, off + 46 + nameLen)).toString('utf-8');
-        entries.push({ name, size: uncompressedSize, compressedSize });
+        const modified = Date.UTC(
+          1980 + ((dosDate >> 9) & 0x7f), ((dosDate >> 5) & 0x0f) - 1, dosDate & 0x1f,
+          (dosTime >> 11) & 0x1f, (dosTime >> 5) & 0x3f, (dosTime & 0x1f) * 2,
+        );
+        entries.push({ name, size: uncompressedSize, compressedSize, modified });
         off += 46 + nameLen + extraLen + commentLen;
       }
       return entries;

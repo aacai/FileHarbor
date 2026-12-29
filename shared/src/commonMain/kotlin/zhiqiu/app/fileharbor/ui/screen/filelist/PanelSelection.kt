@@ -23,34 +23,8 @@ internal fun toggleSelection(panel: PanelState, path: String): PanelState {
  */
 internal fun toggleSelectionBySwipe(panel: PanelState, path: String): PanelState {
     val files = (panel.fileListState as? FileListState.Success)?.files ?: return panel
-    val current = panel.selectedFiles
-    val targetIndex = files.indexOfFirst { it.path == path }
-    if (targetIndex == -1) return panel
-
-    val shouldSelect = path !in current
-    val anchorIndex = panel.swipeAnchorPath
-        ?.let { anchor -> files.indexOfFirst { it.path == anchor } }
-        ?.takeIf { it != -1 }
-
-    val selectedFiles = if (anchorIndex != null && anchorIndex != targetIndex) {
-        val range = if (anchorIndex <= targetIndex) anchorIndex..targetIndex else targetIndex..anchorIndex
-        val pathsInRange = files.slice(range).map { it.path }
-        val middlePaths = pathsInRange.drop(1).dropLast(1)
-        val hasSameStateInMiddle = if (shouldSelect) {
-            middlePaths.any { it in current }
-        } else {
-            middlePaths.any { it !in current }
-        }
-
-        if (hasSameStateInMiddle) {
-            if (shouldSelect) current + path else current - path
-        } else {
-            if (shouldSelect) current + pathsInRange else current - pathsInRange.toSet()
-        }
-    } else {
-        if (shouldSelect) current + path else current - path
-    }
-
+    val selectedFiles = toggleRange(files, panel.selectedFiles, panel.swipeAnchorPath, path) { it.path }
+    if (selectedFiles === panel.selectedFiles) return panel
     return panel.copy(
         selectedFiles = selectedFiles,
         swipeAnchorPath = path.takeIf { selectedFiles.isNotEmpty() },
