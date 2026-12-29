@@ -95,6 +95,7 @@ object Res {
         val apk_package = StringResource("Package", "包名")
         val apk_sign_action = StringResource("Start Signing", "开始签名")
         val apk_sign_desc = StringResource("Choose a keystore and signing scheme to create a signed APK copy", "选择密钥库与签名方案，生成已签名的 APK 副本")
+        val hap_quick_sign = StringResource("Quick sign", "一键签名")
         val apk_sign_title = StringResource("Software Signing", "软件签名")
         val apk_sign_v1 = StringResource("V1 · JAR signing", "V1 · JAR 签名")
         val apk_sign_v2 = StringResource("V2 · APK Signature Scheme v2", "V2 · APK 签名方案 v2")

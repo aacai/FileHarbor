@@ -41,6 +41,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
     override fun created() {
         super.created()
         SignatureBridge.addListener(onKeysChanged)
+        profileJob("listProfiles")
         revision++
     }
 
@@ -90,7 +91,10 @@ internal class SignatureManagementPager : SignaturePagerBase() {
                     "import" -> ctx.buildImportForm(rev).invoke(this)
                     "detail" -> ctx.buildDetail(rev).invoke(this)
                     "edit" -> ctx.buildEditForm(rev).invoke(this)
-                    else -> ctx.buildList(rev).invoke(this)
+                    else -> {
+                        ctx.buildList(rev).invoke(this)
+                        ctx.profilePanel().invoke(this)
+                    }
                 }
 
                 View {
@@ -172,6 +176,106 @@ internal class SignatureManagementPager : SignaturePagerBase() {
         }
     }
 
+    private data class Profile(val id: String, val app: String, val kind: String, val fingerprint: String)
+    private var profiles by observable(emptyList<Profile>())
+    private var index by observable(0)
+    private var deleting by observable("")
+    private var status by observable("")
+    private var busy = false
+
+    private fun profileJob(operation: String, id: String = "") {
+        if (busy) return
+        busy = true
+        deleting = ""
+        status = "处理中…"
+        acquireModule<SignatureNativeModule>(SignatureNativeModule.MODULE_NAME)
+            .packageJob(operation, "", member = id) { raw ->
+                busy = false
+                val rows = raw?.optJSONArray("items")
+                if (raw?.optBoolean("ok") != true || rows == null) {
+                    status = raw?.optString("message").orEmpty().ifBlank { "授权操作失败" }
+                } else {
+                    val updated = (0 until rows.length()).mapNotNull { i ->
+                        rows.optJSONObject(i)?.let {
+                            Profile(it.optString("id"), it.optString("app"), it.optString("kind"), it.optString("fingerprint"))
+                        }
+                    }
+                    val focus = if (operation == "importProfile" && id.isEmpty()) {
+                        updated.indexOfFirst { it !in profiles }
+                    } else updated.indexOfFirst { it.id == id }
+                    index = if (focus >= 0) focus else index.coerceAtMost((updated.size - 1).coerceAtLeast(0))
+                    profiles = updated
+                    status = when (operation) {
+                        "deleteProfile" -> "已删除授权副本，原文件保留"
+                        "importProfile" -> "已保存授权"
+                        else -> ""
+                    }
+                }
+            }
+    }
+
+    private fun stepProfile(delta: Int) {
+        if (busy || profiles.isEmpty()) return
+        deleting = ""
+        status = ""
+        index = (index + delta + profiles.size) % profiles.size
+    }
+
+    private fun profilePanel(): ViewBuilder = {
+        val ctx = this@SignatureManagementPager
+        View {
+            attr {
+                marginTop(14f)
+                backgroundColor(OhosTheme.colors.card.dslArgb)
+                borderRadius(14f)
+                padding(16f)
+            }
+            Text { attr {
+                text("一键签名授权（${ctx.profiles.size}）")
+                color(OhosTheme.colors.text.dslArgb)
+                fontSize(16f)
+            } }
+            Text { attr {
+                marginTop(8f)
+                val current = ctx.profiles.getOrNull(ctx.index)
+                text(if (current == null) "暂无授权，可导入 .p7b 文件" else buildString {
+                    append("${ctx.index + 1} / ${ctx.profiles.size}  ·  ${current.kind}\n")
+                    append(current.app)
+                    if (current.fingerprint.isNotEmpty()) {
+                        append("\n证书 SHA-256\n")
+                        append(current.fingerprint.chunked(8).joinToString(" "))
+                    } else append("\n" + current.id.take(15))
+                })
+                color(OhosTheme.colors.text.dslArgb)
+                fontSize(13f)
+            } }
+            Text { attr {
+                marginTop(6f)
+                text(if (ctx.deleting.isNotEmpty()) "再次点删除以移除当前授权副本，原文件保留" else ctx.status)
+                color(OhosTheme.colors.accent.dslArgb)
+                fontSize(13f)
+            } }
+            View {
+                attr { marginTop(10f); flexDirectionRow() }
+                ctx.actionButton("上一条") { ctx.stepProfile(-1) }.invoke(this)
+                ctx.actionButton("下一条") { ctx.stepProfile(1) }.invoke(this)
+            }
+            View {
+                attr { marginTop(10f); flexDirectionRow() }
+                ctx.actionButton("导入") { ctx.profileJob("importProfile") }.invoke(this)
+                ctx.actionButton("更换") {
+                    ctx.profiles.getOrNull(ctx.index)?.let { ctx.profileJob("importProfile", it.id) }
+                }.invoke(this)
+                ctx.actionButton("删除") {
+                    ctx.profiles.getOrNull(ctx.index)?.let {
+                        if (ctx.deleting == it.id) ctx.profileJob("deleteProfile", it.id)
+                        else ctx.deleting = it.id
+                    }
+                }.invoke(this)
+            }
+        }
+    }
+
     private fun buildList(rev: Int): ViewBuilder = {
         val ctx = this@SignatureManagementPager
         View {
@@ -191,7 +295,7 @@ internal class SignatureManagementPager : SignaturePagerBase() {
             Text {
                 attr {
                     marginTop(6f)
-                    text("当前使用：${SignatureBridge.active()?.name ?: "调试（默认）"} · rev=$rev")
+                    text("当前使用：${SignatureBridge.active()?.name ?: "未选择"}")
                     color(OhosTheme.colors.text2.dslArgb)
                     fontSize(12f)
                 }

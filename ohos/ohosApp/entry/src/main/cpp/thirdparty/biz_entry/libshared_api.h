@@ -1168,6 +1168,7 @@ typedef struct {
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_ftp_url)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_ftp_username)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_hap_details_title)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
+                  libshared_kref_org_jetbrains_compose_resources_StringResource (*get_hap_quick_sign)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_hap_sign_hint)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_hidden_entries_collapse)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);
                   libshared_kref_org_jetbrains_compose_resources_StringResource (*get_hidden_entries_expand)(libshared_kref_fileharbor_shared_generated_resources_Res_string thiz);

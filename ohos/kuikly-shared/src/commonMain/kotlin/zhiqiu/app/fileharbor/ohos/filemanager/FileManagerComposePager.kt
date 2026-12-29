@@ -1556,6 +1556,10 @@ class FileManagerComposePager : ComposeContainer() {
             acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_signature_manager")
             return
         }
+        if (!entry.name.endsWith(".apk", true)) {
+            packageJob("signHap", entry.path, SignatureBridge.keyJson(key))
+            return
+        }
         openFeatureSheet(getString(Res.string.apk_sign_title) + " · " + entry.name, listOf(
             FeatureAction(getString(Res.string.apk_sign_action), key.name + " · " + key.alias, VectorGlyphs.Lock) {
                 if (SignatureBridge.active() == key) packageJob("signHap", entry.path, SignatureBridge.keyJson(key))
@@ -2490,7 +2494,8 @@ class FileManagerComposePager : ComposeContainer() {
             when (entry.name.substringAfterLast('.', "").lowercase()) {
                 "apk", "hap", "hsp" -> {
                     if (entry.name.endsWith(".apk", true)) options += MenuOption(stringResource(labels.apk_details_title), VectorGlyphs.Android) { openApk(entry) }
-                    options += MenuOption(stringResource(labels.apk_sign_title), VectorGlyphs.Lock) { signPackage(entry) }
+                    val title = if (entry.name.endsWith(".apk", true)) labels.apk_sign_title else labels.hap_quick_sign
+                    options += MenuOption(stringResource(title), VectorGlyphs.Lock) { signPackage(entry) }
                 }
                 "smali" -> options += MenuOption(stringResource(labels.editor_java_decompile), VectorGlyphs.File) {
                     packageJob("smali", entry.path)

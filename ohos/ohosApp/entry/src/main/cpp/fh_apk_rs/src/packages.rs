@@ -70,7 +70,125 @@ fn sign_apk(input: &Path, out: &Path, mut key: SigningKey) -> Job<()> {
     Ok(())
 }
 
-fn sign_hap(input: &Path, out: &Path, mut key: SigningKey, profile: &Path) -> Job<()> {
+fn bundle(input: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(File::open(input).ok()?).ok()?;
+    for name in ["module.json", "config.json"] {
+        if let Ok(entry) = zip.by_name(name) {
+            let manifest: Value = serde_json::from_reader(entry.take(4 * 1024 * 1024)).ok()?;
+            return manifest["app"]["bundleName"]
+                .as_str()
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned);
+        }
+    }
+    None
+}
+
+fn profile_cache(args: &Value, app: &str, key: &SigningKey) -> Option<std::path::PathBuf> {
+    Some(
+        Path::new(required(args, "profileDir").ok()?)
+            .join(profile_name(app, key.cert_chain.first()?)),
+    )
+}
+fn profile_name(app: &str, der: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let id = Sha256::new()
+        .chain_update(Sha256::digest(der))
+        .chain_update(app)
+        .finalize();
+    format!("fh-{id:x}.p7b")
+}
+
+fn matches_app(data: &[u8], app: &str, key: &SigningKey) -> bool {
+    profile_details(data)
+        .is_some_and(|(name, der, _)| name == app && key.cert_chain.first() == Some(&der))
+}
+fn profile_details(data: &[u8]) -> Option<(String, Vec<u8>, String)> {
+    use base64::Engine;
+    let Ok(signed) = hapsigner::ProfileVerifier::verify(data) else {
+        return None;
+    };
+    let Ok(doc) = serde_json::from_slice::<Value>(&signed.content) else {
+        return None;
+    };
+    let field = match doc["type"].as_str() {
+        Some("debug") => "development-certificate",
+        Some("release") => "distribution-certificate",
+        _ => return None,
+    };
+    let Some(cert) = doc["bundle-info"][field].as_str() else {
+        return None;
+    };
+    let encoded = cert
+        .replace("-----BEGIN CERTIFICATE-----", "")
+        .replace("-----END CERTIFICATE-----", "")
+        .split_ascii_whitespace()
+        .collect::<String>();
+    let Ok(der) = base64::engine::general_purpose::STANDARD.decode(encoded) else {
+        return None;
+    };
+    let name = required(&doc["bundle-info"], "bundle-name").ok()?;
+    if der.is_empty() {
+        return None;
+    }
+    Some((name.to_owned(), der, doc["type"].as_str()?.to_owned()))
+}
+
+fn managed_name(name: &str) -> bool {
+    name.strip_prefix("fh-")
+        .and_then(|s| s.strip_suffix(".p7b"))
+        .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn profiles(args: &Value, op: &str) -> Job<Value> {
+    use sha2::{Digest, Sha256};
+    let dir = Path::new(required(args, "profileDir")?);
+    let target = args["member"].as_str().unwrap_or("");
+    if !target.is_empty() && !managed_name(target) {
+        return Err("授权编号无效");
+    }
+    if op == "deleteProfile" {
+        if target.is_empty() {
+            return Err("未指定授权");
+        }
+        fs::remove_file(dir.join(target)).map_err(|_| "删除授权失败")?;
+    } else if op == "importProfile" {
+        let data = fs::read(required(args, "profilePath")?).map_err(|_| "读取授权失败")?;
+        let (app, der, _) = profile_details(&data).ok_or("授权格式或签名无效")?;
+        let name = profile_name(&app, &der);
+        if !target.is_empty() && target != name {
+            return Err("包名或证书不一致，请作为新授权导入");
+        }
+        let mut file = NamedTempFile::new_in(dir).map_err(|_| "无法创建授权副本")?;
+        file.write_all(&data).map_err(|_| "无法写入授权")?;
+        if target.is_empty() {
+            file.persist_noclobber(dir.join(name))
+                .map_err(|_| "无法新增授权，已有记录请点更换")?;
+        } else {
+            file.persist(dir.join(name)).map_err(|_| "更换授权失败")?;
+        }
+    }
+    let mut items = Vec::new();
+    for entry in fs::read_dir(dir).map_err(|_| "无法读取授权目录")?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !managed_name(&name) || !entry.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let mut row = json!({"id":name,"app":"无法识别的授权","fingerprint":"","kind":""});
+        if let Some((app, der, kind)) = fs::read(entry.path())
+            .ok()
+            .and_then(|d| profile_details(&d))
+        {
+            row = json!({"id":name,"app":app,"fingerprint":format!("{:X}",Sha256::digest(der)),"kind":kind});
+        }
+        items.push(row);
+    }
+    items.sort_by(|a, b| a["app"].as_str().cmp(&b["app"].as_str()));
+    Ok(json!({"ok":true,"items":items}))
+}
+
+fn sign_hap(input: &Path, out: &Path, mut key: SigningKey, profile: Vec<u8>) -> Job<()> {
     let algorithm = if rsa::RsaPrivateKey::from_pkcs8_der(&key.private_key_der).is_ok() {
         SigningAlgorithm::RsaPssSha256
     } else if p384::ecdsa::SigningKey::from_pkcs8_der(&key.private_key_der).is_ok() {
@@ -78,7 +196,7 @@ fn sign_hap(input: &Path, out: &Path, mut key: SigningKey, profile: &Path) -> Jo
     } else {
         SigningAlgorithm::EcdsaSha256
     };
-    let profile = fs::read(profile).map_err(|_| "请在包旁放置同名的已签名 .p7b 授权文件")?;
+
     let material = SigningMaterial::from_der(
         std::mem::take(&mut key.private_key_der),
         std::mem::take(&mut key.cert_chain),
@@ -144,6 +262,9 @@ fn replace_entry(input: &Path, out: &mut File, member: &str, replacement: &Path)
 
 fn process(args: &Value) -> Job<Value> {
     let op = required(args, "operation")?;
+    if matches!(op, "listProfiles" | "importProfile" | "deleteProfile") {
+        return profiles(args, op);
+    }
     if op == "verify" {
         load_key(&args["key"])?;
         return Ok(json!({"ok":true}));
@@ -176,7 +297,13 @@ fn process(args: &Value) -> Job<Value> {
     } else {
         "signed"
     };
-    let output = input.with_file_name(format!("{stem}_{suffix}.{ext}"));
+    let mut output = input.with_file_name(format!("{stem}_{suffix}.{ext}"));
+    if op == "sign" && output.exists() {
+        output = (2..=9999)
+            .map(|i| input.with_file_name(format!("{stem}_{suffix}_{i}.{ext}")))
+            .find(|p| !p.exists())
+            .ok_or("签名副本过多，请清理目录")?;
+    }
     if output.exists() {
         return Err("输出文件已存在，请先重命名");
     }
@@ -194,7 +321,45 @@ fn process(args: &Value) -> Job<Value> {
             if ext == "apk" {
                 sign_apk(input, temp.path(), key)?;
             } else {
-                sign_hap(input, temp.path(), key, &input.with_extension("p7b"))?;
+                let app = bundle(input);
+                let cache = app.as_deref().and_then(|a| profile_cache(args, a, &key));
+                let selected = required(args, "profilePath").ok();
+                let adjacent = input.with_extension("p7b");
+                let path = selected
+                    .map(Path::new)
+                    .or(cache.as_deref().filter(|p| p.is_file()))
+                    .or_else(|| adjacent.is_file().then_some(adjacent.as_path()));
+                let pick =
+                    json!({"ok":false,"pickProfile":true,"message":"请选择匹配的 .p7b 授权文件"});
+                let Some(data) = path.and_then(|p| fs::read(p).ok()) else {
+                    if selected.is_some() {
+                        return Err("无法读取授权文件");
+                    }
+                    return Ok(pick);
+                };
+                if let Some(name) = app.as_deref() {
+                    if !matches_app(&data, name, &key) {
+                        if selected.is_none() {
+                            return Ok(pick);
+                        }
+                        return Err("授权文件验签失败，或包名、签名证书不匹配");
+                    }
+                }
+                if let Err(e) = sign_hap(input, temp.path(), key, data.clone()) {
+                    if selected.is_none() {
+                        return Ok(pick);
+                    }
+                    return Err(e);
+                }
+                if let Some(dest) = cache {
+                    if let Some(parent) = dest.parent() {
+                        if let Ok(mut file) = NamedTempFile::new_in(parent) {
+                            if file.write_all(&data).is_ok() {
+                                let _ = file.persist(dest);
+                            }
+                        }
+                    }
+                }
             }
         }
         _ => return Err("不支持的操作"),
@@ -267,5 +432,57 @@ mod tests {
             assert!(result.is_ok(), "{package}: {result:?}");
             assert_eq!(fs::read(input).unwrap(), original);
         }
+    }
+
+    #[test]
+    #[ignore = "Requires sample.jks and signed demo.quick profile in FH_TEST_DIR"]
+    fn quick_sign_reuses_only_matching_profile() {
+        let base = std::path::PathBuf::from(std::env::var_os("FH_TEST_DIR").unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("demo.hap");
+        let make = |name: &str| {
+            let mut zip = zip::ZipWriter::new(File::create(&input).unwrap());
+            zip.start_file("module.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(json!({"app":{"bundleName":name}}).to_string().as_bytes())
+                .unwrap();
+            zip.finish().unwrap();
+        };
+        let original = base.join("sample.p7b");
+        let bytes = fs::read(&original).unwrap();
+        let mut manage =
+            json!({"operation":"importProfile","profileDir":dir.path(),"profilePath":original});
+        let listed = process(&manage).unwrap();
+        assert_eq!(listed["items"][0]["app"], "demo.quick");
+        let id = listed["items"][0]["id"].clone();
+        assert!(process(&manage).is_err());
+        manage["member"] = json!(format!("fh-{}.p7b", "0".repeat(64)));
+        assert!(process(&manage).is_err());
+        manage["member"] = id.clone();
+        assert_eq!(process(&manage).unwrap()["items"][0]["id"], id);
+        manage["operation"] = json!("deleteProfile");
+        manage["member"] = json!("../sample.p7b");
+        assert!(process(&manage).is_err());
+        manage["member"] = id;
+        assert_eq!(process(&manage).unwrap()["items"], json!([]));
+        assert_eq!(fs::read(original).unwrap(), bytes);
+        make("demo.quick");
+        let mut args = json!({"operation":"sign","input":input,"profileDir":dir.path(),"key":{"filePath":base.join("sample.jks"),"alias":"test","storePassword":"temporary"}});
+        assert_eq!(process(&args).unwrap()["pickProfile"], true);
+        args["profilePath"] = json!(base.join("sample.p7b"));
+        assert_eq!(process(&args).unwrap()["ok"], true);
+        args["profilePath"] = Value::Null;
+        assert!(process(&args).unwrap()["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("demo_signed_2.hap"));
+        args["input"] = json!(dir.path().join("demo_unsigned.hap"));
+        fs::copy(&input, dir.path().join("demo_unsigned.hap")).unwrap();
+        assert_eq!(process(&args).unwrap()["ok"], true);
+        args["input"] = json!(input);
+        make("other.app");
+        assert_eq!(process(&args).unwrap()["pickProfile"], true);
+        args["profilePath"] = json!(base.join("sample.p7b"));
+        assert!(process(&args).is_err());
     }
 }
