@@ -2281,9 +2281,6 @@ class FileManagerComposePager : ComposeContainer() {
                 MenuOption(stringResource(labels.storage_access_choose_folder), VectorGlyphs.Folder) { pickDirectory() },
                 MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
                 MenuOption(stringResource(labels.drawer_ftp_mounts), VectorGlyphs.Share) { showRemoteMountsDialog = true },
-                MenuOption(stringResource(labels.drawer_download), VectorGlyphs.Download) {
-                    acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_download")
-                },
                 MenuOption(stringResource(labels.network_share_title), VectorGlyphs.Share) { openHttpServerDialog() },
                 MenuOption(stringResource(MenuLabels.signature), VectorGlyphs.Lock) {
                     acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("fileharbor_signature_manager")
@@ -2340,7 +2337,7 @@ class FileManagerComposePager : ComposeContainer() {
                     selected = pane.sortRegex) {
                     pane.sortRegex = !pane.sortRegex
                 },
-                MenuOption(stringResource(labels.download_center_refresh), syncGlyph) { refreshPane(pane) },
+                MenuOption(stringResource(labels.lan_refresh), syncGlyph) { refreshPane(pane) },
                 MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(pane.path) },
                 MenuOption(stringResource(MenuLabels.bookmarks), VectorGlyphs.Bookmark) { openBookmarks() },
                 if (pane.selected.isNotEmpty() && pane.container == null && !isRemotePath(pane.path)) {
@@ -2396,7 +2393,7 @@ class FileManagerComposePager : ComposeContainer() {
                 if (!action.batch) {
                     add(MenuOption(stringResource(labels.copy_absolute_path), copyGlyph) { copyPath(entry.path) })
                 }
-                add(MenuOption(stringResource(labels.download_center_refresh), syncGlyph) { refreshPane(pane) })
+                add(MenuOption(stringResource(labels.lan_refresh), syncGlyph) { refreshPane(pane) })
             }
         }
         if (container != null) {

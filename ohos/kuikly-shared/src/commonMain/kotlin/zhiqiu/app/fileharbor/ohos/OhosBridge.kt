@@ -4,7 +4,6 @@ import com.tencent.kuikly.core.module.Module
 import zhiqiu.app.fileharbor.ohos.archive.ArchiveNativeModule
 import zhiqiu.app.fileharbor.ohos.crypto.CryptoNativeModule
 import zhiqiu.app.fileharbor.ohos.database.DatabaseNativeModule
-import zhiqiu.app.fileharbor.ohos.download.DownloadNativeModule
 import zhiqiu.app.fileharbor.ohos.filemanager.FileManagerNativeModule
 import zhiqiu.app.fileharbor.ohos.ftpserver.FtpServerNativeModule
 import zhiqiu.app.fileharbor.ohos.http.HttpNativeModule
@@ -35,9 +34,6 @@ object OhosBridge {
 
     fun fileManager(): FileManagerNativeModule? =
         acquire(FileManagerNativeModule.MODULE_NAME) as? FileManagerNativeModule
-
-    fun download(): DownloadNativeModule? =
-        acquire(DownloadNativeModule.MODULE_NAME) as? DownloadNativeModule
 
     fun signature(): SignatureNativeModule? =
         acquire(SignatureNativeModule.MODULE_NAME) as? SignatureNativeModule

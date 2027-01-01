@@ -71,7 +71,3 @@ project(":crypto-core").projectDir = file("crypto/crypto-core")
 // 纯 Kotlin 多平台签名核心（密钥库管理 + HAP 签名识别/详情，Android/Desktop/鸿蒙共用）
 include(":signature-core")
 project(":signature-core").projectDir = file("signature/signature-core")
-
-// 纯 Kotlin 多平台下载核心（多线程分块 + m3u8/HLS，Android/Desktop/鸿蒙共用）
-include(":download-core")
-project(":download-core").projectDir = file("download/download-core")

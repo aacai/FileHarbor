@@ -16,7 +16,6 @@ data class FileListNavCallbacks(
     val onNavigateToApkExtractor: () -> Unit = {},
     val onNavigateToTextEditor: () -> Unit = {},
     val onNavigateToLan: () -> Unit = {},
-    val onNavigateToDownload: () -> Unit = {},
     val onNavigateToNativeEditor: (String) -> Unit = {},
     val onOpenDiff: (String, String) -> Unit = { _, _ -> },
     val onOpenTextFile: (String) -> Unit,

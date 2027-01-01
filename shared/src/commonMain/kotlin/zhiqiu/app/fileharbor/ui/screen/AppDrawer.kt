@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -50,7 +49,6 @@ import fileharbor.shared.generated.resources.about_title
 import fileharbor.shared.generated.resources.apk_extractor_title
 import fileharbor.shared.generated.resources.drawer_ai_chat
 import fileharbor.shared.generated.resources.drawer_computer
-import fileharbor.shared.generated.resources.drawer_download
 import fileharbor.shared.generated.resources.drawer_ftp_mounts
 import fileharbor.shared.generated.resources.drawer_lan
 import fileharbor.shared.generated.resources.drawer_main_func
@@ -88,7 +86,6 @@ fun AppDrawer(
     onTextEditorClick: () -> Unit = {},
     onLanClick: () -> Unit = {},
     onDbManagerClick: () -> Unit = {},
-    onDownloadClick: () -> Unit = {},
     ftpMounts: List<FtpMountEntity> = emptyList(),
     onFtpMountClick: (FtpMountEntity) -> Unit = {},
     onFtpMountRemove: (FtpMountEntity) -> Unit = {},
@@ -134,7 +131,6 @@ fun AppDrawer(
                 item { DrawerRow(Icons.Outlined.Android, stringResource(Res.string.apk_extractor_title), onApkExtractorClick) }
             }
             item { DrawerHeading(stringResource(Res.string.drawer_tools)) }
-            item { DrawerRow(Icons.Outlined.Download, stringResource(Res.string.drawer_download), onDownloadClick) }
             item { DrawerRow(Icons.Outlined.Wifi, stringResource(Res.string.drawer_lan), onLanClick) }
             item { DrawerRow(Icons.Outlined.Share, stringResource(Res.string.network_share_title), onFtpServerClick) }
             item { DrawerRow(Icons.Outlined.Storage, stringResource(Res.string.db_manager_title), onDbManagerClick) }

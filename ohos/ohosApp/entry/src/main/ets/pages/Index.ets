@@ -15,7 +15,6 @@ import pasteboard from '@ohos.pasteboard';
 const DEFAULT_PAGE = 'fileharbor_filemanager';
 const VALID_PAGES: string[] = [
   DEFAULT_PAGE,
-  'fileharbor_download',
   'fileharbor_signature_manager',
   'fileharbor_signature_picker',
   'fileharbor_text_editor',

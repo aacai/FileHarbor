@@ -1030,25 +1030,4 @@
     <string name="update_open_failed">无法打开安装包。</string>
     <string name="update_saved">保存位置：%1$s</string>
 
-    <!-- 下载中心 -->
-    <string name="download_center_title">下载中心</string>
-    <string name="download_center_hint">支持直链多线程分块下载与 m3u8/HLS 分片合并</string>
-    <string name="download_center_url_label">下载链接（支持直链 / m3u8）</string>
-    <string name="download_center_url_placeholder">https://example.com/video.m3u8</string>
-    <string name="download_center_threads">并发线程：</string>
-    <string name="download_center_start">开始下载</string>
-    <string name="download_center_refresh">刷新</string>
-    <string name="download_center_pause">暂停</string>
-    <string name="download_center_resume">继续</string>
-    <string name="download_center_cancel">取消</string>
-    <string name="download_center_save_dir">保存目录：%1$s</string>
-    <string name="download_center_not_ready">保存目录未就绪</string>
-    <string name="download_center_empty_url">请输入下载链接</string>
-    <string name="download_center_bad_url">链接须以 http:// 或 https:// 开头</string>
-    <string name="download_center_created">已创建任务：%1$s</string>
-    <string name="download_center_badge_m3u8">m3u8</string>
-    <string name="download_center_badge_threads">%1$d 线程</string>
-    <string name="download_center_saved">已保存：%1$s</string>
-    <string name="download_center_progress">%1$d%% · %2$s</string>
-    <string name="drawer_download">下载中心</string>
 </resources>

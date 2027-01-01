@@ -22,7 +22,6 @@ import zhiqiu.app.fileharbor.ui.navigation.ApkExtractorRoute
 import zhiqiu.app.fileharbor.ui.navigation.ArscViewerRoute
 import zhiqiu.app.fileharbor.ui.navigation.AbcViewerRoute
 import zhiqiu.app.fileharbor.ui.navigation.DbManagerRoute
-import zhiqiu.app.fileharbor.ui.navigation.DownloadRoute
 import zhiqiu.app.fileharbor.ui.navigation.DexViewerRoute
 import zhiqiu.app.fileharbor.ui.navigation.FtpServerRoute
 import zhiqiu.app.fileharbor.ui.navigation.ImagePreviewRoute
@@ -90,7 +89,6 @@ fun FileListRoute(navController: NavHostController) {
                 onNavigateToApkExtractor = { navController.navigate(ApkExtractorRoute) },
                 onNavigateToTextEditor = { navController.navigate(TextEditorRoute()) },
                 onNavigateToLan = { navController.navigate(LanRoute) },
-                onNavigateToDownload = { navController.navigate(DownloadRoute) },
                 onNavigateToNativeEditor = { filePath ->
                     navController.navigate(TextEditorRoute(filePath = filePath))
                 },
